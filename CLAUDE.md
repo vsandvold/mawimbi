@@ -311,7 +311,7 @@ Playwright e2e tests live in `e2e/`; visual regression snapshots in `e2e/__scree
 - **No blind waits**: use DOM polling / `expect(...).toPass()` instead of `waitForTimeout` (#367, #386).
 - **Reduced motion**: `test.use({ reducedMotion: 'reduce' })` is not honored by the built-in `page` fixture in this environment — use `page.emulateMedia()` (as `runway-geometry.spec.ts` does; PR #457).
 - **Pin `Math.random`** in an init script before any visual/color assertion — track colors are randomized across the full palette by design (#21, #36; pattern established in PR #88).
-- **Don't bump `@playwright/test` past ^1.56.x** until the remote environment's cached Chromium moves — the version must match the cached browser revision (incident evidence: `kb/environment.md`).
+- **Keep `@playwright/test` pinned (`~1.63.0`) to the remote environment's cached Chromium** (revision 1243 under `/opt/pw-browsers`) — the version must match the cached browser revision, so don't accept a bump (Dependabot or otherwise) without first checking which revision the new version expects (incident evidence: `kb/environment.md`).
 
 After implementation changes that affect the UI:
 

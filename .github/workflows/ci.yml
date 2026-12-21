@@ -32,8 +32,8 @@ jobs:
         run: npm run build
 
   e2e:
-    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56.x can't install
-    # Chromium on — and @playwright/test is held at ^1.56.x (see CLAUDE.md).
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56.x couldn't install
+    # Chromium on. Now on 1.63 — unpin once 26.04 support is verified (kb/environment.md).
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
     steps:
