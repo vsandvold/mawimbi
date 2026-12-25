@@ -750,6 +750,10 @@ test.describe('Onset ticks', () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    // Contrast depends on the track color's luminance, so pin it.
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
     // The swung fixture is what makes this measurable: its off-beat eighths
     // are onsets with *no* rung on them, so a rail-band row can be read as
     // the tick's own contribution. On a straight click track every tick row
@@ -766,6 +770,13 @@ test.describe('Onset ticks', () => {
     await expect(page.getByTitle('Previous track')).toBeVisible();
     await scrubToTime(page, 6);
     await waitForRungs(page);
+    // The idle playhead meter is painted across rows that get sampled, and
+    // shifts the background under some marks and not their neighbours. Which
+    // marks depends on where the beat tracker put the grid, which varies
+    // between runs on this fixture.
+    await page.addStyleTag({
+      content: '.scrubber__playhead { visibility: hidden; }',
+    });
 
     await page.getByTitle('Previous track').click();
     await expect(page.locator('.timeline__track').first()).toHaveClass(

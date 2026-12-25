@@ -28,6 +28,10 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ['onnxruntime-web'],
+    // Only workers and dynamic imports reach these, so the dev server's startup
+    // scan misses them. Discovering one mid-session reloads the page, which
+    // drops the upload that triggered it.
+    include: ['@spotify/basic-pitch', 'essentia.js/dist/essentia.js-core.es.js'],
   },
   assetsInclude: ['**/*.wasm', '**/*.onnx'],
   test: {
