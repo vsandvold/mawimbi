@@ -13,9 +13,16 @@ String mode keeps spec 009's ribbon model: one layered ribbon per track, height 
 - **Left of it is hot ribbon, cooling.** Pulses of what was just heard run out along it. Timbre shows there as one quality of the light.
 - **Drums** burst off the left side of the beam, only while they sound.
 
-It replaces spec 009's decisions 1 (propagation), 2 (renderer) and 3 (envelopes), and the pitch-aligned meter of PR #594. It keeps decisions 4 (no per-frame React state), 5 (outside the tilt, edit-mode semantics) and 6 (melody notes as the pitch source).
+**Two rules decide conflicts.** For the picture, this spec wins over spec 009, PR #594 and the kb. For interaction, today's timeline wins: everything it can do keeps working here (decision 10).
 
-Interactive prototype, with sound, sliders and stem loading: https://claude.ai/artifact/Ka19zXNhTpyohmx8x3FEW3 (private to the owner). The model modules and 28 unit tests are already in `src/features/stringmode/`, not wired to any UI.
+**It replaces spec 009 completely,** including decision 6, which exists only on the branch `claude/spec-skill-prompt-ue05wm`. What it takes over is stated here, so 009 need not be read:
+
+- No React state per frame. The view registers with `timelineRenderLoop` and is skipped when nothing changed.
+- The view lies flat, outside `ScrubberTilt`, in the same drawer-adjusted visible box as the runway (`useScrubberGeometry`'s flat variant). Switching between the two is a mode change, never a nesting.
+- Focus, edit mode, mute and drag-target use the timeline's own opacity tiers (`getTimelineTrackClass`).
+- Dropped: propagation, envelopes, reflections, ripple waves, note bars, and following the most confident note of a chord. Note bars add marks that slide past; the runway keeps its piano roll.
+
+Interactive prototype, with sound, sliders and stem loading: https://claude.ai/artifact/Ka19zXNhTpyohmx8x3FEW3 (private to the owner). The model modules and 37 unit tests are already in `src/features/stringmode/`, not wired to any UI.
 
 The owner made the main choices by looking at the prototype: Contour, then Beam + Grain, then Open, then the beam, the 75 % playhead, one-sided drums and the plain wire. The details of the beam were left to our judgement. What remains is tuning on a real phone.
 
@@ -24,7 +31,7 @@ The owner made the main choices by looking at the prototype: Contour, then Beam 
 - `kb/product.md` — the runway is short-term auditory memory "with only the slightest anticipation"; approaching events must never strike a line; one stream, focusable sources; two layers of perception, two renderings; mobile first.
 - `kb/domain.md` — CQT layout, 24 bins/octave from C1; analysis times are track-buffer-relative (#484); loudness visuals need perceptual scaling.
 - `kb/verification.md` — no live worklet frames here (#542); canvas readback is the primary pixel check (#569–#572).
-- PR #594 commit messages, for owner direction: "remove the wobbliness altogether", rest on one centre line, contour to both edges, opacity follows volume, neuron pulses, centred meter with a pitch-aligned mirrored spectrum. The PR's comment thread was **not** readable when this was written; check it before M3.
+- PR #594 commit messages, for owner direction: "remove the wobbliness altogether", rest on one centre line, contour to both edges, opacity follows volume, neuron pulses, centred meter with a pitch-aligned mirrored spectrum. The PR has no comments; the discussion is on issue #593, which was **not** readable when this was written. The builder checked this spec against it, and decisions 9 to 11 answer the questions that raised.
 
 ## What was wrong, measured
 
@@ -40,11 +47,11 @@ All figures come from the repo's own CQT kernel. "Demo" is a synthesized five-tr
 | Flatness does not detect noise               | Click 0.030, tone 0.025                                                                                                      | Harmonic contrast × pitch steadiness: click 0.00, noise 0.04, tone 1.00                                        |
 | Loudness is not loudness                     | RMS over log-magnitude bytes: −12 dB changes it by 37 %; bytes clip at −30 dB                                                | Specific loudness, tapped before bytes: −12 dB halves it                                                       |
 
-The two pitch rows describe the path used when a track has **no** Basic Pitch notes. With notes, the source pitch is good but the follower's lag remains.
+The two pitch rows describe the path used when a track has **no** Basic Pitch notes. With notes, the follower's lag remains, and the notes themselves are less reliable than they look (decision 9).
 
 ## Perceptual basis
 
-Only claims that change the design. Spec 009's section still applies.
+Only claims that change the design. Spec 009's section is background reading.
 
 1. **Two auditory stores.** Cowan (1984; reviewed in Li & Cowan 2015, 2019): a literal store under about 300 ms, then an analysed store lasting several seconds. → The hot part of the ribbon covers about the first store. The left end is 0.75 s old. Anything longer belongs to the runway.
 2. **Contour outlasts detail at short delays.** Dowling & Bartlett (1981): contour dominates at 5 s, not at 31 s. → Texture and light fade first along the ribbon, and its line last. **Inference:** the literature supports contour's dominance; the order of the rest is our design choice.
@@ -110,7 +117,7 @@ Known limits: detuned layers inside one track (chorus, string sections) sound ro
 >
 > **Dissent.** The view gives no hint of what comes next. Accepted: the runway shows the future.
 
-One small lead remains, in the line itself: smoothing is zero-phase, so a glide starts a few tens of milliseconds before the note, and out of a rest the line drifts toward the next pitch shortly before it sounds.
+One lead remains, on purpose, in the line itself: smoothing is zero-phase, so a glide starts a few tens of milliseconds before the note. Out of a rest, the silent line leaves the middle up to 0.35 s (`settle`) before the note sounds. Without it, every entry after a rest would be a jump. The owner approved the look with it.
 
 Tried and dropped: **Arrivals** (each coming note as a pulse running in to the beam, as a dot or a swelling), **Trail** (the far end follows the pitch 0.35 s late), **Lean** (the far end reaches the next pitch 0.35 s early), **Run in** (upcoming bends travel in from the right) and **Fork** (a faint branch to the next pitch; doubles every line).
 
@@ -184,11 +191,74 @@ Scroll-driven animations run off the main thread only while the _user_ scrolls. 
 
 Hue = track. Lightness = sharpness (perceived brightness of the sound). Chroma = loudness. This closes 009's open question 11: high notes already sound sharper, so pitch still brightens the ribbon without its own claim on the channel. Out-of-gamut colours lose chroma, never lightness. Tracks blend with `screen`, so light adds and cannot overflow.
 
+**The stage is always dark,** in the light theme too, because `screen` needs a dark ground. Only the canvas is exempt: the toolbar, drawers and dialogs around it follow the theme. `kb/product.md` records the exception.
+
 Hue alone is not a safe identity cue. With lightness given to timbre, today's five hues are 0.040 apart in OKLab at worst (green/yellow, deuteranopia), and the best possible five reach only 0.057. Changing the palette does not solve it. Identity must also come from pitch position, tap-to-focus and lanes.
+
+### 9. Where the pitch comes from
+
+> **Decision.** A single line follows the sieve, the pitch measured from the audio. Only chords follow the notes. `buildVoiceLines` decides per track, and callers always call it, with an empty list while the transcription is still running.
+>
+> - **Single line:** `features.pitch`, whatever the transcription says.
+> - **Chords:** one line per note, highest first, at most four. Pitch is `midiNote + (bend − 1) / 3`. When one note sounds alone and the sieve is within a semitone of it, the sieve gives the detail.
+> - **Chordal** means that at least 20 % of note time is struck together, within 50 ms.
+>
+> **Rationale.** It is what the owner approved: in the prototype, voice, pluck and bass followed the sieve, and only the keys used notes. The prototype's notes were the written ones, though, so the rules below were tested again with real Basic Pitch output.
+>
+> **Evidence.** Error against the known pitch of the demo parts, in cents, median / 90th percentile, and the share of frames more than a semitone off:
+>
+> | Part  | Top `midiNote` (before)  | Top note + bend / 3        | This decision     |
+> | ----- | ------------------------ | -------------------------- | ----------------- |
+> | Voice | 4 / 40, 5 %              | 33 / 46, 4 %               | **3 / 18, 0.1 %** |
+> | Pluck | 0 / 900, 50 %            | 33 / 933, 48 %             | **8 / 40, 0 %**   |
+> | Bass  | 0 / 0, 5 %, 28 % missing | 33 / 33, 5 %, 28 % missing | **10 / 20, 0 %**  |
+> | Keys  | 500 / 800, 95 %          | 533 / 833, 95 %            | **0 / 0, 0 %**    |
+>
+> The bass goes missing because Mawimbi transcribes nothing under 55 Hz. The first two columns score the pitch source, the last one the finished ribbon, smoothing included.
+
+Three facts about Basic Pitch's output that the rules handle:
+
+- **Bends are contour bins, three per semitone, and a steady in-tune note reads 1, not 0.** Bin 1 is the most common value in all four demo parts (64 to 100 %) and in all four recordings tried (80 to 95 %). A bend beyond a semitone has jumped to another note's contour and is ignored.
+- **It reports overtones as quiet notes.** A note 12, 19, 24, 28, 31, 34 or 36 semitones above another, with less than 0.7 of its confidence, is dropped. Without this, the top voice of a chord is usually an overtone.
+- **It splits ringing notes when another starts.** Splits up to 60 ms apart are joined before the test for chords. After that, single-line parts score 0 to 6 % struck together, and everything with chords 35 % or more.
+
+**Limits.** The thresholds were set on these four parts and four recordings. A part that alternates solo and chords counts as chordal throughout.
+
+The runway's `drawPitchBendLine` reads the same bends as semitones, so it draws them three times too far and a steady note a semitone sharp. That is a bug in the runway, outside this spec. It gets its own issue and pull request.
+
+### 10. The timeline's interactions, turned a quarter
+
+> **Decision.** Everything today's timeline does, String mode does, with the same signals and the same code where possible. Time runs sideways here, so gestures along time and across it change places: what was down becomes left, and what was left becomes up.
+
+| Interaction                                  | Runway today                                           | String mode                                                   |
+| -------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| Tap                                          | Play or pause; stops count-in or recording             | The same                                                      |
+| Space, play, rewind, end of timeline         | Spec 002, C1 to C3 and C7                              | The same                                                      |
+| Scrub                                        | Drag down = later. Pauses, seeks after 200 ms, resumes | Drag left = later. The same contract (C5, C6), with momentum  |
+| Mouse wheel                                  | Scrolls time                                           | Same direction in time. Sideways trackpad scrolling works too |
+| Pinch, Ctrl or Cmd + wheel, zoom buttons     | 50 to 800 px/s; blocked while recording                | The same signal and limits, shared by both views              |
+| Edit mode: swipe across time                 | Swipe left = next track                                | Swipe up = next track                                         |
+| Mixer focus, reorder drag, mute, solo, fader | Opacity tiers                                          | The same tiers; the fader also sets `gain`                    |
+| Drawers, resize, rotation, fullscreen        | Geometry solved again, time kept                       | The same                                                      |
+| Recording and count-in                       | Scrub, zoom and transport locked (C9)                  | The same                                                      |
+| Effect preview and commit                    | Tiles refresh                                          | Ribbons refresh on commit, from the re-analysed audio         |
+
+**What zoom does to the picture.** `pixelsPerSecond` sets two things:
+
+- **Scrub pace:** `scrollLeft = time × pixelsPerSecond`, as on the runway. Zooming in makes scrubbing finer.
+- **History in view:** `atZoom(STRING_MODE, pixelsPerSecond / 200)`. At the default zoom the look is exactly the approved one.
+
+The history changes with the square root of the zoom, from 0.25 s to 1 s per half screen. In full proportion, the widest zoom would bring the scrolling timeline back: 61 % slide share, against 35 % with the root and 15 % at the default.
+
+**Not drawn here,** because this spec owns the picture: the piano roll, beat rungs, onset ticks, and the loudness-meter playhead. They stay on the runway.
+
+### 11. Reduced motion
+
+> **Decision.** Under `prefers-reduced-motion`, draw with `reducedMotion(STRING_MODE)`: `travel`, `flare`, `pulse`, `ripple` and `simmer` are 0. Ribbons lie level across the screen, move only when the pitch does, and still show loudness, timbre and the beam. Checked in the prototype's renderer: it reads clearly, as level strings lit at the beam. Zoom then changes only the scrub pace.
 
 ## Settings
 
-One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. There are no presets. The prototype's "One note, eight timbres" is the test to judge timbre by: pitch and measured loudness stay the same, so any visible change is timbre.
+One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. There are no presets; `atZoom` and `reducedMotion` derive from it. The prototype's "One note, eight timbres" is the test to judge timbre by: pitch and measured loudness stay the same, so any visible change is timbre.
 
 ## Alternatives considered
 
@@ -220,13 +290,27 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | Ribbons do not scroll                          | Slide share on a fixture: left ≤ 25 %, right ≤ 5 %                                                 | e2e readback    |
 | Nothing ahead of the beam                      | A click-only track lights nothing more than 20 px right of the beam                                | e2e readback    |
 | Timbre reads apart from loudness               | Same note at equal loudness, dull vs brilliant: outer width within 5 %, core contrast differs ≥ 2× | e2e readback    |
-| Stopped means still                            | Two frames 500 ms apart are identical; idle-frame test passes with `?string` on                    | e2e             |
+| Stopped means still, and not blank             | Two readings 500 ms apart are identical and both show the ribbons; 0 draws between them            | e2e readback    |
 | Beam strikes the ribbon                        | A steady tone's contact is within 3 px of its ribbon; silence leaves only the faint line           | e2e readback    |
 | Song length does not matter                    | 60-minute synthetic track: feature texture ≤ 5 MB, view not empty at 0:10, 25.7 s, 30:00 and 59:50 | e2e readback    |
 | Drag direction                                 | Dragging left raises the time, right lowers it; momentum continues after release                   | e2e             |
+| Every interaction in decision 10               | One check per row of its table. The runway's own scrub, pinch, tap and cycle specs still pass      | e2e             |
+| Zoom keeps the time and the look               | Pinch while playing: no pause, no seek. Default zoom equals `STRING_MODE`; slide ≤ 40 % at 50 px/s | e2e readback    |
+| 12-TET                                         | 25 semitones from audio to ribbon height: each within 0.25 semitone, spacing varies < 15 % (done)  | unit            |
+| 12-TET on screen                               | Contacts of C3 to C5 are evenly spaced within 1 px                                                 | e2e readback    |
+| Pitch source                                   | Vibrato kept, overtones dropped, ringing notes not a chord, missed notes drawn (done)              | unit            |
+| Reduced motion                                 | A pitch step changes the whole ribbon in the same frame; the grain is identical 1 s apart          | e2e readback    |
+| Always dark                                    | The canvas background is the same in both themes; the toolbar is not                               | e2e             |
+| Live pitch                                     | Magnitudes pushed one at a time: right pitch (±50 cents) within 100 ms of an onset                 | unit            |
+| Live ribbon matches the finished one           | From 0.2 s back, the rolling window's pitch is within 10 cents of the whole take's                 | unit            |
+| Live data reaches the screen                   | Feed frames past the worklet, as `AnalysisProcessor`'s tests do: the contact follows them          | e2e readback    |
+| The worklet sends what the ribbons need        | `AnalysisProcessor.process()` posts linear magnitudes, and the same bytes as before                | unit            |
 | Context loss recovers                          | `WEBGL_lose_context`, then non-empty readback                                                      | e2e             |
 | 60 fps on a mid-range phone at 8 tracks        | On-device profile                                                                                  | profiling issue |
 | It reads as pulses in still ribbons            | Owner, on a phone                                                                                  | human QA        |
+| Recording from a real microphone               | Owner, on a phone: the ribbon follows the voice, no dropouts, overdub works                        | human QA        |
+
+Readback: create the renderer with `preserveDrawingBuffer: true` when the e2e bridge is on, or a reading taken after the frame is black. Every readback check first asserts that the picture is not empty: at least 200 pixels brighter than 60 of 255.
 
 Slide share: for luminance frames `a`, `b` 1/30 s apart, with `gx` the mean horizontal gradient and `gt = b − a`, it is `(Σ gx·gt)² / (Σ gx² · Σ gt²)`.
 
@@ -271,19 +355,19 @@ To make this readable without tools, show frames on time (%), longest frame, scr
 Start from `master` with the patch applied, not from #594. That PR stays open as reference and is closed when M3 lands.
 
 1. **Tap and features.** Add an optional per-frame magnitude callback to `analyseCQTChunked`; run `PerceptualAnalyser` in `spectrogram.worker.ts`; return features with the analysis result. Checks: byte equality; feature test on `test-tone-10s`, `test-click-120bpm`, `test-chirp-10s`.
-2. **Persistence.** `percepts` store, `DB_VERSION` 5, in `TRACK_DATA_STORES`. `restoreOrExtractPercepts()` from **both** branches of `loadOrAnalyse`. Tracks saved before this have no frames, so they need one full CQT, run at idle.
-3. **View behind `?string`.** `StringMode.tsx` registered with `timelineRenderLoop`, outside the tilt. Port from #594: the entry flag, lazy loading, resize dirty flag, opacity tiers and paint order. Layers come from Basic Pitch notes through `buildVoiceLines`, else from the sieve, and are built in the worker (see Performance budget). Clock: `playback.getEngineTime()` minus the context's `outputLatency`. Add context loss, a resolution step-down, and the readback helper.
+2. **Persistence.** `percepts` store, `DB_VERSION` 5, in `TRACK_DATA_STORES`. `restoreOrExtractPercepts()` from **both** branches of `loadOrAnalyse`. Tracks saved before this have no frames, so they need one full CQT, run at idle. An effect commit re-analyses the audio (`effectsRefresh.ts`), so it must replace the percepts as well.
+3. **View behind `?string`.** `StringMode.tsx` registered with `timelineRenderLoop`, outside the tilt. Port from #594: the entry flag, lazy loading, resize dirty flag, opacity tiers and paint order. Layers always come from `buildVoiceLines` (decision 9), built in the worker (see Performance budget), and again when the notes arrive. Clock: `playback.getEngineTime()` minus the context's `outputLatency`. Add context loss, a resolution step-down, and the readback helper.
 4. **Beam.** Drawn by the renderer already. Hide the old playhead and meter in this view, and reuse `BeatPulse` for the brightness of the resting line if the owner likes it.
-5. **Interaction.** Scrub through an invisible native horizontal scroll container over the view (decision 7), about 110 px per second, following spec 002's scrub contract: `scrollLeft = time × 110`, so dragging left moves forward in time and right moves back. Track input events, never `scroll` events, to tell the user from the loop. No zoom. Tap plays. Fader gain → `2^(dB/10)` through `updateLayers`. Edit-mode focus dims others. Reduced motion: `flare`, `pulse`, `ripple` and `simmer` at 0.
+5. **Interaction.** Decision 10, complete. Scrub through an invisible native horizontal scroll container (`touch-action: pan-x`), with the scrub controller, zoom hook and cycle gesture shared with the runway and only their axis changed. Track input events, never `scroll` events, to tell the user from the loop. Fader gain → `2^(dB/10)` through `updateLayers`. Reduced motion: decision 11.
 6. **In the app.** A toolbar toggle switches between the runway and String mode and replaces `?string`. The runway stays the default until the owner has tried this on a phone. The choice is remembered. The view not shown does no work per frame. File the on-device profiling and human-QA issues; `/kb write`; mark spec 009 Superseded.
-7. **Recording.** Live path: `push` per frame, a causal pitch pick in place of Viterbi. The picture needs no change.
+7. **Recording.** The live line is a rolling window of the last 4 s (160 frames). For each analysis frame: push the magnitudes once, pick the pitch, rebuild the window's line, write it into the same array, move `startTime`, then call `updateLayers` and `refresh(layer)`. In a simulated take, the contact sat 0 px (median) from the finished take's. Two gaps to close first: the pitch pick is not causal yet (`finish()` looks at the whole take), and the live worklet posts bytes, which clip at −30 dB. It must post linear magnitudes too. After the take, the normal analysis replaces the live line.
 
 M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 
 ## Guardrails
 
 - Ribbons, grain and drums never travel sideways. Only pulses move, and only left of the beam.
-- Right of the beam is plain wire, level with it. Never show anything that is still to come.
+- Right of the beam is plain wire, level with it. Never announce a coming note: no marks, light, texture or drums ahead. The one exception is the silent line's own glide out of a rest (decision 3).
 - The beam is powered by sound. In silence it is a faint line.
 - Nothing moves unless audio time moves. No free-running clocks, no `Math.random`.
 - Hue is the track. Never pitch, never loudness.
@@ -295,9 +379,7 @@ M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 
 1. **Is 0.75 s of history enough** on a tablet or desktop, where the left side is wide? One parameter, `travel`.
 2. **Should the resting line pulse with the beat?** See M4.
-3. **Polyphonic stems without notes** follow one line only. Is that acceptable until Basic Pitch finishes?
-4. **Light theme.** `screen` on a light ground does nothing. Proposal: this view is always dark.
-5. **Pan** stays unencoded until #168.
+3. **Pan** stays unencoded until #168.
 
 ## References
 
