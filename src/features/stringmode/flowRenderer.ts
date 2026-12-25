@@ -429,6 +429,11 @@ export type FlowRenderer = {
   setLayers(layers: readonly FlowLayer[]): void;
   /** Cheap: fader, focus or lane changes without re-uploading analysis. */
   updateLayers(layers: readonly FlowLayer[]): void;
+  /**
+   * The data of this layer changed in place, as a live take does. Follow with
+   * `updateLayers` if its start time or count changed too.
+   */
+  refresh(layer: number): void;
   render(T: number, params: FlowParams, view: FlowView): void;
   dispose(): void;
 };
@@ -515,6 +520,7 @@ export function createFlowRenderer(
   // Ribbons and hits each get a contact on the beam, drawn after them from
   // the same data. The beam's own line comes last.
   function updateLayers(layers: readonly FlowLayer[]): void {
+    lines = layers;
     let n = 0;
     const add = (
       layer: FlowLayer,
@@ -574,6 +580,9 @@ export function createFlowRenderer(
       updateLayers(layers);
     },
     updateLayers,
+    refresh(layer) {
+      loaded.fill(-1, layer * PAGES, (layer + 1) * PAGES);
+    },
     render(T, p, view) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);

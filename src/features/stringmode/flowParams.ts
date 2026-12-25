@@ -115,3 +115,19 @@ export const STRING_MODE: FlowParams = {
   lightMax: 0.92,
   chroma: 0.2,
 };
+
+/**
+ * The look at a zoom relative to the default, 0.25 to 4. The root keeps the
+ * widest zoom from turning the ribbons into a scrolling timeline.
+ */
+export function atZoom(params: FlowParams, zoom: number): FlowParams {
+  return { ...params, travel: params.travel / Math.sqrt(zoom) };
+}
+
+/**
+ * For `prefers-reduced-motion`: nothing travels, swells or simmers. Ribbons
+ * lie level, move only when the pitch does, and still follow loudness.
+ */
+export function reducedMotion(params: FlowParams): FlowParams {
+  return { ...params, travel: 0, flare: 0, pulse: 0, ripple: 0, simmer: 0 };
+}

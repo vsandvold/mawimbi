@@ -5,6 +5,7 @@ import {
   HOP_SECONDS,
   MIN_FREQUENCY,
 } from '../../spectrogram/CQTAnalyser';
+import { buildFlowLine, CH, CHANNELS, DEFAULT_LINE_OPTIONS } from '../flowLine';
 import { isPercussive, PerceptualAnalyser } from '../perceptualFeatures';
 
 const SAMPLE_RATE = 44100;
@@ -143,5 +144,31 @@ describe('PerceptualAnalyser', () => {
     for (const series of [f.tonalness, f.sharpness, f.regionMidi, f.attack]) {
       expect(series.every(Number.isFinite)).toBe(true);
     }
+  });
+});
+
+describe('12-TET', () => {
+  it('spaces semitones evenly from audio to ribbon height', () => {
+    const scale = Array.from({ length: 25 }, (_, i) => 48 + i);
+    const drawn = scale.map((midi) => {
+      const features = analyse(tone(midi, [1, 0.5, 0.3], 0.3, 0.4));
+      const line = buildFlowLine(
+        features,
+        Math.max(...features.loudness),
+        DEFAULT_LINE_OPTIONS,
+      );
+      const middle = Math.floor(line.count / 2);
+      return line.data[middle * CHANNELS + CH.pitch];
+    });
+    scale.forEach((midi, i) => {
+      expect(Math.abs(drawn[i] - midi)).toBeLessThan(0.25);
+    });
+    const steps = drawn.slice(1).map((p, i) => p - drawn[i]);
+    const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+    const deviation = Math.sqrt(
+      steps.reduce((sum, d) => sum + (d - mean) ** 2, 0) / steps.length,
+    );
+    expect(mean).toBeCloseTo(1, 1);
+    expect(deviation / mean).toBeLessThan(0.15);
   });
 });

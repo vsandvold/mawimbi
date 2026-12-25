@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { STRING_MODE } from '../flowParams';
+import { atZoom, reducedMotion, STRING_MODE } from '../flowParams';
 import { buildEchoLines, heldPitches } from '../echoes';
 import { CH, CHANNELS, DEFAULT_LINE_OPTIONS, type FlowLine } from '../flowLine';
-import { buildVoiceLines, voiceGain } from '../voices';
+import {
+  buildVoiceLines,
+  isChordal,
+  notePitchAt,
+  voiceGain,
+  withoutOvertones,
+} from '../voices';
 
 /** A take with the given [pitch or null, frames] stretches, all audible. */
 function lineOf(stretches: [number | null, number][]): FlowLine {
@@ -76,38 +82,139 @@ describe('settled look', () => {
   });
 });
 
+/** Features of a sound that holds one pitch, as the sieve hears it. */
+function held(pitch: number | Float32Array, count = 80) {
+  return {
+    hop: 0.025,
+    count,
+    loudness: new Float32Array(count).fill(5),
+    pitch:
+      typeof pitch === 'number' ? new Float32Array(count).fill(pitch) : pitch,
+    tonalness: new Float32Array(count).fill(1),
+    noisiness: new Float32Array(count).fill(0.02),
+    tristimulus: new Float32Array(count * 3).fill(1 / 3),
+    sharpness: new Float32Array(count),
+    regionMidi: new Float32Array(count),
+    regionSpread: new Float32Array(count),
+    attack: new Float32Array(count),
+  };
+}
+const note = (
+  midiNote: number,
+  startTime = 0,
+  endTime = 2,
+  confidence = 0.8,
+  pitchBends?: number[],
+) => ({ midiNote, startTime, endTime, confidence, pitchBends });
+const pitchesAt = (lines: FlowLine[], frame: number) =>
+  lines.map((line) => line.data[frame * CHANNELS + CH.pitch]);
+
 describe('voices', () => {
-  it('gives the top note the main ribbon', () => {
-    const count = 40;
-    const features = {
-      hop: 0.025,
-      count,
-      loudness: new Float32Array(count).fill(5),
-      pitch: new Float32Array(count).fill(48),
-      tonalness: new Float32Array(count).fill(1),
-      noisiness: new Float32Array(count).fill(0.02),
-      tristimulus: new Float32Array(count * 3).fill(1 / 3),
-      sharpness: new Float32Array(count),
-      regionMidi: new Float32Array(count),
-      regionSpread: new Float32Array(count),
-      attack: new Float32Array(count),
-    };
+  it('gives the top note of a chord the main ribbon', () => {
     const lines = buildVoiceLines(
-      features,
-      [60, 67, 64].map((midiNote) => ({
-        startTime: 0,
-        endTime: 2,
-        midiNote,
-      })),
+      held(48),
+      [60, 67, 64].map((midi) => note(midi)),
       5,
       DEFAULT_LINE_OPTIONS,
     );
-    const pitches = lines.map((l) => l.data[20 * CHANNELS + CH.pitch]);
-    expect(pitches.map(Math.round)).toEqual([67, 64, 60]);
+    expect(pitchesAt(lines, 20).map(Math.round)).toEqual([67, 64, 60]);
     expect(voiceGain(0)).toBeGreaterThan(voiceGain(1));
     // Other notes are not upper partials: a soft chord is not rough.
     for (const line of lines) {
       expect(line.data[20 * CHANNELS + CH.roughness]).toBeLessThan(0.05);
     }
+  });
+
+  it('keeps the vibrato of a single line, which its notes do not have', () => {
+    const count = 80;
+    const sung = Float32Array.from(
+      { length: count },
+      (_, i) => 69 + 0.4 * Math.sin(2 * Math.PI * 5.4 * i * 0.025),
+    );
+    const lines = buildVoiceLines(
+      held(sung, count),
+      [note(69, 0, 1), note(69, 1.01, 2)],
+      5,
+      DEFAULT_LINE_OPTIONS,
+    );
+    expect(lines).toHaveLength(1);
+    const middle = Array.from({ length: 40 }, (_, i) =>
+      Math.abs(pitchesAt(lines, 20 + i)[0] - 69),
+    );
+    expect(Math.max(...middle)).toBeGreaterThan(0.1);
+    const ripple = Array.from({ length: 40 }, (_, i) =>
+      Math.abs(lines[0].data[(20 + i) * CHANNELS + CH.ripple]),
+    );
+    expect(Math.max(...ripple)).toBeGreaterThan(0.1);
+  });
+
+  it('still draws a single line where the transcription missed a note', () => {
+    const lines = buildVoiceLines(held(31), [], 5, DEFAULT_LINE_OPTIONS);
+    expect(pitchesAt(lines, 40)).toEqual([31]);
+  });
+
+  it('is not fooled by ringing notes that the transcription splits', () => {
+    // A plucked arpeggio: each new note makes Basic Pitch restart the others.
+    const notes = [
+      note(60, 0, 0.5),
+      note(60, 0.51, 1),
+      note(64, 0.5, 1),
+      note(60, 1.01, 2),
+      note(64, 1.01, 2),
+      note(67, 1, 2),
+    ];
+    expect(isChordal(notes)).toBe(false);
+    expect(
+      buildVoiceLines(held(60), notes, 5, DEFAULT_LINE_OPTIONS),
+    ).toHaveLength(1);
+  });
+
+  it('does not take an overtone for the top voice', () => {
+    const chord = [note(55), note(60), note(64)];
+    const ghosts = [note(72, 0, 2, 0.36), note(79, 0, 2, 0.34)];
+    const lines = buildVoiceLines(
+      held(48),
+      [...chord, ...ghosts],
+      5,
+      DEFAULT_LINE_OPTIONS,
+    );
+    expect(pitchesAt(lines, 40).map(Math.round)).toEqual([64, 60, 55]);
+    // A real octave is about as sure as the note below it, and stays.
+    expect(withoutOvertones([note(60), note(72, 0, 2, 0.7)])).toHaveLength(2);
+  });
+
+  it('reads pitch bends as thirds of a semitone around bin 1', () => {
+    const bent = (bends: number[]) => note(60, 0, 1, 0.8, bends);
+    expect(notePitchAt(bent([1, 1]), 0.5)).toBeCloseTo(60);
+    expect(notePitchAt(bent([4, 4]), 0.5)).toBeCloseTo(61);
+    expect(notePitchAt(bent([-2, -2]), 0.5)).toBeCloseTo(59);
+    // Further out it has jumped to the contour of another note.
+    expect(notePitchAt(bent([-8, -8]), 0.5)).toBeCloseTo(60);
+    expect(notePitchAt(note(60), 0.5)).toBe(60);
+  });
+});
+
+describe('zoom and reduced motion', () => {
+  it('leaves the settled look alone at the default zoom', () => {
+    expect(atZoom(STRING_MODE, 1)).toEqual(STRING_MODE);
+  });
+
+  it('shows more history zoomed out, but never enough to scroll', () => {
+    const widest = atZoom(STRING_MODE, 50 / 200);
+    const closest = atZoom(STRING_MODE, 800 / 200);
+    expect(widest.travel).toBeGreaterThan(STRING_MODE.travel);
+    expect(closest.travel).toBeLessThan(STRING_MODE.travel);
+    // Measured: 35 % slide share at 1 s, 61 % at 2 s.
+    expect(widest.travel).toBeLessThanOrEqual(1);
+  });
+
+  it('lets nothing travel under reduced motion', () => {
+    const still = reducedMotion(STRING_MODE);
+    expect(still.travel).toBe(0);
+    for (const key of ['flare', 'pulse', 'ripple', 'simmer'] as const) {
+      expect(still[key]).toBe(0);
+    }
+    expect({ ...STRING_MODE, ...still }).toEqual(still);
+    expect(still.weld).toBe(STRING_MODE.weld);
   });
 });
