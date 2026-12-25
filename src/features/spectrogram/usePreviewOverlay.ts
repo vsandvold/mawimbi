@@ -38,6 +38,8 @@ export function usePreviewOverlay(
   // cleared overlay tile leaked, since nothing ever called `.close()` on
   // it — unlike `SpectrogramCache.setEntry`'s explicit stale-tile close).
   const currentOverlayRef = useRef<PreviewOverlay | undefined>(undefined);
+  // True from a drag's first preview request until the drag clears it.
+  const isDraggingRef = useRef(false);
 
   useEffect(() => {
     if (!audioBuffer) return;
@@ -63,6 +65,7 @@ export function usePreviewOverlay(
 
     const unregister = registerPreviewTrigger(trackId, {
       requestPreview: (amounts, echoSync) => {
+        isDraggingRef.current = true;
         const request = visibleWindowRef.current;
         if (!request) return;
         scheduler.schedule(
@@ -74,7 +77,10 @@ export function usePreviewOverlay(
           echoSync,
         );
       },
-      clearPreview: () => scheduler.clear(trackId),
+      clearPreview: () => {
+        isDraggingRef.current = false;
+        scheduler.clear(trackId);
+      },
     });
 
     return () => {
@@ -99,7 +105,12 @@ export function usePreviewOverlay(
   // `useEffectControls.ts`, since a commit that lands back at the same
   // amount it started from never changes this hash (code review finding,
   // mawimbi#551).
+  //
+  // A drag still in progress is exempt: the refresh landing then belongs to
+  // an earlier commit, so the preview is the newer of the two, and a thumb
+  // held still would never request it again.
   useEffect(() => {
+    if (isDraggingRef.current) return;
     schedulerRef.current?.clear(trackId);
     // trackId is stable for the lifetime of this hook instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
