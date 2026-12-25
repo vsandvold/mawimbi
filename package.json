@@ -97,7 +97,7 @@
     "singleQuote": true
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1",
+    "@playwright/test": "~1.63.0",
     "@types/throttle-debounce": "^5.0.2",
     "@vitest/coverage-v8": "^4.1.10",
     "babel-plugin-react-compiler": "^1.0.0",
