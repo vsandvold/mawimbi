@@ -9,6 +9,7 @@ import {
   stopPlaybackTrace,
   dismissFullscreenOverlay,
 } from './fixtures';
+import type { Page } from '@playwright/test';
 
 /**
  * Reproductions for the playback/scrub bugs identified in spec 002 (issue
@@ -110,19 +111,38 @@ test.describe('Playback toggle stability', () => {
   // Rewind has no such ambiguity: it unconditionally forces stopped+0
   // regardless of current state, so it deterministically proves the stale
   // resume never fires, however the timing lands.
+  // The window between the scrub's pause and its auto-resume is shorter than
+  // the rest of the swipe, so a click sent from the test process arrives too
+  // late. This one is sent from inside the page as soon as the pause renders.
+  async function clickRewindOnceScrubPauses(page: Page) {
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('[title="Play"]')) return;
+        observer.disconnect();
+        document.querySelector<HTMLElement>('[title="Rewind"]')?.click();
+      });
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
+  }
+
   test(
     'an explicit rewind during the scrub debounce window cancels the auto-resume',
     async ({ page }) => {
       await page.getByTitle('Play').click();
       await expect(page.getByTitle('Pause')).toBeVisible();
 
+      await clickRewindOnceScrubPauses(page);
+      await tracePlaybackState(page);
       await swipeTimeline(page, 300);
-      await expect(page.getByTitle('Play')).toBeVisible();
-
-      await page.getByTitle('Rewind').click();
-
       await page.waitForTimeout(POST_PLAY_OBSERVATION_MS);
-      await expect(page.getByTitle('Play')).toBeVisible();
+      const trace = await stopPlaybackTrace(page);
+
+      // The scrub's own pause, and no auto-resume after it.
+      expect(trace.map(({ title }) => title)).toEqual(['Play']);
     },
   );
 });

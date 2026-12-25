@@ -2,7 +2,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { type TrackColor } from '../../tracks/types';
 import { usePreviewOverlay } from '../usePreviewOverlay';
-import { requestTrackPreview } from '../previewOverlayRegistry';
+import {
+  clearTrackPreview,
+  requestTrackPreview,
+} from '../previewOverlayRegistry';
+import { type TrackSpectrogramEntry } from '../SpectrogramCache';
 
 const COLOR: TrackColor = { r: 1, g: 2, b: 3 };
 const TRACK_ID = 'track-1';
@@ -100,5 +104,59 @@ describe('usePreviewOverlay tile lifecycle', () => {
     unmount();
 
     expect(tile.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The second drag on a track usually starts while the first drag's commit
+// refresh is still rendering. That refresh landing must not discard the
+// preview of the drag in progress: the thumb may be held still, so nothing
+// would ever request another one.
+describe('usePreviewOverlay when a commit refresh lands', () => {
+  const audioBuffer = mockAudioBuffer();
+
+  function renderPreviewHook() {
+    const hook = renderHook(
+      ({ hash }) =>
+        usePreviewOverlay(TRACK_ID, audioBuffer, COLOR, {
+          effectsParamsHash: hash,
+        } as TrackSpectrogramEntry),
+      { initialProps: { hash: 'dry' } },
+    );
+    act(() => {
+      hook.result.current.reportVisibleWindow({
+        startSeconds: 0,
+        endSeconds: 8,
+      });
+    });
+    return hook;
+  }
+
+  it('keeps the preview of a drag still in progress', async () => {
+    const tile = mockTile();
+    mockAnalyseToResult.mockResolvedValue({ data: {}, tiles: [tile] });
+    const { result, rerender } = renderPreviewHook();
+
+    act(() => {
+      requestTrackPreview(TRACK_ID, AMOUNTS);
+    });
+    rerender({ hash: 'committed' });
+
+    await waitFor(() => expect(result.current.previewOverlay?.tile).toBe(tile));
+  });
+
+  it('clears the preview once the drag has ended', async () => {
+    mockAnalyseToResult.mockResolvedValue({ data: {}, tiles: [mockTile()] });
+    const { result, rerender } = renderPreviewHook();
+
+    act(() => {
+      requestTrackPreview(TRACK_ID, AMOUNTS);
+    });
+    await waitFor(() => expect(result.current.previewOverlay).toBeDefined());
+    act(() => {
+      clearTrackPreview(TRACK_ID);
+    });
+    rerender({ hash: 'committed' });
+
+    expect(result.current.previewOverlay).toBeUndefined();
   });
 });
