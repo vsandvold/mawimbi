@@ -28,7 +28,13 @@ class MixerService {
     // nodes into it as their amounts activate.
     const effectsChain = new EffectsChain(player, channel);
     this.audioChannelRepository.add(
-      new AudioChannel(trackId, channel, effectsChain, normalizationGainDb),
+      new AudioChannel(
+        trackId,
+        player,
+        channel,
+        effectsChain,
+        normalizationGainDb,
+      ),
     );
   }
 
@@ -39,6 +45,12 @@ class MixerService {
   deleteChannel(trackId: string): void {
     const channelToDelete = this.audioChannelRepository.remove(trackId);
     channelToDelete?.dispose();
+  }
+
+  deleteAllChannels(): void {
+    for (const { id } of this.audioChannelRepository.getAll()) {
+      this.deleteChannel(id);
+    }
   }
 
   getMutedChannels(): string[] {
@@ -67,6 +79,7 @@ class MixerService {
 
 export class AudioChannel {
   id: string;
+  private player: Tone.Player;
   private channel: Tone.Channel;
   private effectsChain: EffectsChain;
   private normalizationGainDb: number;
@@ -75,17 +88,21 @@ export class AudioChannel {
 
   constructor(
     id: string,
+    player: Tone.Player,
     channel: Tone.Channel,
     effectsChain: EffectsChain,
     normalizationGainDb = 0,
   ) {
     this.id = id;
+    this.player = player;
     this.channel = channel;
     this.effectsChain = effectsChain;
     this.normalizationGainDb = normalizationGainDb;
   }
 
   dispose(): void {
+    // Also takes it off the transport, which would go on starting it.
+    this.player.dispose();
     this.effectsChain.dispose();
     this.channel.dispose();
   }

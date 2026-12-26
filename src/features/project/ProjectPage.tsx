@@ -11,14 +11,15 @@ import {
   useStoredTrackData,
   useFullscreen,
   useLoadProject,
+  useProjectTeardown,
   useRestoreAudio,
-  useTeardownTrackAnalysis,
   useTrackControlsSync,
   useTrackSideEffects,
   useUploadFile,
 } from './projectPageEffects';
 import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 import FloatingBackButton from './FloatingBackButton';
+import LeaveRecordingDialog from './LeaveRecordingDialog';
 import { ProjectDispatch } from './useProjectDispatch';
 import useProjectReducer from './useProjectReducer';
 
@@ -47,7 +48,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
   useStoredTrackData(state.tracks);
-  useTeardownTrackAnalysis();
+  useProjectTeardown();
   useAutoSave(state);
 
   const toggleLogOverlay = useCallback(
@@ -82,6 +83,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
           </PageContent>
         </PageLayout>
         <FloatingBackButton />
+        <LeaveRecordingDialog />
         <LogOverlay
           isOpen={isLogOverlayOpen}
           onClose={toggleLogOverlay}

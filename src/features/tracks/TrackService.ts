@@ -93,6 +93,10 @@ class TrackService {
   private effectDisposers = new Map<TrackId, Array<() => void>>();
   private onTrackCreated: TrackCreatedCallback | null = null;
 
+  // Counts resets. Decoding takes a while, and what was begun before a reset
+  // belongs to a project that is no longer open.
+  private resetCount = 0;
+
   // Bumped on every store mutation so computed signals that depend on the
   // store's membership (e.g. mutedTracks) know to re-evaluate.
   private storeVersion = signal(0);
@@ -147,8 +151,17 @@ class TrackService {
 
   // --- Track creation ---
 
-  async createTrack(arrayBuffer: ArrayBuffer): Promise<TrackCreationResult> {
+  private async decode(arrayBuffer: ArrayBuffer): Promise<AudioBuffer> {
+    const { resetCount } = this;
     const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
+    if (resetCount !== this.resetCount) {
+      throw new Error('The project was closed before the track was added');
+    }
+    return audioBuffer;
+  }
+
+  async createTrack(arrayBuffer: ArrayBuffer): Promise<TrackCreationResult> {
+    const audioBuffer = await this.decode(arrayBuffer);
     const trackId = uuidv4();
     const blob = new Blob([arrayBuffer], { type: 'audio/*' });
     const blobUrl = URL.createObjectURL(blob);
@@ -218,7 +231,7 @@ class TrackService {
     startTime: number,
     persisted?: TrackPersistedControls,
   ): Promise<TrackCreationResult> {
-    const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
+    const audioBuffer = await this.decode(arrayBuffer);
     const blob = new Blob([arrayBuffer], { type: 'audio/*' });
     const blobUrl = URL.createObjectURL(blob);
     const normalizationGainDb =
@@ -359,11 +372,16 @@ class TrackService {
     this.mixer.deleteChannel(trackId);
   }
 
+  // Unloads every track. The service outlives the project page, so a project
+  // that is left must take its tracks along: they all play on the one
+  // transport, whichever project is open.
   reset(): void {
+    this.resetCount++;
     for (const trackId of this.signalStore.keys()) {
       this.disposeSignals(trackId);
     }
-    this.signalStore.clear();
+    this.mixer.deleteAllChannels();
+    this.audioSourceRepository.clear();
     this.storeVersion.value++;
   }
 
@@ -456,6 +474,11 @@ class AudioSourceRepository {
 
   getAll(): AudioSource[] {
     return this.audioSources;
+  }
+
+  clear(): void {
+    for (const { blobUrl } of this.audioSources) URL.revokeObjectURL(blobUrl);
+    this.audioSources = [];
   }
 }
 

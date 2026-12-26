@@ -296,6 +296,15 @@ export const useMicrophone = (isRecording: boolean) => {
   const trackHook = useTrackService();
   const projectDispatch = useProjectDispatch();
   const message = useMessage();
+  const isClosedRef = useRef(false);
+
+  useEffect(() => {
+    isClosedRef.current = false;
+    return () => {
+      isClosedRef.current = true;
+    };
+  }, []);
+
   useEffect(() => {
     const startRecording = async () => {
       try {
@@ -322,6 +331,9 @@ export const useMicrophone = (isRecording: boolean) => {
       try {
         const { audioBuffer, arrayBuffer, startTime } =
           await recording.stopOverdubRecording();
+        // Left while the take was being read: it would land in the project
+        // opened next.
+        if (isClosedRef.current) return;
         const { trackId } = trackHook.createRecordedTrack(
           audioBuffer,
           arrayBuffer,

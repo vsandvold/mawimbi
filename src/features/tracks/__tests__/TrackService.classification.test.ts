@@ -2,11 +2,6 @@ import { vi } from 'vitest';
 import * as Tone from 'tone';
 import TrackService from '../TrackService';
 
-// jsdom doesn't implement URL.createObjectURL
-if (typeof URL.createObjectURL === 'undefined') {
-  URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-url');
-}
-
 function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
   const channelData = new Float32Array(100).fill(0.2);
   return {

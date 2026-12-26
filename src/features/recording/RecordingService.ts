@@ -381,6 +381,23 @@ class RecordingService {
     return { audioBuffer, arrayBuffer, startTime };
   }
 
+  // Ends a take without keeping it, and lets go of the microphone.
+  discardRecording(): void {
+    if (this.isOverdubRecording()) {
+      const stopped = this.workletRecorder
+        ? this.workletRecorder.stop()
+        : this.recorder.stop();
+      Promise.resolve(stopped).catch(() => {
+        // Nothing was wanted from it.
+      });
+    }
+    this.nativeSourceNode?.disconnect();
+    this.nativeSourceNode = null;
+    this.recordingStartTime = null;
+    this.closeMicrophone();
+    this.reset();
+  }
+
   isOverdubRecording(): boolean {
     if (this.workletRecorder) {
       return this.workletRecorder.state === 'started';
