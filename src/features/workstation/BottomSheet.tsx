@@ -31,6 +31,8 @@ type BottomSheetProps = {
   title?: string;
   showClose?: boolean;
   snapPoints?: number[];
+  /** Opening height on a short screen, for content that needs more. */
+  smallSnapPoint?: number;
   children: ReactNode;
 };
 
@@ -41,18 +43,21 @@ const BottomSheet = ({
   title,
   showClose = true,
   snapPoints: customSnapPoints,
+  smallSnapPoint = SNAP_POINT_SMALL_PX,
   children,
 }: BottomSheetProps) => {
-  const [defaultSnap, setDefaultSnap] = useState(getDefaultSnap);
+  const [defaultSnap, setDefaultSnap] = useState(() =>
+    getDefaultSnap(smallSnapPoint),
+  );
   const [sheetHeight, setSheetHeight] = useState(0);
   const isDraggingRef = useRef(false);
 
   // Update snap point on window resize
   useEffect(() => {
-    const handleResize = () => setDefaultSnap(getDefaultSnap());
+    const handleResize = () => setDefaultSnap(getDefaultSnap(smallSnapPoint));
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [smallSnapPoint]);
 
   const hasTitleRow = !!(title || showClose);
   const headerHeight = hasTitleRow
@@ -152,9 +157,9 @@ const BottomSheet = ({
   );
 };
 
-function getDefaultSnap(): number {
+function getDefaultSnap(smallSnapPoint: number): number {
   if (window.innerHeight < SMALL_SCREEN_BREAKPOINT) {
-    return SNAP_POINT_SMALL_PX;
+    return smallSnapPoint;
   }
   return SNAP_POINT_PX;
 }

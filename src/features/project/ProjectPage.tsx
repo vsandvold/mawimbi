@@ -11,6 +11,7 @@ import {
   useStoredTrackData,
   useFullscreen,
   useLoadProject,
+  usePitchMessages,
   useProjectBridge,
   useProjectTeardown,
   useRestoreAudio,
@@ -52,6 +53,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   );
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
+  usePitchMessages(state.tracks);
   useStoredTrackData(state.tracks);
   useProjectTeardown();
   useAutoSave(state);

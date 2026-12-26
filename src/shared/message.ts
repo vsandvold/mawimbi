@@ -15,4 +15,8 @@ const useMessage = () => {
   }, []);
 };
 
+export function dismissMessage(key: string): void {
+  toast.dismiss(key);
+}
+
 export default useMessage;

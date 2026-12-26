@@ -15,9 +15,10 @@ import {
   FullScreenHandle,
   useFullScreenHandle,
 } from '../../shared/fullscreen/Fullscreen';
-import useMessage from '../../shared/message';
+import useMessage, { dismissMessage } from '../../shared/message';
 import { EFFECT_ORDER, type EffectAmounts } from '../tracks/EffectsChain';
 import { resolveEchoSync, type EchoSubdivision } from '../tracks/echoSync';
+import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type TrackTempo } from '../rhythm/tempo';
 import { type Track, type TrackId } from '../tracks/types';
 import {
@@ -101,7 +102,7 @@ export const useTrackSideEffects = (tracks: Track[]) => {
           );
         }
         if (!trackHook.retrieveChannel(track.trackId)) {
-          trackHook.recreateChannel(track.trackId);
+          trackHook.recreateChannel(track.trackId, track.pitchSemitones);
         }
       }
     }
@@ -123,6 +124,7 @@ type SyncedControls = {
   effects: EffectAmounts | undefined;
   echoSync: EchoSubdivision | undefined;
   tempo: TrackTempo | undefined;
+  pitchSemitones: number | undefined;
   volume: number | undefined;
   mute: boolean | undefined;
   solo: boolean | undefined;
@@ -154,6 +156,7 @@ export const useTrackControlsSync = (tracks: Track[]) => {
         effects: track.effects,
         echoSync: track.echoSync,
         tempo: track.tempo,
+        pitchSemitones: track.pitchSemitones,
         volume: track.volume,
         mute: track.mute,
         solo: track.solo,
@@ -183,6 +186,12 @@ export const useTrackControlsSync = (tracks: Track[]) => {
           current.tempo,
         );
       }
+      if (current.pitchSemitones !== last?.pitchSemitones) {
+        trackHook.setPitch(
+          track.trackId,
+          current.pitchSemitones ?? ORIGINAL_PITCH,
+        );
+      }
       if (current.volume !== undefined && current.volume !== last?.volume) {
         signals.volume.value = current.volume;
       }
@@ -195,6 +204,44 @@ export const useTrackControlsSync = (tracks: Track[]) => {
     }
     // Hook callbacks reference stable service singletons
   }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
+const PITCH_LOADING_KEY = 'pitch-loading';
+
+// Says when a track that was loaded shifted is not to be heard yet, and when
+// shifting failed. A change made in the drawer shows its progress there.
+export const usePitchMessages = (tracks: Track[]) => {
+  const trackHook = useTrackService();
+  const message = useMessage();
+  const reportedRef = useRef(new Set<TrackId>());
+
+  const isLoading = tracks.some(
+    ({ trackId }) => trackHook.getPitchState(trackId)?.sound === null,
+  );
+  useEffect(() => {
+    if (!isLoading) return;
+    message('Shifting the pitch', { type: 'loading', key: PITCH_LOADING_KEY });
+    // Also when the page closes: a loading message stays until then.
+    return () => dismissMessage(PITCH_LOADING_KEY);
+  }, [isLoading, message]);
+
+  const failedIds = tracks
+    .map(({ trackId }) => trackId)
+    .filter((id) => trackHook.getPitchState(id)?.status === 'failed')
+    .join();
+  useEffect(() => {
+    const reported = reportedRef.current;
+    const failed = new Set(failedIds.split(',').filter(Boolean));
+    for (const { trackId, fileName } of tracks) {
+      if (!failed.has(trackId) || reported.has(trackId)) continue;
+      message(`Could not shift ${fileName}. It plays at its original pitch.`, {
+        type: 'error',
+        key: `pitch-${trackId}`,
+      });
+    }
+    reportedRef.current = failed;
+    // Only a new failure is news, not another change of the tracks.
+  }, [failedIds]); // eslint-disable-line react-hooks/exhaustive-deps
 };
 
 function toStoredProject(state: ProjectState): StoredProject {
@@ -325,6 +372,7 @@ export const useRestoreAudio = (
               volume: track.volume,
               mute: track.mute,
               solo: track.solo,
+              pitchSemitones: track.pitchSemitones,
             },
           );
           if (track.volume === undefined) {

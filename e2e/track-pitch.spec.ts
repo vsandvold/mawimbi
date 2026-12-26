@@ -3,6 +3,7 @@ import {
   makeStereoWavFixture,
   makeWavFixture,
   test,
+  uploadAudioFile,
   type WavSegment,
 } from './fixtures';
 import {
@@ -12,12 +13,25 @@ import {
   getRms,
   getTuningCents,
 } from './helpers/measureSound';
+import {
+  getEffectsHash,
+  getFirstTrackId,
+  waitForMelody,
+} from './helpers/mawimbiBridge';
+import {
+  getOutputLevel,
+  listenToOutput,
+  recordOutput,
+  type Recording,
+} from './helpers/soundOutput';
+import { expectTracks, median } from './helpers/stringMode';
 import { readWavFile, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
 
 /**
- * The real pitch library, before any code of the app uses it: is the result
- * in tune, on time, as long as the original, and are the sides kept apart?
+ * First the render alone: is the result in tune, on time, as long as the
+ * original, and are the sides kept apart? Then the app: what comes out of the
+ * speakers, and what the picture is drawn from.
  */
 
 const SEMITONES = [-12, -2, 3, 12];
@@ -35,58 +49,27 @@ const MIN_OWN_LEVEL = 0.4;
 /** 40 dB below the tone that belongs on that side. */
 const MAX_CROSSTALK = 0.01;
 
-/**
- * The library fades in what starts at time zero, for about 30 ms. Silence in
- * front takes the fade, and is cut off again.
- */
-const LEAD_IN_S = 0.2;
-
 function shiftPitch(
   page: Page,
   { channels, sampleRate }: WavFile,
   semitones: number,
 ): Promise<Float32Array[]> {
   return page.evaluate(
-    async ({ channels, sampleRate, semitones, leadInSeconds }) => {
-      // The path keeps the dev server from bundling the library on demand,
-      // which would reload the page.
-      const libraryPath =
-        '/node_modules/signalsmith-stretch/SignalsmithStretch.mjs';
-      const { default: SignalsmithStretch } = await import(libraryPath);
-
-      const leadIn = Math.round(leadInSeconds * sampleRate);
-      const length = leadIn + channels[0].length;
-      const context = new OfflineAudioContext(
-        channels.length,
-        length,
+    async ({ channels, sampleRate, semitones }) => {
+      const modulePath = '/src/features/tracks/renderPitch.ts';
+      const { default: renderPitch } = await import(modulePath);
+      const buffer = new AudioBuffer({
+        numberOfChannels: channels.length,
+        length: channels[0].length,
         sampleRate,
-      );
-      const stretch = await SignalsmithStretch(context, {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [channels.length],
       });
-      await stretch.addBuffers(
-        channels.map((samples) => {
-          const padded = new Float32Array(length);
-          padded.set(samples, leadIn);
-          return padded;
-        }),
+      channels.forEach((samples, channel) =>
+        buffer.copyToChannel(Float32Array.from(samples), channel),
       );
-      await stretch.schedule({
-        active: true,
-        input: 0,
-        output: 0,
-        rate: 1,
-        semitones,
-      });
-      stretch.connect(context.destination);
-      const rendered = await context.startRendering();
-      return channels.map((_, channel) =>
-        rendered.getChannelData(channel).slice(leadIn),
-      );
+      const shifted: AudioBuffer = await renderPitch(buffer, semitones);
+      return channels.map((_, channel) => shifted.getChannelData(channel));
     },
-    { channels, sampleRate, semitones, leadInSeconds: LEAD_IN_S },
+    { channels, sampleRate, semitones },
   );
 }
 
@@ -166,3 +149,248 @@ for (const semitones of SEMITONES) {
     });
   });
 }
+
+test.describe('in a project', () => {
+  const LONG_TONE: WavSegment[] = [
+    { kind: 'tone', seconds: 30, frequencyHz: TONE_HZ },
+  ];
+  const TONE_MIDI = 69;
+  // Tones play at about 0.1 or more; what is absent measures below 0.0001.
+  const AUDIBLE = 0.05;
+  const ABSENT = 0.002;
+  const TIMEOUT_MS = 20_000;
+  const MAX_SILENCE_S = 0.05;
+  const WINDOW_S = 0.005;
+
+  const pitch = (page: Page) => page.getByRole('group', { name: 'Pitch' });
+
+  async function openProject(page: Page, segments: WavSegment[]) {
+    await listenToOutput(page);
+    await page.goto('/project/test-id');
+    await uploadAudioFile(page, makeWavFixture(segments));
+    await expectTracks(page, 1);
+  }
+
+  async function openDrawer(page: Page) {
+    await page.getByTitle('Show effects').click();
+    await expect(pitch(page)).toBeVisible();
+  }
+
+  async function play(page: Page) {
+    await page.getByTitle('Play').click();
+  }
+
+  async function expectOnly(page: Page, semitones: number, among: number[]) {
+    await expect
+      .poll(() => getOutputLevel(page, shiftedHz(TONE_HZ, semitones)), {
+        timeout: TIMEOUT_MS,
+      })
+      .toBeGreaterThan(AUDIBLE);
+    for (const other of among) {
+      if (other === semitones) continue;
+      await expect
+        .poll(() => getOutputLevel(page, shiftedHz(TONE_HZ, other)))
+        .toBeLessThan(ABSENT);
+    }
+  }
+
+  function setPitch(page: Page, semitones: number) {
+    return page.evaluate((value) => {
+      const { edit, getState } = window.__mawimbi!.project!;
+      const { trackId } = getState().tracks[0];
+      return edit([['SET_TRACK_PITCH', { trackId, semitones: value }]]);
+    }, semitones);
+  }
+
+  function getLongestSilence({ samples, sampleRate }: Recording): number {
+    const size = Math.round(WINDOW_S * sampleRate);
+    const levels: number[] = [];
+    for (let i = 0; i + size <= samples.length; i += size) {
+      levels.push(getRms(samples.subarray(i, i + size)));
+    }
+    const threshold = median(levels) / 10;
+    let longest = 0;
+    let current = 0;
+    for (const level of levels) {
+      current = level < threshold ? current + 1 : 0;
+      longest = Math.max(longest, current);
+    }
+    return longest * WINDOW_S;
+  }
+
+  test('a tap while playing is heard without a gap, at the same volume', async ({
+    page,
+  }) => {
+    await openProject(page, LONG_TONE);
+    await openDrawer(page);
+    await play(page);
+    await expectOnly(page, 0, [0, 1]);
+
+    const stop = await recordOutput(page);
+    await page.getByTitle('Raise pitch').click();
+    await expect(pitch(page)).toContainText('+1');
+    await expectOnly(page, 1, [0, 1]);
+    const recording = await stop();
+
+    expect(getLongestSilence(recording)).toBeLessThan(MAX_SILENCE_S);
+    const { samples, sampleRate } = recording;
+    const seconds = samples.length / sampleRate;
+    const before = cut(samples, sampleRate, 0, LEVEL_WINDOW_S);
+    const after = cut(samples, sampleRate, seconds - LEVEL_WINDOW_S, seconds);
+    expect(getRms(after) / getRms(before)).toBeCloseTo(1, 1);
+  });
+
+  test('of several quick taps, only the last value is heard', async ({
+    page,
+  }) => {
+    await openProject(page, LONG_TONE);
+    await openDrawer(page);
+    await play(page);
+    await expectOnly(page, 0, [0, 1, 2, 3]);
+
+    const stop = await recordOutput(page);
+    for (let i = 0; i < 3; i++) await page.getByTitle('Raise pitch').click();
+    await expectOnly(page, 3, [0, 1, 2, 3]);
+    const { samples, sampleRate } = await stop();
+
+    const seconds = samples.length / sampleRate;
+    for (let at = 0; at + LEVEL_WINDOW_S < seconds; at += LEVEL_WINDOW_S) {
+      const part = cut(samples, sampleRate, at, at + LEVEL_WINDOW_S);
+      // The exchange itself is a short crossfade, which holds a little of all.
+      for (const skipped of [1, 2]) {
+        const level = getLevelAt(part, sampleRate, shiftedHz(TONE_HZ, skipped));
+        expect(level).toBeLessThan(AUDIBLE);
+      }
+    }
+  });
+
+  test('the echo stays in time', async ({ page }) => {
+    await openProject(page, [
+      { kind: 'tone', seconds: 0.1, frequencyHz: TONE_HZ },
+      { kind: 'silence', seconds: 4 },
+    ]);
+    await page.evaluate(() => {
+      const { edit, getState } = window.__mawimbi!.project!;
+      const { trackId } = getState().tracks[0];
+      edit([
+        ['SET_TRACK_EFFECT', { trackId, effectId: 'echo', amount: 100 }],
+        ['SET_TRACK_PITCH', { trackId, semitones: 12 }],
+      ]);
+    });
+    await openDrawer(page);
+    await expect(pitch(page)).toHaveAttribute('aria-busy', 'false');
+
+    // Starts the context, which is what gives the recorder a clock.
+    await play(page);
+    await page.getByTitle('Pause').click();
+    await page.evaluate(() => window.__mawimbi!.playback.seekTo(0));
+    // The echoes of that first start
+    await expect
+      .poll(() => getOutputLevel(page, 2 * TONE_HZ))
+      .toBeLessThan(ABSENT);
+    const stop = await recordOutput(page);
+    await play(page);
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.__mawimbi!.playback.getEngineTime()),
+      )
+      .toBeGreaterThan(1);
+    const { samples, sampleRate } = await stop();
+
+    const first = getOnsetTimes(samples, sampleRate)[0];
+    const ECHO_S = 0.25;
+    for (const echo of [0, 1, 2]) {
+      const start = first + echo * ECHO_S + 0.02;
+      const part = cut(samples, sampleRate, start, start + 0.06);
+      expect(getLevelAt(part, sampleRate, 2 * TONE_HZ)).toBeGreaterThan(0.02);
+      const pause = cut(samples, sampleRate, start + 0.12, start + 0.2);
+      expect(getRms(pause)).toBeLessThan(getRms(part) / 10);
+    }
+  });
+
+  test('undo, redo and a reload each sound right', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openProject(page, LONG_TONE);
+    await setPitch(page, 1);
+    await setPitch(page, 4);
+    await play(page);
+    await expectOnly(page, 4, [0, 1, 4]);
+
+    await page.getByTitle('Undo').click();
+    await expectOnly(page, 1, [0, 1, 4]);
+    await page.getByTitle('Undo').click();
+    await expectOnly(page, 0, [0, 1, 4]);
+    await page.getByTitle('Redo').click();
+    await expectOnly(page, 1, [0, 1, 4]);
+    // Deleting the track and getting it back
+    for (let i = 0; i < 2; i++) await page.getByTitle('Undo').click();
+    await expect(page.locator('.string-mode__track')).toHaveCount(0);
+    for (let i = 0; i < 2; i++) await page.getByTitle('Redo').click();
+    await expectOnly(page, 1, [0, 1, 4]);
+
+    await page.reload();
+    await expectTracks(page, 1);
+    await play(page);
+    await expectOnly(page, 1, [0, 1, 4]);
+  });
+
+  test('a render does not follow into the next project', async ({ page }) => {
+    await openProject(page, LONG_TONE);
+    const messages: string[] = [];
+    page.on('console', (message) => messages.push(message.text()));
+    await setPitch(page, 5);
+    await openDrawer(page);
+    await expect(pitch(page)).toHaveAttribute('aria-busy', 'true');
+
+    await page.getByRole('link', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'New project' }).click();
+    await uploadAudioFile(
+      page,
+      makeWavFixture([{ kind: 'tone', seconds: 30, frequencyHz: 1000 }]),
+    );
+    await expectTracks(page, 1);
+    // Queues behind the render that was left, so after it there is nothing.
+    await setPitch(page, 1);
+    await play(page);
+    await expect
+      .poll(() => getOutputLevel(page, shiftedHz(1000, 1)), {
+        timeout: TIMEOUT_MS,
+      })
+      .toBeGreaterThan(AUDIBLE);
+    for (const semitones of [0, 5]) {
+      expect(
+        await getOutputLevel(page, shiftedHz(TONE_HZ, semitones)),
+      ).toBeLessThan(ABSENT);
+    }
+    expect(messages.filter((text) => text.includes('[pitch]'))).toEqual([]);
+  });
+
+  test('the ribbon moves along, the stored notes stay', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openProject(page, [{ kind: 'note', seconds: 3, midis: [TONE_MIDI] }]);
+    const trackId = await getFirstTrackId(page);
+    const readMidi = async () => {
+      const pitches = await page.evaluate(
+        (id) => [
+          ...(window.__mawimbi!.trackAnalysis.getPercepts(id)?.pitch ?? []),
+        ],
+        trackId,
+      );
+      return median(pitches.filter(Number.isFinite));
+    };
+    const melody = await waitForMelody(page, trackId);
+    expect(await readMidi()).toBeCloseTo(TONE_MIDI, 0);
+
+    for (const semitones of [-12, 7]) {
+      await setPitch(page, semitones);
+      await expect
+        .poll(() => getEffectsHash(page, trackId), { timeout: TIMEOUT_MS })
+        .toContain(`pitch${semitones}`);
+      // Two bins of the analysis are a semitone.
+      expect(Math.abs((await readMidi()) - TONE_MIDI - semitones)).toBeLessThan(
+        1,
+      );
+    }
+    expect(await waitForMelody(page, trackId)).toEqual(melody);
+  });
+});

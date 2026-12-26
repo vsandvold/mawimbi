@@ -11,10 +11,11 @@ it('keeps melody and rhythm when an effect changes the percepts', () => {
   cache.setMelody('a', melody);
   cache.setRhythm('a', rhythm);
   const wet = { count: 2 } as never;
-  cache.setPercepts('a', wet, 'wet');
+  cache.setPercepts('a', wet, 'wet', 3);
   expect(cache.get('a')).toEqual({
     percepts: wet,
     effectsParamsHash: 'wet',
+    pitchSemitones: 3,
     melody,
     rhythm,
   });

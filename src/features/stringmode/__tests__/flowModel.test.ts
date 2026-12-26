@@ -8,6 +8,7 @@ import {
   notePitchAt,
   voiceGain,
   withoutOvertones,
+  transposeNotes,
 } from '../voices';
 
 /** A take with the given [pitch or null, frames] stretches, all audible. */
@@ -110,6 +111,13 @@ const pitchesAt = (lines: FlowLine[], frame: number) =>
   lines.map((line) => line.data[frame * CHANNELS + CH.pitch]);
 
 describe('voices', () => {
+  it('moves the notes of a shifted track, and nothing else', () => {
+    const notes = [{ startTime: 1, endTime: 2, midiNote: 60, pitchBends: [1] }];
+    expect(transposeNotes(notes, -3)).toEqual([{ ...notes[0], midiNote: 57 }]);
+    expect(notes[0].midiNote).toBe(60);
+    expect(transposeNotes(notes, 0)).toBe(notes);
+  });
+
   it('gives the top note of a chord the main ribbon', () => {
     const lines = buildVoiceLines(
       held(48),

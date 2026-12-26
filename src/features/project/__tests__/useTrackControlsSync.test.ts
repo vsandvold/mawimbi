@@ -23,6 +23,23 @@ afterEach(() => {
 });
 
 describe('useTrackControlsSync', () => {
+  it('passes a changed pitch on, and none for another change', () => {
+    const setPitch = vi.spyOn(trackService, 'setPitch');
+    trackService.createSignals('track-1');
+    const { rerender } = renderHook(
+      ({ tracks }) => useTrackControlsSync(tracks),
+      { initialProps: { tracks: [createTrack()] } },
+    );
+    expect(setPitch).not.toHaveBeenCalled();
+
+    rerender({ tracks: [createTrack({ pitchSemitones: 3 })] });
+    expect(setPitch).toHaveBeenLastCalledWith('track-1', 3);
+    rerender({ tracks: [createTrack({ pitchSemitones: 3, volume: 5 })] });
+    expect(setPitch).toHaveBeenCalledOnce();
+    rerender({ tracks: [createTrack()] });
+    expect(setPitch).toHaveBeenLastCalledWith('track-1', 0);
+  });
+
   describe('effects', () => {
     it('pushes a persisted effect amount into the live signal when it changes (undo/redo)', () => {
       trackService.createSignals('track-1', 100, {

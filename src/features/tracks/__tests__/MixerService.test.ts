@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import * as Tone from 'tone';
 import EffectsChain from '../EffectsChain';
 import MixerService, { AudioChannel } from '../MixerService';
+import type TrackPlayer from '../TrackPlayer';
 
 function makeChainEndpoint(): Tone.ToneAudioNode {
   return {
@@ -126,10 +127,13 @@ describe('getMutedChannels', () => {
 describe('AudioChannel', () => {
   let toneChannel: Tone.Channel;
   let audioChannel: AudioChannel;
-  let player: Tone.Player;
+  let player: TrackPlayer;
 
   beforeEach(() => {
-    player = { dispose: vi.fn() } as unknown as Tone.Player;
+    player = {
+      dispose: vi.fn(),
+      setSound: vi.fn(),
+    } as unknown as TrackPlayer;
     toneChannel = {
       mute: false,
       solo: false,

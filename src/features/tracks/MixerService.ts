@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import EffectsChain, { type EffectId } from './EffectsChain';
 import { type EchoSync } from './echoSync';
+import TrackPlayer from './TrackPlayer';
 import { sliderToDb } from './sliderDb';
 
 const VOLUME_RAMP_SECONDS = 0.1;
@@ -12,21 +13,21 @@ class MixerService {
     this.audioChannelRepository = new AudioChannelRepository();
   }
 
+  // Without a sound, the channel is silent until it gets one.
   createChannel(
     trackId: string,
-    audioBuffer: AudioBuffer,
+    audioBuffer: AudioBuffer | null,
     normalizationGainDb = 0,
     startTime = 0,
     audioOffset = 0,
   ): void {
-    const player = new Tone.Player(audioBuffer)
-      .sync()
-      .start(startTime, audioOffset);
+    const player = new TrackPlayer(startTime, audioOffset);
+    if (audioBuffer) player.setSound(audioBuffer);
     const channel = new Tone.Channel();
     channel.connect(Tone.getDestination());
     // The chain owns the player → channel segment and splices effect
     // nodes into it as their amounts activate.
-    const effectsChain = new EffectsChain(player, channel);
+    const effectsChain = new EffectsChain(player.output, channel);
     this.audioChannelRepository.add(
       new AudioChannel(
         trackId,
@@ -79,7 +80,7 @@ class MixerService {
 
 export class AudioChannel {
   id: string;
-  private player: Tone.Player;
+  private player: TrackPlayer;
   private channel: Tone.Channel;
   private effectsChain: EffectsChain;
   private normalizationGainDb: number;
@@ -88,7 +89,7 @@ export class AudioChannel {
 
   constructor(
     id: string,
-    player: Tone.Player,
+    player: TrackPlayer,
     channel: Tone.Channel,
     effectsChain: EffectsChain,
     normalizationGainDb = 0,
@@ -101,10 +102,14 @@ export class AudioChannel {
   }
 
   dispose(): void {
-    // Also takes it off the transport, which would go on starting it.
     this.player.dispose();
     this.effectsChain.dispose();
     this.channel.dispose();
+  }
+
+  /** Exchanges what is played, at the same place in the song. */
+  setSound(audioBuffer: AudioBuffer): void {
+    this.player.setSound(audioBuffer);
   }
 
   setEffectAmount(effectId: EffectId, amount: number): void {

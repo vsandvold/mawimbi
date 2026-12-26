@@ -1,15 +1,16 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useTrackVolume } from '../../shared/hooks/useTrackVolume';
 import { usePreviewOverlay } from '../analysis/usePreviewOverlay';
 import { useTrackAnalysis } from '../analysis/useTrackAnalysis';
 import { isPercussionLabel } from '../classification/instrumentLabels';
 import { type PreviewWindowRequest } from '../workstation/effectsPreview';
 import { resolveEchoSync } from '../tracks/echoSync';
+import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
 import { type FlowEngine } from './useFlowEngine';
 import { faderGain, trackHue } from './trackLook';
-import { type NoteLike } from './voices';
+import { transposeNotes, type NoteLike } from './voices';
 
 const NO_NOTES: readonly NoteLike[] = [];
 
@@ -37,6 +38,7 @@ const StringTrack = ({
   const trackHook = useTrackService();
   const audioBuffer = trackHook.retrieveAudioBuffer(trackId);
   const startTime = trackHook.retrieveStartTime(trackId) ?? 0;
+  const sound = trackHook.getPitchState(trackId)?.sound;
   const { volume } = useTrackVolume(trackId);
   const gain = faderGain(
     volume,
@@ -46,12 +48,13 @@ const StringTrack = ({
   const analysis = useTrackAnalysis(
     trackId,
     audioBuffer,
+    sound,
     effects,
     resolveEchoSync(track.echoSync, track.tempo),
   );
   const { previewOverlay: preview, reportVisibleWindow } = usePreviewOverlay(
     trackId,
-    audioBuffer,
+    sound?.audioBuffer,
     analysis?.effectsParamsHash,
   );
 
@@ -61,7 +64,12 @@ const StringTrack = ({
   }, [scene, trackId, color, startTime, gain, opacity, lane, laneCount]);
 
   const features = analysis?.percepts;
-  const notes = analysis?.melody?.notes ?? NO_NOTES;
+  const originalNotes = analysis?.melody?.notes ?? NO_NOTES;
+  const semitones = analysis?.pitchSemitones ?? ORIGINAL_PITCH;
+  const notes = useMemo(
+    () => transposeNotes(originalNotes, semitones),
+    [originalNotes, semitones],
+  );
   const percussive = instrument ? isPercussionLabel(instrument) : undefined;
   useEffect(() => {
     if (!features) return;

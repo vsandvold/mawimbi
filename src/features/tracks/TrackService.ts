@@ -22,6 +22,8 @@ import {
 import { type EchoSync } from './echoSync';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
+import { ORIGINAL_PITCH } from './pitch';
+import TrackPitch, { type PitchState } from './TrackPitch';
 import { DEFAULT_VOLUME, type TrackId } from './types';
 
 export type TrackSignals = {
@@ -65,6 +67,7 @@ export type TrackPersistedControls = {
   volume?: number;
   mute?: boolean;
   solo?: boolean;
+  pitchSemitones?: number;
 };
 
 // Sonic counterpart of edit mode's visual background dim (spec 004):
@@ -85,12 +88,16 @@ class TrackService {
 
   readonly signals: {
     readonly mutedTracks: ReadonlySignal<TrackId[]>;
+    readonly pitch: (
+      trackId: TrackId,
+    ) => ReadonlySignal<PitchState> | undefined;
   };
 
   private context: Context;
   private audioSourceRepository: AudioSourceRepository;
   private signalStore = new Map<TrackId, TrackSignals>();
   private effectDisposers = new Map<TrackId, Array<() => void>>();
+  private pitches = new Map<TrackId, TrackPitch>();
   private onTrackCreated: TrackCreatedCallback | null = null;
 
   // Counts resets. Decoding takes a while, and what was begun before a reset
@@ -123,6 +130,11 @@ class TrackService {
     });
     this.signals = {
       mutedTracks: this._mutedTracks,
+      pitch: (trackId) => {
+        // A track that comes back by undo has a new one.
+        void this.storeVersion.value;
+        return this.pitches.get(trackId)?.state;
+      },
     };
   }
 
@@ -170,8 +182,7 @@ class TrackService {
     const initialVolume =
       LoudnessNormalizer.gainToInitialVolume(normalizationGainDb);
 
-    this.mixer.createChannel(trackId, audioBuffer, normalizationGainDb);
-    this.audioSourceRepository.add({
+    this.addSource({
       id: trackId,
       audioBuffer,
       blobUrl,
@@ -199,13 +210,7 @@ class TrackService {
     const initialVolume =
       LoudnessNormalizer.gainToInitialVolume(normalizationGainDb);
 
-    this.mixer.createChannel(
-      trackId,
-      audioBuffer,
-      normalizationGainDb,
-      startTime,
-    );
-    this.audioSourceRepository.add({
+    this.addSource({
       id: trackId,
       audioBuffer,
       blobUrl,
@@ -239,20 +244,17 @@ class TrackService {
     const initialVolume =
       LoudnessNormalizer.gainToInitialVolume(normalizationGainDb);
 
-    this.mixer.createChannel(
-      trackId,
-      audioBuffer,
-      normalizationGainDb,
-      startTime,
+    this.addSource(
+      {
+        id: trackId,
+        audioBuffer,
+        blobUrl,
+        normalizationGainDb,
+        initialVolume,
+        startTime,
+      },
+      persisted?.pitchSemitones,
     );
-    this.audioSourceRepository.add({
-      id: trackId,
-      audioBuffer,
-      blobUrl,
-      normalizationGainDb,
-      initialVolume,
-      startTime,
-    });
 
     this.createSignals(
       trackId,
@@ -353,22 +355,52 @@ class TrackService {
 
   // Recreates a mixer channel for a track whose audio source is already
   // stored (e.g. after undo/redo removes and re-adds a track).
-  recreateChannel(trackId: string): boolean {
+  recreateChannel(trackId: string, pitchSemitones?: number): boolean {
     const source = this.audioSourceRepository.get(trackId);
     if (!source) return false;
-    this.mixer.createChannel(
-      trackId,
-      source.audioBuffer,
-      source.normalizationGainDb,
-      source.startTime,
-    );
+    this.createChannel(source, pitchSemitones);
     this.resyncSignals(trackId);
     return true;
+  }
+
+  private addSource(source: AudioSource, pitchSemitones?: number): void {
+    this.createChannel(source, pitchSemitones);
+    this.audioSourceRepository.add(source);
+  }
+
+  // A shifted track is silent until its render is done. In the wrong key
+  // beside the others it would be worse (spec 011, decision 3).
+  private createChannel(
+    { id, audioBuffer, normalizationGainDb, startTime }: AudioSource,
+    pitchSemitones = ORIGINAL_PITCH,
+  ): void {
+    const isOriginal = pitchSemitones === ORIGINAL_PITCH;
+    this.mixer.createChannel(
+      id,
+      isOriginal ? audioBuffer : null,
+      normalizationGainDb,
+      startTime,
+    );
+    this.pitches.set(
+      id,
+      new TrackPitch(audioBuffer, pitchSemitones, (sound) =>
+        this.mixer.retrieveChannel(id)?.setSound(sound),
+      ),
+    );
+    this.storeVersion.value++;
+  }
+
+  // --- Pitch ---
+
+  setPitch(trackId: TrackId, semitones: number): void {
+    this.pitches.get(trackId)?.set(semitones);
   }
 
   // --- Cleanup ---
 
   deleteChannel(trackId: string): void {
+    this.pitches.get(trackId)?.cancel();
+    this.pitches.delete(trackId);
     this.mixer.deleteChannel(trackId);
   }
 
@@ -380,6 +412,8 @@ class TrackService {
     for (const trackId of this.signalStore.keys()) {
       this.disposeSignals(trackId);
     }
+    for (const pitch of this.pitches.values()) pitch.cancel();
+    this.pitches.clear();
     this.mixer.deleteAllChannels();
     this.audioSourceRepository.clear();
     this.storeVersion.value++;
