@@ -1,0 +1,178 @@
+/**
+ * The test load of spec 010's performance budget: eight tracks, two of them
+ * with chords. It is written straight to the storage, so opening it restores
+ * a project and analyses nothing. Sound and analysis can differ in length: an
+ * hour of eight tracks would not fit in memory, and nothing draws from it.
+ */
+import type { Page } from '@playwright/test';
+import { expect } from '../fixtures';
+import { expectStringMode, readStage } from './stringMode';
+
+const PROJECT_ID = 'budget';
+const TRACKS = 8;
+const TRACKS_WITH_CHORDS = 2;
+const RESTORE_TIMEOUT_MS = 60_000;
+export const BUDGET_PROJECT = `/project/${PROJECT_ID}`;
+
+type Load = { audioSeconds: number; analysedSeconds: number };
+
+/** Leaves the page on the home page, with the project in the list. */
+export async function seedBudgetProject(page: Page, load: Load): Promise<void> {
+  await page.goto('/');
+  await page.evaluate(writeProject, {
+    ...load,
+    id: PROJECT_ID,
+    tracks: TRACKS,
+    tracksWithChords: TRACKS_WITH_CHORDS,
+  });
+}
+
+/** Waits until every track shows what was analysed. */
+export async function waitForBudgetLines(
+  page: Page,
+  { analysedSeconds }: Load,
+): Promise<void> {
+  await expectStringMode(page);
+  const frames = analysedSeconds / 0.025;
+  await expect
+    .poll(
+      async () => {
+        const { layers } = await readStage(page);
+        const lanes = new Set(
+          layers.filter((l) => l.frames === frames).map(({ lane }) => lane),
+        );
+        return lanes.size;
+      },
+      { timeout: RESTORE_TIMEOUT_MS },
+    )
+    .toBe(TRACKS);
+}
+
+async function writeProject(options: {
+  id: string;
+  audioSeconds: number;
+  analysedSeconds: number;
+  tracks: number;
+  tracksWithChords: number;
+}): Promise<void> {
+  // The app's own modules, from the dev server. Hidden from the test runner,
+  // which would try to resolve them itself.
+  const load = new Function('path', 'return import(path)') as (
+    path: string,
+  ) => Promise<Record<string, (...args: never[]) => unknown>>;
+  const storage = (await load(
+    '/src/features/project/ProjectStorageService.ts',
+  )) as unknown as typeof import('../../src/features/project/ProjectStorageService');
+  const effects = (await load(
+    '/src/features/tracks/EffectsChain.ts',
+  )) as unknown as typeof import('../../src/features/tracks/EffectsChain');
+  const { perceptsOf } = (await load(
+    '/e2e/helpers/percepts.ts',
+  )) as unknown as typeof import('./percepts');
+
+  const { id, audioSeconds, analysedSeconds } = options;
+  const dry = effects.hashEffectAmounts(effects.DEFAULT_EFFECT_AMOUNTS);
+  const audio = quietWav(audioSeconds);
+  const tracks = Array.from({ length: options.tracks }, (_, index) => ({
+    trackId: `${id}-${index}`,
+    color: { r: 30 * index, g: 200 - 20 * index, b: 120 },
+    fileName: `part ${index}.wav`,
+    index,
+    // One of INSTRUMENT_LABELS, or every track would be classified again.
+    instrument: 'guitar',
+  }));
+
+  for (const { trackId, index } of tracks) {
+    const root = 40 + 4 * index;
+    await storage.saveAudioData(trackId, audio.slice(0));
+    await storage.saveSpectrogramData({
+      trackId,
+      frequencyFrames: Array.from({ length: 40 }, () => new ArrayBuffer(96)),
+      timeResolution: 0.025,
+      frequencyBinCount: 96,
+      sampleRate: 44100,
+      duration: 1,
+      totalFrames: 40,
+      effectsParamsHash: dry,
+    });
+    await storage.saveRhythmData({
+      trackId,
+      bpm: 120,
+      confidence: 0,
+      ticks: [],
+      onsets: [],
+    });
+    await storage.saveMelodyData({
+      trackId,
+      timeResolution: 0.01,
+      notes:
+        index < options.tracksWithChords ? chords(root, analysedSeconds) : [],
+    });
+    await storage.savePerceptsData({
+      trackId,
+      effectsParamsHash: dry,
+      // Two notes a second, with some vibrato and a rest in every bar.
+      features: perceptsOf(analysedSeconds, (time) =>
+        time % 4 > 3.5
+          ? null
+          : {
+              midi:
+                root +
+                (Math.floor(time * 2) % 7) +
+                0.3 * Math.sin(time * 2 * Math.PI * 5),
+              loudness: 1 - (time % 0.5),
+              sharpness: index / 10,
+            },
+      ),
+    });
+  }
+  await storage.saveProject({
+    id,
+    title: 'Budget',
+    tracks,
+    nextColorId: options.tracks,
+    nextIndex: options.tracks,
+    createdAt: 0,
+    updatedAt: 0,
+  });
+
+  function chords(root: number, seconds: number) {
+    return Array.from({ length: Math.floor(seconds / 2) }, (_, bar) =>
+      [0, 4, 7].map((interval) => ({
+        startTime: bar * 2,
+        endTime: bar * 2 + 1.5,
+        midiNote: root + interval,
+        confidence: 1,
+      })),
+    ).flat();
+  }
+
+  function quietWav(seconds: number): ArrayBuffer {
+    const sampleRate = 8000;
+    const samples = seconds * sampleRate;
+    const header = 44;
+    const buffer = new ArrayBuffer(header + samples * 2);
+    const view = new DataView(buffer);
+    const text = (at: number, value: string) =>
+      [...value].forEach((char, i) =>
+        view.setUint8(at + i, char.charCodeAt(0)),
+      );
+    text(0, 'RIFF');
+    view.setUint32(4, buffer.byteLength - 8, true);
+    text(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    text(36, 'data');
+    view.setUint32(40, samples * 2, true);
+    for (let i = 0; i < samples; i++) {
+      const wave = Math.sin((2 * Math.PI * 220 * i) / sampleRate);
+      view.setInt16(header + i * 2, 3000 * wave, true);
+    }
+    return buffer;
+  }
+}

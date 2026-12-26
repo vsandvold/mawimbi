@@ -55,7 +55,13 @@ export async function installGlCounters(page: Page): Promise<void> {
     ]) {
       wrap(name, () => counters.draws++);
     }
-    for (const name of ['texSubImage2D', 'bufferData', 'bufferSubData']) {
+    // The array handed over is the whole line; only a part of it is sent.
+    wrap('texSubImage2D', (args) => {
+      const [width, height] = [args[4] as number, args[5] as number];
+      counters.uploads++;
+      counters.uploadedBytes += width * height * BYTES_PER_TEXEL;
+    });
+    for (const name of ['bufferData', 'bufferSubData']) {
       wrap(name, (args) => {
         counters.uploads++;
         counters.uploadedBytes += sizeOf(args);
