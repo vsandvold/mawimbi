@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useNavigate } from 'react-router-dom';
-import { beforeAll, vi } from 'vitest';
+import { afterEach, beforeAll, vi } from 'vitest';
 import type { StoredProject } from '../../project/ProjectStorageService';
 import HomePage from '../HomePage';
 
@@ -21,17 +21,23 @@ beforeAll(() => {
   });
 });
 
-const { mockListProjects, mockDeleteProject, mockGetStorageEstimate } =
-  vi.hoisted(() => ({
-    mockListProjects: vi.fn(),
-    mockDeleteProject: vi.fn(),
-    mockGetStorageEstimate: vi.fn(),
-  }));
+const {
+  mockListProjects,
+  mockDeleteProject,
+  mockGetStorageEstimate,
+  mockIsStorageKept,
+} = vi.hoisted(() => ({
+  mockListProjects: vi.fn(),
+  mockDeleteProject: vi.fn(),
+  mockGetStorageEstimate: vi.fn(),
+  mockIsStorageKept: vi.fn(),
+}));
 
 vi.mock('../../project/ProjectStorageService', () => ({
   listProjects: mockListProjects,
   deleteProject: mockDeleteProject,
   getStorageEstimate: mockGetStorageEstimate,
+  isStorageKept: mockIsStorageKept,
 }));
 
 const PROJECT_A: StoredProject = {
@@ -76,6 +82,7 @@ function setupMocks(
   mockListProjects.mockResolvedValue(projects);
   mockDeleteProject.mockResolvedValue(undefined);
   mockGetStorageEstimate.mockResolvedValue(estimate);
+  mockIsStorageKept.mockResolvedValue(false);
 }
 
 it('shows empty state when no projects exist', async () => {
@@ -194,6 +201,55 @@ it('displays storage usage when projects exist', async () => {
 
   await waitFor(() => {
     expect(screen.getByText('Using 45.0 MB of 2.0 GB')).toBeInTheDocument();
+  });
+});
+
+describe('whether the browser keeps the projects', () => {
+  const KEPT = 'Your browser keeps these projects.';
+  const AT_RISK =
+    "Your browser may delete these projects if you don't visit for a while.";
+  const HOME_SCREEN_HINT = ' Opening Mawimbi from the Home Screen helps.';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9)';
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    { device: 'iPhone', userAgent: IPHONE, touch: 5, kept: true, text: KEPT },
+    {
+      device: 'iPhone',
+      userAgent: IPHONE,
+      touch: 5,
+      kept: false,
+      text: AT_RISK + HOME_SCREEN_HINT,
+    },
+    {
+      device: 'iPad',
+      userAgent: MAC,
+      touch: 5,
+      kept: false,
+      text: AT_RISK + HOME_SCREEN_HINT,
+    },
+    { device: 'Mac', userAgent: MAC, touch: 0, kept: false, text: AT_RISK },
+    {
+      device: 'Android',
+      userAgent: ANDROID,
+      touch: 5,
+      kept: false,
+      text: AT_RISK,
+    },
+  ])('$device, kept: $kept', async ({ userAgent, touch, kept, text }) => {
+    vi.stubGlobal('navigator', { userAgent, maxTouchPoints: touch });
+    setupMocks([PROJECT_A]);
+    mockIsStorageKept.mockResolvedValue(kept);
+    const { container } = render(<HomePage />);
+
+    await waitFor(() =>
+      expect(
+        container.querySelector('.home__storage-safety'),
+      ).toHaveTextContent(new RegExp(`^${text}$`)),
+    );
   });
 });
 

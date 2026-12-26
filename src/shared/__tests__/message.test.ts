@@ -27,6 +27,19 @@ it('calls sonner toast with type, message, and id', () => {
   });
 });
 
+it('keeps a lasting message until it is closed, away from the toolbar', () => {
+  const { result } = renderHook(() => useMessage());
+
+  result.current('not saved', { type: 'warning', key: 'a', isLasting: true });
+
+  expect(toast.warning).toHaveBeenCalledWith('not saved', {
+    id: 'a',
+    duration: Infinity,
+    closeButton: true,
+    position: 'top-center',
+  });
+});
+
 it('supports all message types', () => {
   const { result } = renderHook(() => useMessage());
 

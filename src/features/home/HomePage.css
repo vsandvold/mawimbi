@@ -152,6 +152,11 @@
   padding: 16px;
 }
 
+.home__storage-safety {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
 /* Empty state */
 .home__empty {
   flex: 1;

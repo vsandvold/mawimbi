@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import {
   deleteProject,
   getStorageEstimate,
+  isStorageKept,
   listProjects,
   type StoredProject,
 } from '../project/ProjectStorageService';
@@ -11,6 +12,7 @@ import { Button } from '../../shared/ui/button';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import EmptyProjectList from './EmptyProjectList';
 import ProjectList from './ProjectList';
+import StorageSafety from './StorageSafety';
 import StorageUsage from './StorageUsage';
 import SettingsButton from './SettingsButton';
 import './HomePage.css';
@@ -27,6 +29,7 @@ const HomePage = () => {
     usage: undefined,
     quota: undefined,
   });
+  const [isKept, setIsKept] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -35,12 +38,14 @@ const HomePage = () => {
 
   async function loadData() {
     try {
-      const [projectList, estimate] = await Promise.all([
+      const [projectList, estimate, kept] = await Promise.all([
         listProjects(),
         getStorageEstimate(),
+        isStorageKept(),
       ]);
       setProjects(projectList);
       setStorage({ usage: estimate.usage, quota: estimate.quota });
+      setIsKept(kept);
     } catch (error) {
       console.error('Failed to load projects', error);
     } finally {
@@ -111,7 +116,10 @@ const HomePage = () => {
                 <EmptyProjectList onCreate={handleCreate} />
               )}
               {hasProjects && (
-                <StorageUsage usage={storage.usage} quota={storage.quota} />
+                <div className="home__storage">
+                  <StorageUsage usage={storage.usage} quota={storage.quota} />
+                  <StorageSafety isKept={isKept} />
+                </div>
               )}
             </div>
           </div>
