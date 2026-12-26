@@ -172,3 +172,77 @@ describe('12-TET', () => {
     expect(deviation / mean).toBeLessThan(0.15);
   });
 });
+
+describe('note onsets leave a mark', () => {
+  const NOTE_S = 0.4;
+  const NOTES = 4;
+  const PARTIALS = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 6];
+  const eased = (x: number) => {
+    const t = Math.min(1, Math.max(0, x));
+    return t * t * (3 - 2 * t);
+  };
+
+  /** One voice that never stops: only its level says where a note begins. */
+  function sung(midi: number, level: (time: number) => number): Float32Array {
+    return tone(midi, PARTIALS, 0.2, NOTE_S * NOTES).map(
+      (v, i) => v * level(i / SAMPLE_RATE),
+    );
+  }
+  /** Dips to `depth` for 80 ms around every onset. */
+  const reattacked = (depth: number) => (time: number) => {
+    const distance = Math.abs(time - NOTE_S * Math.round(time / NOTE_S));
+    return depth + (1 - depth) * eased(distance / 0.04);
+  };
+  /** Struck notes ring on under the ones that follow. */
+  function struck(midi: number): Float32Array {
+    const out = new Float32Array(NOTE_S * NOTES * SAMPLE_RATE);
+    for (let start = 0; start < out.length; start += NOTE_S * SAMPLE_RATE) {
+      const note = tone(midi, PARTIALS, 0.1, NOTE_S * NOTES);
+      for (let i = start; i < out.length; i++) {
+        const age = (i - start) / SAMPLE_RATE;
+        out[i] += note[i - start] * Math.min(1, age / 0.004) * Math.exp(-age);
+      }
+    }
+    return out;
+  }
+  function marksOf(signal: Float32Array) {
+    const line = buildFlowLine(analyse(signal), 5);
+    const strongest = (from: number, to: number) => {
+      let mark = 0;
+      for (let i = 0; i < line.count; i++) {
+        const time = (i + 1) * line.hop;
+        if (time < from || time > to) continue;
+        mark = Math.max(mark, line.data[i * CHANNELS + CH.attack]);
+      }
+      return mark;
+    };
+    const onsets = [1, 2, 3].map((note) => note * NOTE_S);
+    return {
+      atOnsets: Math.min(...onsets.map((t) => strongest(t - 0.06, t + 0.1))),
+      between: Math.max(
+        ...onsets.slice(0, 2).map((t) => strongest(t + 0.15, t + 0.3)),
+      ),
+    };
+  }
+
+  it.each([48, 60, 72])('when the same string is struck again (%i)', (midi) => {
+    const { atOnsets, between } = marksOf(struck(midi));
+    expect(atOnsets).toBeGreaterThan(0.6);
+    expect(between).toBeLessThan(0.1);
+  });
+
+  it.each([48, 60, 72])('when a held note is bowed again (%i)', (midi) => {
+    const { atOnsets, between } = marksOf(sung(midi, reattacked(0.3)));
+    expect(atOnsets).toBeGreaterThan(0.6);
+    expect(between).toBeLessThan(0.1);
+  });
+
+  it('but not while a note is held, nor in its tremolo', () => {
+    const TREMOLO_HZ = 6;
+    const tremolo = (time: number) =>
+      0.9 + 0.1 * Math.sin(2 * Math.PI * TREMOLO_HZ * time);
+    expect(marksOf(sung(60, () => 1)).atOnsets).toBeLessThan(0.05);
+    const { atOnsets, between } = marksOf(sung(60, tremolo));
+    expect(Math.max(atOnsets, between)).toBeLessThan(0.25);
+  });
+});
