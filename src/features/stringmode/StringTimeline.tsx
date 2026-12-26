@@ -30,7 +30,6 @@ import {
 } from '../workstation/timelineTrackTier';
 import { useEditMode } from '../workstation/useEditMode';
 import { DEFAULT_PIXELS_PER_SECOND } from '../workstation/workstationSignals';
-import { BEAT_LOOK } from './beatLook';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
@@ -78,7 +77,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     // One object until one of them changes: the stage compares by reference.
     const params = useMemo(() => {
       const zoom = pixelsPerSecond / DEFAULT_PIXELS_PER_SECOND;
-      const zoomed = atZoom({ ...STRING_MODE, ...BEAT_LOOK }, zoom);
+      const zoomed = atZoom(STRING_MODE, zoom);
       return isReduced ? reducedMotion(zoomed) : zoomed;
     }, [pixelsPerSecond, isReduced]);
 

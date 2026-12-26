@@ -423,12 +423,13 @@ M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 - Hue is the track. Never pitch, never loudness.
 - Timbre is one even quality of the ribbon. Never draw partials, strands or anything countable.
 - Loudness alone sets the resting width. Attacks may swell it as they pass.
+- Every note onset leaves a mark on its ribbon that runs left with the sound (owner, 2026-12-26), also when the pitch stays the same. A held note that is re-attacked so gently that its loudness dips no more than in a tremolo is the exception: nothing measured tells the two apart.
 - `STRING_MODE` and the numbers in `perceptualFeatures.ts` are settled. If a check fails, fix the cause or report it; do not tune them to pass.
 
 ## Open questions
 
 1. **Is 0.75 s of history enough** on a tablet or desktop, where the left side is wide? One parameter, `travel`.
-2. **Should the resting line pulse with the beat?** The owner asked for the beat on 2026-12-26. Two looks can be compared, each with its own strength in `flowParams.ts`; **the choice is open**. `beatBeam`: the beam, and its contacts with it, brightens on the beat and fades. `beatWave`: the beat also runs out along every ribbon as light, never as width, so an attack can be seen to be early or late. Both start at the beat and never before it, and stop a bar after the last attack. Until the choice is made, `?beat=off`, `beam`, `wave` or `both` selects a look (`beatLook.ts`, temporary).
+2. **Should the resting line pulse with the beat?** Settled on 2026-12-26: the beam, and its contacts with the ribbons, brightens on the beat and fades (`beatBeam`). It starts at the beat and never before it, and stops a bar after the last attack. The ribbons do not show the beat: a second look sent it out along them as light, and next to the marks of the note onsets the owner could not tell what it was.
 3. **Pan** stays unencoded until #168.
 
 ## References

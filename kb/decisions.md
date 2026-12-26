@@ -6,11 +6,11 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-26 — The beat comes back as light at the beam, not as a grid
 
-**Decision:** `rhythm/findBeats.ts` turns ticks and onsets into beats, `selectBeatTrack.ts` picks the one track that carries them, and the renderer gets the ages of the last eight beats as a uniform. The picture stays a pure function of features, time and parameters.
+**Decision:** `rhythm/findBeats.ts` turns ticks and onsets into beats, `selectBeatTrack.ts` picks the one track that carries them, and the beam brightens on each beat. The picture stays a pure function of features, time and parameters.
 **Why not rungs:** String mode shows 0.75 s, about one and a half beats, and marks that slide left together read as scrolling (spec 010, perceptual basis 12).
 **Why drums come first:** see `kb/domain.md`; confidence alone can choose the off-beat.
 **Why a pause ends a run of beats:** smoothing across it moved the beats on both sides (#590, closed with the runway, whose code had that flaw). Ticks without an attack in the last four beats are left out, so the tracker's guesses in silence never show.
-**Open:** which look stays (spec 010, open question 2).
+**Why not along the ribbons too:** built and tried as `beatWave`, then removed. The ribbons already carry the note onsets to the left as light, and a second travelling light could not be read next to them.
 **Source:** owner request, 2026-12-26.
 
 ## 2026-12-26 — The runway and the tuning panel are removed; String mode is the only view, its look a config file

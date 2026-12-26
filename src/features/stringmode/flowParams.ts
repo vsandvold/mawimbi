@@ -43,8 +43,6 @@ export type FlowParams = {
   // --- Beat: the pulse a listener taps, felt at the present ---
   /** 0..2. How much the beam brightens on the beat, and its contacts with it. */
   beatBeam: number;
-  /** 0..2. How strongly the beat runs out along all ribbons as one light. */
-  beatWave: number;
   /** s. How long a beat takes to fade. Shorter than the fastest beat. */
   beatDecay: number;
   // --- Pitch and loudness ---
@@ -103,7 +101,6 @@ export const STRING_MODE: FlowParams = {
   weld: 1.2,
   weldReach: 120,
   beatBeam: 1,
-  beatWave: 0,
   beatDecay: 0.12,
   excursion: 0.84,
   lanes: 0,
@@ -145,6 +142,5 @@ export function reducedMotion(params: FlowParams): FlowParams {
     ripple: 0,
     simmer: 0,
     beatBeam: 0,
-    beatWave: 0,
   };
 }
