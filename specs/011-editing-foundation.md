@@ -1,8 +1,8 @@
 # 011 — Editing foundation: edit commands, pitch, export, safe storage
 
-**Status:** Issues filed
+**Status:** Delivered
 **Date:** 2026-12-26
-**Issues:** #629 (tracking); milestones #630, #631, #632, #633, #634, #635, #636. Approved by the owner on 2026-12-26.
+**Issues:** #629 (tracking); milestones #630, #631, #632, #633, #634, #635, #636. Approved by the owner on 2026-12-26. Checks by hand and on a phone: #646 (QA), #647 (profiling).
 
 ## Summary
 
@@ -225,5 +225,5 @@ Milestone 5 replaces #561. Time stretch (#562) moves to phase 4.
 
 ## Open questions
 
-1. **Is the shifted sound good enough,** for bass above all? Human QA in milestone 7. If not, try the library's other settings before another library.
+1. **Is the shifted sound good enough,** for bass above all? Human QA in #646. If not, try the library's other settings before another library.
 2. **Do exports need MP3 or a share button on phones?** Feedback after milestone 6.

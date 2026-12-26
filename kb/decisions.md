@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — Export renders the project again through the parts that playback uses
+
+**Decision:** `renderMix` builds all audible tracks in one offline context, with the effect builder and volume calculation of playback, and `encodeWav` makes a 16-bit stereo WAV of it. What is audible comes from the project, not from the live channels, because the open effects drawer changes those.
+**Why not record the output:** it would take as long as the song plays.
+**Why WAV:** it opens everywhere. MP3 needs an encoder and waits until someone asks (#646).
+**A mix over full scale is turned down as a whole,** and the message says by how much. Playback clips there, so the file is then quieter than what plays, by the same amount everywhere.
+**The tail ends 60 dB below the loudest sound of the mix,** not below full scale, so that a quiet mix keeps its echo.
+**Source:** `specs/011-editing-foundation.md`, decision 6; issue #635.
+
 ## 2026-12-26 — Pitch shift renders the original again and exchanges the player only
 
 **Decision:** The project stores `pitchSemitones`. `TrackPitch` renders the original offline and holds one shifted version at most; `TrackPlayer` exchanges the player behind a fixed node with a 20 ms crossfade, so channel, volume and effects are not touched. Renders run one at a time over all tracks.

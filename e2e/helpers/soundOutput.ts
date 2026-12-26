@@ -80,6 +80,28 @@ export async function getOutputLevelBySide(
   return { left, right };
 }
 
+/** Loudness of what differs between the sides, relative to what is alike. */
+export async function getOutputWidth(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const { left, right } = window.__listeners!.find(
+      ({ mix }) => mix.context.state === 'running',
+    )!;
+    // Read without a pause in between, so that both hold the same moment.
+    const [l, r] = [left, right].map((analyser) => {
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      return samples;
+    });
+    let apart = 0;
+    let alike = 0;
+    for (let i = 0; i < l.length; i++) {
+      apart += (l[i] - r[i]) ** 2;
+      alike += (l[i] + r[i]) ** 2;
+    }
+    return Math.sqrt(apart / alike);
+  });
+}
+
 export type Recording = { samples: Float32Array; sampleRate: number };
 
 /**
