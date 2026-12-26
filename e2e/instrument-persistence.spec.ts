@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, LONG_AUDIO_10S } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import type { Page } from '@playwright/test';
 
 /**
@@ -74,7 +75,7 @@ test.describe('Instrument persistence across page reload', () => {
     // inference is ever attempted, which would make the "not re-classified"
     // assertion below pass whether or not the restore path hydrates.
     await uploadAudioFile(page, LONG_AUDIO_10S);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     await openMixer(page);
     const instrumentButton = page.locator('.channel__instrument');
@@ -101,7 +102,7 @@ test.describe('Instrument persistence across page reload', () => {
     // ProjectPage renders nothing until the restore finishes, so a visible
     // track means every restored track has already been through the
     // onTrackCreated hook that used to start a fresh classification.
-    await expect(page.locator('.timeline__track')).toBeVisible({
+    await expectTracks(page, 1, {
       timeout: 10_000,
     });
 

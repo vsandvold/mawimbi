@@ -1,10 +1,11 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { type MelodyNote } from '../transcription/MelodyExtractor';
+import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type Track } from '../tracks/types';
 import { type TranscriptionSegment } from '../transcription/types';
 
 const DB_NAME = 'mawimbi-db';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 // Every IndexedDB store keyed by trackId — the single source of truth for
 // "what does a track own." `deleteProject` and `deleteTrackData` both build
@@ -19,6 +20,7 @@ export const TRACK_DATA_STORES = [
   'spectrograms',
   'melodies',
   'rhythms',
+  'percepts',
   'transcriptions',
 ] as const;
 
@@ -80,6 +82,16 @@ export type RhythmStoreData = {
   onsets: number[];
 };
 
+// What String mode draws from (spec 010, decision 6): about 320 KB for a
+// three-minute track. Kept because the CQT frames it came from are not
+// (mawimbi#540), and it carries the same effects hash as `spectrograms`
+// because effects change what is heard.
+export type PerceptsStoreData = {
+  trackId: string;
+  features: PerceptualFeatures;
+  effectsParamsHash: string;
+};
+
 export type TranscriptionStoreData = {
   trackId: string;
   language: string;
@@ -107,6 +119,10 @@ interface MawimbiDB extends DBSchema {
   rhythms: {
     key: string;
     value: RhythmStoreData;
+  };
+  percepts: {
+    key: string;
+    value: PerceptsStoreData;
   };
   transcriptions: {
     key: string;
@@ -137,6 +153,9 @@ function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
         }
         if (oldVersion < 4) {
           db.createObjectStore('rhythms', { keyPath: 'trackId' });
+        }
+        if (oldVersion < 5) {
+          db.createObjectStore('percepts', { keyPath: 'trackId' });
         }
       },
       blocked() {
@@ -277,6 +296,19 @@ export async function loadRhythmData(
 export async function deleteRhythmData(trackId: string): Promise<void> {
   const db = await getDB();
   await db.delete('rhythms', trackId);
+}
+
+export async function savePerceptsData(data: PerceptsStoreData): Promise<void> {
+  const db = await getDB();
+  await db.put('percepts', data);
+}
+
+export async function loadPerceptsData(
+  trackId: string,
+): Promise<PerceptsStoreData | null> {
+  const db = await getDB();
+  const entry = await db.get('percepts', trackId);
+  return entry ?? null;
 }
 
 export async function saveTranscription(

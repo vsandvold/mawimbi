@@ -15,6 +15,9 @@ export default defineConfig({
     launchOptions: {
       args: [
         '--disable-gpu',
+        // String mode needs WebGL2, which is drawn in software here. Without
+        // it every test would silently run on the runway fallback.
+        '--enable-unsafe-swiftshader',
         '--no-sandbox',
         '--disable-dev-shm-usage',
         '--disable-extensions',

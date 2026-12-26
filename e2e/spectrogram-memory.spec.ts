@@ -4,6 +4,7 @@ import {
   getSpectrogramTrackStats,
   waitForSpectrogramAnalysisComplete,
 } from './helpers/mawimbiBridge';
+import { waitForRibbons } from './helpers/stringMode';
 
 /**
  * Cache lifecycle: releasing raw frames post-persist and wiring eviction
@@ -43,9 +44,10 @@ test.describe('Spectrogram cache lifecycle', () => {
     // re-tiles, same as before eviction existed.
     await page.locator('.home__project-item').first().click();
     await expect(page).toHaveURL(/\/project\/memory-teardown-test/);
-    await expect(page.locator('.spectrogram__canvas')).toBeVisible({
-      timeout: 15000,
-    });
+    await waitForRibbons(page);
+    await expect
+      .poll(async () => (await getSpectrogramTrackStats(page, trackId))?.tileBytes)
+      .toBe(beforeTeardown?.tileBytes);
   });
 
   test('invalidates the cache entry when undoing a track upload (DELETE_TRACK)', async ({

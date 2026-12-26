@@ -31,6 +31,8 @@ export type ScrubEvent =
   | { type: 'wheel' }
   /** Pointer released, cancelled, or lost capture (up/cancel/lostpointercapture). */
   | { type: 'pointerEnd' }
+  /** The browser scrolled on after the seek of a gesture was committed. */
+  | { type: 'lateMomentum' }
   /** The debounced seek fired and (if armed) playback resumed. */
   | { type: 'seekCommitted' }
   /**
@@ -58,6 +60,8 @@ export function nextScrubState(
       return 'gestureActive';
     case 'pointerEnd':
       return state === 'gestureActive' ? 'pendingSeek' : state;
+    case 'lateMomentum':
+      return state === 'idle' ? 'pendingSeek' : state;
     case 'seekCommitted':
       return 'idle';
     case 'pinchStarted':

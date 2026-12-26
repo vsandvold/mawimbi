@@ -46,7 +46,7 @@ test.describe('Melody transcription path', () => {
   }) => {
     test.setTimeout(TEST_TIMEOUT_MS);
 
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, SHORT_AUDIO);
     await expect(page.locator('.timeline__track')).toBeVisible();
 
@@ -112,7 +112,7 @@ test.describe('Sparkle bursts', () => {
       Math.random = () => 0;
     });
 
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, SHORT_AUDIO);
     await expect(page.locator('.timeline__track')).toBeVisible();
 

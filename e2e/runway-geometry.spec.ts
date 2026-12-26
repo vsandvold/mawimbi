@@ -84,7 +84,7 @@ async function rewindToStart(page: import('@playwright/test').Page) {
 }
 
 async function setUpTimeline(page: import('@playwright/test').Page) {
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   await uploadAudioFile(page, SHORT_AUDIO);
   await expect(page.locator('.timeline__track')).toBeVisible();
   // Let the spectrogram cache finish sizing the scrollable content before
@@ -215,7 +215,7 @@ test.describe('Runway visibility invariant', () => {
  */
 test.describe('Runway edge rails', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, SHORT_AUDIO);
     await expect(page.locator('.timeline__track')).toBeVisible();
   });

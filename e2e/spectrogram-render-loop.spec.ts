@@ -46,7 +46,7 @@ async function uploadTracksAndWaitForAnalysis(
   page: Page,
   count: number,
 ): Promise<void> {
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   for (let i = 0; i < count; i++) {
     await uploadAudioFile(page, SHORT_AUDIO);
   }

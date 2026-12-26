@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import useLogService from './useLogService';
 import type { LogLevel } from './LogService';
 import './LogOverlay.css';
@@ -13,10 +13,12 @@ const LEVEL_LABELS: Record<LogLevel, string> = {
 type LogOverlayProps = {
   isOpen: boolean;
   onClose: () => void;
+  /** One line about how the app is doing, above the entries. */
+  status?: ReactNode;
 };
 
 const LogOverlay = (props: LogOverlayProps) => {
-  const { isOpen, onClose } = props;
+  const { isOpen, onClose, status } = props;
   const { entries, clear } = useLogService();
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -40,6 +42,7 @@ const LogOverlay = (props: LogOverlayProps) => {
           <button onClick={onClose}>Close</button>
         </div>
       </div>
+      {status}
       <div className="log-overlay-list" ref={listRef}>
         {entries.map((entry) => (
           <div key={entry.id} className={`log-entry log-entry-${entry.level}`}>

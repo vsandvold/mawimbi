@@ -54,9 +54,14 @@ class PlaybackService {
   };
 
   private transport: Transport;
+  // Seconds between the transport's position and the sound at the speaker.
+  private readonly getOutputDelay: () => number;
+  // Where the sound now playing began. Nothing before it is ever heard.
+  private playedFrom = 0;
 
-  constructor(transport: Transport) {
+  constructor(transport: Transport, getOutputDelay: () => number = () => 0) {
     this.transport = transport;
+    this.getOutputDelay = getOutputDelay;
     this._isPlaying = computed(() => this._playbackState.value === 'playing');
     this.signals = {
       playbackState: this._playbackState,
@@ -122,6 +127,7 @@ class PlaybackService {
       this.transport.seconds = 0;
     }
 
+    this.playedFrom = this.transport.seconds;
     this._playbackState.value = 'playing';
     // Skip starting the transport if it is already running.  During
     // recording, startOverdubRecording() starts the transport before
@@ -166,7 +172,7 @@ class PlaybackService {
   seekTo(time: number): void {
     this.bumpCommandEpoch();
     this._transportTime.value = time;
-    this.transport.seconds = time;
+    this.setEngineTime(time);
   }
 
   // --- Engine access ---
@@ -176,7 +182,20 @@ class PlaybackService {
   }
 
   setEngineTime(time: number): void {
+    this.playedFrom = time;
     this.transport.seconds = time;
+  }
+
+  /**
+   * The position being heard right now (spec 010, milestone 3). While playing
+   * it trails `getEngineTime()`: Tone schedules ahead, and the hardware adds
+   * its own delay. What strikes the ear and what strikes the beam must be the
+   * same moment. Stopped or paused, there is no delay to account for.
+   */
+  getHeardTime(): number {
+    const position = this.transport.seconds;
+    if (!this.isPlaying) return position;
+    return Math.max(this.playedFrom, position - this.getOutputDelay());
   }
 
   // --- Derived queries ---

@@ -1,0 +1,21 @@
+/* String mode takes the scrubber's box. The stage is dark in both themes,
+   because its light is added with `screen` (spec 010, decision 8). */
+
+.string-mode {
+  flex: 1;
+  position: relative;
+  width: 100vw;
+  min-height: 0;
+  background: #07080b;
+}
+
+.string-mode__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.string-mode__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

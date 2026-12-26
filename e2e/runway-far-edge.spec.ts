@@ -45,7 +45,7 @@ async function setUpLongTrack(page: import('@playwright/test').Page) {
     },
   ]);
 
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   await uploadAudioFile(page, fixturePath);
 
   const trackId = await getFirstTrackId(page);

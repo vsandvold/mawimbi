@@ -4,6 +4,7 @@ import {
   uploadAudioFile,
   EARLY_BURST_AUDIO_14S,
 } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import {
   getFirstTrackId,
   waitForSpectrogramAnalysisComplete,
@@ -104,9 +105,13 @@ test.describe('Effects offline render context isolation', () => {
   test('a slow multi-second effects drag during playback never strands the global Tone context, and the committed spectrogram stays directionally correct', async ({
     page,
   }) => {
+    // Transcription and String mode both compute on the GPU, which is one
+    // thread of software here. The transcription would take the pace out of
+    // the drag that this test is about, and nothing here looks at notes.
+    await page.route('**/basic-pitch-model/**', (route) => route.abort());
     await page.goto('/project/test-id');
     await uploadAudioFile(page, EARLY_BURST_AUDIO_14S);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page, 1);
 
     const trackId = await getFirstTrackId(page);
     await waitForSpectrogramAnalysisComplete(page, trackId);

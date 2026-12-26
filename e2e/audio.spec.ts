@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   expect,
   test,
@@ -5,6 +6,7 @@ import {
   SHORT_AUDIO,
   LONG_AUDIO,
 } from './fixtures';
+import { expectStringMode, expectTracks, readTracks } from './helpers/stringMode';
 
 test.describe('Audio file upload', () => {
   test('uploads audio files, displays tracks, and enables controls', async ({
@@ -22,7 +24,7 @@ test.describe('Audio file upload', () => {
     await expect(
       page.getByText('Start recording, or upload some audio files'),
     ).toBeHidden();
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page, 1);
 
     // Buttons become enabled
     await expect(page.getByTitle('Play')).toBeEnabled();
@@ -30,7 +32,7 @@ test.describe('Audio file upload', () => {
 
     // Upload a second file
     await uploadAudioFile(page, LONG_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(2);
+    await expectTracks(page, 2);
   });
 });
 
@@ -40,10 +42,10 @@ test.describe('Playback controls', () => {
   }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
-    // Playhead is visible
-    await expect(page.locator('.loudness-meter-playhead')).toBeVisible();
+    // The beam stands on its canvas
+    await expectStringMode(page);
 
     // Click play/pause
     await page.getByTitle('Play').click();
@@ -84,7 +86,7 @@ test.describe('Playback controls', () => {
 
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     const prePlaybackCount = await page.evaluate(() => {
       const connections = (
@@ -122,7 +124,7 @@ test.describe('Mixer', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
   });
 
   test('opens mixer with channel controls, adds channels per track, closes', async ({
@@ -155,16 +157,14 @@ test.describe('Mixer', () => {
   }) => {
     await page.getByTitle('Show mixer').click();
 
-    const track = page.locator('.timeline__track');
-
     // on → solo
     await page.getByTitle('On').click();
-    await expect(track).not.toHaveClass(/timeline__track--muted/);
+    await expect.poll(() => countHidden(page)).toBe(0);
     await expect(page.getByTitle('Solo')).toBeVisible();
 
     // solo → mute
     await page.getByTitle('Solo').click();
-    await expect(track).toHaveClass(/timeline__track--muted/);
+    await expect.poll(() => countHidden(page)).toBe(1);
     await expect(page.getByTitle('Muted')).toBeVisible();
 
     // mute → on
@@ -174,21 +174,27 @@ test.describe('Mixer', () => {
 
   test('solo mutes other tracks', async ({ page }) => {
     await uploadAudioFile(page, LONG_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(2);
+    await expectTracks(page, 2);
 
     await page.getByTitle('Show mixer').click();
 
     const channelButtons = page.getByTitle('On');
     await channelButtons.first().click(); // on → solo
 
-    await expect(page.locator('.timeline__track--muted')).toHaveCount(1);
-    await expect(page.locator('.timeline__track')).toHaveCount(2);
+    await expect.poll(() => countHidden(page)).toBe(1);
+    await expectTracks(page, 2);
   });
 });
 
+/** Tracks that the timeline does not show, because they are muted. */
+async function countHidden(page: Page): Promise<number> {
+  const tracks = await readTracks(page);
+  return tracks.filter(({ opacity }) => opacity === 0).length;
+}
+
 test.describe('Spectrogram rendering', () => {
   test('renders canvas per track with correct opacity', async ({ page }) => {
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, SHORT_AUDIO);
 
     const timeline = page.locator('.timeline');
@@ -217,7 +223,7 @@ test.describe('Floating toolbar', () => {
   test('rewind button rewinds playback', async ({ page }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, LONG_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     const rewindButton = page.locator('.floating-toolbar').getByTitle('Rewind');
     await expect(rewindButton).toBeVisible();
@@ -238,8 +244,7 @@ test.describe('Visual regression - audio states', () => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
 
-    const timeline = page.locator('.timeline');
-    await expect(timeline.locator('canvas').first()).toBeVisible();
+    await expectTracks(page);
 
     // Toolbar while playing
     await page.getByTitle('Play').click();

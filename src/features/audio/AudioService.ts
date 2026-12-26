@@ -50,7 +50,12 @@ class AudioService {
     const transport = Tone.getTransport();
     const context = Tone.getContext();
 
-    this.playbackService = new PlaybackService(transport);
+    const nativeContext = getNativeContext(context);
+    this.playbackService = new PlaybackService(
+      transport,
+      // Read each time: the browser revises its estimate while it plays.
+      () => context.lookAhead + (nativeContext.outputLatency || 0),
+    );
     this.recordingService = new RecordingService(transport, context);
     this.trackService = new TrackService(context);
     this.classificationService = new InstrumentClassificationService();
@@ -95,9 +100,7 @@ class AudioService {
     try {
       const rawContext = Tone.getContext().rawContext as AudioContext;
       if (!rawContext.audioWorklet) return;
-      const nativeCtx =
-        (rawContext as unknown as { _nativeContext?: AudioContext })
-          ._nativeContext ?? rawContext;
+      const nativeCtx = getNativeContext(Tone.getContext());
 
       const mixerAnalyser = new WorkletAnalyser(nativeCtx);
       await mixerAnalyser.initialize();
@@ -144,6 +147,15 @@ class AudioService {
   getDestination(): Tone.ToneAudioNode {
     return Tone.getDestination();
   }
+}
+
+// Tone's `rawContext` is a wrapper. It has no `outputLatency`, and its nodes
+// cannot be connected to native ones (CLAUDE.md, "Tone.js context").
+function getNativeContext(context: Tone.BaseContext): AudioContext {
+  const wrapper = context.rawContext as AudioContext & {
+    _nativeContext?: AudioContext;
+  };
+  return wrapper._nativeContext ?? wrapper;
 }
 
 export default AudioService;

@@ -8,7 +8,10 @@
 // result must never land after the newer one.
 
 import { debounce } from 'throttle-debounce';
-import { saveSpectrogramData } from '../project/ProjectStorageService';
+import {
+  savePerceptsData,
+  saveSpectrogramData,
+} from '../project/ProjectStorageService';
 import { toSpectrogramStoreData } from '../spectrogram/useSpectrogramCache';
 import { type SpectrogramResult } from '../spectrogram/SpectrogramCache';
 import { hashEffectAmounts, type EffectAmounts } from '../tracks/EffectsChain';
@@ -122,7 +125,15 @@ export class EffectsRefreshScheduler {
     const storeData = toSpectrogramStoreData(trackId, result.data);
     storeData.effectsParamsHash = effectsParamsHash;
     try {
-      await saveSpectrogramData(storeData);
+      await Promise.all([
+        saveSpectrogramData(storeData),
+        result.percepts &&
+          savePerceptsData({
+            trackId,
+            features: result.percepts,
+            effectsParamsHash,
+          }),
+      ]);
     } catch (error) {
       // Persistence failing shouldn't block releasing frames or notifying
       // the hook — the in-memory entry `setEntry` already wrote is still

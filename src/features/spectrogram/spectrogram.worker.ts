@@ -9,7 +9,13 @@ import {
   preWarmBasicPitch,
 } from '../transcription/MelodyExtractor';
 import { type RhythmData, analyseRhythm } from '../rhythm/RhythmAnalyser';
+import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type SpectrogramData } from './OfflineAnalyser';
+import {
+  analysePercepts,
+  createPerceptualAnalyser,
+  perceptBuffers,
+} from './percepts';
 import { renderTiles } from './SpectrogramTileRenderer';
 import { TILE_FRAMES } from './tileConstants';
 
@@ -42,7 +48,18 @@ export type RhythmRequest = {
   length: number;
 };
 
-export type WorkerRequest = AnalyseRequest | MelodyRequest | RhythmRequest;
+// Percepts for a track whose spectrogram was stored before they existed
+// (spec 010, milestone 2). A new analysis delivers them with its result.
+export type PerceptsRequest = {
+  id: number;
+  kind: 'percepts';
+  channelData: Float32Array[];
+  sampleRate: number;
+  length: number;
+};
+
+export type WorkerRequest =
+  AnalyseRequest | MelodyRequest | RhythmRequest | PerceptsRequest;
 
 // Emitted once per completed chunk during progressive analysis (mawimbi#539,
 // spec 006 milestone 2) — the chunk's own frames and single rendered tile,
@@ -73,6 +90,7 @@ export type AnalyseResultResponse = {
   timeResolution: number;
   sampleRate: number;
   duration: number;
+  percepts: PerceptualFeatures;
 };
 
 export type AnalyseResponse =
@@ -88,7 +106,12 @@ export type RhythmResponse =
   | { id: number; type: 'rhythm-result'; data: RhythmData }
   | { id: number; type: 'error'; message: string };
 
-export type WorkerResponse = AnalyseResponse | MelodyResponse | RhythmResponse;
+export type PerceptsResponse =
+  | { id: number; type: 'percepts-result'; data: PerceptualFeatures }
+  | { id: number; type: 'error'; message: string };
+
+export type WorkerResponse =
+  AnalyseResponse | MelodyResponse | RhythmResponse | PerceptsResponse;
 
 // ---------------------------------------------------------------------------
 // Worker implementation
@@ -113,6 +136,7 @@ async function handleSpectrogram(request: AnalyseRequest): Promise<void> {
   const { id, channelData, sampleRate, length, color } = request;
 
   try {
+    const perceptual = createPerceptualAnalyser(sampleRate);
     const data = analyseCQTChunked(
       channelData,
       sampleRate,
@@ -140,7 +164,9 @@ async function handleSpectrogram(request: AnalyseRequest): Promise<void> {
         };
         workerSelf.postMessage(chunkResponse, [tile]);
       },
+      (magnitudes) => perceptual.push(magnitudes),
     );
+    const percepts = perceptual.finish();
     const response: AnalyseResponse = {
       id,
       type: 'result',
@@ -148,8 +174,9 @@ async function handleSpectrogram(request: AnalyseRequest): Promise<void> {
       timeResolution: data.timeResolution,
       sampleRate: data.sampleRate,
       duration: data.duration,
+      percepts,
     };
-    workerSelf.postMessage(response);
+    workerSelf.postMessage(response, perceptBuffers(percepts));
 
     if (!modelPreWarmed) {
       modelPreWarmed = true;
@@ -214,6 +241,19 @@ async function handleRhythm(request: RhythmRequest): Promise<void> {
   }
 }
 
+function handlePercepts(request: PerceptsRequest): void {
+  const { id, channelData, sampleRate, length } = request;
+  try {
+    const data = analysePercepts(channelData, sampleRate, length);
+    const response: PerceptsResponse = { id, type: 'percepts-result', data };
+    workerSelf.postMessage(response, perceptBuffers(data));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const response: PerceptsResponse = { id, type: 'error', message };
+    workerSelf.postMessage(response);
+  }
+}
+
 workerSelf.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
 
@@ -224,6 +264,8 @@ workerSelf.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     await handleMelody(request as MelodyRequest);
   } else if (kind === 'rhythm') {
     await handleRhythm(request as RhythmRequest);
+  } else if (kind === 'percepts') {
+    handlePercepts(request as PerceptsRequest);
   } else {
     await handleSpectrogram(request as AnalyseRequest);
   }

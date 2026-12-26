@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, CLICK_120BPM_AUDIO } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import { CLICK_120BPM } from './fixtures/rhythmGroundTruth.mjs';
 
 /**
@@ -48,7 +49,7 @@ test('a click track shows its estimated BPM in the effects drawer', async ({
 
   await page.goto('/project/test-id');
   await uploadAudioFile(page, CLICK_120BPM_AUDIO);
-  await expect(page.locator('.timeline__track')).toHaveCount(1);
+  await expectTracks(page, 1);
 
   await page.getByTitle('Show effects').click();
 

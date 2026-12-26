@@ -43,8 +43,7 @@ const TEST_SHARED_WINDOW = { width: 800, height: 1000, contentTop: 0 };
 function runRegisteredFrame(): void {
   const calls = mockRegister.mock.calls;
   const registration = calls[calls.length - 1]?.[0] as
-    | TimelineRenderCallback
-    | undefined;
+    TimelineRenderCallback | undefined;
   registration?.measure(TEST_SHARED_WINDOW);
   registration?.write(TEST_SHARED_WINDOW);
 }
@@ -99,6 +98,8 @@ vi.mock('../../project/ProjectStorageService', () => ({
   loadMelodyData: vi.fn().mockResolvedValue(null),
   saveMelodyData: vi.fn().mockResolvedValue(undefined),
   loadRhythmData: vi.fn().mockResolvedValue(null),
+  loadPerceptsData: vi.fn().mockResolvedValue(null),
+  savePerceptsData: vi.fn().mockResolvedValue(undefined),
   saveRhythmData: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -111,6 +112,9 @@ vi.mock('../../audio/useAudioService', () => ({
       getMelody: vi.fn(),
       setMelody: vi.fn(),
       setRhythm: vi.fn(),
+      getPercepts: vi.fn(),
+      setPercepts: vi.fn(),
+      extractPerceptsInWorker: vi.fn().mockRejectedValue(new Error('unused')),
       subscribeToEntry: vi.fn().mockReturnValue(() => {}),
       extractMelodyInWorker: vi
         .fn()

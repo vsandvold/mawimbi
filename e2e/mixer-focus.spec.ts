@@ -32,7 +32,7 @@ type Page = import('@playwright/test').Page;
 type Locator = import('@playwright/test').Locator;
 
 async function setUpTwoTracksWithMixer(page: Page) {
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   await uploadAudioFile(page, LONG_AUDIO);
   await expect(page.locator('.timeline__track')).toHaveCount(1);
   await uploadAudioFile(page, SHORT_AUDIO);

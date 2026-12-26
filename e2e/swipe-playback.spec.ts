@@ -6,6 +6,7 @@ import {
   swipeTimeline,
   dismissFullscreenOverlay,
 } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 
 test.describe('Swipe to scrub timeline during playback', () => {
   test.use({ hasTouch: true });
@@ -13,7 +14,7 @@ test.describe('Swipe to scrub timeline during playback', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, LONG_AUDIO_10S);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
     await dismissFullscreenOverlay(page);
   });
 

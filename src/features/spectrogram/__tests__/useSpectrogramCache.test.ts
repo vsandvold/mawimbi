@@ -6,10 +6,12 @@ import type { MelodyData } from '../../transcription/MelodyExtractor';
 import type { SpectrogramData } from '../OfflineAnalyser';
 import {
   loadMelodyData,
+  loadPerceptsData,
   loadRhythmData,
   loadSpectrogramData,
   resetDB,
   saveMelodyData,
+  savePerceptsData,
   saveRhythmData,
   saveSpectrogramData,
   type MelodyStoreData,
@@ -27,6 +29,7 @@ import {
   useSpectrogramCache,
 } from '../useSpectrogramCache';
 import type { RhythmData } from '../../rhythm/RhythmAnalyser';
+import type { PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 
 const COLOR: TrackColor = { r: 77, g: 238, b: 234 };
 // The active effects in chain order, then the four macro amounts in that
@@ -78,6 +81,9 @@ const mockGetRhythm = vi.fn();
 const mockSetRhythm = vi.fn();
 const mockExtractMelodyInWorker = vi.fn();
 const mockExtractRhythmInWorker = vi.fn();
+const mockGetPercepts = vi.fn();
+const mockSetPercepts = vi.fn();
+const mockExtractPerceptsInWorker = vi.fn();
 const mockAnalyseToResult = vi.fn();
 const mockSetEntry = vi.fn();
 const mockSubscribeToEntry = vi.fn();
@@ -89,6 +95,20 @@ const MOCK_RHYTHM: RhythmData = {
   ticks: [0.5, 1.0],
   onsets: [0.02, 0.51, 1.01],
 };
+
+const percepts = (count: number): PerceptualFeatures => ({
+  hop: 0.025,
+  count,
+  loudness: new Float32Array(count),
+  pitch: new Float32Array(count),
+  tonalness: new Float32Array(count),
+  noisiness: new Float32Array(count),
+  tristimulus: new Float32Array(count * 3),
+  sharpness: new Float32Array(count),
+  regionMidi: new Float32Array(count),
+  regionSpread: new Float32Array(count),
+  attack: new Float32Array(count),
+});
 
 // A stable object identity, matching the real useAudioService() (a
 // singleton context value) — a fresh `{ spectrogramCache: {...} }` literal
@@ -107,6 +127,9 @@ const mockSpectrogramCache = {
   setRhythm: mockSetRhythm,
   extractMelodyInWorker: mockExtractMelodyInWorker,
   extractRhythmInWorker: mockExtractRhythmInWorker,
+  getPercepts: mockGetPercepts,
+  setPercepts: mockSetPercepts,
+  extractPerceptsInWorker: mockExtractPerceptsInWorker,
   analyseToResult: mockAnalyseToResult,
   setEntry: mockSetEntry,
   subscribeToEntry: mockSubscribeToEntry,
@@ -153,6 +176,8 @@ beforeEach(() => {
   // (code review on PR #577 reproduced exactly that with `-t rhythm`).
   mockExtractMelodyInWorker.mockResolvedValue(MOCK_MELODY);
   mockExtractRhythmInWorker.mockResolvedValue(MOCK_RHYTHM);
+  mockGetPercepts.mockReturnValue(undefined);
+  mockExtractPerceptsInWorker.mockResolvedValue(percepts(2));
 });
 
 describe('toSpectrogramStoreData', () => {
@@ -827,6 +852,100 @@ describe('useSpectrogramCache', () => {
     expect(mockSetMelody).not.toHaveBeenCalled();
   });
 
+  describe('percepts (spec 010 M2)', () => {
+    const restoredEntry = { ...MOCK_ENTRY, effectsParamsHash: DRY_HASH };
+
+    it('saves what a fresh analysis put on the entry, without a second CQT', async () => {
+      mockGetEntry.mockReturnValueOnce(undefined).mockReturnValue(MOCK_ENTRY);
+      mockGetPercepts.mockReturnValue(percepts(5));
+      const buffer = mockAudioBuffer();
+      renderHook(() => useSpectrogramCache('track-1', buffer, COLOR));
+
+      await waitFor(async () => {
+        const stored = await loadPerceptsData('track-1');
+        expect(stored?.features.count).toBe(5);
+        expect(stored?.effectsParamsHash).toBe(DRY_HASH);
+      });
+      expect(mockExtractPerceptsInWorker).not.toHaveBeenCalled();
+    });
+
+    it('restores a stored row instead of extracting', async () => {
+      mockGetEntry
+        .mockReturnValueOnce(undefined)
+        .mockReturnValue(restoredEntry);
+      await saveSpectrogramData(toSpectrogramStoreData('track-1', MOCK_DATA));
+      await savePerceptsData({
+        trackId: 'track-1',
+        features: percepts(4),
+        effectsParamsHash: DRY_HASH,
+      });
+      const buffer = mockAudioBuffer();
+      renderHook(() => useSpectrogramCache('track-1', buffer, COLOR));
+
+      await waitFor(() => {
+        expect(mockSetPercepts).toHaveBeenCalledWith(
+          'track-1',
+          expect.objectContaining({ hop: 0.025, count: 4 }),
+        );
+      });
+      expect(mockExtractPerceptsInWorker).not.toHaveBeenCalled();
+    });
+
+    it('extracts and saves for a track stored before percepts were kept', async () => {
+      mockGetEntry
+        .mockReturnValueOnce(undefined)
+        .mockReturnValue(restoredEntry);
+      await saveSpectrogramData(toSpectrogramStoreData('track-1', MOCK_DATA));
+      const buffer = mockAudioBuffer();
+      renderHook(() => useSpectrogramCache('track-1', buffer, COLOR));
+
+      await waitFor(async () => {
+        expect(await loadPerceptsData('track-1')).not.toBeNull();
+      });
+      expect(mockExtractPerceptsInWorker).toHaveBeenCalledWith(buffer);
+      expect(mockSetPercepts).toHaveBeenCalledWith('track-1', percepts(2));
+    });
+
+    it('extracts again when the stored row was made with other effects', async () => {
+      mockGetEntry
+        .mockReturnValueOnce(undefined)
+        .mockReturnValue(restoredEntry);
+      await saveSpectrogramData(toSpectrogramStoreData('track-1', MOCK_DATA));
+      await savePerceptsData({
+        trackId: 'track-1',
+        features: percepts(4),
+        effectsParamsHash: SPACE_50_HASH,
+      });
+      const buffer = mockAudioBuffer();
+      renderHook(() => useSpectrogramCache('track-1', buffer, COLOR));
+
+      await waitFor(() => {
+        expect(mockSetPercepts).toHaveBeenCalledWith('track-1', percepts(2));
+      });
+    });
+
+    it('does not save for a track deleted mid-extraction', async () => {
+      mockGetEntry
+        .mockReturnValueOnce(undefined)
+        .mockReturnValue(restoredEntry);
+      await saveSpectrogramData(toSpectrogramStoreData('track-1', MOCK_DATA));
+      let finish!: (value: PerceptualFeatures) => void;
+      mockExtractPerceptsInWorker.mockReturnValue(
+        new Promise((resolve) => (finish = resolve)),
+      );
+      const buffer = mockAudioBuffer();
+      renderHook(() => useSpectrogramCache('track-1', buffer, COLOR));
+      await waitFor(() =>
+        expect(mockExtractPerceptsInWorker).toHaveBeenCalled(),
+      );
+      mockGetEntry.mockReturnValue(undefined);
+      await act(async () => finish(percepts(2)));
+
+      expect(mockSetPercepts).not.toHaveBeenCalled();
+      expect(await loadPerceptsData('track-1')).toBeNull();
+    });
+  });
+
   describe('effects params hash (spec 004 M6)', () => {
     it('restores from IndexedDB without re-analysis when the stored hash matches the current effects', async () => {
       mockGetEntry.mockReturnValueOnce(undefined).mockReturnValue(MOCK_ENTRY);
@@ -1071,9 +1190,11 @@ describe('useSpectrogramCache', () => {
         effectsParamsHash: DRY_HASH,
       });
       mockRenderTrackOffline.mockResolvedValue(mockAudioBuffer());
+      const heard = percepts(3);
       mockAnalyseToResult.mockResolvedValue({
         data: MOCK_DATA,
         tiles: [],
+        percepts: heard,
       });
 
       const buffer = mockAudioBuffer();
@@ -1095,7 +1216,16 @@ describe('useSpectrogramCache', () => {
           MOCK_DATA,
           [],
           SPACE_50_HASH,
+          undefined,
+          true,
+          heard,
         );
+      });
+      // The commit replaces the stored percepts too, under the new hash.
+      await waitFor(async () => {
+        const stored = await loadPerceptsData('track-1');
+        expect(stored?.features.count).toBe(3);
+        expect(stored?.effectsParamsHash).toBe(SPACE_50_HASH);
       });
     });
 

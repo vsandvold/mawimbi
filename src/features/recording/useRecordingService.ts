@@ -62,6 +62,7 @@ export function useRecordingService() {
     prepareMicrophone: () => service.prepareMicrophone(),
     closeMicrophone: () => service.closeMicrophone(),
     getLoudness: () => service.getLoudness(),
+    createMagnitudeSource: () => service.createMagnitudeSource(),
     getMicrophoneSource: () => service.getMicrophoneSource(),
     getWorkletAnalyser: () => service.getWorkletAnalyser(),
 

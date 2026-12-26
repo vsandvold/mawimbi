@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test, uploadAudioFile, CLICK_120BPM_AUDIO } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import { getFirstTrackId, waitForRhythm } from './helpers/mawimbiBridge';
 import { CLICK_120BPM_TIMES } from './fixtures/rhythmGroundTruth.mjs';
 
@@ -85,7 +86,7 @@ test.describe('Rhythm analysis proof', () => {
     test.setTimeout(45_000);
     await page.goto('/project/test-id');
     await uploadAudioFile(page, CLICK_120BPM_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     const trackId = await getFirstTrackId(page);
     const rhythm = await waitForRhythm(page, trackId);
@@ -128,7 +129,7 @@ test.describe('Rhythm analysis proof', () => {
     test.setTimeout(60_000);
     await page.goto('/project/test-id');
     await uploadAudioFile(page, CLICK_120BPM_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     const trackId = await getFirstTrackId(page);
     const analysed = await waitForRhythm(page, trackId);
@@ -149,7 +150,7 @@ test.describe('Rhythm analysis proof', () => {
     });
 
     await page.reload();
-    await expect(page.locator('.timeline__track')).toBeVisible({
+    await expectTracks(page, 1, {
       timeout: 20_000,
     });
 

@@ -406,4 +406,58 @@ describe('PlaybackService', () => {
       },
     );
   });
+
+  // Spec 010, milestone 3: the beam has to strike when the ear hears it.
+  describe('getHeardTime', () => {
+    const DELAY = 0.07;
+    let delay: number;
+
+    beforeEach(() => {
+      delay = DELAY;
+      service = new PlaybackService(Tone.getTransport(), () => delay);
+      service.setTotalTime(60);
+    });
+
+    it('trails the engine by the output delay while playing', () => {
+      service.play();
+      Tone.getTransport().seconds = 5;
+
+      expect(service.getHeardTime()).toBeCloseTo(5 - DELAY);
+    });
+
+    it('follows the delay when the browser revises it', () => {
+      service.play();
+      Tone.getTransport().seconds = 5;
+      delay = 0.2;
+
+      expect(service.getHeardTime()).toBeCloseTo(4.8);
+    });
+
+    it('is the position itself while stopped or paused', () => {
+      service.seekTo(5);
+      expect(service.getHeardTime()).toBe(5);
+
+      service.play();
+      service.pause();
+      Tone.getTransport().seconds = 6;
+      expect(service.getHeardTime()).toBe(6);
+    });
+
+    it('never goes back behind the point where playback began', () => {
+      service.seekTo(5);
+      service.play();
+      Tone.getTransport().seconds = 5.02;
+
+      expect(service.getHeardTime()).toBe(5);
+    });
+
+    it('starts from the new position after a seek during playback', () => {
+      service.play();
+      Tone.getTransport().seconds = 5;
+      service.seekTo(2);
+      Tone.getTransport().seconds = 2.01;
+
+      expect(service.getHeardTime()).toBe(2);
+    });
+  });
 });

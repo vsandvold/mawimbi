@@ -59,10 +59,10 @@ export async function scrubToMiddle(page: Page): Promise<void> {
 
 export async function getFirstTrackId(page: Page): Promise<string> {
   const trackId = await page
-    .locator('.timeline__track')
+    .locator('.timeline__track, .string-mode__track')
     .first()
     .getAttribute('data-track-id');
-  if (!trackId) throw new Error('track id not found on .timeline__track');
+  if (!trackId) throw new Error('track id not found on the timeline');
   return trackId;
 }
 
@@ -347,4 +347,18 @@ export async function sampleSpectrogramTileGrowth(
     .toBe(true);
 
   return samples;
+}
+
+/**
+ * The transport's time and the wall clock, read at the same instant. Two of
+ * these tell a seek from time that passed, however long the page took to
+ * answer.
+ */
+export async function getEngineAndWallTime(
+  page: Page,
+): Promise<{ engineTime: number; wallTime: number }> {
+  return page.evaluate(() => ({
+    engineTime: window.__mawimbi!.playback.getEngineTime(),
+    wallTime: performance.now() / 1000,
+  }));
 }

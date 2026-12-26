@@ -1,7 +1,9 @@
 import { type TrackColor } from '../tracks/types';
 import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type RhythmData } from '../rhythm/RhythmAnalyser';
+import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import OfflineAnalyser, { type SpectrogramData } from './OfflineAnalyser';
+import { analysePercepts, createPerceptualAnalyser } from './percepts';
 import { renderTiles } from './SpectrogramTileRenderer';
 import { spectrogramStats } from './SpectrogramStats';
 import { type WorkerResponse } from './spectrogram.worker';
@@ -11,6 +13,10 @@ export type TrackSpectrogramEntry = {
   tiles: ImageBitmap[];
   melody?: MelodyData;
   rhythm?: RhythmData;
+  // What String mode draws from (spec 010, decision 6). Unlike melody and
+  // rhythm these follow the sound, effects included, so they belong to the
+  // same `effectsParamsHash` as the tiles.
+  percepts?: PerceptualFeatures;
   // Hash of the effect amounts this entry was rendered from (spec 004 M6,
   // hashEffectAmounts). Undefined means dry (pre-effects-refresh data, or
   // never explicitly stamped) — callers treat that as the dry hash.
@@ -25,7 +31,11 @@ export type TrackSpectrogramEntry = {
   analysisComplete: boolean;
 };
 
-export type SpectrogramResult = { data: SpectrogramData; tiles: ImageBitmap[] };
+export type SpectrogramResult = {
+  data: SpectrogramData;
+  tiles: ImageBitmap[];
+  percepts?: PerceptualFeatures;
+};
 
 // One completed chunk of a progressive worker analysis (mawimbi#539, spec
 // 006 milestone 2) — this chunk's own frames and single tile, not the
@@ -68,10 +78,17 @@ type PendingRhythmRequest = {
   reject: (error: Error) => void;
 };
 
+type PendingPerceptsRequest = {
+  kind: 'percepts';
+  resolve: (result: PerceptualFeatures) => void;
+  reject: (error: Error) => void;
+};
+
 type PendingRequest =
   | PendingSpectrogramRequest
   | PendingMelodyRequest
-  | PendingRhythmRequest;
+  | PendingRhythmRequest
+  | PendingPerceptsRequest;
 
 class SpectrogramCache {
   private entries = new Map<string, TrackSpectrogramEntry>();
@@ -110,6 +127,8 @@ class SpectrogramCache {
       result.tiles,
       effectsParamsHash,
       analysisToken,
+      true,
+      result.percepts,
     );
     onProgress?.(this.getEntry(trackId)!);
   }
@@ -155,6 +174,7 @@ class SpectrogramCache {
     effectsParamsHash?: string,
     analysisToken?: number,
     analysisComplete = true,
+    percepts?: PerceptualFeatures,
   ): void {
     const existing = this.entries.get(trackId);
     if (existing) {
@@ -168,6 +188,13 @@ class SpectrogramCache {
       tiles,
       melody: existing?.melody,
       rhythm: existing?.rhythm,
+      // Percepts of another effect setting describe another sound: better
+      // none, until the ones for this setting arrive.
+      percepts:
+        percepts ??
+        (existing?.effectsParamsHash === effectsParamsHash
+          ? existing?.percepts
+          : undefined),
       effectsParamsHash,
       analysisComplete,
     };
@@ -266,6 +293,18 @@ class SpectrogramCache {
     const entry = this.entries.get(trackId);
     if (entry) {
       entry.rhythm = rhythm;
+      this.notify(trackId, entry);
+    }
+  }
+
+  getPercepts(trackId: string): PerceptualFeatures | undefined {
+    return this.entries.get(trackId)?.percepts;
+  }
+
+  setPercepts(trackId: string, percepts: PerceptualFeatures): void {
+    const entry = this.entries.get(trackId);
+    if (entry) {
+      entry.percepts = percepts;
       this.notify(trackId, entry);
     }
   }
@@ -378,6 +417,30 @@ class SpectrogramCache {
     });
   }
 
+  // One full CQT for a track stored before percepts were kept (spec 010 M2).
+  extractPerceptsInWorker(
+    audioBuffer: AudioBuffer,
+  ): Promise<PerceptualFeatures> {
+    const channelData: Float32Array[] = [];
+    for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+      channelData.push(new Float32Array(audioBuffer.getChannelData(ch)));
+    }
+    const { sampleRate, length } = audioBuffer;
+    if (this.workerFailed) {
+      return Promise.resolve(analysePercepts(channelData, sampleRate, length));
+    }
+
+    const worker = this.getWorker();
+    const id = this.nextMessageId++;
+    return new Promise((resolve, reject) => {
+      this.pendingRequests.set(id, { kind: 'percepts', resolve, reject });
+      worker.postMessage(
+        { id, kind: 'percepts', channelData, sampleRate, length },
+        channelData.map((channel) => channel.buffer),
+      );
+    });
+  }
+
   private getWorker(): Worker {
     if (!this.worker) {
       this.worker = new Worker(
@@ -425,6 +488,8 @@ class SpectrogramCache {
             `[rhythm] Worker returned bpm=${event.data.data.bpm.toFixed(1)}, ${event.data.data.ticks.length} ticks, ${event.data.data.onsets.length} onsets`,
           );
           pending.resolve(event.data.data);
+        } else if (type === 'percepts-result' && pending.kind === 'percepts') {
+          pending.resolve(event.data.data);
         } else if (type === 'result' && pending.kind === 'spectrogram') {
           // Frames and tiles arrived exclusively via 'chunk' messages above
           // (an ImageBitmap can only be transferred once, and every frame
@@ -440,7 +505,11 @@ class SpectrogramCache {
             duration: event.data.duration,
             totalFrames: pending.chunkFrames.length,
           };
-          pending.resolve({ data, tiles: pending.chunkTiles });
+          pending.resolve({
+            data,
+            tiles: pending.chunkTiles,
+            percepts: event.data.percepts,
+          });
         }
       };
       this.worker.onerror = (event) => {
@@ -505,9 +574,12 @@ class SpectrogramCache {
     color: TrackColor,
   ): Promise<SpectrogramResult> {
     const analyser = new OfflineAnalyser(audioBuffer);
-    const data = await analyser.analyseToFrames();
+    const perceptual = createPerceptualAnalyser(audioBuffer.sampleRate);
+    const data = await analyser.analyseToFrames((magnitudes) =>
+      perceptual.push(magnitudes),
+    );
     const tiles = renderTiles(data, color);
-    return { data, tiles };
+    return { data, tiles, percepts: perceptual.finish() };
   }
 
   // Merges one incremental chunk into the track's growing entry — always a

@@ -12,16 +12,26 @@
 // Message protocol:
 //   Processor → Main:  { type: 'loudness', rms: number }
 //   Processor → Main:  { type: 'cqtData', bins: Uint8Array }
+//   Processor → Main:  { type: 'cqtMagnitudes', frame, magnitudes }
 //   Main → Processor:  { type: 'configure', ... }
 
 export type AnalysisMessage =
   | { type: 'loudness'; rms: number }
-  | { type: 'cqtData'; bins: Uint8Array };
+  | { type: 'cqtData'; bins: Uint8Array }
+  | ({ type: 'cqtMagnitudes' } & MagnitudeFrame);
+
+/**
+ * Linear magnitudes of one CQT frame, equal to the offline analysis of the
+ * same sound. Frame `n` is centred `(n + 1) × hopSize` samples into the stream.
+ */
+export type MagnitudeFrame = { frame: number; magnitudes: Float32Array };
 
 export type AnalysisCommand = {
   type: 'configure';
   smoothing?: number;
   cqtAnalysis?: boolean;
+  /** Also post linear magnitudes, for the live ribbon (spec 010). */
+  cqtMagnitudes?: boolean;
   cqtKernel?: {
     cosBuffer: Float32Array;
     sinBuffer: Float32Array;
@@ -39,6 +49,11 @@ const DEFAULT_SMOOTHING = 0.8;
 // At 128 samples / 44100 Hz ≈ 2.9ms per call, 8 calls ≈ 23ms ≈ 43 Hz
 // update rate — sufficient for smooth meter animation.
 const REPORT_INTERVAL = 8;
+
+// The magnitudes of one frame are computed over this many process() calls, and
+// never in a call that also computes the bytes. A whole second transform in
+// one call could miss the audio deadline on a phone.
+const MAGNITUDE_SLICES = 4;
 
 // CQT dB range matching CQTAnalyser.ts
 const CQT_MIN_DECIBELS = -80;
@@ -59,6 +74,7 @@ type CQTKernelState = {
   numberBins: number;
   hopSize: number;
   maxKernelLength: number;
+  totalKernelLength: number;
 };
 
 /**
@@ -86,7 +102,13 @@ function deserializeKernel(
     offset += len;
   }
 
-  return { bins, numberBins, hopSize, maxKernelLength };
+  return {
+    bins,
+    numberBins,
+    hopSize,
+    maxKernelLength,
+    totalKernelLength: offset,
+  };
 }
 
 class AnalysisProcessor extends AudioWorkletProcessor {
@@ -100,6 +122,13 @@ class AnalysisProcessor extends AudioWorkletProcessor {
   private cqtRingBuffer: Float32Array | null = null;
   private cqtRingWritePos = 0;
   private samplesUntilCqt = 0;
+
+  // Magnitudes, one frame at a time and a few bins per call
+  private magnitudesEnabled = false;
+  private samplesWritten = 0;
+  private magnitudeFrame = 0;
+  private magnitudeBin = 0;
+  private magnitudes: Float32Array | null = null;
 
   constructor() {
     super();
@@ -154,6 +183,9 @@ class AnalysisProcessor extends AudioWorkletProcessor {
     if (cmd.cqtAnalysis !== undefined) {
       this.cqtEnabled = cmd.cqtAnalysis;
     }
+    if (cmd.cqtMagnitudes !== undefined) {
+      this.magnitudesEnabled = cmd.cqtMagnitudes;
+    }
     if (cmd.cqtKernel) {
       const k = cmd.cqtKernel;
       this.cqtKernel = deserializeKernel(
@@ -180,6 +212,10 @@ class AnalysisProcessor extends AudioWorkletProcessor {
     this.cqtRingBuffer = new Float32Array(ringSize);
     this.cqtRingWritePos = 0;
     this.samplesUntilCqt = this.cqtKernel.hopSize;
+    this.samplesWritten = 0;
+    this.magnitudeFrame = 0;
+    this.magnitudeBin = 0;
+    this.magnitudes = null;
   }
 
   private accumulateAndAnalyseCQT(channelData: Float32Array): void {
@@ -193,8 +229,13 @@ class AnalysisProcessor extends AudioWorkletProcessor {
       this.cqtRingWritePos = (this.cqtRingWritePos + 1) % ringLen;
     }
 
+    this.samplesWritten += channelData.length;
+
     this.samplesUntilCqt -= channelData.length;
-    if (this.samplesUntilCqt > 0) return;
+    if (this.samplesUntilCqt > 0) {
+      if (this.magnitudesEnabled) this.advanceMagnitudes();
+      return;
+    }
 
     // Reset countdown for next CQT frame
     this.samplesUntilCqt += kernel.hopSize;
@@ -231,6 +272,53 @@ class AnalysisProcessor extends AudioWorkletProcessor {
       { type: 'cqtData', bins: output } satisfies AnalysisMessage,
       [output.buffer],
     );
+  }
+
+  // The bytes above are centred half a hop back, which cuts long kernels off
+  // at the newest sample and spoils the pitch of low notes. These wait until
+  // the whole window has been heard: half the longest kernel, 50 ms.
+  private advanceMagnitudes(): void {
+    const { bins, numberBins, hopSize, maxKernelLength, totalKernelLength } =
+      this.cqtKernel!;
+    const centre = (this.magnitudeFrame + 1) * hopSize;
+    if (this.samplesWritten < centre + Math.ceil(maxKernelLength / 2)) return;
+
+    this.magnitudes ??= new Float32Array(numberBins);
+    let budget = totalKernelLength / MAGNITUDE_SLICES;
+    while (budget > 0 && this.magnitudeBin < numberBins) {
+      const bin = bins[this.magnitudeBin];
+      this.magnitudes[this.magnitudeBin] = this.measureBin(bin, centre);
+      budget -= bin.length;
+      this.magnitudeBin++;
+    }
+    if (this.magnitudeBin < numberBins) return;
+
+    this.port.postMessage(
+      {
+        type: 'cqtMagnitudes',
+        frame: this.magnitudeFrame,
+        magnitudes: this.magnitudes,
+      } satisfies AnalysisMessage,
+      [this.magnitudes.buffer],
+    );
+    this.magnitudes = null;
+    this.magnitudeFrame++;
+    this.magnitudeBin = 0;
+  }
+
+  private measureBin(bin: CQTBin, centre: number): number {
+    const ring = this.cqtRingBuffer!;
+    const ringLen = ring.length;
+    const { cosValues, sinValues, length } = bin;
+    const start = centre - (length >> 1) + ringLen; // may begin before sample 0
+    let sumReal = 0;
+    let sumImag = 0;
+    for (let n = 0; n < length; n++) {
+      const sample = ring[(start + n) % ringLen];
+      sumReal += sample * cosValues[n];
+      sumImag += sample * sinValues[n];
+    }
+    return Math.sqrt(sumReal * sumReal + sumImag * sumImag);
   }
 }
 

@@ -14,6 +14,7 @@
 import {
   type AnalysisCommand,
   type AnalysisMessage,
+  type MagnitudeFrame,
 } from './AnalysisProcessor';
 import { computeKernel } from './CQTAnalyser';
 import {
@@ -25,6 +26,9 @@ import {
 const PROCESSOR_NAME = 'analysis-processor';
 const DEFAULT_SMOOTHING = 0.8;
 const POWER_CURVE_EXPONENT = 0.6;
+// Ten seconds. Frames pile up only while the tab is hidden, and then the
+// oldest have left the screen anyway.
+const MAX_QUEUED_MAGNITUDES = 400;
 
 // The CQT kernel depends only on sample rate, which is constant for a
 // session — computing it (~225 bins, ~1M trig calls) and serializing it
@@ -54,6 +58,7 @@ class WorkletAnalyser {
   // CQT analysis state
   private _cqtBinCount = 0;
   private currentCQTBins: Uint8Array | null = null;
+  private magnitudeQueue: MagnitudeFrame[] = [];
 
   constructor(audioContext: AudioContext, smoothing = DEFAULT_SMOOTHING) {
     this.audioContext = audioContext;
@@ -121,12 +126,16 @@ class WorkletAnalyser {
    * live pitch) sharing it via TrackService.getWorkletAnalyser() would need
    * refcounting added here first.
    */
-  enableCQTAnalysis(sampleRate: number): void {
+  enableCQTAnalysis(
+    sampleRate: number,
+    { magnitudes = false }: { magnitudes?: boolean } = {},
+  ): void {
     const serialized = getCachedSerializedKernel(sampleRate);
     this._cqtBinCount = serialized.numberBins;
     this.currentCQTBins = new Uint8Array(serialized.numberBins);
+    this.magnitudeQueue = [];
 
-    this.sendCQTConfig(serialized);
+    this.sendCQTConfig(serialized, magnitudes);
   }
 
   /**
@@ -134,6 +143,7 @@ class WorkletAnalyser {
    */
   disableCQTAnalysis(): void {
     this.currentCQTBins = null;
+    this.magnitudeQueue = [];
     this._cqtBinCount = 0;
 
     if (this.node) {
@@ -154,6 +164,13 @@ class WorkletAnalyser {
     return true;
   }
 
+  /** Every frame of magnitudes since the last call. Each comes only once. */
+  takeMagnitudes(): MagnitudeFrame[] {
+    const frames = this.magnitudeQueue;
+    this.magnitudeQueue = [];
+    return frames;
+  }
+
   dispose(): void {
     this.node?.disconnect();
     this.node = null;
@@ -162,7 +179,10 @@ class WorkletAnalyser {
     this._cqtBinCount = 0;
   }
 
-  private sendCQTConfig(serialized: SerializedCQTKernel): void {
+  private sendCQTConfig(
+    serialized: SerializedCQTKernel,
+    cqtMagnitudes: boolean,
+  ): void {
     if (!this.node) return;
 
     // `serialized` is the shared cache entry (getCachedSerializedKernel) —
@@ -184,6 +204,7 @@ class WorkletAnalyser {
       {
         type: 'configure',
         cqtAnalysis: true,
+        cqtMagnitudes,
         cqtKernel: {
           cosBuffer,
           sinBuffer,
@@ -204,6 +225,11 @@ class WorkletAnalyser {
         this.currentCQTBins.set(
           event.data.bins.subarray(0, this.currentCQTBins.length),
         );
+      } else if (event.data.type === 'cqtMagnitudes' && this.currentCQTBins) {
+        this.magnitudeQueue.push(event.data);
+        if (this.magnitudeQueue.length > MAX_QUEUED_MAGNITUDES) {
+          this.magnitudeQueue.shift();
+        }
       }
     };
   }

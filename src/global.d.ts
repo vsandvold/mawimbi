@@ -1,6 +1,7 @@
 import type SpectrogramCache from './features/spectrogram/SpectrogramCache';
 import type SpectrogramStats from './features/spectrogram/SpectrogramStats';
 import type PlaybackService from './features/playback/PlaybackService';
+import type { StageState } from './features/stringmode/FlowStage';
 import type { hasActivePreviewOverlay } from './features/spectrogram/previewOverlayRegistry';
 
 declare global {
@@ -43,17 +44,28 @@ declare global {
      * rhythm data (beat ticks, tempo, confidence, onsets) the same way
      * `getMelody` exposes transcribed notes — no DOM/CSS surface an e2e test
      * could otherwise read this from.
+     *
+     * `getPercepts` (spec 010, M2) does the same for what String mode draws
+     * from.
+     *
+     * `stringMode` (spec 010, M3) reports the last picture String mode drew:
+     * its time, parameters and layers. Present only while it is mounted,
+     * which makes it the test for "String mode is the view" as well.
      */
     __mawimbi?: {
       spectrogramCache: Pick<
         SpectrogramCache,
-        'getMelody' | 'getRhythm' | 'getEntry'
+        'getMelody' | 'getRhythm' | 'getPercepts' | 'getEntry'
       >;
       spectrogramStats: Pick<SpectrogramStats, 'getTrackStats' | 'getCounters'>;
-      playback: Pick<PlaybackService, 'getEngineTime'>;
+      playback: Pick<
+        PlaybackService,
+        'getEngineTime' | 'getHeardTime' | 'seekTo' | 'setTotalTime'
+      >;
       previewOverlay: { hasOverlay: typeof hasActivePreviewOverlay };
       sampleRate: number;
       debugGetGlobalContextName: () => string;
+      stringMode?: { getState: () => StageState };
     };
   }
 }
