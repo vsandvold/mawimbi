@@ -7,7 +7,7 @@
  * Adapts the header/synthesis logic from `e2e/fixtures/generate-wav.mjs`
  * (the committed short fixtures' generator) into a segment-composing API:
  * a fixture is a sequence of tone/silence/burst segments concatenated into
- * one mono 16-bit PCM WAV, so a spec can build e.g. "30s of tone" or "a
+ * one 16-bit PCM WAV (mono, or one sequence for each side), so a spec can build e.g. "30s of tone" or "a
  * 3-minute track with a burst partway through" without a bespoke script.
  */
 import { mkdirSync, writeFileSync } from 'fs';
@@ -22,8 +22,9 @@ const DEFAULT_SAMPLE_RATE = 44100;
 const DEFAULT_TONE_FREQUENCY_HZ = 440;
 const HEADER_SIZE = 44;
 const BYTES_PER_SAMPLE = 2;
-const TONE_AMPLITUDE = 0.5 * 32767;
-// Louder than TONE_AMPLITUDE, matching generate-wav.mjs's burst generator —
+const FULL_SCALE = 32767;
+const DEFAULT_TONE_LEVEL = 0.5;
+// Louder than the default tone, matching generate-wav.mjs's burst generator —
 // broadband noise at a percussive hit's energy reads differently from a
 // sustained tone at the same peak.
 const BURST_AMPLITUDE = 0.8 * 32767;
@@ -35,7 +36,14 @@ const BURST_TIME_CONSTANTS = 5;
 const BURST_NOISE_SEED = 538;
 
 export type WavSegment =
-  | { kind: 'tone'; seconds: number; frequencyHz?: number }
+  | {
+      /** Starts at full level at once, without a fade. */
+      kind: 'tone';
+      seconds: number;
+      frequencyHz?: number;
+      /** Peak, 0 to 1. */
+      level?: number;
+    }
   | { kind: 'silence'; seconds: number }
   | {
       kind: 'note';
@@ -64,16 +72,47 @@ export type MakeWavFixtureOptions = {
  */
 export function makeWavFixture(
   segments: WavSegment[],
-  { sampleRate = DEFAULT_SAMPLE_RATE }: MakeWavFixtureOptions = {},
+  options: MakeWavFixtureOptions = {},
 ): string {
+  return writeFixture([segments], options);
+}
+
+/** Like `makeWavFixture`, with a different sound on each side. */
+export function makeStereoWavFixture(
+  { left, right }: { left: WavSegment[]; right: WavSegment[] },
+  options: MakeWavFixtureOptions = {},
+): string {
+  return writeFixture([left, right], options);
+}
+
+function writeFixture(
+  sides: WavSegment[][],
+  { sampleRate = DEFAULT_SAMPLE_RATE }: MakeWavFixtureOptions,
+): string {
+  const buffer = encodeWav(
+    sides.map((segments) => renderSegments(segments, sampleRate)),
+    sampleRate,
+  );
+
+  mkdirSync(OUTPUT_DIR, { recursive: true });
+  // Playwright runs specs across multiple parallel workers (fullyParallel,
+  // playwright.config.ts) — a unique name per call avoids one worker's
+  // fixture being overwritten mid-read by another's.
+  const filename = `wav-fixture-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`;
+  const filePath = join(OUTPUT_DIR, filename);
+  writeFileSync(filePath, buffer);
+  return filePath;
+}
+
+/** One side as 16-bit samples. */
+function renderSegments(segments: WavSegment[], sampleRate: number): Buffer {
   const segmentSamples = segments.map((segment) =>
     Math.floor(segment.seconds * sampleRate),
   );
   const numSamples = segmentSamples.reduce((sum, n) => sum + n, 0);
-  const buffer = Buffer.alloc(HEADER_SIZE + numSamples * BYTES_PER_SAMPLE);
-  writeWavHeader(buffer, { numSamples, sampleRate });
+  const buffer = Buffer.alloc(numSamples * BYTES_PER_SAMPLE);
 
-  let byteOffset = HEADER_SIZE;
+  let byteOffset = 0;
   segments.forEach((segment, index) => {
     const numSegmentSamples = segmentSamples[index];
     if (segment.kind === 'tone') {
@@ -82,7 +121,7 @@ export function makeWavFixture(
         byteOffset,
         numSegmentSamples,
         sampleRate,
-        segment.frequencyHz ?? DEFAULT_TONE_FREQUENCY_HZ,
+        segment,
       );
     } else if (segment.kind === 'note') {
       writeNoteSegment(
@@ -97,15 +136,26 @@ export function makeWavFixture(
     }
     byteOffset += numSegmentSamples * BYTES_PER_SAMPLE;
   });
+  return buffer;
+}
 
-  mkdirSync(OUTPUT_DIR, { recursive: true });
-  // Playwright runs specs across multiple parallel workers (fullyParallel,
-  // playwright.config.ts) — a unique name per call avoids one worker's
-  // fixture being overwritten mid-read by another's.
-  const filename = `wav-fixture-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`;
-  const filePath = join(OUTPUT_DIR, filename);
-  writeFileSync(filePath, buffer);
-  return filePath;
+function encodeWav(sides: Buffer[], sampleRate: number): Buffer {
+  const numSamples = sides[0].length / BYTES_PER_SAMPLE;
+  if (sides.some((side) => side.length !== sides[0].length)) {
+    throw new Error('both sides must have the same length');
+  }
+  const frameBytes = sides.length * BYTES_PER_SAMPLE;
+  const buffer = Buffer.alloc(HEADER_SIZE + numSamples * frameBytes);
+  writeWavHeader(buffer, { numSamples, sampleRate, numChannels: sides.length });
+  sides.forEach((side, channel) => {
+    for (let i = 0; i < numSamples; i++) {
+      buffer.writeInt16LE(
+        side.readInt16LE(i * BYTES_PER_SAMPLE),
+        HEADER_SIZE + i * frameBytes + channel * BYTES_PER_SAMPLE,
+      );
+    }
+  });
+  return buffer;
 }
 
 /** Deterministic PRNG (mulberry32), matching generate-wav.mjs. */
@@ -122,9 +172,13 @@ function createSeededRandom(seed: number): () => number {
 
 function writeWavHeader(
   buffer: Buffer,
-  { numSamples, sampleRate }: { numSamples: number; sampleRate: number },
+  {
+    numSamples,
+    sampleRate,
+    numChannels,
+  }: { numSamples: number; sampleRate: number; numChannels: number },
 ): void {
-  const blockAlign = BYTES_PER_SAMPLE; // mono, 16-bit
+  const blockAlign = numChannels * BYTES_PER_SAMPLE;
   const byteRate = sampleRate * blockAlign;
   const dataSize = numSamples * blockAlign;
 
@@ -135,7 +189,7 @@ function writeWavHeader(
   buffer.write('fmt ', 12);
   buffer.writeUInt32LE(16, 16);
   buffer.writeUInt16LE(1, 20);
-  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt16LE(numChannels, 22);
   buffer.writeUInt32LE(sampleRate, 24);
   buffer.writeUInt32LE(byteRate, 28);
   buffer.writeUInt16LE(blockAlign, 32);
@@ -150,12 +204,15 @@ function writeToneSegment(
   byteOffset: number,
   numSamples: number,
   sampleRate: number,
-  frequencyHz: number,
+  {
+    frequencyHz = DEFAULT_TONE_FREQUENCY_HZ,
+    level = DEFAULT_TONE_LEVEL,
+  }: Extract<WavSegment, { kind: 'tone' }>,
 ): void {
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
     const sample = Math.round(
-      TONE_AMPLITUDE * Math.sin(2 * Math.PI * frequencyHz * t),
+      level * FULL_SCALE * Math.sin(2 * Math.PI * frequencyHz * t),
     );
     buffer.writeInt16LE(sample, byteOffset + i * BYTES_PER_SAMPLE);
   }
