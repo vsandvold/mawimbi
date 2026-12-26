@@ -34,6 +34,7 @@ import { BEAT_LOOK } from './beatLook';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
+import OverviewStrip from './OverviewStrip';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
 import { useFlowEngine } from './useFlowEngine';
@@ -160,6 +161,12 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           params={params}
           isPlaying={() => playback.isPlaying}
           style={getDrawerBottomStyle(drawerHeight)}
+        />
+        <OverviewStrip
+          engine={engine}
+          getTime={getTime}
+          isScrubbing={isUserScrubbing}
+          totalTime={totalTime}
         />
         <PhantomScroller
           ref={phantomRef}

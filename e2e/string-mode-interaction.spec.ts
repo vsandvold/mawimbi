@@ -173,6 +173,35 @@ test.describe('String mode: scrubbing', () => {
     await expect(playButton(page)).toBeVisible();
   });
 
+  test('the whole song shows while scrubbing, and only then', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO_10S);
+    const strip = page.locator('.overview-strip');
+    const marker = page.locator('.overview-strip__now');
+    await expect(strip).toHaveCSS('opacity', '0');
+
+    await scrubTo(page, 5);
+    await expect(strip).toHaveCSS('opacity', '1');
+    const box = (await strip.boundingBox())!;
+    const { x, width } = (await marker.boundingBox())!;
+    expect((x + width / 2 - box.x) / box.width).toBeCloseTo(0.5, 1);
+    // The tone lasts from start to end, and so does its row.
+    const share = await strip.locator('canvas').evaluate((element) => {
+      const { width, height } = element as HTMLCanvasElement;
+      const { data } = (element as HTMLCanvasElement)
+        .getContext('2d')!
+        .getImageData(0, height / 2, width, 1);
+      return data.filter((v, i) => i % 4 === 3 && v > 0).length / width;
+    });
+    expect(share).toBeGreaterThan(0.95);
+    await expect(strip).toHaveCSS('opacity', '0');
+
+    await playButton(page).click();
+    await expect.poll(() => getEngineTime(page)).toBeGreaterThan(5.3);
+    await expect(strip).toHaveCSS('opacity', '0');
+  });
+
   test('momentum carries on after the finger has left', async ({ page }) => {
     await openWith(page, LONG_AUDIO_10S);
     await withFinger(page, (moveBy) => moveBy(-SWIPE_PX));
