@@ -597,6 +597,7 @@ function selectEmbeddingOutput(outputs: Record<string, any>): TensorLike {
 
 // --- Silence trimming ---
 
+/** Without the silence at both ends. Of a silent buffer nothing is left. */
 function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
   const sampleRate = audioBuffer.sampleRate;
   const totalSamples = audioBuffer.length;
@@ -614,7 +615,7 @@ function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
   const windowSize = Math.max(1, Math.round(sampleRate * 0.01));
 
   // Find first non-silent sample from the start
-  let trimStart = 0;
+  let trimStart = totalSamples;
   for (let i = 0; i < totalSamples - windowSize; i += windowSize) {
     const end = Math.min(i + windowSize, totalSamples);
     let sumSq = 0;
@@ -641,18 +642,6 @@ function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
       trimEnd = i;
       break;
     }
-  }
-
-  // If the entire audio is silent, return the full buffer untrimmed
-  if (trimStart >= trimEnd) {
-    console.debug(
-      `[classification] Entire audio appears silent (threshold=${SILENCE_THRESHOLD}), using full buffer`,
-    );
-    const channelData: Float32Array[] = [];
-    for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
-      channelData.push(new Float32Array(audioBuffer.getChannelData(ch)));
-    }
-    return { channelData, sampleRate, length: totalSamples };
   }
 
   const trimmedLength = trimEnd - trimStart;

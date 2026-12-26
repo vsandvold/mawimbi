@@ -29,6 +29,9 @@ export const TRACK_DATA_STORES = [
   'transcriptions',
 ] as const;
 
+/** Every row that a track owned. */
+export type TrackData = Map<(typeof TRACK_DATA_STORES)[number], object>;
+
 export type StoredProject = {
   id: string;
   title: string;
@@ -199,12 +202,29 @@ export async function deleteProject(id: string): Promise<void> {
 // undoing an upload — was missing `melodies`). Deliberately not enumerating
 // the store names here: this comment drifted on the very first store added
 // after the invariant it documents (`rhythms`, mawimbi#568).
-export async function deleteTrackData(trackId: string): Promise<void> {
+//
+// Returns what it deleted, for `restoreTrackData`.
+export async function deleteTrackData(trackId: string): Promise<TrackData> {
   const db = await getDB();
   const tx = db.transaction(TRACK_DATA_STORES, 'readwrite');
-  for (const store of TRACK_DATA_STORES) {
-    tx.objectStore(store).delete(trackId);
-  }
+  const deleted: TrackData = new Map();
+  await Promise.all(
+    TRACK_DATA_STORES.map(async (name) => {
+      const store = tx.objectStore(name);
+      const row = await store.get(trackId);
+      if (row) deleted.set(name, row);
+      await store.delete(trackId);
+    }),
+  );
+  await tx.done;
+  return deleted;
+}
+
+export async function restoreTrackData(data: TrackData): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(TRACK_DATA_STORES, 'readwrite');
+  // Each row goes back to the store it was read from.
+  for (const [name, row] of data) tx.objectStore(name).put(row as never);
   await tx.done;
 }
 

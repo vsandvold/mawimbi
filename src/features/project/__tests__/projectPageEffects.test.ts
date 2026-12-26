@@ -18,7 +18,7 @@ import {
 } from '../ProjectStorageService';
 import {
   useAutoSave,
-  useDeleteTrackAudio,
+  useStoredTrackData,
   useLoadProject,
   useRestoreAudio,
   useTeardownTrackAnalysis,
@@ -30,6 +30,7 @@ import { type Track } from '../../tracks/types';
 const mockInvalidate = vi.fn();
 const mockInvalidateAll = vi.fn();
 const mockHydrate = vi.fn();
+const mockRemoveTranscription = vi.fn();
 
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => ({
@@ -39,6 +40,9 @@ vi.mock('../../audio/useAudioService', () => ({
     },
     classificationService: {
       hydrate: mockHydrate,
+    },
+    transcriptionService: {
+      removeTranscription: mockRemoveTranscription,
     },
   }),
 }));
@@ -416,13 +420,13 @@ describe('useRestoreAudio', () => {
   });
 });
 
-describe('useDeleteTrackAudio', () => {
+describe('useStoredTrackData', () => {
   it('deletes audio data when a track is removed', async () => {
     await saveAudioData('track-1', new ArrayBuffer(16));
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -444,7 +448,7 @@ describe('useDeleteTrackAudio', () => {
       createTrack({ trackId: 'track-2', index: 1 }),
     ];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -469,7 +473,7 @@ describe('useDeleteTrackAudio', () => {
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -496,7 +500,7 @@ describe('useDeleteTrackAudio', () => {
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -520,7 +524,7 @@ describe('useDeleteTrackAudio', () => {
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -532,11 +536,58 @@ describe('useDeleteTrackAudio', () => {
     });
   });
 
+  // Undoing an upload deletes the sound. Redoing it brought back a track that
+  // was empty after a reload.
+  it('puts the data back when the removal is undone', async () => {
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    const tracks = [createTrack({ trackId: 'track-1' })];
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks } },
+    );
+
+    rerender({ tracks: [] });
+    await waitFor(async () =>
+      expect(await loadAudioData('track-1')).toBeNull(),
+    );
+    rerender({ tracks });
+    await waitFor(async () =>
+      expect((await loadAudioData('track-1'))?.byteLength).toBe(16),
+    );
+  });
+
+  it.each([
+    { steps: 'undo, redo', isKept: true },
+    { steps: 'undo, redo, undo', isKept: false },
+    { steps: 'undo, redo, undo, redo', isKept: true },
+  ])('ends right after a quick "$steps"', async ({ steps, isKept }) => {
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    const tracks = [createTrack({ trackId: 'track-1' })];
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks } },
+    );
+    for (const step of steps.split(', ')) {
+      rerender({ tracks: step === 'undo' ? [] : tracks });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(Boolean(await loadAudioData('track-1'))).toBe(isKept);
+  });
+
+  it('drops the lyrics, even those still being written', () => {
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks: [createTrack({ trackId: 'track-1' })] } },
+    );
+    rerender({ tracks: [] });
+    expect(mockRemoveTranscription).toHaveBeenCalledWith('track-1');
+  });
+
   // mawimbi#540 (spec 006 M3) — bounded memory.
   it('invalidates the analysis when a track is removed', () => {
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -551,7 +602,7 @@ describe('useDeleteTrackAudio', () => {
       createTrack({ trackId: 'track-2', index: 1 }),
     ];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 

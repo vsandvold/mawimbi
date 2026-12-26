@@ -9,7 +9,7 @@
 //      unavailable or initialization fails.
 //
 // Call initializeWorkletRecorder() once at startup to attempt the worklet
-// path. If it fails, the service silently falls back to Tone.Recorder.
+// path. If it fails, the service falls back to Tone.Recorder.
 
 import * as Tone from 'tone';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-react';
@@ -260,7 +260,7 @@ class RecordingService {
   // --- WorkletRecorder initialization ---
 
   // Attempt to initialize the AudioWorklet-based recorder. Call once at
-  // startup. Falls back to Tone.Recorder silently on failure.
+  // startup. Falls back to Tone.Recorder, with a warning, on failure.
   async initializeWorkletRecorder(): Promise<void> {
     try {
       const rawContext = this.context.rawContext as AudioContext;
@@ -276,9 +276,11 @@ class RecordingService {
       const wr = new WorkletRecorder(nativeCtx);
       await wr.initialize();
       this.workletRecorder = wr;
-    } catch {
+    } catch (error) {
       // AudioWorklet not supported or module failed to load — keep using
       // Tone.Recorder as fallback.
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(`[recording] No worklet recorder: ${reason}`);
       this.workletRecorder = null;
       this.nativeAudioContext = null;
     }

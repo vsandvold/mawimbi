@@ -8,7 +8,7 @@ import Workstation from '../workstation/Workstation';
 import './ProjectPage.css';
 import {
   useAutoSave,
-  useDeleteTrackAudio,
+  useStoredTrackData,
   useFullscreen,
   useLoadProject,
   useRestoreAudio,
@@ -46,7 +46,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   const isRestoringAudio = useRestoreAudio(initialState.tracks);
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
-  useDeleteTrackAudio(state.tracks);
+  useStoredTrackData(state.tracks);
   useTeardownTrackAnalysis();
   useAutoSave(state);
 

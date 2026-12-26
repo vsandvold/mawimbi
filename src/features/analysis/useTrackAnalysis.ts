@@ -81,9 +81,9 @@ export function useTrackAnalysis(
       }
 
       // These finish even if another commit comes meanwhile.
-      if (melody) trackAnalysis.setMelody(trackId, melody);
+      if (melody) trackAnalysis.setMelody(trackId, withoutKey(melody));
       else void extractMelody();
-      if (rhythm) trackAnalysis.setRhythm(trackId, rhythm);
+      if (rhythm) trackAnalysis.setRhythm(trackId, withoutKey(rhythm));
       else void extractRhythm();
     };
 
@@ -145,4 +145,11 @@ function persist(name: string, saving: Promise<void>): void {
 function warn(name: string, what: string, error: unknown): void {
   const detail = error instanceof Error ? error.message : String(error);
   console.warn(`[${name}] ${what}: ${detail}`);
+}
+
+/** What a row holds about its track, equal to what was once analysed. */
+function withoutKey<Row extends { trackId: TrackId }>(row: Row) {
+  const { trackId, ...data } = row;
+  void trackId;
+  return data;
 }

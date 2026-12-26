@@ -477,6 +477,26 @@ describe('TranscriptionService', () => {
       expect(service.getTranscriptionState('track-1')).toBe('idle');
       expect(service.transcriptions.size).toBe(0);
     });
+
+    // mawimbi#580
+    it.each(['result', 'error'])(
+      'drops the %s of a track that was removed meanwhile',
+      async (outcome) => {
+        if (outcome === 'error') {
+          mockTranscriberFn.mockRejectedValue(new Error('no model'));
+        }
+        const promise = service.transcribe('track-1', createAudioBuffer());
+        promise.catch(() => {});
+        await waitForWorkerRequest(1);
+        service.removeTranscription('track-1');
+        if (outcome === 'error') await simulateWorkerError('no model');
+        else await simulateWorkerResult('en', sampleSegments);
+        await promise.catch(() => {});
+
+        expect(service.getTranscriptionState('track-1')).toBe('idle');
+        expect(await loadTranscription('track-1')).toBeNull();
+      },
+    );
   });
 
   describe('reset', () => {

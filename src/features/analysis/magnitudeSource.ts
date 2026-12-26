@@ -1,4 +1,6 @@
 import { type AnalysisCommand, type MagnitudeFrame } from './AnalysisProcessor';
+// As a worker, or the build would ship the TypeScript source as it is.
+import analysisProcessorUrl from './AnalysisProcessor?worker&url';
 import {
   computeKernel,
   computeMagnitudes,
@@ -29,8 +31,7 @@ export async function createMagnitudeSource(
 ): Promise<MagnitudeSource> {
   const microphone = context.createMediaStreamSource(stream);
   try {
-    const url = new URL('./AnalysisProcessor.ts', import.meta.url);
-    await context.audioWorklet.addModule(url);
+    await context.audioWorklet.addModule(analysisProcessorUrl);
     return new WorkletMagnitudes(microphone, context);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

@@ -175,7 +175,7 @@ describe('useClassificationSync', () => {
     length: 132300,
     sampleRate: 44100,
     duration: 3,
-    getChannelData: () => new Float32Array(132300),
+    getChannelData: () => new Float32Array(132300).fill(0.5),
   } as unknown as AudioBuffer;
 
   it('dispatches SET_INSTRUMENT when classification completes', async () => {

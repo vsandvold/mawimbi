@@ -6,9 +6,11 @@ import {
   deleteTrackData,
   loadAudioData,
   loadProject,
+  restoreTrackData,
   saveAudioData,
   saveProject,
   type StoredProject,
+  type TrackData,
 } from './ProjectStorageService';
 import {
   FullScreenHandle,
@@ -347,33 +349,44 @@ export const useRestoreAudio = (tracks: Track[]) => {
   return isRestoring;
 };
 
-export const useDeleteTrackAudio = (tracks: Track[]) => {
-  const audioService = useAudioService();
-  const previousTracksRef = useRef<Track[]>(tracks);
+// Deletes what a track owns when it leaves the project, most commonly because
+// its upload was undone, and puts it back when that is undone in turn. The
+// history ends with the page, so what was deleted need not be kept for longer.
+export const useStoredTrackData = (tracks: Track[]) => {
+  const { trackAnalysis, transcriptionService } = useAudioService();
+  const previousIdsRef = useRef(new Set(tracks.map((t) => t.trackId)));
+  const deletedRef = useRef(new Map<TrackId, TrackData>());
+  // One after the other: a redo has to wait for what the undo reads.
+  const lastJobRef = useRef(Promise.resolve());
 
   useEffect(() => {
-    const previousTracks = previousTracksRef.current;
-    const currIds = new Set(tracks.map((t) => t.trackId));
+    const deleted = deletedRef.current;
+    const enqueue = (job: () => Promise<void>) => {
+      lastJobRef.current = lastJobRef.current.then(job).catch((error) => {
+        console.warn('[storage] Could not update the data of a track', error);
+      });
+    };
+    const previousIds = previousIdsRef.current;
+    const currentIds = new Set(tracks.map((t) => t.trackId));
+    previousIdsRef.current = currentIds;
 
-    for (const track of previousTracks) {
-      if (!currIds.has(track.trackId)) {
-        // `deleteTrackData` sweeps every store a track owns (audioData/
-        // percepts/melodies/transcriptions) from the same shared list
-        // `deleteProject` uses — before mawimbi#540's IndexedDB orphan
-        // audit, this hook hand-maintained its own list and had drifted
-        // from `deleteProject`'s (missing `melodies`); every single-track
-        // deletion (most commonly undoing an upload) left that entry
-        // behind forever.
-        deleteTrackData(track.trackId);
-        // Cheaper to rebuild (re-analyse from the still-in-memory audio
-        // buffer, kb/decisions.md 2026-02-22) than to keep the analysis
-        // of a track that's gone from the project — undo restoring
-        // the track re-runs `useTrackAnalysis`'s normal mount path.
-        audioService.trackAnalysis.invalidate(track.trackId);
-      }
+    for (const trackId of previousIds) {
+      if (currentIds.has(trackId)) continue;
+      enqueue(async () => {
+        deleted.set(trackId, await deleteTrackData(trackId));
+      });
+      // Both also tell work that is still going on not to write its result.
+      transcriptionService.removeTranscription(trackId);
+      trackAnalysis.invalidate(trackId);
     }
-
-    previousTracksRef.current = tracks;
+    for (const trackId of currentIds) {
+      if (previousIds.has(trackId)) continue;
+      enqueue(async () => {
+        const data = deleted.get(trackId);
+        if (data) await restoreTrackData(data);
+        deleted.delete(trackId);
+      });
+    }
     // Hook callbacks reference stable service singletons
   }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
 };

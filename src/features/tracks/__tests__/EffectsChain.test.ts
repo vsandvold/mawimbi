@@ -775,7 +775,7 @@ describe('hashEffectAmounts with echo sync', () => {
   });
 
   // The delay time follows the current estimate, so a re-estimate has to
-  // read as stale — the persisted tiles were rendered at the old delay.
+  // read as stale — the saved analysis was made at the old delay.
   it('differs when the same subdivision resolves against a new tempo estimate', () => {
     expect(
       hashEffectAmounts(ECHOING, { subdivision: 'quarter', bpm: 120 }),

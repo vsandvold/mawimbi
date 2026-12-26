@@ -7,6 +7,7 @@ import {
   listProjects,
   deleteProject,
   deleteTrackData,
+  restoreTrackData,
   saveAudioData,
   loadAudioData,
   deleteAudioData,
@@ -230,7 +231,7 @@ describe('ProjectStorageService', () => {
   // Code review finding (mawimbi#540 follow-up): `deleteTrackData` and
   // `deleteProject`'s per-track loop now share the same `TRACK_DATA_STORES`
   // list instead of each hand-maintaining its own — this is the single-
-  // track counterpart used by `useDeleteTrackAudio`.
+  // track counterpart used by `useStoredTrackData`.
   describe('deleteTrackData', () => {
     it('deletes audio, melody, rhythm, and transcription data for one track', async () => {
       await saveAudioData('track-1', new ArrayBuffer(100));
@@ -244,6 +245,21 @@ describe('ProjectStorageService', () => {
       expect(await loadMelodyData('track-1')).toBeNull();
       expect(await loadRhythmData('track-1')).toBeNull();
       expect(await loadTranscription('track-1')).toBeNull();
+    });
+
+    it('returns what it deleted, which can be put back', async () => {
+      await saveAudioData('track-1', new ArrayBuffer(100));
+      await saveMelodyData(createMelodyData('track-1'));
+
+      const deleted = await deleteTrackData('track-1');
+      expect(await loadAudioData('track-1')).toBeNull();
+      await restoreTrackData(deleted);
+
+      expect((await loadAudioData('track-1'))?.byteLength).toBe(100);
+      expect(await loadMelodyData('track-1')).toEqual(
+        createMelodyData('track-1'),
+      );
+      expect(await loadRhythmData('track-1')).toBeNull();
     });
 
     // Store parity (spec 008 milestone 2, #568): a new per-track store is
@@ -273,7 +289,7 @@ describe('ProjectStorageService', () => {
     });
 
     it('deleting an unknown track does not throw', async () => {
-      await expect(deleteTrackData('does-not-exist')).resolves.toBeUndefined();
+      expect((await deleteTrackData('does-not-exist')).size).toBe(0);
     });
   });
 

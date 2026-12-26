@@ -1,90 +1,111 @@
-import { vi } from 'vitest';
+/**
+ * Runs the real essentia. A mock of it once hid that its own way of cutting a
+ * sound into frames leaves silent ones out. For the `__dirname` stub, see
+ * `RhythmAnalyser.fixtures.test.ts`.
+ */
+import path from 'node:path';
 import { computeMelSpectrogram } from '../melSpectrogram';
+import { getEssentia } from '../essentiaLoader';
 
+const SAMPLE_RATE = 16_000;
 const MEL_BANDS = 96;
-const PATCH_SIZE = 128;
+const PATCH_FRAMES = 128;
+const HOP = 256;
+/** `MIN_AUDIO_DURATION_SECONDS` of the service: shorter sounds never arrive. */
+const SHORTEST_SECONDS = 2.1;
 
-// Mock essentia.js WASM modules
-const mockComputeFrameWise = vi.fn();
-
-vi.mock('essentia.js/dist/essentia-wasm.es.js', () => ({
-  EssentiaWASM: {},
-}));
-
-vi.mock('essentia.js/dist/essentia.js-model.es.js', () => {
-  class MockExtractor {
-    computeFrameWise = mockComputeFrameWise;
-  }
-  return { EssentiaTFInputExtractor: MockExtractor };
+beforeAll(() => {
+  (globalThis as { __dirname?: string }).__dirname = path.resolve(
+    'node_modules/essentia.js/dist',
+  );
 });
 
-beforeEach(() => {
-  mockComputeFrameWise.mockReset();
-});
-
-// Builds a mock return value matching the real essentia.js computeFrameWise
-// output: melSpectrum is an array of arrays (one array of MEL_BANDS values per
-// frame), NOT a flat Float32Array.
-function mockMelSpectrum(totalFrames: number, fillValue = 0.001) {
-  const melSpectrum: Float32Array[] = [];
-  for (let i = 0; i < totalFrames; i++) {
-    const frame = new Float32Array(MEL_BANDS);
-    frame.fill(fillValue);
-    melSpectrum.push(frame);
-  }
-  return { melSpectrum, melBandsSize: MEL_BANDS, patchSize: 187 };
+function sound(seconds: number, at: (time: number) => number): Float32Array {
+  return Float32Array.from({ length: seconds * SAMPLE_RATE }, (_, i) =>
+    at(i / SAMPLE_RATE),
+  );
 }
 
+const tone = (frequency: number) => (time: number) =>
+  0.3 * Math.sin(2 * Math.PI * frequency * time);
+
+const frameOf = (patch: Float32Array, frame: number) =>
+  Array.from(patch.slice(frame * MEL_BANDS, (frame + 1) * MEL_BANDS));
+
+const loudestBand = (frame: number[]) => frame.indexOf(Math.max(...frame));
+
 describe('computeMelSpectrogram', () => {
-  it('returns patches of 128 frames x 96 mel bands', async () => {
-    const totalFrames = PATCH_SIZE * 2;
-    mockComputeFrameWise.mockReturnValue(mockMelSpectrum(totalFrames));
-
-    const patches = await computeMelSpectrogram(new Float32Array(16000));
-
-    expect(patches).toHaveLength(2);
-    expect(patches[0].length).toBe(PATCH_SIZE * MEL_BANDS);
-    expect(patches[1].length).toBe(PATCH_SIZE * MEL_BANDS);
+  it('returns patches of 128 frames x 96 mel bands, without the rest', async () => {
+    const seconds = (2.5 * PATCH_FRAMES * HOP) / SAMPLE_RATE;
+    const patches = await computeMelSpectrogram(sound(seconds, tone(440)));
+    expect(patches.map((patch) => patch.length)).toEqual([
+      PATCH_FRAMES * MEL_BANDS,
+      PATCH_FRAMES * MEL_BANDS,
+    ]);
   });
 
-  it('discards leftover frames that do not fill a complete patch', async () => {
-    // 128 + 64 = 192 frames — only 1 full patch
-    const totalFrames = PATCH_SIZE + 64;
-    mockComputeFrameWise.mockReturnValue(mockMelSpectrum(totalFrames));
-
-    const patches = await computeMelSpectrogram(new Float32Array(16000));
-
-    expect(patches).toHaveLength(1);
-  });
-
-  it('returns empty array when audio is too short for one patch', async () => {
-    mockComputeFrameWise.mockReturnValue(mockMelSpectrum(64));
-
-    const patches = await computeMelSpectrogram(new Float32Array(1000));
-
-    expect(patches).toHaveLength(0);
-  });
-
-  it('passes through already log-compressed values from TensorflowInputMusiCNN', async () => {
-    // TensorflowInputMusiCNN already applies log10(1 + 10000 * x) internally.
-    // computeMelSpectrogram must NOT apply log compression again.
-    const alreadyCompressed = 2.699; // typical log-compressed mel value
-    mockComputeFrameWise.mockReturnValue(
-      mockMelSpectrum(PATCH_SIZE, alreadyCompressed),
+  it('finds a higher tone in a higher band', async () => {
+    const [low] = await computeMelSpectrogram(sound(3, tone(440)));
+    const [high] = await computeMelSpectrogram(sound(3, tone(2000)));
+    expect(loudestBand(frameOf(high, 60))).toBeGreaterThan(
+      loudestBand(frameOf(low, 60)) + 10,
     );
-
-    const patches = await computeMelSpectrogram(new Float32Array(16000));
-
-    expect(patches[0][0]).toBeCloseTo(alreadyCompressed);
-    expect(patches[0][MEL_BANDS - 1]).toBeCloseTo(alreadyCompressed);
   });
 
-  it('passes audio to the extractor', async () => {
-    const audio = new Float32Array([0.1, 0.2, 0.3]);
-    mockComputeFrameWise.mockReturnValue(mockMelSpectrum(0));
+  it('compresses only once', async () => {
+    const loud = sound(3, tone(440));
+    const [patch] = await computeMelSpectrogram(loud);
+    const [quiet] = await computeMelSpectrogram(loud.map((x) => x / 10));
+    // A tenth of the level is a hundredth of the energy, two units of log10.
+    const difference = Math.max(...patch) - Math.max(...quiet);
+    expect(difference).toBeCloseTo(2, 1);
+  });
 
-    await computeMelSpectrogram(audio);
+  it('keeps silent frames, so that a sparse sound is long enough', async () => {
+    const beeps = sound(10, (time) => (time % 1 < 0.1 ? tone(440)(time) : 0));
+    const patches = await computeMelSpectrogram(beeps);
+    expect(patches).toHaveLength(4);
+    const framesPerSecond = SAMPLE_RATE / HOP;
+    const level = (time: number) =>
+      Math.max(...frameOf(patches[0], Math.round(time * framesPerSecond)));
+    expect(level(1.05)).toBeGreaterThan(1);
+    expect(level(1.5)).toBe(0);
+  });
 
-    expect(mockComputeFrameWise).toHaveBeenCalledWith(audio, 256);
+  it('has a patch for the shortest sound that is classified', async () => {
+    const shortest = sound(SHORTEST_SECONDS, tone(440));
+    expect(await computeMelSpectrogram(shortest)).toHaveLength(1);
+  });
+
+  it('returns nothing for a sound shorter than one patch', async () => {
+    expect(await computeMelSpectrogram(sound(1, tone(440)))).toEqual([]);
+  });
+
+  it('frees what it allocates', async () => {
+    const essentia = await getEssentia();
+    const alive: Set<object> = new Set();
+    const track = (vector: { delete: () => void }) => {
+      const free = vector.delete.bind(vector);
+      vector.delete = () => {
+        alive.delete(vector);
+        free();
+      };
+      alive.add(vector);
+      return vector;
+    };
+    const { arrayToVector, TensorflowInputMusiCNN } = essentia;
+    vi.spyOn(essentia, 'arrayToVector').mockImplementation((array) =>
+      track(arrayToVector.call(essentia, array)),
+    );
+    const extract = vi
+      .spyOn(essentia, 'TensorflowInputMusiCNN')
+      .mockImplementation((frame) => {
+        const { bands } = TensorflowInputMusiCNN.call(essentia, frame);
+        return { bands: track(bands) };
+      });
+    await computeMelSpectrogram(sound(3, tone(440)));
+    expect(extract).toHaveBeenCalled();
+    expect(alive.size).toBe(0);
+    vi.restoreAllMocks();
   });
 });
