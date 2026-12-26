@@ -1,8 +1,8 @@
 # 010 — String mode: the welding beam
 
-**Status:** Delivered (M1 to M7, #614). Still open: profiling on a phone (#617) and human QA (#618)
+**Status:** Delivered
 **Date:** 2026-12-25
-**Issues:** #616 (pull request #614). Follow-ups: #617, #618, #619 (remove the runway?), #620 to #622 (bugs found on the way). #593 is the throwaway spike for spec 009.
+**Issues:** #616 (pull request #614). Open for the owner: profiling on a phone (#617) and human QA (#618). Follow-ups: #619 (remove the runway?), #620 to #622 (bugs found on the way). #593 is the throwaway spike for spec 009.
 
 ## Summary
 
