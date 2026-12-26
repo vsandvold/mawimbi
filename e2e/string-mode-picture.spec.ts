@@ -25,6 +25,7 @@ import {
   median,
   passFrames,
   pictureAt,
+  pictureCanvases,
   readPicture,
   readStage,
   restoreWithPercepts,
@@ -196,7 +197,7 @@ test.describe('String mode picture', () => {
     await page.goto(STRING_PROJECT);
     await uploadAudioFile(page, LONG_AUDIO);
     await waitForRibbons(page, 1);
-    await expect(page.locator('.string-mode canvas')).toHaveCount(1);
+    await expect(pictureCanvases(page)).toHaveCount(1);
   });
 
   test('song length does not matter', async ({ page }) => {

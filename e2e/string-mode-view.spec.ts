@@ -16,6 +16,7 @@ import { getEngineTime } from './helpers/mawimbiBridge';
 import {
   expectNotEmpty,
   pictureAt,
+  pictureCanvases,
   waitForRibbons,
 } from './helpers/stringMode';
 
@@ -50,7 +51,7 @@ test.describe('String mode is the view', () => {
       await page.goto(`${PROJECT}?${parameter}`);
       await uploadAudioFile(page, SHORT_AUDIO);
       await waitForRibbons(page);
-      await expect(page.locator('canvas')).toHaveCount(1);
+      await expect(pictureCanvases(page)).toHaveCount(1);
     });
   }
 
