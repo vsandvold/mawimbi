@@ -4,6 +4,8 @@ import Fullscreen from '../../shared/fullscreen/Fullscreen';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import LogOverlay from '../../shared/log/LogOverlay';
 import FrameStatsLine from '../stringmode/FrameStatsLine';
+import { getAudibleTracks } from '../export/audibleTracks';
+import { useExportMix } from '../export/useExportMix';
 import Workstation from '../workstation/Workstation';
 import './ProjectPage.css';
 import {
@@ -57,13 +59,15 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   useStoredTrackData(state.tracks);
   useProjectTeardown();
   useAutoSave(state);
-  useProjectBridge(history);
+  const { exportMix, isExporting } = useExportMix(history.getState);
+  useProjectBridge(history, exportMix);
 
   const toggleLogOverlay = useCallback(
     () => setIsLogOverlayOpen((prev) => !prev),
     [],
   );
 
+  const canExport = !isExporting && getAudibleTracks(state.tracks).length > 0;
   const recordingColor = COLOR_PALETTE[state.nextColorId];
 
   if (isRestoringAudio) {
@@ -88,6 +92,8 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
                 redo={history.redo}
                 canUndo={canUndo}
                 canRedo={canRedo}
+                exportMix={exportMix}
+                canExport={canExport}
               />
             </PageContent>
           </PageLayout>

@@ -51,6 +51,8 @@ const defaultProps = {
   redo: vi.fn(),
   canUndo: false,
   canRedo: false,
+  exportMix: vi.fn(),
+  canExport: true,
 };
 
 const defaultTrack = mockTrack();

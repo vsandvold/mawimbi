@@ -43,6 +43,6 @@ export function describeStorageFailure(error: unknown): string {
   const isStorageFull =
     (error as DOMException | null)?.name === 'QuotaExceededError';
   return isStorageFull
-    ? 'Storage is full. Delete a project.'
+    ? 'Storage is full. Export your mix or delete a project.'
     : 'Storing failed.';
 }

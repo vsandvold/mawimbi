@@ -396,12 +396,38 @@ class TrackService {
     this.pitches.get(trackId)?.set(semitones);
   }
 
+  /** What a track plays: its original sound, or that at another pitch. */
+  retrieveSound(trackId: TrackId): AudioBuffer | undefined {
+    return this.pitches.get(trackId)?.state.value.sound?.audioBuffer;
+  }
+
+  /**
+   * Resolves when none of these tracks waits for a sound at another pitch.
+   * One that is removed in the meantime is not waited for.
+   */
+  whenPitchReady(trackIds: TrackId[]): Promise<void> {
+    const isReady = computed(() =>
+      trackIds.every(
+        (id) => this.signals.pitch(id)?.value.status !== 'rendering',
+      ),
+    );
+    return new Promise((resolve) => {
+      const unsubscribe = isReady.subscribe((ready) => {
+        if (!ready) return;
+        resolve();
+        // Not yet assigned when it is ready at once.
+        queueMicrotask(() => unsubscribe());
+      });
+    });
+  }
+
   // --- Cleanup ---
 
   deleteChannel(trackId: string): void {
     this.pitches.get(trackId)?.cancel();
     this.pitches.delete(trackId);
     this.mixer.deleteChannel(trackId);
+    this.storeVersion.value++;
   }
 
   // Unloads every track. The service outlives the project page, so a project

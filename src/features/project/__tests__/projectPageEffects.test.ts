@@ -228,7 +228,8 @@ describe('useAutoSave', () => {
 });
 
 describe('useAutoSave, when the project cannot be stored', () => {
-  const FULL = 'Your changes are not saved. Storage is full. Delete a project.';
+  const FULL =
+    'Your changes are not saved. Storage is full. Export your mix or delete a project.';
   const change = (title: string) => ({ state: createProjectState({ title }) });
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -678,7 +679,7 @@ describe('useStoredTrackData', () => {
     rerender({ tracks });
     await waitFor(() =>
       expect(mockMessage).toHaveBeenCalledExactlyOnceWith(
-        'drums.wav is not saved. Storage is full. Delete a project.',
+        'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
         expect.objectContaining({ type: 'warning', isLasting: true }),
       ),
     );
@@ -802,7 +803,7 @@ describe('useUploadFile', () => {
   it.each([
     {
       error: new DOMException('', 'QuotaExceededError'),
-      text: 'drums.wav is not saved. Storage is full. Delete a project.',
+      text: 'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
     },
     {
       error: new Error('disk broken'),

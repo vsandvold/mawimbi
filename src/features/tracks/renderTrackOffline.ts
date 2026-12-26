@@ -44,7 +44,8 @@ import {
 
 const OFFLINE_RENDER_CHANNELS = 2;
 
-async function buildEffectsChain(
+/** Also builds the tracks of an exported mix (`renderMix`). */
+export async function buildEffectsChain(
   amounts: EffectAmounts,
   context: Tone.OfflineContext,
   echoSync: EchoSync | null,
