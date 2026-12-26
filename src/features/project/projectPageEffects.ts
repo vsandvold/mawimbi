@@ -22,12 +22,14 @@ import { type TrackTempo } from '../rhythm/tempo';
 import { type Track, type TrackId } from '../tracks/types';
 import {
   ADD_TRACK,
-  type ProjectAction,
+  createInitialState,
   type ProjectState,
+  type ReportedAction,
+  SET_INITIAL_VOLUME,
 } from './projectPageReducer';
-import { createInitialState } from './useProjectReducer';
+import type ProjectHistory from './ProjectHistory';
 
-export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
+export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
   const trackHook = useTrackService();
   const message = useMessage();
   const readersRef = useRef(new Set<FileReader>());
@@ -55,9 +57,9 @@ export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
         const audioDataForStorage = arrayBuffer.slice(0);
         trackHook
           .createTrack(arrayBuffer)
-          .then(({ trackId }) => {
+          .then(({ trackId, initialVolume }) => {
             saveAudioData(trackId, audioDataForStorage);
-            dispatch([ADD_TRACK, { trackId, fileName }]);
+            dispatch([ADD_TRACK, { trackId, fileName, volume: initialVolume }]);
             message(fileName, { type: 'success', key });
           })
           .catch((error) => {
@@ -279,7 +281,10 @@ export const useAutoSave = (state: ProjectState) => {
   }, [state]);
 };
 
-export const useRestoreAudio = (tracks: Track[]) => {
+export const useRestoreAudio = (
+  tracks: Track[],
+  dispatch: React.Dispatch<ReportedAction>,
+) => {
   const trackHook = useTrackService();
   const audioService = useAudioService();
   const [isRestoring, setIsRestoring] = useState(true);
@@ -310,7 +315,7 @@ export const useRestoreAudio = (tracks: Track[]) => {
           );
         }
         try {
-          await trackHook.restoreTrack(
+          const { initialVolume } = await trackHook.restoreTrack(
             track.trackId,
             audioData,
             track.startTime,
@@ -322,6 +327,12 @@ export const useRestoreAudio = (tracks: Track[]) => {
               solo: track.solo,
             },
           );
+          if (track.volume === undefined) {
+            dispatch([
+              SET_INITIAL_VOLUME,
+              { trackId: track.trackId, volume: initialVolume },
+            ]);
+          }
         } catch {
           // Audio data corrupted or decode failed — skip this track
         }
@@ -406,6 +417,17 @@ export const useProjectTeardown = () => {
     };
     // Hook callbacks reference stable service singletons
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
+// Lets e2e tests edit without the screen; see global.d.ts for scope.
+export const useProjectBridge = (history: ProjectHistory) => {
+  useEffect(() => {
+    if (!import.meta.env.DEV || !window.__mawimbi) return;
+    window.__mawimbi.project = history;
+    return () => {
+      if (window.__mawimbi) delete window.__mawimbi.project;
+    };
+  }, [history]);
 };
 
 export const useFullscreen = () => {

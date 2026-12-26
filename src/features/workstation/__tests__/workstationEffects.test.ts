@@ -115,7 +115,12 @@ describe('useMicrophone', () => {
     );
     expect(mockProjectDispatch).toHaveBeenCalledWith([
       'ADD_TRACK',
-      { trackId: 'recorded-track-1', fileName: 'Recording', startTime: 0 },
+      {
+        trackId: 'recorded-track-1',
+        fileName: 'Recording',
+        startTime: 0,
+        volume: 80,
+      },
     ]);
   });
 

@@ -14,9 +14,9 @@ vi.mock('../BottomSheet', () => ({
   ),
 }));
 
-const mockDispatch = vi.fn();
-vi.mock('../../project/useProjectDispatch', () => ({
-  default: () => mockDispatch,
+const mockEdit = vi.fn();
+vi.mock('../../project/useProjectEdit', () => ({
+  default: () => mockEdit,
 }));
 
 afterEach(() => exitEditMode());
@@ -198,9 +198,11 @@ describe('Echo subdivision control', () => {
 
     await user.click(screen.getByTitle('Echo in eighth-note triplets'));
 
-    expect(mockDispatch).toHaveBeenCalledWith([
-      SET_TRACK_ECHO_SYNC,
-      { trackId: 'track-1', subdivision: 'eighthTriplet' },
+    expect(mockEdit).toHaveBeenCalledWith([
+      [
+        SET_TRACK_ECHO_SYNC,
+        { trackId: 'track-1', subdivision: 'eighthTriplet' },
+      ],
     ]);
   });
 
@@ -216,9 +218,8 @@ describe('Echo subdivision control', () => {
 
     await user.click(screen.getByTitle('Echo in quarter notes'));
 
-    expect(mockDispatch).toHaveBeenCalledWith([
-      SET_TRACK_ECHO_SYNC,
-      { trackId: 'track-1', subdivision: null },
+    expect(mockEdit).toHaveBeenCalledWith([
+      [SET_TRACK_ECHO_SYNC, { trackId: 'track-1', subdivision: null }],
     ]);
   });
 });

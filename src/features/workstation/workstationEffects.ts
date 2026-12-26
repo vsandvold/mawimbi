@@ -334,7 +334,7 @@ export const useMicrophone = (isRecording: boolean) => {
         // Left while the take was being read: it would land in the project
         // opened next.
         if (isClosedRef.current) return;
-        const { trackId } = trackHook.createRecordedTrack(
+        const { trackId, initialVolume } = trackHook.createRecordedTrack(
           audioBuffer,
           arrayBuffer,
           startTime,
@@ -342,7 +342,12 @@ export const useMicrophone = (isRecording: boolean) => {
         saveAudioData(trackId, arrayBuffer);
         projectDispatch([
           ADD_TRACK,
-          { trackId, fileName: RECORDING_FILE_NAME, startTime },
+          {
+            trackId,
+            fileName: RECORDING_FILE_NAME,
+            startTime,
+            volume: initialVolume,
+          },
         ]);
         recording.stopRecording();
         // Pause at current position so the user can immediately press

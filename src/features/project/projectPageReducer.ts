@@ -23,7 +23,16 @@ type AddTrackPayload = {
   trackId: TrackId;
   fileName?: string;
   startTime?: number;
-  restore?: Track;
+  // The level that loudness normalization gave it. Without it, undoing the
+  // first volume change would have nothing to go back to.
+  volume: number;
+};
+
+// Brings back a deleted track as it was, where it was. Only undo and redo use
+// it, so that redoing an upload is not a new upload.
+type RestoreTrackPayload = {
+  track: Track;
+  position: number;
 };
 
 type DeleteTrackPayload = {
@@ -47,6 +56,13 @@ type SetInstrumentPayload = {
 type SetTrackTempoPayload = {
   trackId: TrackId;
   tempo: TrackTempo;
+};
+
+// For tracks saved before `ADD_TRACK` carried a volume. A volume that is there
+// stays.
+type SetInitialVolumePayload = {
+  trackId: TrackId;
+  volume: number;
 };
 
 type SetTrackEffectPayload = {
@@ -81,17 +97,26 @@ type RenameProjectPayload = {
   title: string;
 };
 
-export type ProjectAction =
-  | [typeof ADD_TRACK, AddTrackPayload]
+// What a user, or later an agent, can ask for. Plain data that goes through
+// `ProjectHistory.edit`, which checks it (spec 011, decision 1).
+export type EditCommand =
   | [typeof DELETE_TRACK, DeleteTrackPayload]
   | [typeof MOVE_TRACK, MoveTrackPayload]
-  | [typeof SET_INSTRUMENT, SetInstrumentPayload]
-  | [typeof SET_TRACK_TEMPO, SetTrackTempoPayload]
   | [typeof SET_TRACK_EFFECT, SetTrackEffectPayload]
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
   | [typeof SET_TRACK_VOLUME, SetTrackVolumePayload]
   | [typeof SET_TRACK_MUTE_SOLO, SetTrackMuteSoloPayload]
   | [typeof RENAME_PROJECT, RenameProjectPayload];
+
+// What the app reports itself, through `ProjectHistory.dispatch`.
+export type ReportedAction =
+  | [typeof ADD_TRACK, AddTrackPayload]
+  | [typeof SET_INSTRUMENT, SetInstrumentPayload]
+  | [typeof SET_TRACK_TEMPO, SetTrackTempoPayload]
+  | [typeof SET_INITIAL_VOLUME, SetInitialVolumePayload];
+
+export type ProjectAction =
+  EditCommand | ReportedAction | [typeof RESTORE_TRACK, RestoreTrackPayload];
 
 export const COLOR_PALETTE: TrackColor[] = [
   { r: 77, g: 238, b: 234 },
@@ -102,15 +127,27 @@ export const COLOR_PALETTE: TrackColor[] = [
 ];
 
 export const ADD_TRACK = 'ADD_TRACK';
+export const RESTORE_TRACK = 'RESTORE_TRACK';
 export const DELETE_TRACK = 'DELETE_TRACK';
 export const MOVE_TRACK = 'MOVE_TRACK';
 export const SET_INSTRUMENT = 'SET_INSTRUMENT';
 export const SET_TRACK_TEMPO = 'SET_TRACK_TEMPO';
+export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
 export const SET_TRACK_EFFECT = 'SET_TRACK_EFFECT';
 export const SET_TRACK_ECHO_SYNC = 'SET_TRACK_ECHO_SYNC';
 export const SET_TRACK_VOLUME = 'SET_TRACK_VOLUME';
 export const SET_TRACK_MUTE_SOLO = 'SET_TRACK_MUTE_SOLO';
 export const RENAME_PROJECT = 'RENAME_PROJECT';
+
+export function createInitialState(id: string): ProjectState {
+  return {
+    id,
+    nextColorId: Math.floor(Math.random() * Math.floor(COLOR_PALETTE.length)),
+    nextIndex: 0,
+    title: 'New Project',
+    tracks: [],
+  };
+}
 
 export function projectReducer(
   state: ProjectState,
@@ -119,6 +156,8 @@ export function projectReducer(
   switch (action[0]) {
     case ADD_TRACK:
       return addTrack(state, action[1]);
+    case RESTORE_TRACK:
+      return restoreTrack(state, action[1]);
     case DELETE_TRACK:
       return deleteTrack(state, action[1]);
     case MOVE_TRACK:
@@ -127,6 +166,8 @@ export function projectReducer(
       return setInstrument(state, action[1]);
     case SET_TRACK_TEMPO:
       return setTrackTempo(state, action[1]);
+    case SET_INITIAL_VOLUME:
+      return setInitialVolume(state, action[1]);
     case SET_TRACK_EFFECT:
       return setTrackEffect(state, action[1]);
     case SET_TRACK_ECHO_SYNC:
@@ -149,10 +190,14 @@ export function reverseProjectAction(
   switch (action[0]) {
     case ADD_TRACK:
       return [DELETE_TRACK, { trackId: action[1].trackId }];
+    case RESTORE_TRACK:
+      return [DELETE_TRACK, { trackId: action[1].track.trackId }];
     case DELETE_TRACK: {
-      const track = state.tracks.find((t) => t.trackId === action[1].trackId);
-      if (!track) return null;
-      return [ADD_TRACK, { trackId: track.trackId, restore: track }];
+      const position = state.tracks.findIndex(
+        (t) => t.trackId === action[1].trackId,
+      );
+      if (position === -1) return null;
+      return [RESTORE_TRACK, { track: state.tracks[position], position }];
     }
     case MOVE_TRACK:
       return [
@@ -163,9 +208,8 @@ export function reverseProjectAction(
       const { trackId, effectId } = action[1];
       const track = state.tracks.find((t) => t.trackId === trackId);
       if (!track) return null;
-      const previousAmount = (track.effects ?? DEFAULT_EFFECT_AMOUNTS)[
-        effectId
-      ];
+      const previousAmount =
+        track.effects?.[effectId] ?? DEFAULT_EFFECT_AMOUNTS[effectId];
       return [SET_TRACK_EFFECT, { trackId, effectId, amount: previousAmount }];
     }
     case SET_TRACK_ECHO_SYNC: {
@@ -200,27 +244,31 @@ export function reverseProjectAction(
       ];
     }
     case RENAME_PROJECT:
-      return null;
+      return [RENAME_PROJECT, { title: state.title }];
     default:
       return null;
   }
 }
 
 function addTrack(state: ProjectState, payload: AddTrackPayload): ProjectState {
-  if (payload.restore) {
-    return {
-      ...state,
-      tracks: [...state.tracks, payload.restore],
-    };
-  }
   return {
     ...state,
     nextColorId: (state.nextColorId + 1) % COLOR_PALETTE.length,
     nextIndex: state.nextIndex + 1,
-    tracks: [
+    tracks: reindex([
       ...state.tracks,
-      createTrack(state.nextIndex, state.nextColorId, payload),
-    ],
+      createTrack(state.tracks.length, state.nextColorId, payload),
+    ]),
+  };
+}
+
+function restoreTrack(
+  state: ProjectState,
+  { track, position }: RestoreTrackPayload,
+): ProjectState {
+  return {
+    ...state,
+    tracks: reindex(state.tracks.toSpliced(position, 0, track)),
   };
 }
 
@@ -230,16 +278,14 @@ function deleteTrack(
 ): ProjectState {
   return {
     ...state,
-    tracks: state.tracks
-      .filter((t) => t.trackId !== payload.trackId)
-      .map((track, i) => ({ ...track, index: i })),
+    tracks: reindex(state.tracks.filter((t) => t.trackId !== payload.trackId)),
   };
 }
 
 function createTrack(
   index: number,
   colorIdx: number,
-  { trackId, fileName, startTime }: AddTrackPayload,
+  { trackId, fileName, startTime, volume }: AddTrackPayload,
 ): Track {
   return {
     color: COLOR_PALETTE[colorIdx],
@@ -247,6 +293,10 @@ function createTrack(
     trackId,
     index,
     startTime: startTime ?? 0,
+    volume,
+    mute: false,
+    solo: false,
+    effects: DEFAULT_EFFECT_AMOUNTS,
   };
 }
 
@@ -270,6 +320,20 @@ function setTrackTempo(
     ...state,
     tracks: state.tracks.map((track) =>
       track.trackId === trackId ? { ...track, tempo } : track,
+    ),
+  };
+}
+
+function setInitialVolume(
+  state: ProjectState,
+  { trackId, volume }: SetInitialVolumePayload,
+): ProjectState {
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId && track.volume === undefined
+        ? { ...track, volume }
+        : track,
     ),
   };
 }
@@ -339,5 +403,11 @@ function moveTrack(
   const updatedTracks = [...tracks];
   const [removed] = updatedTracks.splice(fromIndex, 1);
   updatedTracks.splice(toIndex, 0, removed);
-  return updatedTracks.map((track, i) => ({ ...track, index: i }));
+  return reindex(updatedTracks);
+}
+
+function reindex(tracks: Track[]): Track[] {
+  return tracks.map((track, index) =>
+    track.index === index ? track : { ...track, index },
+  );
 }

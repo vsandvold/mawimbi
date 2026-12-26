@@ -5,11 +5,11 @@ import {
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_VOLUME,
 } from '../project/projectPageReducer';
-import useProjectDispatch from '../project/useProjectDispatch';
+import useProjectEdit from '../project/useProjectEdit';
 
 export function useChannelControls(trackId: TrackId) {
   const trackHook = useTrackService();
-  const dispatch = useProjectDispatch();
+  const edit = useProjectEdit();
   const trackSignals = trackHook.getSignals(trackId);
   const volume = trackSignals?.volume.value ?? DEFAULT_VOLUME;
   const mute = trackSignals?.mute.value ?? false;
@@ -58,7 +58,7 @@ export function useChannelControls(trackId: TrackId) {
   // not per tick, so a drag doesn't spam undo history or autosave.
   const commitVolume = (value: number) => {
     volumeDirtyRef.current = false;
-    dispatch([SET_TRACK_VOLUME, { trackId, volume: value }]);
+    edit([[SET_TRACK_VOLUME, { trackId, volume: value }]]);
   };
 
   // Safety net for a fader drag that ends without ever reaching the
@@ -71,17 +71,17 @@ export function useChannelControls(trackId: TrackId) {
       volumeDirtyRef.current = false;
       const signals = trackHook.getSignals(trackId);
       if (!signals) return;
-      dispatch([SET_TRACK_VOLUME, { trackId, volume: signals.volume.value }]);
+      edit([[SET_TRACK_VOLUME, { trackId, volume: signals.volume.value }]]);
     };
-    // trackHook/dispatch delegate to stable service/context singletons
+    // trackHook/edit delegate to stable service/context singletons
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackId]);
 
   // Each transition is a discrete click (not a drag), so it commits
   // immediately — no separate live/commit split like volume or effects.
-  // One dispatch carrying both fields, even though only one changes for
+  // One command carrying both fields, even though only one changes for
   // most transitions: the solo→mute leg changes both mute and solo in the
-  // same click, and two separate dispatches would push two undo-stack
+  // same click, and two separate edits would push two undo-stack
   // entries for one gesture — needing two undos to reverse it.
   const cycleState = () => {
     if (!trackSignals) return;
@@ -94,10 +94,7 @@ export function useChannelControls(trackId: TrackId) {
 
     trackSignals.mute.value = nextMute;
     trackSignals.solo.value = nextSolo;
-    dispatch([
-      SET_TRACK_MUTE_SOLO,
-      { trackId, mute: nextMute, solo: nextSolo },
-    ]);
+    edit([[SET_TRACK_MUTE_SOLO, { trackId, mute: nextMute, solo: nextSolo }]]);
   };
 
   return {
