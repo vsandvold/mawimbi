@@ -109,6 +109,7 @@ export function buildFlowLine(
   const brilliance = gaussian(timbre.brilliance, TIMBRE_SMOOTHING_S / hop);
   const roughness = gaussian(timbre.roughness, TIMBRE_SMOOTHING_S / hop);
   const ripple = findRipple(features, pitch, tonal);
+  const attack = findAttacks(features);
 
   for (let i = 0; i < count; i++) {
     const at = i * CHANNELS;
@@ -119,9 +120,43 @@ export function buildFlowLine(
     data[at + CH.brilliance] = brilliance[i];
     data[at + CH.roughness] = roughness[i];
     data[at + CH.ripple] = ripple[i];
-    data[at + CH.attack] = features.attack[i];
+    data[at + CH.attack] = attack[i];
   }
   return { hop, count, data };
+}
+
+/** A re-attack is over, dip and all, within this many seconds. */
+const REATTACK_S = 0.05;
+
+/**
+ * The analysis measures an attack from one frame to the next. That finds every
+ * note that is struck, but not a held one that is bowed or tongued again: the
+ * loudness only dips, and comes back over two or three frames. So the way back
+ * is measured as a whole.
+ *
+ * Tremolo dips too, only slower and less deep, which sets the lower limit. The
+ * gentlest tonguing is no deeper than that and stays unmarked.
+ */
+function findAttacks(features: PerceptualFeatures): Float32Array {
+  const { attack, count, hop, loudness } = features;
+  const frames = Math.max(1, Math.round(REATTACK_S / hop));
+  const found = Float32Array.from(attack);
+  for (let i = 1; i < count; i++) {
+    let lowest = loudness[i];
+    for (let j = Math.max(0, i - frames); j < i; j++) {
+      lowest = Math.min(lowest, loudness[j]);
+    }
+    const rise = (loudness[i] - lowest) / (loudness[i] + 0.6);
+    const mark = smooth((rise - 0.06) / 0.05);
+    if (mark <= found[i]) continue;
+    // A struck note has its mark already, and must not get a wider one.
+    let struck = 0;
+    for (let j = i - frames; j <= i + frames; j++) {
+      struck = Math.max(struck, attack[j] ?? 0);
+    }
+    found[i] = Math.max(found[i], mark * (1 - smooth((struck - 0.25) / 0.2)));
+  }
+  return found;
 }
 
 /**
@@ -329,4 +364,9 @@ function clamp(v: number, lo: number, hi: number): number {
 
 function clamp01(v: number): number {
   return Number.isFinite(v) ? clamp(v, 0, 1) : 0;
+}
+
+/** As in GLSL. */
+export function smoothstep(from: number, to: number, v: number): number {
+  return smooth((v - from) / (to - from));
 }

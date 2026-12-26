@@ -25,6 +25,7 @@ export type StageState = {
   time: number;
   params: FlowParams | null;
   layers: readonly FlowLayer[];
+  beats: readonly number[];
   scale: number;
 };
 
@@ -66,6 +67,7 @@ export class FlowStage {
       time: this.last.time,
       params: this.lastParams,
       layers: this.drawn ?? [],
+      beats: this.options.scene.beats,
       scale: this.view.scale,
     };
   }
@@ -98,7 +100,7 @@ export class FlowStage {
     const time = this.options.getTime();
     const params = this.options.getParams();
     this.syncLayers(this.renderer);
-    this.renderer.render(time, params, this.view);
+    this.renderer.render(time, params, this.view, this.options.scene.beats);
     this.last.time = time;
     this.lastParams = params;
     this.isStale = false;

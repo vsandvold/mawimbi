@@ -418,16 +418,18 @@ M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 - Ribbons, grain and drums never travel sideways. Only pulses move, and only left of the beam.
 - Right of the beam is plain wire, level with it. Never announce a coming note: no marks, light, texture or drums ahead. The one exception is the silent line's own glide out of a rest (decision 3).
 - The beam is powered by sound. In silence it is a faint line.
+- The strip with the whole song shows only while the user scrubs, never during playback (owner's request, 2026-12-26; `OverviewStrip.tsx`). It shows String mode in miniature: height is pitch, thickness is loudness, hue is the track, and hits are haze. It is a map for finding a place, not part of the picture.
 - Nothing moves unless audio time moves. No free-running clocks, no `Math.random`.
 - Hue is the track. Never pitch, never loudness.
 - Timbre is one even quality of the ribbon. Never draw partials, strands or anything countable.
 - Loudness alone sets the resting width. Attacks may swell it as they pass.
+- Every note onset leaves a mark on its ribbon that runs left with the sound (owner, 2026-12-26), also when the pitch stays the same. A held note that is re-attacked so gently that its loudness dips no more than in a tremolo is the exception: nothing measured tells the two apart.
 - `STRING_MODE` and the numbers in `perceptualFeatures.ts` are settled. If a check fails, fix the cause or report it; do not tune them to pass.
 
 ## Open questions
 
 1. **Is 0.75 s of history enough** on a tablet or desktop, where the left side is wide? One parameter, `travel`.
-2. **Should the resting line pulse with the beat?** See M4.
+2. **Should the resting line pulse with the beat?** Settled on 2026-12-26: the beam, and its contacts with the ribbons, brightens on the beat and fades (`beatBeam`). It starts at the beat and never before it, and stops a bar after the last attack. The ribbons do not show the beat: a second look sent it out along them as light, and next to the marks of the note onsets the owner could not tell what it was.
 3. **Pan** stays unencoded until #168.
 
 ## References

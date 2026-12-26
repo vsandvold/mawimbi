@@ -173,6 +173,59 @@ test.describe('String mode: scrubbing', () => {
     await expect(playButton(page)).toBeVisible();
   });
 
+  test('the whole song shows while scrubbing, and only then', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO_10S);
+    const strip = page.locator('.overview-strip');
+    const marker = page.locator('.overview-strip__now');
+    await expect(strip).toHaveCSS('opacity', '0');
+
+    await scrubTo(page, 5);
+    await expect(strip).toHaveCSS('opacity', '1');
+    const box = (await strip.boundingBox())!;
+    const { x, width } = (await marker.boundingBox())!;
+    expect((x + width / 2 - box.x) / box.width).toBeCloseTo(0.5, 1);
+    // One tone from start to end: a thin line, all the way at one height.
+    const { share, rows } = await strip
+      .locator('canvas')
+      .evaluate((element) => {
+        const { width, height } = element as HTMLCanvasElement;
+        const { data } = (element as HTMLCanvasElement)
+          .getContext('2d')!
+          .getImageData(0, 0, width, height);
+        const columns = new Set<number>();
+        const rows = new Set<number>();
+        for (let i = 0; i < width * height; i++) {
+          if (data[i * 4 + 3] < 100) continue;
+          columns.add(i % width);
+          rows.add(Math.floor(i / width));
+        }
+        return { share: columns.size / width, rows: rows.size / height };
+      });
+    expect(rows).toBeLessThan(0.25);
+    expect(share).toBeGreaterThan(0.95);
+    await expect(strip).toHaveCSS('opacity', '0');
+
+    await playButton(page).click();
+    await expect.poll(() => getEngineTime(page)).toBeGreaterThan(5.3);
+    await expect(strip).toHaveCSS('opacity', '0');
+  });
+
+  test('a mouse may let go outside the timeline', async ({ page }) => {
+    await openWith(page, LONG_AUDIO_10S);
+    const box = (await phantom(page).boundingBox())!;
+    await page.mouse.move(box.x + 200, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 200, { steps: 5 });
+    await page.mouse.move(box.x + 150, box.y + box.height + 20, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(page.locator('.overview-strip')).toHaveCSS('opacity', '0');
+    await page.mouse.click(box.x + 200, box.y + 200);
+    await expect(pauseButton(page)).toBeVisible();
+  });
+
   test('momentum carries on after the finger has left', async ({ page }) => {
     await openWith(page, LONG_AUDIO_10S);
     await withFinger(page, (moveBy) => moveBy(-SWIPE_PX));

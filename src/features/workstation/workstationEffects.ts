@@ -3,6 +3,7 @@ import { useAudioService } from '../audio/useAudioService';
 import { useClassificationService } from '../classification/useClassificationService';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
+import { planCountIn } from '../rhythm/planCountIn';
 import { useTrackService } from '../tracks/useTrackService';
 
 import useKeypress from '../../shared/hooks/useKeypress';
@@ -17,12 +18,6 @@ import {
 import useProjectDispatch from '../project/useProjectDispatch';
 
 const RECORDING_FILE_NAME = 'Recording';
-
-// ~120 BPM: 500ms per beat
-const COUNT_IN_BEAT_INTERVAL = 500;
-const COUNT_IN_TOTAL_BEATS = 4;
-const COUNT_IN_DURATION_SEC =
-  (COUNT_IN_TOTAL_BEATS * COUNT_IN_BEAT_INTERVAL) / 1000;
 
 export const useSpacebarPlaybackToggle = () => {
   const playback = usePlaybackService();
@@ -39,8 +34,13 @@ export const useSpacebarPlaybackToggle = () => {
   );
 };
 
+/**
+ * Counts to four in the tempo of the song, on the beats of its lead-in, and
+ * calls back when the recording is to start. `beats` is read when it begins.
+ */
 export const useCountIn = (
   isCountingIn: boolean,
+  beats: readonly number[],
   onComplete: () => void,
 ): number | null => {
   const playback = usePlaybackService();
@@ -77,13 +77,18 @@ export const useCountIn = (
 
       // Limit lead-in playback to what is actually available before the
       // recording position.  When the transport is near the start of the
-      // timeline, playing back a full COUNT_IN_DURATION_SEC would overshoot
+      // timeline, playing back the full duration would overshoot
       // the recording position and cause recording to begin too late.
       const recordingPosition = playback.getEngineTime();
-      const availableLeadIn = Math.min(
-        recordingPosition,
-        COUNT_IN_DURATION_SEC,
-      );
+      const counts = planCountIn(beats, recordingPosition);
+      const duration = recordingPosition - counts[0];
+      const availableLeadIn = Math.min(recordingPosition, duration);
+      // From one start, so that late timers do not add up.
+      const startedAt = performance.now();
+      const waitUntil = async (seconds: number) => {
+        const left = startedAt + seconds * 1000 - performance.now();
+        if (left > 0) await new Promise((done) => setTimeout(done, left));
+      };
 
       recording.startCountIn();
       // Block spacebar and show recording UI during count-in
@@ -92,8 +97,7 @@ export const useCountIn = (
       if (availableLeadIn > 0) {
         playback.setEngineTime(recordingPosition - availableLeadIn);
 
-        const playbackDelayMs =
-          (COUNT_IN_DURATION_SEC - availableLeadIn) * 1000;
+        const playbackDelayMs = (duration - availableLeadIn) * 1000;
 
         if (playbackDelayMs > 0) {
           // Delay playback so the transport arrives at the recording
@@ -114,13 +118,13 @@ export const useCountIn = (
       // without advancing the transport before the recording start time
       // is captured.
 
-      for (let i = 1; i <= COUNT_IN_TOTAL_BEATS; i++) {
-        if (cancelled) break;
-        setCurrentBeat(i);
-        await new Promise((resolve) =>
-          setTimeout(resolve, COUNT_IN_BEAT_INTERVAL),
-        );
+      for (const [i, count] of counts.entries()) {
+        // The lead-in is heard a little after it is played, and so counted.
+        await waitUntil(count - counts[0] + playback.getOutputDelay());
+        if (cancelled) return;
+        setCurrentBeat(i + 1);
       }
+      await waitUntil(duration);
 
       if (!cancelled) {
         completedRef.current = true;

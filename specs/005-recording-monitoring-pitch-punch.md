@@ -42,7 +42,7 @@ What exists today, so requirements below are diffs against reality rather than r
 - **Multi-take recording (#175)** — needs a take-stack data model; separate spec when prioritized.
 - **Timeline range markers for punch** — #174 as written asks for in/out markers on the timeline; deferred. Draggable markers on the tilted runway conflict with the drag-only-seek decision (`kb/decisions.md` 2026-07-18) and the known unreliability of hit-testing on the 3D plane (`kb/verification.md`), and useful markers want beat-grid snapping (#165). Punch range is transport-anchored instead (see Design). Revisit markers when #165 lands.
 - **Manual latency calibration** — the click-track calibration tool sketched in #170 was deliberately not built when the computed compensation shipped (`kb/domain.md`); that stays the mechanism.
-- **Tempo-aware count-in** — awaits beat tracking (#165); count-in stays 4 beats at ~120 BPM.
+- **Tempo-aware count-in** — awaits beat tracking (#165); count-in stays 4 beats at ~120 BPM. _Built on 2026-12-26 at the owner's request: `rhythm/planCountIn.ts`._
 - **essentia `PitchYinFFT` in the AudioWorklet** — #302's implementation sketch predates the Basic Pitch migration and would introduce a WASM load path into the audio thread; both candidate designs in Decision 2 avoid it. #302's MELODIA refinement step is likewise superseded — refinement is the shipped Basic Pitch path.
 - **Stereo capture, monitoring effects (reverb-in-headphones), recording-time metronome click** — out of scope.
 

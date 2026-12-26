@@ -363,3 +363,7 @@ function hasStoredPercepts(page: Page, trackId: string): Promise<boolean> {
 
 export const median = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+/** Every canvas on the page, except the strip that shows while scrubbing. */
+export const pictureCanvases = (page: Page) =>
+  page.locator('canvas:not(.overview-strip__tracks)');

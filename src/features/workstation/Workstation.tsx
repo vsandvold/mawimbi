@@ -19,6 +19,7 @@ import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
 import RecordingBottomSheet from './RecordingBottomSheet';
+import { useBeats } from '../rhythm/useBeats';
 import { type StringTimelineHandle } from '../stringmode/StringTimeline';
 import ToolbarBottomSheet from './ToolbarBottomSheet';
 import { useEditMode } from './useEditMode';
@@ -96,13 +97,14 @@ const Workstation = (props: WorkstationProps) => {
   useClassificationSync(tracks);
   useTempoSync(tracks);
   useTotalTime(tracks);
+  const beats = useBeats(tracks);
 
   const handleCountInComplete = useCallback(() => {
     setIsCountingIn(false);
     setIsRecording(true);
   }, []);
 
-  const countInBeat = useCountIn(isCountingIn, handleCountInComplete);
+  const countInBeat = useCountIn(isCountingIn, beats, handleCountInComplete);
   useMicrophone(isRecording);
   const handleToggleMonitoring = useToggleMonitoring();
 
@@ -274,6 +276,7 @@ const Workstation = (props: WorkstationProps) => {
             <Suspense fallback={null}>
               <StringTimeline
                 ref={timelineRef}
+                beats={beats}
                 drawerHeight={drawerHeight}
                 onStopRecording={handleStopRecording}
                 pixelsPerSecond={pixelsPerSecond}

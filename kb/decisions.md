@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — The beat comes back as light at the beam, not as a grid
+
+**Decision:** `rhythm/findBeats.ts` turns ticks and onsets into beats, `selectBeatTrack.ts` picks the one track that carries them, and the beam brightens on each beat. The picture stays a pure function of features, time and parameters.
+**Why not rungs:** String mode shows 0.75 s, about one and a half beats, and marks that slide left together read as scrolling (spec 010, perceptual basis 12).
+**Why drums come first:** see `kb/domain.md`; confidence alone can choose the off-beat.
+**Why a pause ends a run of beats:** smoothing across it moved the beats on both sides (#590, closed with the runway, whose code had that flaw). Ticks without an attack in the last four beats are left out, so the tracker's guesses in silence never show.
+**Why not along the ribbons too:** built and tried as `beatWave`, then removed. The ribbons already carry the note onsets to the left as light, and a second travelling light could not be read next to them.
+**Source:** owner request, 2026-12-26.
+
 ## 2026-12-26 — The runway and the tuning panel are removed; String mode is the only view, its look a config file
 
 **Decision:** Owner: "Remove the old runway entirely. Also remove the configuration panel. String mode parameters stay in config files." `?runway`, `?tune` and everything only they needed are gone, and `features/spectrogram/` became `features/analysis/`, which measures and draws nothing. This settles #619 and replaces the fallback in the entry below.

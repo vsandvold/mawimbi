@@ -21,6 +21,8 @@ const PAST_DEBOUNCE_MS = 250;
 const FRAME_MS = 16;
 const PROJECT_SECONDS = 7.5;
 
+const NO_BEATS: number[] = [];
+
 const tracks = ['track-1', 'track-2'].map((trackId, index) => ({
   trackId,
   index,
@@ -207,6 +209,23 @@ describe('a pinch (G5)', () => {
     settle();
     expect(seek).not.toHaveBeenCalled();
   });
+
+  it('leaves later scrubs able to end', () => {
+    const { phantom } = mount();
+    startDrag(phantom);
+    fireEvent.touchStart(phantom, { touches: twoFingers });
+    fireEvent.pointerMove(phantom, { clientX: 40, clientY: 0 });
+    fireEvent.touchEnd(phantom);
+    fireEvent.pointerUp(phantom);
+    settle();
+
+    drag(phantom, { from: [100, 0], to: [70, 0] });
+    scrollTo(phantom, 3 * PIXELS_PER_SECOND);
+    settle();
+    expect(playbackService.transportTime).toBe(3);
+    fireEvent.click(phantom);
+    expect(playbackService.isPlaying).toBe(true);
+  });
 });
 
 describe('a swipe in edit mode', () => {
@@ -328,6 +347,7 @@ function mount({
   const { container } = render(
     <StringTimeline
       ref={handle}
+      beats={NO_BEATS}
       drawerHeight={drawerHeight}
       onStopRecording={onStopRecording}
       pixelsPerSecond={PIXELS_PER_SECOND}

@@ -21,6 +21,13 @@ export type InstrumentLabel = (typeof INSTRUMENT_LABELS)[number];
 
 export const FALLBACK_LABEL: InstrumentLabel = 'unknown';
 
+const PERCUSSION_LABELS: readonly InstrumentLabel[] = ['drums', 'percussion'];
+
+/** False without a label, which can mean "not classified yet". */
+export function isPercussionLabel(label: InstrumentLabel | undefined): boolean {
+  return label !== undefined && PERCUSSION_LABELS.includes(label);
+}
+
 /**
  * The 40 Jamendo instrument classes, ordered to match the model's output
  * tensor indices.

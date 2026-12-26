@@ -53,7 +53,8 @@ class PlaybackService {
 
   private transport: Transport;
   // Seconds between the transport's position and the sound at the speaker.
-  private readonly getOutputDelay: () => number;
+  /** Seconds from being played to being heard. See `getHeardTime`. */
+  readonly getOutputDelay: () => number;
   // Where the sound now playing began. Nothing before it is ever heard.
   private playedFrom = 0;
 

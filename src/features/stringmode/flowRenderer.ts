@@ -10,6 +10,7 @@
 // a pure function of (features, T, params): no state survives a frame, so seek,
 // scrub and dropped frames are safe.
 
+import { beatLight } from './beatLight';
 import { AXIS_HIGH_MIDI, AXIS_LOW_MIDI, type FlowLine } from './flowLine';
 import { type FlowParams } from './flowParams';
 
@@ -292,6 +293,7 @@ precision highp float;
 uniform vec3 uTexture; // beam, surface, edge
 uniform vec4 uFill;   // body, contour, haze, grain
 uniform vec3 uLight;  // glow, flare, weld
+uniform float uBeat;  // light of the beat, at the beam only
 uniform float uScale, uHeight, uPitch, uClock; // texture px, texture steps
 in vec3 vPosition; in vec4 vSound; in vec2 vTimbre;
 in vec4 vFade; flat in float vKind; in float vThread; in vec3 vColor; in vec3 vCore;
@@ -350,7 +352,8 @@ void main() {
   if (vKind > 4.5) {
     // The beam at rest: only enough to say where now is.
     float end = 1.0 - abs(v) / h;
-    light = vec3(0.80, 0.86, 1.0) * bell(vPosition.z, 1.0) * smoothstep(0.0, 0.25, end) * 0.13 * uLight.z;
+    float line = bell(vPosition.z, 1.0) * (0.13 + 0.3 * uBeat) + 0.07 * uBeat * bell(vPosition.z, 6.0);
+    light = vec3(0.80, 0.86, 1.0) * line * smoothstep(0.0, 0.25, end) * uLight.z;
   } else if (vKind > 3.5) {
     // A contact. White-hot where the beam meets the ribbon, taking the
     // ribbon's colour further out. Roughness makes it sputter in place.
@@ -360,7 +363,7 @@ void main() {
     float ray = (bell(dx, 1.2) + 0.22 * bell(dx, 6.0)) * fall * sputter;
     float pool = bell(dx, 3.5 + 0.12 * vFade.x) * bell(v, 0.8 * vFade.x + 1.5) * step(0.5, tonal);
     vec3 hot = mix(vColor, vec3(1.0, 0.985, 0.96), exp(-5.0 * away));
-    light = (hot * ray * (0.75 + 0.6 * vSound.z) + mix(vCore, vec3(1.0), 0.6) * pool * 0.7) * energy * uLight.z;
+    light = (hot * ray * (0.75 + 0.6 * vSound.z) + mix(vCore, vec3(1.0), 0.6) * pool * 0.7) * energy * uLight.z * (1.0 + 0.5 * uBeat);
   } else if (vKind < 0.5) {
     // A hit: a grainy cloud at the present, placed where its energy sits.
     float amount = loud * smoothstep(0.3, 0.8, 1.0 - tonal);
@@ -434,7 +437,12 @@ export type FlowRenderer = {
    * `updateLayers` if its start time or count changed too.
    */
   refresh(layer: number): void;
-  render(T: number, params: FlowParams, view: FlowView): void;
+  render(
+    T: number,
+    params: FlowParams,
+    view: FlowView,
+    beats: readonly number[],
+  ): void;
   dispose(): void;
 };
 
@@ -583,7 +591,7 @@ export function createFlowRenderer(
     refresh(layer) {
       loaded.fill(-1, layer * PAGES, (layer + 1) * PAGES);
     },
-    render(T, p, view) {
+    render(T, p, view, beats) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);
       if (canvas.width !== width || canvas.height !== height) {
@@ -643,6 +651,7 @@ export function createFlowRenderer(
         gl.uniform3f(at.uTexture, p.beam, p.surface, p.edge);
         gl.uniform4f(at.uFill, p.body, p.contour, p.haze, p.grain);
         gl.uniform3f(at.uLight, p.glow, p.flare, p.weld);
+        gl.uniform1f(at.uBeat, p.beatBeam * beatLight(beats, T, p.beatDecay));
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, columns * 2, count);
       }
     },

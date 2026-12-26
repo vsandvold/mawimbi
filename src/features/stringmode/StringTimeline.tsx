@@ -33,6 +33,7 @@ import { DEFAULT_PIXELS_PER_SECOND } from '../workstation/workstationSignals';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
+import OverviewStrip from './OverviewStrip';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
 import { useFlowEngine } from './useFlowEngine';
@@ -45,6 +46,8 @@ export type StringTimelineHandle = {
 };
 
 type StringTimelineProps = {
+  /** Of the whole project, in seconds. The same array until they change. */
+  beats: readonly number[];
   drawerHeight: number;
   onStopRecording: () => void;
   pixelsPerSecond: number;
@@ -54,7 +57,14 @@ type StringTimelineProps = {
 
 const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
   (
-    { drawerHeight, onStopRecording, pixelsPerSecond, recordingColor, tracks },
+    {
+      beats,
+      drawerHeight,
+      onStopRecording,
+      pixelsPerSecond,
+      recordingColor,
+      tracks,
+    },
     ref,
   ) => {
     const playback = usePlaybackService();
@@ -63,6 +73,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const { activeEditTrackId } = useEditMode();
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
+    useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
     // One object until one of them changes: the stage compares by reference.
     const params = useMemo(() => {
       const zoom = pixelsPerSecond / DEFAULT_PIXELS_PER_SECOND;
@@ -149,6 +160,12 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           params={params}
           isPlaying={() => playback.isPlaying}
           style={getDrawerBottomStyle(drawerHeight)}
+        />
+        <OverviewStrip
+          engine={engine}
+          getTime={getTime}
+          isScrubbing={isUserScrubbing}
+          totalTime={totalTime}
         />
         <PhantomScroller
           ref={phantomRef}
