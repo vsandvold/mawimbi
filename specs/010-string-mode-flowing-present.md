@@ -418,7 +418,7 @@ M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 - Ribbons, grain and drums never travel sideways. Only pulses move, and only left of the beam.
 - Right of the beam is plain wire, level with it. Never announce a coming note: no marks, light, texture or drums ahead. The one exception is the silent line's own glide out of a rest (decision 3).
 - The beam is powered by sound. In silence it is a faint line.
-- The strip with the whole song shows only while the user scrubs, never during playback (owner's request, 2026-12-26; `OverviewStrip.tsx`). It is a map for finding a place, not part of the picture.
+- The strip with the whole song shows only while the user scrubs, never during playback (owner's request, 2026-12-26; `OverviewStrip.tsx`). It shows String mode in miniature: height is pitch, thickness is loudness, hue is the track, and hits are haze. It is a map for finding a place, not part of the picture.
 - Nothing moves unless audio time moves. No free-running clocks, no `Math.random`.
 - Hue is the track. Never pitch, never loudness.
 - Timbre is one even quality of the ribbon. Never draw partials, strands or anything countable.

@@ -365,3 +365,8 @@ function clamp(v: number, lo: number, hi: number): number {
 function clamp01(v: number): number {
   return Number.isFinite(v) ? clamp(v, 0, 1) : 0;
 }
+
+/** As in GLSL. */
+export function smoothstep(from: number, to: number, v: number): number {
+  return smooth((v - from) / (to - from));
+}

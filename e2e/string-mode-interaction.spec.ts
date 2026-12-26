@@ -186,14 +186,24 @@ test.describe('String mode: scrubbing', () => {
     const box = (await strip.boundingBox())!;
     const { x, width } = (await marker.boundingBox())!;
     expect((x + width / 2 - box.x) / box.width).toBeCloseTo(0.5, 1);
-    // The tone lasts from start to end, and so does its row.
-    const share = await strip.locator('canvas').evaluate((element) => {
-      const { width, height } = element as HTMLCanvasElement;
-      const { data } = (element as HTMLCanvasElement)
-        .getContext('2d')!
-        .getImageData(0, height / 2, width, 1);
-      return data.filter((v, i) => i % 4 === 3 && v > 0).length / width;
-    });
+    // One tone from start to end: a thin line, all the way at one height.
+    const { share, rows } = await strip
+      .locator('canvas')
+      .evaluate((element) => {
+        const { width, height } = element as HTMLCanvasElement;
+        const { data } = (element as HTMLCanvasElement)
+          .getContext('2d')!
+          .getImageData(0, 0, width, height);
+        const columns = new Set<number>();
+        const rows = new Set<number>();
+        for (let i = 0; i < width * height; i++) {
+          if (data[i * 4 + 3] < 100) continue;
+          columns.add(i % width);
+          rows.add(Math.floor(i / width));
+        }
+        return { share: columns.size / width, rows: rows.size / height };
+      });
+    expect(rows).toBeLessThan(0.25);
     expect(share).toBeGreaterThan(0.95);
     await expect(strip).toHaveCSS('opacity', '0');
 
