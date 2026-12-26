@@ -304,6 +304,15 @@ describe('PlaybackService', () => {
       expect(service.getEngineTime()).toBe(42);
     });
 
+    // Tone adds up fractions, so a stopped transport can read just below zero.
+    // A recording would start there.
+    it('is never negative', () => {
+      Tone.getTransport().seconds = -4.440892098500626e-16;
+
+      expect(service.getEngineTime()).toBe(0);
+      expect(service.getHeardTime()).toBe(0);
+    });
+
     it('writes to transport', () => {
       service.setEngineTime(10);
 

@@ -116,7 +116,7 @@ class PlaybackService {
       this.transport.seconds = 0;
     }
 
-    this.playedFrom = this.transport.seconds;
+    this.playedFrom = this.getEngineTime();
     this._playbackState.value = 'playing';
     // Skip starting the transport if it is already running.  During
     // recording, startOverdubRecording() starts the transport before
@@ -167,7 +167,8 @@ class PlaybackService {
   // --- Engine access ---
 
   getEngineTime(): number {
-    return this.transport.seconds;
+    // Tone adds up fractions, so after a stop it can read just below zero.
+    return Math.max(0, this.transport.seconds);
   }
 
   setEngineTime(time: number): void {
@@ -182,7 +183,7 @@ class PlaybackService {
    * same moment. Stopped or paused, there is no delay to account for.
    */
   getHeardTime(): number {
-    const position = this.transport.seconds;
+    const position = this.getEngineTime();
     if (!this.isPlaying) return position;
     return Math.max(this.playedFrom, position - this.getOutputDelay());
   }

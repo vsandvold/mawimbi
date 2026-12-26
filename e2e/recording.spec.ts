@@ -132,7 +132,9 @@ test.describe('Recording', () => {
     await recordAudio(page);
 
     await waitForRibbons(page);
-    await expect.poll(async () => (await readStage(page)).time).toBe(0);
+    await expect
+      .poll(async () => (await readStage(page)).time)
+      .toBeCloseTo(0, 6);
 
     // Recorded track can be played back
     const playButton = page.getByTitle('Play');
