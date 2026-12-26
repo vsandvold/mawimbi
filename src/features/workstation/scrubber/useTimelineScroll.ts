@@ -27,6 +27,13 @@ export type TimelineScroller = {
   handleScroll?: () => void;
   /** Applies a wheel tick the browser does not turn into a scroll itself. */
   handleWheel?: (e: React.WheelEvent) => void;
+  /**
+   * Calls back once every scroll so far has been reported, and returns how to
+   * call that off. Without it, a pause between scrolls is taken for their end.
+   */
+  afterScrolls?: (callback: () => void) => () => void;
+  /** Whether the position is one that `moveTo` did not put there. */
+  isMovedByUser?: () => boolean;
 };
 
 type UseTimelineScrollOptions = {
@@ -182,9 +189,28 @@ export function useTimelineScroll({
     }
   };
 
-  const debouncedSetTransportTime = useDebounced(setTransportTimeFromScroll, {
+  const callOffCommitRef = useRef<(() => void) | undefined>(undefined);
+  const commitAfterScrolls = () => {
+    if (scroller.afterScrolls) {
+      callOffCommitRef.current = scroller.afterScrolls(
+        setTransportTimeFromScroll,
+      );
+    } else {
+      setTransportTimeFromScroll();
+    }
+  };
+  const debouncedCommit = useDebounced(commitAfterScrolls, {
     timeoutMs: SCROLL_DEBOUNCE_MS,
   });
+  const debouncedSetTransportTime = () => {
+    callOffCommitRef.current?.();
+    debouncedCommit();
+  };
+  const cancelCommit = () => {
+    callOffCommitRef.current?.();
+    debouncedCommit.cancel();
+  };
+  useEffect(() => () => callOffCommitRef.current?.(), []);
 
   const pauseForUserScroll = () => {
     if (playing && armedResumeEpochRef.current === null) {
@@ -211,7 +237,7 @@ export function useTimelineScroll({
     });
     if (!wasActive) return;
 
-    debouncedSetTransportTime.cancel();
+    cancelCommit();
     const armedResumeEpoch = armedResumeEpochRef.current;
     armedResumeEpochRef.current = null;
     if (armedResumeEpoch !== null) {
@@ -353,6 +379,14 @@ export function useTimelineScroll({
   // risks a debounce that never gets re-armed once recording ends.
   const handleScroll = () => {
     scroller.handleScroll?.();
+
+    // Momentum can go on after its seek, if the device was too busy to report
+    // it in time. While playing, the loop has moved the timeline on already.
+    if (!playing && scroller.isMovedByUser?.()) {
+      scrubStateRef.current = nextScrubState(scrubStateRef.current, {
+        type: 'lateMomentum',
+      });
+    }
 
     if (!isGestureInProgress(scrubStateRef.current)) return;
     debouncedSetTransportTime();

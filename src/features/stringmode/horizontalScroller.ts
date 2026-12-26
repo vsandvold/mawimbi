@@ -11,12 +11,14 @@ const PIXELS_PER_LINE = 16;
 export function createHorizontalScroller(
   phantomRef: RefObject<HTMLDivElement | null>,
 ): TimelineScroller {
+  let ownPosition = 0;
   return {
     moveTo: (time, pixelsPerSecond) => {
       const phantom = phantomRef.current;
       if (!phantom) return;
       const position = Math.trunc(time * pixelsPerSecond);
       if (phantom.scrollLeft !== position) phantom.scrollLeft = position;
+      ownPosition = phantom.scrollLeft; // the browser may have cut it off
     },
     readTime: (pixelsPerSecond) => {
       const phantom = phantomRef.current;
@@ -41,6 +43,15 @@ export function createHorizontalScroller(
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE ? PIXELS_PER_LINE : 1;
       phantom.scrollLeft -= event.deltaY * unit;
+    },
+    isMovedByUser: () =>
+      phantomRef.current !== null &&
+      phantomRef.current.scrollLeft !== ownPosition,
+    // Scrolls are reported at the start of a frame, before its callbacks. On a
+    // slow device the next frame can be later than any fixed pause.
+    afterScrolls: (callback) => {
+      const frame = requestAnimationFrame(callback);
+      return () => cancelAnimationFrame(frame);
     },
   };
 }
