@@ -107,7 +107,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `classification/` | InstrumentClassificationService, ModelCache, essentiaLoader, melSpectrogram, resample, worker |
 | `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), worker |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
-| `project/` | ProjectPage, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB) |
+| `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB) |
 | `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
 | `home/` | HomePage, ProjectList, StorageUsage |
 | `settings/` | SettingsPage |
@@ -138,7 +138,7 @@ Audio flow: upload → decode `AudioBuffer` + create Blob URL → `TrackService.
 
 ### State Management
 
-- **Project state** (`features/project/projectPageReducer.ts`): track list and metadata, with undo via `useUndoReducer`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
+- **Project state** (`features/project/projectPageReducer.ts`): track list and metadata. `ProjectHistory` holds the open project and its undo steps. User edits go through `edit(commands)` (`useProjectEdit`), which checks them, applies all or none, and makes them one undo step. What the app reports itself (a new track, an instrument, a tempo) goes through `dispatch` (`useProjectDispatch`); of these only a new track can be undone. A new edit needs a rule in `checkEdit.ts` and a reverse in `reverseProjectAction`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
 - **Workstation UI state**: active bottom sheet (mixer/toolbar/lyrics) and `isRecording` are local `useState` in `Workstation.tsx`. Zoom (`pixelsPerSecond`) is a signal in `workstationSignals.ts`, clamped to 50–800 px/s.
 - **Playback/recording/track state**: owned by the services above.
 
