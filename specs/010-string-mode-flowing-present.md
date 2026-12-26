@@ -1,8 +1,8 @@
 # 010 — String mode: the welding beam
 
-**Status:** In progress
+**Status:** Delivered (M1 to M7, #614). Still open: profiling on a phone (#617) and human QA (#618)
 **Date:** 2026-12-25
-**Issues:** #593 (pull request #614)
+**Issues:** #616 (pull request #614). Follow-ups: #617, #618, #619 (remove the runway?), #620 to #622 (bugs found on the way). #593 is the throwaway spike for spec 009.
 
 ## Summary
 
@@ -365,7 +365,7 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | It reads as pulses in still ribbons            | Owner, on a phone                                                                                  | human QA        |
 | Recording from a real microphone               | Owner, on a phone: the ribbon follows the voice, no dropouts, overdub works                        | human QA        |
 
-**WebGL2 in the e2e browser.** Add `--enable-unsafe-swiftshader` to `launchOptions.args` in `playwright.config.ts`. With today's flags, Chromium 159 has no WebGL2 (153 still had it), and every test would quietly run on the runway fallback. Each String mode check first asserts that String mode is the mounted view.
+**WebGL2 in the e2e browser.** `playwright.config.ts` passes `--enable-unsafe-swiftshader`. Playwright 1.63 offers WebGL2 in software without it too, but Chromium has announced the end of that, and every test would then quietly run on the runway fallback. Each String mode check first asserts that String mode is the mounted view.
 
 Readback: create the renderer with `preserveDrawingBuffer: true` when the e2e bridge is on, or a reading taken after the frame is black. Every readback check first asserts that the picture is not empty: at least 200 pixels brighter than 60 of 255. Take that reading while something sounds. One silent ribbon lights 2 such pixels, by design, so a check about silence first proves the view alive at a sounding moment.
 
@@ -373,26 +373,30 @@ Slide share: for luminance frames `a`, `b` 1/30 s apart, with `gx` the mean hori
 
 ## Performance budget
 
-Test load: 8 tracks (two of them with chords), 390×844 at DPR 2, in String mode. "Now" is measured on the modules alone, so the limits leave room for the app around them.
+Test load: 8 tracks (two of them with chords), 390×844 at DPR 2, in String mode. "Measured" is the app itself, in `string-mode-budget.spec.ts` unless noted, with Vite's development build.
 
 **Checked by the agent, in CI**
 
-| What                                         | Limit                                                         | Now                              |
-| -------------------------------------------- | ------------------------------------------------------------- | -------------------------------- |
-| Script per frame, CPU throttled 4×           | Median ≤ 2 ms, p95 ≤ 4 ms                                     | Under 0.1 ms, not throttled      |
-| Draw calls per frame                         | 1                                                             | 1                                |
-| Paused for 2 s                               | 0 draws, 0 uploads                                            | App wiring, not built            |
-| The runway, while String mode is the view    | Not mounted, its chunk not loaded, 0 tile draws               | App wiring, not built            |
-| React commits caused by the view, 10 s play  | 0                                                             | App wiring, not built            |
-| Memory growth over 60 s of play, after GC    | ≤ 1 MB                                                        | Not measured                     |
-| Feature texture, 3 and 60 minutes            | The same size, ≤ 5 MB for 32 lines                            | 3.1 MB                           |
-| Upload per frame while playing               | ≤ 64 KB                                                       | 33 KB                            |
-| Longest main-thread task from preparing data | ≤ 50 ms for a 10-minute song, throttled 4×                    | About 70 ms per ribbon, too slow |
-| Extra analysis time                          | ≤ 10 % on top of the CQT                                      | 4 %                              |
-| Added code                                   | Loaded with the project page, ≤ 20 KB gzip without the worker | 11 KB                            |
-| Clock                                        | Drawn time within one frame of the time being heard (M3)      | App wiring, not built            |
+| What                                         | Limit                                                         | Measured                                         |
+| -------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------ |
+| Script per frame, CPU throttled 4×           | Median ≤ 2 ms, p95 ≤ 4 ms                                     | Median 0.9 ms, p95 1.8 ms                        |
+| Draw calls per frame                         | 1                                                             | 1                                                |
+| Paused for 2 s                               | 0 draws, 0 uploads                                            | 0 and 0                                          |
+| The runway, while String mode is the view    | Not mounted, its chunk not loaded, 0 tile draws               | Not mounted, not loaded, 0                       |
+| React commits caused by the view, 10 s play  | 0                                                             | 0                                                |
+| Memory growth over 60 s of play, after GC    | ≤ 1 MB                                                        | None (−0.4 MB)                                   |
+| Feature texture, 3 and 60 minutes            | The same size, ≤ 5 MB for 32 lines                            | The same, 3.0 MB for 32 lines                    |
+| Upload per frame while playing               | ≤ 64 KB                                                       | 32 KB                                            |
+| Longest main-thread task from preparing data | ≤ 50 ms for a 10-minute song, throttled 4×                    | 28 to 34 ms                                      |
+| Extra analysis time                          | ≤ 10 % on top of the CQT                                      | 4 % (`perceptsCost.test.ts`)                     |
+| Added code                                   | Loaded with the project page, ≤ 20 KB gzip without the worker | 18.4 KB (`check-bundle-size.mjs`)                |
+| Clock                                        | Drawn time within one frame of the time being heard (M3)      | Within one frame (`string-mode-picture.spec.ts`) |
 
-Preparing data is the one known miss. Build the ribbon and echo lines in the analysis worker and transfer the buffers.
+How to read three of these rows:
+
+- **Preparing data** is every stretch of script in String mode's and the analysis cache's modules while the project loads. The lines are built in a small worker of their own, because the analysis worker can be busy with Basic Pitch for ten seconds. React's development build has longer tasks of its own in that time, and they are not counted.
+- **Added code** is String mode's own chunk, tuning panel included. The project page as a whole loads 14.5 KB more than before, because it no longer loads the runway.
+- **The texture** takes 5.06 MB for the test load, which has 54 lines and not 32.
 
 CI draws in software, so frame rate and GPU time measured there mean nothing. Do not assert or report them.
 
@@ -409,12 +413,12 @@ To make this readable without tools, show frames on time (%), longest frame, scr
 
 ## Milestones
 
-Work on the branch `string-mode` (#614), not from #594. That PR stays open as reference and is closed when M3 lands.
+All done, on the branch `string-mode` (#614). M7 landed before M6's switch, so that recording was never without a picture. #594 was closed when M3 landed.
 
 1. **Tap and features.** Add an optional per-frame magnitude callback to `analyseCQTChunked`; run `PerceptualAnalyser` in `spectrogram.worker.ts`; return features with the analysis result. Checks: byte equality; feature test on `test-tone-10s`, `test-click-120bpm`, `test-chirp-10s`.
 2. **Persistence.** `percepts` store, `DB_VERSION` 5, in `TRACK_DATA_STORES`. `restoreOrExtractPercepts()` from **both** branches of `loadOrAnalyse`. Tracks saved before this have no frames, so they need one full CQT, run at idle. An effect commit re-analyses the audio (`effectsRefresh.ts`), so it must replace the percepts as well.
-3. **The view.** Until M6 it is reached with `?string`. `StringMode.tsx` registered with `timelineRenderLoop`, outside the tilt. Port from #594: the entry flag, lazy loading, resize dirty flag, opacity tiers and paint order. Layers always come from `buildVoiceLines` (decision 9), built in the worker (see Performance budget), and again when the notes arrive. Clock: the time being **heard**, which is `playback.getEngineTime()` minus the context's `lookAhead` and `outputLatency`. The look-ahead counts because `transport.seconds` is the position at `Tone.now()`, and that is 50 ms after `currentTime` in this app; without it the beam would strike 50 ms early. While stopped there is no latency, and the clock is the transport position. Add context loss, a resolution step-down, and the readback helper.
-4. **Beam.** Drawn by the renderer already. Hide the old playhead and meter in this view, and reuse `BeatPulse` for the brightness of the resting line if the owner likes it.
+3. **The view.** Until M6 it is reached with `?string`. `StringMode.tsx` registered with `timelineRenderLoop`, outside the tilt. Port from #594: the entry flag, lazy loading, resize dirty flag and opacity tiers. Not its paint order: `screen` light adds up the same in any order. Layers always come from `buildVoiceLines` (decision 9), built in a worker (see Performance budget), and again when the notes arrive. Clock: the time being **heard**, which is `playback.getEngineTime()` minus the context's `lookAhead` and `outputLatency`. The look-ahead counts because `transport.seconds` is the position at `Tone.now()`, and that is 50 ms after `currentTime` in this app; without it the beam would strike 50 ms early. While stopped there is no latency, and the clock is the transport position. Add context loss, a resolution step-down, and the readback helper.
+4. **Beam.** Drawn by the renderer already. Hide the old playhead and meter in this view. `BeatPulse` for the brightness of the resting line is left out until the owner asks for it.
 5. **Interaction.** Decision 10, complete. Scrub through an invisible native horizontal scroll container (`touch-action: pan-x`), with the scrub controller, zoom hook and cycle gesture shared with the runway and only their axis changed. Track input events, never `scroll` events, to tell the user from the loop. Fader gain → `2^(dB/10)` through `updateLayers`. Reduced motion: decision 11.
 6. **In the app.** String mode becomes the timeline's view (decision 12): remove `?string`, add `?runway` and the WebGL2 fallback. Live tuning (decision 13). Give the runway's own e2e specs `?runway`, and move the others to String mode without weakening what they assert. File the issues for on-device profiling, human QA and removing the runway. `/kb write`: update `kb/product.md` where it calls the runway the timeline's view. Mark spec 009 Superseded.
 7. **Recording.** The live line is a rolling window of the last 4 s (160 frames). For each analysis frame: push the magnitudes once, pick the pitch, rebuild the window's line, write it into the same array, move `startTime`, then call `updateLayers` and `refresh(layer)`. In a simulated take, the contact sat 0 px (median) from the finished take's. Two gaps to close first: the pitch pick is not causal yet (`finish()` looks at the whole take), and the live worklet posts bytes, which clip at −30 dB. It must post linear magnitudes too, from windows centred half the longest kernel (50 ms) back. The window for the bytes is centred half a hop back, so its long kernels are cut off at the newest sample, and that spoils the pitch of low notes: with three partials, every frame at MIDI 30, 31 and 37 was more than 50 cents off, where the offline analysis was right. The bytes themselves stay as they are. The ribbon trails the sound by those 50 ms while recording. After the take, the normal analysis replaces the live line.
