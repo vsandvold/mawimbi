@@ -1,5 +1,6 @@
 import { DEFAULT_EFFECT_AMOUNTS, type EffectId } from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
+import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type InstrumentLabel } from '../classification/instrumentLabels';
 import { type TrackTempo } from '../rhythm/tempo';
 import {
@@ -79,6 +80,11 @@ type SetTrackEchoSyncPayload = {
   subdivision: EchoSubdivision | null;
 };
 
+type SetTrackPitchPayload = {
+  trackId: TrackId;
+  semitones: number;
+};
+
 type SetTrackVolumePayload = {
   trackId: TrackId;
   volume: number;
@@ -104,6 +110,7 @@ export type EditCommand =
   | [typeof MOVE_TRACK, MoveTrackPayload]
   | [typeof SET_TRACK_EFFECT, SetTrackEffectPayload]
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
+  | [typeof SET_TRACK_PITCH, SetTrackPitchPayload]
   | [typeof SET_TRACK_VOLUME, SetTrackVolumePayload]
   | [typeof SET_TRACK_MUTE_SOLO, SetTrackMuteSoloPayload]
   | [typeof RENAME_PROJECT, RenameProjectPayload];
@@ -135,6 +142,7 @@ export const SET_TRACK_TEMPO = 'SET_TRACK_TEMPO';
 export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
 export const SET_TRACK_EFFECT = 'SET_TRACK_EFFECT';
 export const SET_TRACK_ECHO_SYNC = 'SET_TRACK_ECHO_SYNC';
+export const SET_TRACK_PITCH = 'SET_TRACK_PITCH';
 export const SET_TRACK_VOLUME = 'SET_TRACK_VOLUME';
 export const SET_TRACK_MUTE_SOLO = 'SET_TRACK_MUTE_SOLO';
 export const RENAME_PROJECT = 'RENAME_PROJECT';
@@ -172,6 +180,8 @@ export function projectReducer(
       return setTrackEffect(state, action[1]);
     case SET_TRACK_ECHO_SYNC:
       return setTrackEchoSync(state, action[1]);
+    case SET_TRACK_PITCH:
+      return setTrackPitch(state, action[1]);
     case SET_TRACK_VOLUME:
       return setTrackVolume(state, action[1]);
     case SET_TRACK_MUTE_SOLO:
@@ -219,6 +229,15 @@ export function reverseProjectAction(
       return [
         SET_TRACK_ECHO_SYNC,
         { trackId, subdivision: track.echoSync ?? null },
+      ];
+    }
+    case SET_TRACK_PITCH: {
+      const { trackId } = action[1];
+      const track = state.tracks.find((t) => t.trackId === trackId);
+      if (!track) return null;
+      return [
+        SET_TRACK_PITCH,
+        { trackId, semitones: track.pitchSemitones ?? ORIGINAL_PITCH },
       ];
     }
     case SET_TRACK_VOLUME: {
@@ -392,6 +411,19 @@ function setTrackEchoSync(
       track.trackId === trackId
         ? { ...track, echoSync: subdivision ?? undefined }
         : track,
+    ),
+  };
+}
+
+function setTrackPitch(
+  state: ProjectState,
+  { trackId, semitones }: SetTrackPitchPayload,
+): ProjectState {
+  const pitchSemitones = semitones === ORIGINAL_PITCH ? undefined : semitones;
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId ? { ...track, pitchSemitones } : track,
     ),
   };
 }

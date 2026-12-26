@@ -33,6 +33,9 @@ export function useTrackService() {
       return focusSignals.dragTargetTrackId.value;
     },
 
+    /** The sound that a track has now, and whether another is on its way. */
+    getPitchState: (trackId: TrackId) => service.signals.pitch(trackId)?.value,
+
     // --- Focus actions ---
 
     focusTrack,
@@ -90,7 +93,10 @@ export function useTrackService() {
     // --- Audio engine ---
 
     retrieveChannel: (trackId: string) => service.retrieveChannel(trackId),
-    recreateChannel: (trackId: string) => service.recreateChannel(trackId),
+    recreateChannel: (trackId: string, pitchSemitones?: number) =>
+      service.recreateChannel(trackId, pitchSemitones),
+    setPitch: (trackId: TrackId, semitones: number) =>
+      service.setPitch(trackId, semitones),
 
     // --- Cleanup ---
 

@@ -1,12 +1,10 @@
-/* Compact enough for the small-viewport 160px sheet snap (BottomSheet.tsx's
-   SNAP_POINT_SMALL_PX): header plus four slider rows must fit without
+/* Compact enough for this drawer's smallest height (SMALL_SNAP_POINT_PX in
+   EffectsBottomSheet.tsx): header, four sliders and the pitch must fit without
    scrolling. `.bottom-sheet` is `overflow: hidden` and its content area is
    sized to the snap height, so anything past it is silently *clipped*, not
    scrollable — a macro added without shrinking this spacing disappears off
-   the bottom of the sheet on short viewports (Crush made it 182px of 160px
-   before this was retuned; /code-review on PR #578). The invariant is
-   pinned by an e2e assertion in `e2e/track-effects.spec.ts` — measure there
-   before adding a fifth row rather than trusting this comment. */
+   the bottom of the sheet on short viewports. `e2e/effects-drawer.spec.ts`
+   measures it. */
 .effects-bottom-sheet {
   display: flex;
   flex-direction: column;
@@ -32,6 +30,48 @@
   grid-template-columns: 56px 1fr;
   align-items: center;
   gap: 12px;
+}
+
+.effects-bottom-sheet__pitch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.effects-bottom-sheet__pitch .effects-bottom-sheet__effect-label {
+  width: 56px;
+  margin-right: 8px;
+}
+
+.effects-bottom-sheet__pitch-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  /* Quick taps must not zoom the page. */
+  touch-action: manipulation;
+}
+
+.effects-bottom-sheet__pitch-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.effects-bottom-sheet__pitch-value {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.effects-bottom-sheet__pitch-progress {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
 }
 
 /* Only the row that actually carries the subdivision control gets the third

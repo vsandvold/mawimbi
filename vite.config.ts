@@ -50,6 +50,7 @@ export default defineConfig({
     include: [
       '@spotify/basic-pitch',
       'essentia.js/dist/essentia.js-core.es.js',
+      'signalsmith-stretch',
     ],
   },
   assetsInclude: ['**/*.wasm', '**/*.onnx'],

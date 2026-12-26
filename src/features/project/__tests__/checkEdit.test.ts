@@ -12,6 +12,7 @@ import {
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
+  SET_TRACK_PITCH,
   SET_TRACK_VOLUME,
   type EditCommand,
   type ProjectState,
@@ -45,6 +46,10 @@ const trackId = 'a';
 const effectId = 'echo';
 
 const accepted: EditCommand[] = [
+  ...[-12, 0, 12].map((semitones): EditCommand => [
+    SET_TRACK_PITCH,
+    { trackId, semitones },
+  ]),
   [SET_TRACK_VOLUME, { trackId, volume: 0 }],
   [SET_TRACK_VOLUME, { trackId, volume: 100 }],
   [SET_TRACK_EFFECT, { trackId, effectId, amount: 0 }],
@@ -62,10 +67,13 @@ const accepted: EditCommand[] = [
 ];
 
 const outOfRange = [-1, 101, NaN, Infinity, '50', null, undefined];
+const outOfPitch = [-13, 13, 0.5, NaN, Infinity, '1', null, undefined];
 const outOfList = [-1, 2, 0.5, NaN, '0', undefined];
 
 // Not of the command types on purpose: this is what the check is for.
 const refused: unknown[] = [
+  ...outOfPitch.map((semitones) => [SET_TRACK_PITCH, { trackId, semitones }]),
+  [SET_TRACK_PITCH, { trackId: 'c', semitones: 1 }],
   ...outOfRange.map((volume) => [SET_TRACK_VOLUME, { trackId, volume }]),
   ...outOfRange.map((amount) => [
     SET_TRACK_EFFECT,

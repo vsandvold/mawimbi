@@ -22,8 +22,8 @@ function measureFit(page: Page) {
     return {
       available: content.clientHeight,
       needed: inner.scrollHeight,
-      slidersBottom: document
-        .querySelector('.effects-bottom-sheet__sliders')!
+      lastRowBottom: document
+        .querySelector('.effects-bottom-sheet__pitch')!
         .getBoundingClientRect().bottom,
       contentBottom: content.getBoundingClientRect().bottom,
     };
@@ -31,8 +31,8 @@ function measureFit(page: Page) {
 }
 
 /**
- * Every macro's slider has to be reachable at the *smallest* sheet snap
- * (`BottomSheet.tsx`'s `SNAP_POINT_SMALL_PX`, used when the viewport is
+ * Every row has to be reachable at the *smallest* height of the drawer
+ * (`EffectsBottomSheet.tsx`'s `SMALL_SNAP_POINT_PX`, used when the viewport is
  * shorter than 425px — a landscape phone). `.bottom-sheet` is
  * `overflow: hidden` with its content area sized to the snap height, so a
  * row that doesn't fit is silently clipped rather than scrolled into reach:
@@ -43,13 +43,13 @@ function measureFit(page: Page) {
  * the invariant lives here, as a measurement rather than a CSS comment.
  */
 const SMALL_SNAP_VIEWPORT = { width: 800, height: 400 };
+const PHONE_VIEWPORT = { width: 360, height: 640 };
 
-test.describe('Effects drawer fits the smallest sheet snap', () => {
-  test.use({ viewport: SMALL_SNAP_VIEWPORT });
-
-  test('every macro row is inside the sheet at the small-viewport snap', async ({
+for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT]) {
+  test(`all five rows are inside the drawer at ${viewport.width} × ${viewport.height}`, async ({
     page,
   }) => {
+    await page.setViewportSize(viewport);
     await page.goto('/project/test-id');
     await uploadAudioFile(page, LONG_AUDIO);
     await expectTracks(page);
@@ -57,12 +57,12 @@ test.describe('Effects drawer fits the smallest sheet snap', () => {
 
     const fit = await measureFit(page);
     expect(fit.needed).toBeLessThanOrEqual(fit.available);
-    // The scrollHeight comparison alone would pass if the sliders block were
+    // The scrollHeight comparison alone would pass if the rows were
     // positioned out of the visible area some other way, so assert the last
     // row's painted bottom edge is inside the sheet too.
-    expect(fit.slidersBottom).toBeLessThanOrEqual(fit.contentBottom);
+    expect(fit.lastRowBottom).toBeLessThanOrEqual(fit.contentBottom);
   });
-});
+}
 
 /**
  * Tempo-synced Echo (spec 007 milestone 4, #560) — the drawer half of
@@ -116,7 +116,7 @@ test.describe('Tempo-synced Echo', () => {
 
     const fit = await measureFit(page);
     expect(fit.needed).toBeLessThanOrEqual(fit.available);
-    expect(fit.slidersBottom).toBeLessThanOrEqual(fit.contentBottom);
+    expect(fit.lastRowBottom).toBeLessThanOrEqual(fit.contentBottom);
 
     // Dragging the Echo fader must not touch the sync state. It did: the row
     // was a `<label>`, a `<button>` is labelable, so the label's control

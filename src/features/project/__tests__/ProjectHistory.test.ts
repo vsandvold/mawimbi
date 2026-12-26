@@ -12,6 +12,7 @@ import {
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
+  SET_TRACK_PITCH,
   SET_TRACK_TEMPO,
   SET_TRACK_VOLUME,
   type EditCommand,
@@ -183,6 +184,21 @@ describe('ProjectHistory', () => {
       expect(history.getState()).toEqual(before);
     });
 
+    it('take the pitch back to a record without one', () => {
+      const history = createOpenedProject('a');
+      const before = JSON.stringify(history.getState());
+
+      history.edit([[SET_TRACK_PITCH, { trackId: 'a', semitones: 3 }]]);
+      expect(history.getState().tracks[0].pitchSemitones).toBe(3);
+      history.undo();
+
+      expect(JSON.stringify(history.getState())).toBe(before);
+      const result = history.edit([
+        [SET_TRACK_PITCH, { trackId: 'a', semitones: 0 }],
+      ]);
+      expect(result).toEqual({ ok: true, changed: false });
+    });
+
     it('put a deleted track back in its place', () => {
       const history = createOpenedProject('a', 'b', 'c');
       const before = history.getState();
@@ -268,7 +284,7 @@ function createRandom(seed: number): Random {
 
 function createRandomCommand(random: Random): EditCommand {
   const trackId = 'abcd'[random(4)];
-  switch (random(8)) {
+  switch (random(9)) {
     case 0:
       return [MOVE_TRACK, { fromIndex: random(4), toIndex: random(4) }];
     case 1:
@@ -293,6 +309,8 @@ function createRandomCommand(random: Random): EditCommand {
           amount: random(101),
         },
       ];
+    case 7:
+      return [SET_TRACK_PITCH, { trackId, semitones: random(25) - 12 }];
     case 6:
       // Seldom, or nothing is left to edit
       return random(6) === 0

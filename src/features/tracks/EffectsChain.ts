@@ -8,6 +8,7 @@
 // bypass so re-activation is instant.
 
 import * as Tone from 'tone';
+import { ORIGINAL_PITCH } from './pitch';
 import {
   ECHO_MAX_DELAY_SECONDS,
   selectEchoDelaySeconds,
@@ -45,6 +46,7 @@ const HASH_SEPARATOR = ':';
 const CHAIN_SEPARATOR = '>';
 const CHAIN_FIELD_OPEN = '[';
 const CHAIN_FIELD_CLOSE = ']';
+const PITCH_FIELD_PREFIX = 'pitch';
 
 // Layout of the hash's amount fields — append-only, and deliberately *not*
 // `EFFECT_ORDER`. A reorder must change the chain field and nothing else:
@@ -71,15 +73,21 @@ const ECHO_DELAY_HASH_DIGITS = 3;
 // (see `hashChainField`) makes the *order* part of the key, so reordering
 // `EFFECT_ORDER` invalidates the renders it changes and only those, without
 // touching anything here. The amount fields follow `HASH_FIELD_ORDER`,
-// which a reorder deliberately does not move.
+// which a reorder deliberately does not move. A shifted track has one more
+// field at the end, `pitch3`. Others have none, so that their stored analyses
+// stay valid.
 export function hashEffectAmounts(
   amounts: EffectAmounts,
   echoSync: EchoSync | null = null,
+  pitchSemitones = ORIGINAL_PITCH,
 ): string {
   return [
     hashChainField(amounts),
     ...HASH_FIELD_ORDER.map((effectId) => amounts[effectId]),
     hashEchoDelayField(amounts, echoSync),
+    ...(pitchSemitones === ORIGINAL_PITCH
+      ? []
+      : [`${PITCH_FIELD_PREFIX}${pitchSemitones}`]),
   ].join(HASH_SEPARATOR);
 }
 

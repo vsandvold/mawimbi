@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — Pitch shift renders the original again and exchanges the player only
+
+**Decision:** The project stores `pitchSemitones`. `TrackPitch` renders the original offline and holds one shifted version at most; `TrackPlayer` exchanges the player behind a fixed node with a 20 ms crossfade, so channel, volume and effects are not touched. Renders run one at a time over all tracks.
+**Why one after the other:** memory. Three minutes of stereo take about 70 MB, and a project can open with many shifted tracks. The price is that a newer value waits for a render that is already going on, because an offline render cannot be stopped.
+**Why the analysis carries its own pitch:** the notes are shifted by what the percepts were made from, not by what the user asked for. Between a tap and the new analysis the two differ, and the ribbon would mix both.
+**Each tap is an undo step,** although quick taps are rendered once.
+**Source:** `specs/011-editing-foundation.md`, decisions 3 to 5; issue #634.
+
 ## 2026-12-26 — Edits are the reducer's own actions, checked, in a store outside React
 
 **Decision:** `ProjectHistory` replaces `useUndoReducer`. `edit(commands)` refuses a command with a reason (`checkEdit.ts`), applies all commands or none, and makes them one undo step. No second vocabulary for the agent of roadmap phase 2: the reducer's tuples are the commands.

@@ -59,6 +59,9 @@ jobs:
       - name: Run e2e tests
         run: npm run test:e2e
 
+      - name: Pitch shift in the production build
+        run: npm run build && node scripts/check-pitch-build.mjs
+
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

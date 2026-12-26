@@ -15,6 +15,9 @@ function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
   } as unknown as AudioBuffer;
 }
 
+const renderPitch = vi.hoisted(() => vi.fn());
+vi.mock('../renderPitch', () => ({ default: renderPitch }));
+
 let service: TrackService;
 
 beforeEach(() => {
@@ -826,6 +829,76 @@ describe('TrackService', () => {
       service.recreateChannel(trackId);
 
       expect(service.retrieveChannel(trackId)!.mute).toBe(true);
+    });
+  });
+
+  describe('pitch', () => {
+    const shifted = mockAudioBuffer({ duration: 1 });
+    const getSound = (trackId: string) =>
+      service.signals.pitch(trackId)?.value.sound;
+    const lastPlayed = () => vi.mocked(Tone.Player).mock.calls.at(-1)?.[0];
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      renderPitch.mockResolvedValue(shifted);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('exchanges the sound only: channel, gain and original stay', async () => {
+      const { trackId } = await service.createTrack(new ArrayBuffer(8));
+      const original = service.retrieveAudioBuffer(trackId);
+      const channel = service.retrieveChannel(trackId)!;
+      channel.setEffectAmount('echo', 40);
+
+      service.setPitch(trackId, 1);
+      expect(lastPlayed()).toBe(original);
+      await vi.runAllTimersAsync();
+
+      expect(lastPlayed()).toBe(shifted);
+      expect(getSound(trackId)).toEqual({ audioBuffer: shifted, semitones: 1 });
+      expect(service.retrieveChannel(trackId)).toBe(channel);
+      expect(Tone.Channel).toHaveBeenCalledOnce();
+      expect(channel.getEffectAmount('echo')).toBe(40);
+      expect(service.retrieveAudioBuffer(trackId)).toBe(original);
+    });
+
+    it('plays nothing of a loaded track before its render is done', async () => {
+      await service.restoreTrack('a', new ArrayBuffer(8), 2, {
+        pitchSemitones: -2,
+      });
+      expect(Tone.Player).not.toHaveBeenCalled();
+
+      await vi.runAllTimersAsync();
+
+      expect(renderPitch).toHaveBeenCalledWith(expect.anything(), -2);
+      expect(lastPlayed()).toBe(shifted);
+    });
+
+    it('comes back shifted when its deletion is undone', async () => {
+      const { trackId } = await service.createTrack(new ArrayBuffer(8));
+      service.disposeSignals(trackId);
+      service.deleteChannel(trackId);
+      expect(getSound(trackId)).toBeUndefined();
+
+      service.createSignals(trackId);
+      service.recreateChannel(trackId, 3);
+      expect(getSound(trackId)).toBeNull();
+      await vi.runAllTimersAsync();
+
+      expect(getSound(trackId)?.semitones).toBe(3);
+    });
+
+    it.each([
+      ['deleted', () => service.deleteChannel('a')],
+      ['left with its project', () => service.reset()],
+    ])('drops a render when the track is %s', async (_name, leave) => {
+      await service.restoreTrack('a', new ArrayBuffer(8), 0, {
+        pitchSemitones: 1,
+      });
+      leave();
+      await vi.runAllTimersAsync();
+      expect(Tone.Player).not.toHaveBeenCalled();
+      expect(getSound('a')).toBeUndefined();
     });
   });
 });
