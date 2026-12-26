@@ -1,8 +1,10 @@
 # 008 — Rhythm made visible: onset, tempo, beat, and pulse on the runway
 
-**Status:** In progress
+**Status:** Superseded
 **Date:** 2026-07-23
 **Issues:** #566 (tracking); milestones #567, #568, #569, #570, #571, #572, #573
+
+> **Note, 2026-12-26.** Beat rungs, onset ticks and the arrival pulse were removed with the runway on 2026-12-26 (spec 010, decision 12). The rhythm analysis and its stored results stay; tempo and Echo use them.
 
 ## Summary
 

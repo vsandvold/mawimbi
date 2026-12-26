@@ -43,14 +43,16 @@ vi.mock('../ModelCache', () => ({
   fetchModel: (...args: unknown[]) => mockFetchModel(...args),
 }));
 
+/** Audible throughout, unless `level` is 0. */
 function createAudioBuffer(
   numberOfChannels = 1,
   length = 48000,
   sampleRate = 16000,
+  level = 0.5,
 ): AudioBuffer {
   const channelData: Float32Array[] = [];
   for (let ch = 0; ch < numberOfChannels; ch++) {
-    channelData.push(new Float32Array(length));
+    channelData.push(new Float32Array(length).fill(level));
   }
   return {
     numberOfChannels,
@@ -592,16 +594,13 @@ describe('InstrumentClassificationService', () => {
       expect(postedMessage.length).toBe(length);
     });
 
-    it('sends full audio when the entire buffer is silent', async () => {
-      // 3 seconds of silence at 16kHz
-      const buffer = createAudioBuffer(1, 48000, 16000);
+    it('returns unknown for silence, without asking the models', async () => {
+      const buffer = createAudioBuffer(1, 48000, 16000, 0);
 
-      const promise = service.classify('track-silent', buffer);
-      simulateWorkerResult('electricguitar', 0.85);
-      await promise;
+      expect(await service.classify('track-silent', buffer)).toBe('unknown');
 
-      const postedMessage = mockWorker.postMessage.mock.calls[0][0];
-      expect(postedMessage.length).toBe(48000);
+      expect(service.getClassificationState('track-silent')).toBe('done');
+      expect(Worker).not.toHaveBeenCalled();
     });
 
     it('returns unknown when trimmed audio is too short for classification', async () => {
@@ -847,12 +846,6 @@ describe('InstrumentClassificationService', () => {
 
       expect(label).toBe('drums');
       expect(globalThis.Worker).not.toHaveBeenCalled();
-    });
-
-    it('ignores a label that is not a known instrument', () => {
-      service.hydrate('track-1', 'kazoo');
-
-      expect(service.getClassificationState('track-1')).toBe('idle');
     });
 
     it('does not overwrite a completed classification', async () => {

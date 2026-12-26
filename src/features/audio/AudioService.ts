@@ -11,10 +11,9 @@ import RecordingService from '../recording/RecordingService';
 import TrackService from '../tracks/TrackService';
 import InstrumentClassificationService from '../classification/InstrumentClassificationService';
 import TranscriptionService from '../transcription/TranscriptionService';
-import SpectrogramCache from '../spectrogram/SpectrogramCache';
-import { spectrogramStats } from '../spectrogram/SpectrogramStats';
-import { hasActivePreviewOverlay } from '../spectrogram/previewOverlayRegistry';
-import WorkletAnalyser from '../spectrogram/WorkletAnalyser';
+import AnalysisWorkerClient from '../analysis/AnalysisWorkerClient';
+import { hasActivePreviewOverlay } from '../analysis/previewOverlayRegistry';
+import TrackAnalysisCache from '../analysis/TrackAnalysisCache';
 
 // Reduce scheduling lookahead from the default 0.1s to 0.05s for lower
 // recording latency while keeping enough headroom to avoid scheduling glitches
@@ -37,12 +36,8 @@ class AudioService {
   readonly trackService: TrackService;
   readonly classificationService: InstrumentClassificationService;
   readonly transcriptionService: TranscriptionService;
-  readonly spectrogramCache: SpectrogramCache;
-  // Resolves once the destination-tapped WorkletAnalyser is wired up (or
-  // definitively unavailable) — awaited by useScrubberScroll's playback
-  // visualizer so a Play pressed before this resolves doesn't get stuck on
-  // the main-thread CQT fallback for its whole session (mawimbi#542).
-  readonly workletAnalyserReady: Promise<void>;
+  readonly trackAnalysis: TrackAnalysisCache;
+  readonly analysisWorker: AnalysisWorkerClient;
 
   private static instance: AudioService;
 
@@ -60,7 +55,8 @@ class AudioService {
     this.trackService = new TrackService(context);
     this.classificationService = new InstrumentClassificationService();
     this.transcriptionService = new TranscriptionService();
-    this.spectrogramCache = new SpectrogramCache();
+    this.trackAnalysis = new TrackAnalysisCache();
+    this.analysisWorker = new AnalysisWorkerClient();
 
     // Fire-and-forget classification when a track is created
     this.trackService.setOnTrackCreated((trackId, audioBuffer) => {
@@ -73,19 +69,12 @@ class AudioService {
     // sample-accurate capture. Falls back to Tone.Recorder silently.
     this.recordingService.initializeWorkletRecorder();
 
-    // Attempt to initialize the AudioWorklet-based loudness analyser.
-    // Replaces Tone.Meter on the destination for lower-latency metering.
-    // Falls back to Tone.Meter silently if AudioWorklet is unavailable.
-    this.workletAnalyserReady = this.initializeWorkletAnalyser();
-
     // e2e verification bridge (mawimbi#480) — see global.d.ts for scope.
     if (import.meta.env.DEV) {
       window.__mawimbi = {
-        spectrogramCache: this.spectrogramCache,
-        spectrogramStats,
+        trackAnalysis: this.trackAnalysis,
         playback: this.playbackService,
         previewOverlay: { hasOverlay: hasActivePreviewOverlay },
-        sampleRate: context.sampleRate,
         // Reports the process-global Tone context's class name (mawimbi#554)
         // — 'OfflineContext' here means something stranded the global on a
         // defunct offline context (see renderTrackOffline.ts's module
@@ -93,25 +82,6 @@ class AudioService {
         // only way to observe this without reaching into Tone internals.
         debugGetGlobalContextName: () => Tone.getContext().name,
       };
-    }
-  }
-
-  private async initializeWorkletAnalyser(): Promise<void> {
-    try {
-      const rawContext = Tone.getContext().rawContext as AudioContext;
-      if (!rawContext.audioWorklet) return;
-      const nativeCtx = getNativeContext(Tone.getContext());
-
-      const mixerAnalyser = new WorkletAnalyser(nativeCtx);
-      await mixerAnalyser.initialize();
-      this.trackService.useWorkletAnalyser(mixerAnalyser);
-
-      const micAnalyser = new WorkletAnalyser(nativeCtx);
-      await micAnalyser.initialize();
-      this.recordingService.useWorkletAnalyser(micAnalyser);
-    } catch {
-      // AudioWorklet not supported or module failed to load — keep using
-      // Tone.Meter as fallback.
     }
   }
 

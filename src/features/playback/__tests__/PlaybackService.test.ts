@@ -31,10 +31,6 @@ describe('PlaybackService', () => {
       expect(service.totalTime).toBe(0);
     });
 
-    it('has loudness at 0', () => {
-      expect(service.loudness).toBe(0);
-    });
-
     it('reports isPlaying as false', () => {
       expect(service.isPlaying).toBe(false);
     });
@@ -308,6 +304,15 @@ describe('PlaybackService', () => {
       expect(service.getEngineTime()).toBe(42);
     });
 
+    // Tone adds up fractions, so a stopped transport can read just below zero.
+    // A recording would start there.
+    it('is never negative', () => {
+      Tone.getTransport().seconds = -4.440892098500626e-16;
+
+      expect(service.getEngineTime()).toBe(0);
+      expect(service.getHeardTime()).toBe(0);
+    });
+
     it('writes to transport', () => {
       service.setEngineTime(10);
 
@@ -320,14 +325,12 @@ describe('PlaybackService', () => {
       service.play();
       service.setTransportTime(99);
       service.setTotalTime(120);
-      service.setLoudness(-6);
 
       service.reset();
 
       expect(service.playbackState).toBe('stopped');
       expect(service.transportTime).toBe(0);
       expect(service.totalTime).toBe(0);
-      expect(service.loudness).toBe(0);
       expect(service.commandEpoch).toBe(0);
     });
   });

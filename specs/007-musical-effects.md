@@ -4,6 +4,8 @@
 **Date:** 2026-07-23
 **Issues:** #556 (tracking); milestones #557, #558, #559, #560, #561, #562, #563
 
+> **Note, 2026-12-26.** The runway and its spectrogram are gone since 2026-12-26. Where this spec moves or scales the spectrogram image, String mode's ribbons take its place (spec 010, decision 10).
+
 ## Summary
 
 Extends spec 004's per-track effects with the musical properties the product's psychoacoustics principle says come first: **pitch** (shift in semitones), **musical time** (stretch by musical ratios), **timbre** (a fourth one-knob Crush macro), and **tempo** (a per-track BPM estimate that lets Echo sync its delay time to the track's beat). Pitch and stretch are *source transforms* — high-quality offline renders that replace the track's playing buffer — not insert effects; the spectrogram responds the way hearing does: pitch shift translates the CQT image vertically (log-frequency makes this exact), stretch scales it in time, and the melody overlay's note blocks move instantly because they transform mathematically. Everything manipulates tracks in their entirety: note-level editing of timbre/pitch inside a mix is explicitly out of scope.

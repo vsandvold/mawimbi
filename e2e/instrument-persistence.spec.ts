@@ -23,7 +23,7 @@ test.describe('Instrument persistence across page reload', () => {
     return page.evaluate(
       () =>
         new Promise<string | undefined>((resolve, reject) => {
-          const request = indexedDB.open('mawimbi-db');
+          const request = indexedDB.open('mawimbi');
           request.onerror = () => reject(request.error);
           request.onsuccess = () => {
             const db = request.result;

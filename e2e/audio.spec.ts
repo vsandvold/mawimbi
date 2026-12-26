@@ -192,33 +192,6 @@ async function countHidden(page: Page): Promise<number> {
   return tracks.filter(({ opacity }) => opacity === 0).length;
 }
 
-test.describe('Spectrogram rendering', () => {
-  test('renders canvas per track with correct opacity', async ({ page }) => {
-    await page.goto('/project/test-id?runway');
-    await uploadAudioFile(page, SHORT_AUDIO);
-
-    const timeline = page.locator('.timeline');
-    await expect(timeline).toBeVisible();
-    await expect(timeline.locator('canvas').first()).toBeVisible();
-
-    // Full volume → opacity should be close to 1
-    const timelineTrack = page.locator('.timeline__track').first();
-    const innerDiv = timelineTrack.locator('> div').first();
-    const opacity = await innerDiv.evaluate(
-      (el) => window.getComputedStyle(el).opacity,
-    );
-    expect(parseFloat(opacity)).toBeCloseTo(1.0, 1);
-
-    // Upload second track — each gets its own canvas
-    await uploadAudioFile(page, LONG_AUDIO);
-    const tracks = page.locator('.timeline__track');
-    await expect(tracks).toHaveCount(2);
-    for (let i = 0; i < 2; i++) {
-      await expect(tracks.nth(i).locator('canvas').first()).toBeVisible();
-    }
-  });
-});
-
 test.describe('Floating toolbar', () => {
   test('rewind button rewinds playback', async ({ page }) => {
     await page.goto('/project/test-id');

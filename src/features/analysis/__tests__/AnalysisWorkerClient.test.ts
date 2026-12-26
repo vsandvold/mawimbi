@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  type AnalysisRequest,
+  type AnalysisResponse,
+} from '../analysis.worker';
+import AnalysisWorkerClient from '../AnalysisWorkerClient';
+
+class FakeWorker {
+  static started: FakeWorker[] = [];
+  onmessage!: (event: { data: AnalysisResponse }) => void;
+  onerror!: (event: unknown) => void;
+  terminate = vi.fn();
+  postMessage = vi.fn<(request: AnalysisRequest, t: Transferable[]) => void>();
+  constructor() {
+    FakeWorker.started.push(this);
+  }
+  answer(data: AnalysisResponse) {
+    this.onmessage({ data });
+  }
+}
+
+const melody = { notes: [] } as never;
+const samples = new Float32Array(4410);
+const audioBuffer = {
+  numberOfChannels: 1,
+  sampleRate: 44100,
+  length: samples.length,
+  getChannelData: () => samples,
+} as unknown as AudioBuffer;
+
+beforeEach(() => {
+  FakeWorker.started = [];
+  vi.stubGlobal('Worker', FakeWorker);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it('gives every request its own answer, whatever their order', async () => {
+  const client = new AnalysisWorkerClient();
+  const first = client.extractMelody(audioBuffer);
+  const second = client.extractRhythm(audioBuffer);
+  const [worker] = FakeWorker.started;
+  const [a, b] = worker.postMessage.mock.calls.map(([request]) => request);
+  expect([a.kind, b.kind]).toEqual(['melody', 'rhythm']);
+
+  const rhythm = { bpm: 120 } as never;
+  worker.answer({ id: b.id, type: 'result', data: rhythm });
+  worker.answer({ id: a.id, type: 'result', data: melody });
+  await expect(first).resolves.toBe(melody);
+  await expect(second).resolves.toBe(rhythm);
+  expect(FakeWorker.started).toHaveLength(1);
+});
+
+it('transfers a copy, because the player needs the original', () => {
+  void new AnalysisWorkerClient().extractMelody(audioBuffer);
+  const [request, transfer] = FakeWorker.started[0].postMessage.mock.lastCall!;
+  expect(request.channelData[0]).toEqual(samples);
+  expect(request.channelData[0].buffer).not.toBe(samples.buffer);
+  expect(transfer).toEqual([request.channelData[0].buffer]);
+});
+
+it('rejects with the reason of the worker', async () => {
+  const request = new AnalysisWorkerClient().extractMelody(audioBuffer);
+  const [worker] = FakeWorker.started;
+  worker.answer({ id: 0, type: 'error', message: 'no model' });
+  await expect(request).rejects.toThrow('no model');
+});
+
+it('starts a new worker after a crash', async () => {
+  const client = new AnalysisWorkerClient();
+  const lost = client.extractMelody(audioBuffer);
+  FakeWorker.started[0].onerror({});
+  await expect(lost).rejects.toThrow('crashed');
+  expect(FakeWorker.started[0].terminate).toHaveBeenCalled();
+
+  const next = client.extractMelody(audioBuffer);
+  FakeWorker.started[1].answer({ id: 1, type: 'result', data: melody });
+  await expect(next).resolves.toBe(melody);
+});
+
+it('makes percepts itself when the worker cannot', async () => {
+  const percepts = new AnalysisWorkerClient().analysePercepts(audioBuffer);
+  FakeWorker.started[0].onerror({});
+  await expect(percepts).resolves.toMatchObject({ count: 4 });
+});
+
+it('does without workers where there are none', async () => {
+  vi.stubGlobal('Worker', undefined);
+  const client = new AnalysisWorkerClient();
+  await expect(client.extractMelody(audioBuffer)).rejects.toThrow();
+  await expect(client.analysePercepts(audioBuffer)).resolves.toMatchObject({
+    count: 4,
+  });
+});

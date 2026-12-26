@@ -6,38 +6,43 @@ import {
   saveProject,
   saveAudioData,
   saveMelodyData,
-  saveSpectrogramData,
+  savePerceptsData,
   saveTranscription,
   loadProject,
   loadAudioData,
   loadMelodyData,
-  loadSpectrogramData,
+  loadPerceptsData,
   loadTranscription,
   resetDB,
   type StoredProject,
 } from '../ProjectStorageService';
 import {
   useAutoSave,
-  useDeleteTrackAudio,
+  useStoredTrackData,
   useLoadProject,
   useRestoreAudio,
-  useTeardownSpectrogramCache,
+  useTeardownTrackAnalysis,
 } from '../projectPageEffects';
 import { type ProjectState } from '../projectPageReducer';
+import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { type Track } from '../../tracks/types';
 
 const mockInvalidate = vi.fn();
 const mockInvalidateAll = vi.fn();
 const mockHydrate = vi.fn();
+const mockRemoveTranscription = vi.fn();
 
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => ({
-    spectrogramCache: {
+    trackAnalysis: {
       invalidate: mockInvalidate,
       invalidateAll: mockInvalidateAll,
     },
     classificationService: {
       hydrate: mockHydrate,
+    },
+    transcriptionService: {
+      removeTranscription: mockRemoveTranscription,
     },
   }),
 }));
@@ -54,6 +59,7 @@ function createStoredProject(
         color: { r: 77, g: 238, b: 234 },
         fileName: 'drums.wav',
         index: 0,
+        startTime: 0,
       },
     ],
     nextColorId: 1,
@@ -229,6 +235,7 @@ function createTrack(overrides: Partial<Track> = {}): Track {
     color: { r: 77, g: 238, b: 234 },
     fileName: 'drums.wav',
     index: 0,
+    startTime: 0,
     ...overrides,
   };
 }
@@ -415,13 +422,13 @@ describe('useRestoreAudio', () => {
   });
 });
 
-describe('useDeleteTrackAudio', () => {
+describe('useStoredTrackData', () => {
   it('deletes audio data when a track is removed', async () => {
     await saveAudioData('track-1', new ArrayBuffer(16));
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -443,7 +450,7 @@ describe('useDeleteTrackAudio', () => {
       createTrack({ trackId: 'track-2', index: 1 }),
     ];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -459,27 +466,23 @@ describe('useDeleteTrackAudio', () => {
     expect(audio2).not.toBeNull();
   });
 
-  it('deletes spectrogram data when a track is removed', async () => {
-    await saveSpectrogramData({
+  it('deletes percepts when a track is removed', async () => {
+    await savePerceptsData({
       trackId: 'track-1',
-      frequencyFrames: [new ArrayBuffer(4)],
-      timeResolution: 0.025,
-      frequencyBinCount: 2,
-      sampleRate: 44100,
-      duration: 0.05,
+      features: {} as PerceptualFeatures,
+      effectsParamsHash: 'dry',
     });
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
     rerender({ tracks: [] });
 
     await waitFor(async () => {
-      const spectrogram = await loadSpectrogramData('track-1');
-      expect(spectrogram).toBeNull();
+      expect(await loadPerceptsData('track-1')).toBeNull();
     });
   });
 
@@ -499,7 +502,7 @@ describe('useDeleteTrackAudio', () => {
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -523,7 +526,7 @@ describe('useDeleteTrackAudio', () => {
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -535,12 +538,58 @@ describe('useDeleteTrackAudio', () => {
     });
   });
 
-  // mawimbi#540 (spec 006 M3) — bounded memory: a removed track's tiles
-  // and frames must not linger in the in-memory spectrogram cache either.
-  it('invalidates the spectrogram cache entry when a track is removed', () => {
+  // Undoing an upload deletes the sound. Redoing it brought back a track that
+  // was empty after a reload.
+  it('puts the data back when the removal is undone', async () => {
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    const tracks = [createTrack({ trackId: 'track-1' })];
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks } },
+    );
+
+    rerender({ tracks: [] });
+    await waitFor(async () =>
+      expect(await loadAudioData('track-1')).toBeNull(),
+    );
+    rerender({ tracks });
+    await waitFor(async () =>
+      expect((await loadAudioData('track-1'))?.byteLength).toBe(16),
+    );
+  });
+
+  it.each([
+    { steps: 'undo, redo', isKept: true },
+    { steps: 'undo, redo, undo', isKept: false },
+    { steps: 'undo, redo, undo, redo', isKept: true },
+  ])('ends right after a quick "$steps"', async ({ steps, isKept }) => {
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    const tracks = [createTrack({ trackId: 'track-1' })];
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks } },
+    );
+    for (const step of steps.split(', ')) {
+      rerender({ tracks: step === 'undo' ? [] : tracks });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(Boolean(await loadAudioData('track-1'))).toBe(isKept);
+  });
+
+  it('drops the lyrics, even those still being written', () => {
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks: [createTrack({ trackId: 'track-1' })] } },
+    );
+    rerender({ tracks: [] });
+    expect(mockRemoveTranscription).toHaveBeenCalledWith('track-1');
+  });
+
+  // mawimbi#540 (spec 006 M3) — bounded memory.
+  it('invalidates the analysis when a track is removed', () => {
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -549,13 +598,13 @@ describe('useDeleteTrackAudio', () => {
     expect(mockInvalidate).toHaveBeenCalledWith('track-1');
   });
 
-  it('does not invalidate the spectrogram cache for tracks that remain', () => {
+  it('does not invalidate the analysis of tracks that remain', () => {
     const initialTracks = [
       createTrack({ trackId: 'track-1' }),
       createTrack({ trackId: 'track-2', index: 1 }),
     ];
     const { rerender } = renderHook(
-      ({ tracks }) => useDeleteTrackAudio(tracks),
+      ({ tracks }) => useStoredTrackData(tracks),
       { initialProps: { tracks: initialTracks } },
     );
 
@@ -566,17 +615,17 @@ describe('useDeleteTrackAudio', () => {
   });
 });
 
-describe('useTeardownSpectrogramCache', () => {
+describe('useTeardownTrackAnalysis', () => {
   it('does not invalidate the cache while mounted', () => {
-    renderHook(() => useTeardownSpectrogramCache());
+    renderHook(() => useTeardownTrackAnalysis());
 
     expect(mockInvalidateAll).not.toHaveBeenCalled();
   });
 
   // Fires on ProjectPageContent unmounting — leaving the project for Home,
   // or switching to a different project (both remount it, keyed by id).
-  it('invalidates the entire spectrogram cache on unmount', () => {
-    const { unmount } = renderHook(() => useTeardownSpectrogramCache());
+  it('invalidates every analysis on unmount', () => {
+    const { unmount } = renderHook(() => useTeardownTrackAnalysis());
 
     unmount();
 

@@ -15,7 +15,6 @@ import type { TrackId } from '../tracks/types';
 import type { WorkerMessage, ClassifyResponse } from './classification.worker';
 import {
   FALLBACK_LABEL,
-  isInstrumentLabel,
   JAMENDO_CLASSES,
   mapToInstrumentLabel,
   type InstrumentLabel,
@@ -156,14 +155,13 @@ class InstrumentClassificationService {
   //
   // Marking the entry `done` is what makes `classify()` short-circuit, so
   // hydration has to happen before the track is restored.
-  hydrate(trackId: TrackId, instrument: string): void {
+  hydrate(trackId: TrackId, instrument: InstrumentLabel): void {
     // Only a completed classification outranks the persisted label. The cache
     // is a session-long singleton that nothing clears in production, so a
     // track left in `error` by a blocked model download would otherwise stay
     // that way — and re-entering the project would re-run the whole download
     // and inference for a label already on the track record.
     if (this.getClassificationState(trackId) === 'done') return;
-    if (!isInstrumentLabel(instrument)) return;
 
     // The persisted record carries no score — it is only ever logged, and a
     // restored label is not a fresh prediction to report confidence for.
@@ -597,6 +595,7 @@ function selectEmbeddingOutput(outputs: Record<string, any>): TensorLike {
 
 // --- Silence trimming ---
 
+/** Without the silence at both ends. Of a silent buffer nothing is left. */
 function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
   const sampleRate = audioBuffer.sampleRate;
   const totalSamples = audioBuffer.length;
@@ -614,7 +613,7 @@ function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
   const windowSize = Math.max(1, Math.round(sampleRate * 0.01));
 
   // Find first non-silent sample from the start
-  let trimStart = 0;
+  let trimStart = totalSamples;
   for (let i = 0; i < totalSamples - windowSize; i += windowSize) {
     const end = Math.min(i + windowSize, totalSamples);
     let sumSq = 0;
@@ -641,18 +640,6 @@ function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
       trimEnd = i;
       break;
     }
-  }
-
-  // If the entire audio is silent, return the full buffer untrimmed
-  if (trimStart >= trimEnd) {
-    console.debug(
-      `[classification] Entire audio appears silent (threshold=${SILENCE_THRESHOLD}), using full buffer`,
-    );
-    const channelData: Float32Array[] = [];
-    for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
-      channelData.push(new Float32Array(audioBuffer.getChannelData(ch)));
-    }
-    return { channelData, sampleRate, length: totalSamples };
   }
 
   const trimmedLength = trimEnd - trimStart;

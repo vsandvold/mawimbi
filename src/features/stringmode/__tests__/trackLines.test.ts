@@ -6,7 +6,6 @@ import { buildTrackLines, patchFeatures, RESTING_LINES } from '../trackLines';
 import { heldTone } from './featureFixtures';
 
 const PEAK = 1;
-const ECHO_TIME = 1;
 const chord = [60, 64, 67].map((midiNote) => ({
   startTime: 0,
   endTime: 2,
@@ -20,7 +19,6 @@ describe('buildTrackLines', () => {
     const lines = buildTrackLines(
       { features: heldTone(80, 60), notes: [] },
       PEAK,
-      ECHO_TIME,
     );
     expect(kinds(lines)).toEqual([0, 2, 2, 2, 1]);
   });
@@ -29,7 +27,6 @@ describe('buildTrackLines', () => {
     const lines = buildTrackLines(
       { features: heldTone(80, 60), notes: chord },
       PEAK,
-      ECHO_TIME,
     );
     expect(kinds(lines).filter((kind) => kind === 1).length).toBeGreaterThan(1);
     expect(kinds(lines)).not.toContain(0);
@@ -42,7 +39,6 @@ describe('buildTrackLines', () => {
     const lines = buildTrackLines(
       { features: heldTone(80, 60), notes: chord, percussive: true },
       PEAK,
-      ECHO_TIME,
     );
     expect(kinds(lines)).toEqual([0]);
   });
@@ -51,7 +47,6 @@ describe('buildTrackLines', () => {
     const { laneLow, laneHigh } = buildTrackLines(
       { features: heldTone(80, 60), notes: [] },
       PEAK,
-      ECHO_TIME,
     );
     expect(laneLow).toBeCloseTo(53);
     expect(laneHigh).toBeCloseTo(67);
@@ -63,7 +58,6 @@ describe('buildTrackLines', () => {
     const { parts } = buildTrackLines(
       { features, notes: [], percussive: false, preview },
       PEAK,
-      ECHO_TIME,
     );
     const ribbon = parts.at(-1)!.line;
     const pitchAt = (frame: number) => ribbon.data[frame * CHANNELS + CH.pitch];
@@ -99,7 +93,6 @@ describe('FlowLineBuilder', () => {
 
   it('rebuilds one track alone while the loudest moment stays', () => {
     const builder = new FlowLineBuilder();
-    const echoTime = ECHO_TIME;
     const loud = sound(heldTone(80, 60, 1));
     const quiet = sound(heldTone(80, 64, 0.2));
     const all = builder.apply({
@@ -108,14 +101,12 @@ describe('FlowLineBuilder', () => {
         ['quiet', quiet],
       ],
       removed: [],
-      echoTime,
     });
     expect(ids(all)).toEqual(['loud', 'quiet']);
 
     const one = builder.apply({
       changed: [['quiet', { notes: chord }]],
       removed: [],
-      echoTime,
     });
     expect(ids(one)).toEqual(['quiet']);
   });
@@ -128,24 +119,11 @@ describe('FlowLineBuilder', () => {
         ['quiet', sound(heldTone(80, 64, 0.2))],
       ],
       removed: [],
-      echoTime: ECHO_TIME,
     });
     const rest = builder.apply({
       changed: [],
       removed: ['loud'],
-      echoTime: ECHO_TIME,
     });
     expect(ids(rest)).toEqual(['quiet']);
-  });
-
-  it('rebuilds everything for another echo time', () => {
-    const builder = new FlowLineBuilder();
-    builder.apply({
-      changed: [['a', sound(heldTone(80, 60))]],
-      removed: [],
-      echoTime: 1,
-    });
-    const built = builder.apply({ changed: [], removed: [], echoTime: 2 });
-    expect(ids(built)).toEqual(['a']);
   });
 });

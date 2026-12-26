@@ -1,0 +1,373 @@
+// The timeline's input and transport, with the real services. jsdom has no
+// WebGL, so this is also what a browser without it gets: no picture, and
+// everything else.
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import AudioService from '../../audio/AudioService';
+import { resetAllSignals } from '../../tracks/__tests__/testUtils';
+import {
+  enterEditMode,
+  getActiveEditTrackId,
+} from '../../workstation/editModeSignals';
+import StringTimeline, { type StringTimelineHandle } from '../StringTimeline';
+
+const { playbackService, recordingService } = AudioService.getInstance();
+
+const PIXELS_PER_SECOND = 200;
+const VISIBLE_WIDTH = 500;
+/** Longer than the pause that ends a gesture, and a frame. */
+const PAST_DEBOUNCE_MS = 250;
+const FRAME_MS = 16;
+const PROJECT_SECONDS = 7.5;
+
+const tracks = ['track-1', 'track-2'].map((trackId, index) => ({
+  trackId,
+  index,
+  startTime: 0,
+  color: { r: 0, g: 0, b: 0 },
+  fileName: trackId,
+}));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.spyOn(playbackService, 'getEngineTime').mockReturnValue(1);
+});
+afterEach(() => {
+  act(resetAllSignals);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it('says why there is no picture', () => {
+  mount();
+  expect(screen.getByRole('status')).toHaveTextContent('no WebGL 2');
+});
+
+it('ends where the drawer begins', () => {
+  const { phantom } = mount({ drawerHeight: 280 });
+  expect(phantom.style.bottom).toBe('280px');
+});
+
+describe('the position', () => {
+  it('follows playback', () => {
+    const { phantom } = mount({ playing: true });
+    frame();
+    expect(playbackService.transportTime).toBe(1);
+    expect(phantom.scrollLeft).toBe(PIXELS_PER_SECOND);
+  });
+
+  it('is set by the handle', () => {
+    const { phantom, handle } = mount();
+    act(() => handle.current!.syncScrollToTime(2.5));
+    expect(phantom.scrollLeft).toBe(2.5 * PIXELS_PER_SECOND);
+  });
+
+  it('goes back to the start on rewind, even when paused', () => {
+    playbackService.seekTo(2.5);
+    const { phantom } = mount({ playing: true });
+    act(() => playbackService.pause());
+    expect(phantom.scrollLeft).toBe(2.5 * PIXELS_PER_SECOND);
+    act(() => playbackService.rewind());
+    expect(phantom.scrollLeft).toBe(0);
+  });
+
+  it('is put right when the project gets longer', () => {
+    const { phantom } = mount();
+    phantom.scrollLeft = 700;
+    act(() => playbackService.setTotalTime(PROJECT_SECONDS + 1));
+    expect(phantom.scrollLeft).toBe(0);
+  });
+
+  it('is left alone while a finger decides', () => {
+    const { phantom } = mount();
+    startDrag(phantom);
+    scrollTo(phantom, 700);
+    act(() => playbackService.setTotalTime(PROJECT_SECONDS + 1));
+    expect(phantom.scrollLeft).toBe(700);
+    settle();
+    expect(playbackService.transportTime).toBe(3.5);
+  });
+
+  it('is put right again after a swipe between tracks', () => {
+    enterEditMode('track-1');
+    const { phantom } = mount();
+    drag(phantom, { from: [0, 100], to: [2, 70] });
+    phantom.scrollLeft = 700;
+    act(() => playbackService.setTotalTime(PROJECT_SECONDS + 1));
+    expect(phantom.scrollLeft).toBe(0);
+  });
+});
+
+describe('scrubbing', () => {
+  it('pauses, seeks once at rest, and goes on playing', () => {
+    const { phantom } = mount({ playing: true });
+    frame();
+    drag(phantom, { from: [100, 0], to: [70, 0] });
+    scrollTo(phantom, 700);
+    expect(playbackService.isPlaying).toBe(false);
+    const seek = vi.spyOn(playbackService, 'seekTo');
+    settle();
+    expect(seek).toHaveBeenCalledExactlyOnceWith(3.5);
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  it('pauses for the wheel', () => {
+    const { phantom } = mount({ playing: true });
+    fireEvent.wheel(phantom, { deltaY: 100 });
+    expect(playbackService.isPlaying).toBe(false);
+  });
+
+  // The playback loop's own writes cause scroll events, too (mawimbi#472).
+  it('does not begin with a scroll event', () => {
+    const { phantom } = mount({ playing: true });
+    fireEvent.scroll(phantom);
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  it('does not begin under a finger that rests (G4)', () => {
+    const { phantom } = mount({ playing: true });
+    fireEvent.pointerDown(phantom, { clientX: 0 });
+    frame();
+    fireEvent.scroll(phantom);
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  // Issue #475.
+  it('does not go on playing over a command given meanwhile', () => {
+    const { phantom } = mount({ playing: true });
+    drag(phantom, { from: [100, 0], to: [70, 0] });
+    act(() => {
+      playbackService.play();
+      playbackService.pause();
+    });
+    settle();
+    expect(playbackService.isPlaying).toBe(false);
+  });
+
+  it('is no tap, even if the browser sends a click', () => {
+    const { phantom } = mount({ playing: true });
+    drag(phantom, { from: [20, 0], to: [0, 0] });
+    fireEvent.click(phantom);
+    expect(playbackService.isPlaying).toBe(false);
+  });
+
+  // The finger can lift before the first scroll event.
+  it('ends even if recording starts in the middle of it', () => {
+    const { phantom } = mount({ playing: true });
+    startDrag(phantom);
+    startRecording();
+    fireEvent.pointerUp(phantom);
+    act(() => {
+      recordingService.stopRecording();
+    });
+    settle();
+
+    act(() => playbackService.play());
+    startDrag(phantom);
+    expect(playbackService.isPlaying).toBe(false);
+  });
+});
+
+describe('a pinch (G5)', () => {
+  it('is no scrub, and leaves the next finger free to scrub', () => {
+    const { phantom } = mount({ playing: true });
+    fireEvent.pointerDown(phantom, { clientX: 0, pointerId: 1 });
+    fireEvent.pointerDown(phantom, { clientX: 0, pointerId: 2 });
+    fireEvent.pointerMove(phantom, { clientX: 30, pointerId: 1 });
+    fireEvent.scroll(phantom);
+    expect(playbackService.isPlaying).toBe(true);
+
+    fireEvent.pointerUp(phantom, { pointerId: 2 });
+    fireEvent.pointerUp(phantom, { pointerId: 1 });
+    startDrag(phantom);
+    expect(playbackService.isPlaying).toBe(false);
+  });
+
+  // The system can take the touch away, as for a call. No touchend follows.
+  it('is over after a touchcancel', () => {
+    const { phantom } = mount({ playing: true });
+    fireEvent.touchStart(phantom, { touches: twoFingers });
+    fireEvent.touchCancel(phantom, { touches: [] });
+    startDrag(phantom);
+    expect(playbackService.isPlaying).toBe(false);
+  });
+
+  it('calls off a scrub that its first finger had begun', () => {
+    const { phantom } = mount({ playing: true });
+    const seek = vi.spyOn(playbackService, 'seekTo');
+    startDrag(phantom);
+    expect(playbackService.isPlaying).toBe(false);
+
+    fireEvent.touchStart(phantom, { touches: twoFingers });
+    fireEvent.pointerMove(phantom, { clientX: 65, clientY: 0 });
+    expect(playbackService.isPlaying).toBe(true);
+    settle();
+    expect(seek).not.toHaveBeenCalled();
+  });
+});
+
+describe('a swipe in edit mode', () => {
+  it.each([
+    ['up', 'newer', 'track-1', -30, 'track-2'],
+    ['down', 'older', 'track-2', 30, 'track-1'],
+  ])('%s goes to the %s track', (_, __, from, distance, to) => {
+    enterEditMode(from);
+    const { phantom } = mount({ playing: true });
+    drag(phantom, { from: [0, 100], to: [2, 100 + distance] });
+    fireEvent.click(phantom);
+    expect(getActiveEditTrackId()).toBe(to);
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  it('along time still scrubs', () => {
+    enterEditMode('track-1');
+    const { phantom } = mount({ playing: true });
+    drag(phantom, { from: [0, 0], to: [20, 2] });
+    expect(playbackService.isPlaying).toBe(false);
+    expect(getActiveEditTrackId()).toBe('track-1');
+  });
+
+  it('survives the touch of a second finger', () => {
+    enterEditMode('track-1');
+    const { phantom } = mount();
+    fireEvent.pointerDown(phantom, { clientX: 0, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(phantom, { clientX: 2, clientY: 70, pointerId: 1 });
+    fireEvent.pointerDown(phantom, { clientX: 9, clientY: 9, pointerId: 2 });
+    fireEvent.pointerMove(phantom, { clientX: 3, clientY: 40, pointerId: 1 });
+    fireEvent.pointerUp(phantom, { pointerId: 1 });
+    expect(getActiveEditTrackId()).toBe('track-2');
+  });
+
+  it('that goes nowhere is a tap', () => {
+    enterEditMode('track-1');
+    const { phantom } = mount();
+    drag(phantom, { from: [0, 0], to: [0, 0] });
+    fireEvent.click(phantom);
+    expect(playbackService.isPlaying).toBe(true);
+    expect(getActiveEditTrackId()).toBe('track-1');
+  });
+});
+
+describe('the end', () => {
+  // Without a length the transport cannot know that it is there, as when the
+  // last track is removed while playing.
+  it('stops playback', () => {
+    mount({ playing: true, totalTime: 0 });
+    frame();
+    expect(playbackService.isPlaying).toBe(false);
+  });
+
+  it('does not stop a take', () => {
+    startRecording();
+    mount({ playing: true, totalTime: 0 });
+    frame();
+    expect(playbackService.isPlaying).toBe(true);
+    expect(playbackService.transportTime).toBe(1);
+  });
+});
+
+describe('while recording', () => {
+  it.each(['count-in', 'take'])('a tap stops the %s', (phase) => {
+    startRecording();
+    if (phase === 'count-in') act(() => recordingService.startCountIn());
+    const { phantom, onStopRecording } = mount({ playing: true });
+    fireEvent.click(phantom);
+    expect(onStopRecording).toHaveBeenCalledOnce();
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  it('nothing scrubs', () => {
+    startRecording();
+    const { phantom } = mount({ playing: true });
+    startDrag(phantom);
+    fireEvent.wheel(phantom, { deltaY: 100 });
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  it('the timeline waits for the count-in', () => {
+    act(() => playbackService.setTransportTime(5));
+    startRecording();
+    act(() => recordingService.startCountIn());
+    mount({ playing: true });
+    frame();
+    expect(playbackService.transportTime).toBe(5);
+  });
+});
+
+const twoFingers = [
+  { clientX: 30, clientY: 0 },
+  { clientX: 70, clientY: 0 },
+];
+
+type MountOptions = {
+  playing?: boolean;
+  totalTime?: number;
+  drawerHeight?: number;
+};
+
+function mount({
+  playing = false,
+  totalTime = PROJECT_SECONDS,
+  drawerHeight = 0,
+}: MountOptions = {}) {
+  act(() => {
+    playbackService.setTotalTime(totalTime);
+    if (playing) playbackService.play();
+  });
+  const handle = createRef<StringTimelineHandle>();
+  const onStopRecording = vi.fn();
+  // jsdom has no layout, so every size is 0 unless it is told.
+  const width = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get');
+  width.mockReturnValue(VISIBLE_WIDTH + totalTime * PIXELS_PER_SECOND);
+  const visible = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+  visible.mockReturnValue(VISIBLE_WIDTH);
+
+  const { container } = render(
+    <StringTimeline
+      ref={handle}
+      drawerHeight={drawerHeight}
+      onStopRecording={onStopRecording}
+      pixelsPerSecond={PIXELS_PER_SECOND}
+      recordingColor={tracks[0].color}
+      tracks={tracks}
+    />,
+  );
+  const phantom = container.querySelector<HTMLElement>('.scrubber__phantom')!;
+  return { phantom, handle, onStopRecording };
+}
+
+function startRecording() {
+  act(() => {
+    recordingService.arm();
+    recordingService.startRecording();
+  });
+}
+
+function startDrag(phantom: HTMLElement) {
+  fireEvent.pointerDown(phantom, { clientX: 100, clientY: 0 });
+  fireEvent.pointerMove(phantom, { clientX: 70, clientY: 0 });
+}
+
+type Point = [x: number, y: number];
+
+function drag(phantom: HTMLElement, { from, to }: { from: Point; to: Point }) {
+  fireEvent.pointerDown(phantom, { clientX: from[0], clientY: from[1] });
+  fireEvent.pointerMove(phantom, { clientX: to[0], clientY: to[1] });
+  fireEvent.pointerUp(phantom);
+}
+
+function scrollTo(phantom: HTMLElement, left: number) {
+  phantom.scrollLeft = left;
+  fireEvent.scroll(phantom);
+}
+
+function frame() {
+  act(() => vi.advanceTimersByTime(FRAME_MS));
+}
+
+function settle() {
+  act(() => vi.advanceTimersByTime(PAST_DEBOUNCE_MS));
+}

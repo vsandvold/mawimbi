@@ -1,8 +1,8 @@
-import { type MagnitudeFrame } from '../spectrogram/AnalysisProcessor';
+import { type MagnitudeFrame } from '../analysis/AnalysisProcessor';
 import {
   createPerceptualAnalyser,
   perceptHopSeconds,
-} from '../spectrogram/percepts';
+} from '../analysis/percepts';
 import {
   buildFlowLine,
   CH,

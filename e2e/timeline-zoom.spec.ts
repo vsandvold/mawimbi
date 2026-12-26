@@ -14,21 +14,16 @@ import { getEngineAndWallTime, getEngineTime } from './helpers/mawimbiBridge';
 /**
  * Pinch-to-zoom integration (spec 002 milestone 4, issue #476): a two-finger
  * pinch must zoom the timeline without ever being misread as a one-finger
- * scrub — no pause, no debounced seek. Before this milestone `Scrubber.tsx`
- * called `useTimelineZoom` but discarded its `isPinchingRef`, so the scrub
- * controller had no way to know a pinch was in progress at all (spec 002
- * "Bug analysis" mechanism 5).
+ * scrub — no pause, no debounced seek.
  *
  * The three tests below already passed before the `isPinchingRef` wiring
  * landed — #474's pointer-count gate alone already covers a pinch whose two
  * touches land together, which is all CDP's `pinchTimeline` (both touches
  * in one dispatch) can simulate. The wiring's own regression coverage is
- * two other tests, which *do* fail without it: `Scrubber.test.tsx`'s
- * "aborts an armed scrub and resumes without seeking when a pinch starts
- * mid-drag" (a resting finger already scrubbing before a second finger
+ * two other tests, which *do* fail without it: `StringTimeline.test.tsx`'s
+ * "calls off a scrub that its first finger had begun" (a resting finger already scrubbing before a second finger
  * joins — a real race the pointer-count gate alone doesn't reach) and
- * "recovers single-finger scrubbing after a pinch ends via touchcancel,
- * not just touchend" (a stuck `isPinchingRef` would otherwise silently
+ * "is over after a touchcancel" (a stuck `isPinchingRef` would otherwise silently
  * swallow every later single-finger drag). Both live as unit tests, not
  * here: reproducing "a second touch joins an already-active touch sequence
  * without lifting the first" needs touch continuity that CDP's
@@ -37,7 +32,7 @@ import { getEngineAndWallTime, getEngineTime } from './helpers/mawimbiBridge';
  * handlers — `pointermove` simply stops firing after the second finger's
  * `touchStart` is dispatched, the native `touchstart` listener aside). The
  * unit tests drive `fireEvent.pointerDown/pointerMove` and native
- * `TouchEvent`s directly against the real (unmocked) `Scrubber` component
+ * `TouchEvent`s directly against the real (unmocked) `StringTimeline`
  * instead, exercising the same code path without depending on CDP's touch
  * synthesis.
  *

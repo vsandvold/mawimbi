@@ -12,7 +12,7 @@ const track = (change: Partial<SceneTrack> = {}): SceneTrack => ({
   laneCount: 1,
   ...change,
 });
-const lines = buildTrackLines({ features: heldTone(80, 60), notes: [] }, 1, 1);
+const lines = buildTrackLines({ features: heldTone(80, 60), notes: [] }, 1);
 
 describe('FlowScene', () => {
   it('shows a resting wire until the lines arrive', () => {

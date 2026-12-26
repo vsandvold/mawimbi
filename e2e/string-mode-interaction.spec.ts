@@ -1,8 +1,8 @@
 /**
- * Spec 010, milestone 5: every row of decision 10's table, in String mode.
- * The runway's specs hold the scroll controller to the finer points of
- * spec 002; the two views share it. What is checked here is that each gesture
- * reaches it along the right axis, and that the picture follows.
+ * Spec 010, milestone 5: every row of decision 10's table. The finer points of
+ * the scroll controller (spec 002) are held in `StringTimeline.test.tsx`. What
+ * is checked here is that real gestures reach it along the right axis, and
+ * that the picture follows.
  *
  * Recording has its own file, because it needs a microphone.
  */
@@ -25,9 +25,11 @@ import {
 import type { Locator, Page } from '@playwright/test';
 import { BAND, BAND_SECONDS } from './helpers/bandFixture';
 import {
+  getEffectsHash,
   getEngineAndWallTime,
   getEngineTime,
   getFirstTrackId,
+  waitForBackgroundAnalysis,
 } from './helpers/mawimbiBridge';
 import {
   beamX,
@@ -192,13 +194,19 @@ test.describe('String mode: scrubbing', () => {
     await playButton(page).click();
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(0.2);
     await tracePlaybackState(page);
+    const countRests = await traceFingerRests(page);
     await swipeTimelineHorizontal(page, 2 * SWIPE_PX);
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(2);
     // The transport follows once the timeline has come to rest.
     await expect.poll(() => getEngineTime(page)).toBeGreaterThan(2);
     await expect(pauseButton(page)).toBeVisible();
-    const trace = await playbackTrace(page);
-    expect(trace.map(({ title }) => title)).toEqual(['Play', 'Pause']);
+    const titles = (await playbackTrace(page)).map(({ title }) => title);
+    const pauses = titles.length / 2;
+    expect(titles).toEqual(Array(pauses).fill(['Play', 'Pause']).flat());
+    // One pause per movement. On a busy machine the page can get the finger's
+    // events so late that it seems to rest on the way, which resumes playing.
+    expect(pauses).toBeGreaterThanOrEqual(1);
+    expect(pauses).toBeLessThanOrEqual(1 + (await countRests()));
   });
 
   test('a swipe across time does nothing outside edit mode', async ({
@@ -213,24 +221,11 @@ test.describe('String mode: scrubbing', () => {
 });
 
 test.describe('String mode: wheel and trackpad', () => {
-  test('the wheel keeps its direction in time from the runway', async ({
-    page,
-  }) => {
-    const timeAfterWheelUp = async (url: string) => {
-      await page.goto(url);
-      await expect(phantom(page)).toBeVisible();
-      await expect(page.locator('[data-track-id]').first()).toBeAttached();
-      await phantom(page).hover();
-      await page.mouse.wheel(0, -2 * SWIPE_PX);
-      await expect.poll(() => getEngineTime(page)).toBeGreaterThan(0);
-      return getEngineTime(page);
-    };
+  test('the wheel goes later when turned up', async ({ page }) => {
     await openWith(page, LONG_AUDIO_10S);
-    await expect.poll(() => isSaved(page)).toBe(true);
-    const runway = await timeAfterWheelUp('/project/test-id');
-    const string = await timeAfterWheelUp(STRING_PROJECT);
-    expect(runway).toBeCloseTo((2 * SWIPE_PX) / DEFAULT_ZOOM, 1);
-    expect(string).toBeCloseTo(runway, 1);
+    await phantom(page).hover();
+    await page.mouse.wheel(0, -2 * SWIPE_PX);
+    await expectSoughtTo(page, (2 * SWIPE_PX) / DEFAULT_ZOOM);
   });
 
   test('a sideways trackpad scroll moves time', async ({ page }) => {
@@ -595,64 +590,77 @@ test.describe('String mode: layout', () => {
 });
 
 test.describe('String mode: effects', () => {
+  test.beforeEach(() => test.setTimeout(120_000));
+
   test('the ribbons preview a slider, and keep it when released', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
-    // Space, a reverb, can only be seen where the dry sound is silent.
-    await openWith(
-      page,
-      makeWavFixture([
-        { kind: 'note', seconds: 1, midis: [60], partials: [1, 0.5, 0.25] },
-        { kind: 'silence', seconds: 2 },
-      ]),
-    );
-    const silence = 1.35;
-    const light = async () => {
-      const picture = await readPicture(page);
-      const beam = beamX(picture);
-      return Math.max(...rowProfile(picture, beam - 1, beam + 1));
-    };
-    await page.getByTitle('Show effects').click();
-    await scrubTo(page, silence);
-    await expectSharpAt(page, silence);
+    const { light, hash, hasPreview } = await openInSilence(page);
     const dry = await light();
-    const trackId = await getFirstTrackId(page);
-    const hash = () =>
-      page.evaluate(
-        (id) =>
-          window.__mawimbi!.spectrogramCache.getEntry(id)?.effectsParamsHash,
-        trackId,
-      );
     const dryHash = await hash();
+    const isWet = () =>
+      expect
+        .poll(light, { timeout: ANALYSIS_TIMEOUT_MS })
+        .toBeGreaterThan(dry * 1.5);
 
-    const slider = page.getByRole('slider', { name: 'Space amount' });
-    const track = slider.locator('xpath=../../span[@data-slot="slider-track"]');
-    const box = (await track.boundingBox())!;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width, y, { steps: DRAG_STEPS });
-    await expect
-      .poll(light, { timeout: ANALYSIS_TIMEOUT_MS })
-      .toBeGreaterThan(dry * 1.5);
+    await dragAmount(page, 'Space', [1]);
+    await isWet();
     expect(await hash()).toBe(dryHash); // a preview, nothing is committed
-
     await page.mouse.up();
     await expect.poll(hash, { timeout: ANALYSIS_TIMEOUT_MS }).not.toBe(dryHash);
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            (id) => window.__mawimbi!.previewOverlay.hasOverlay(id),
-            trackId,
-          ),
-        { timeout: ANALYSIS_TIMEOUT_MS },
-      )
-      .toBe(false);
+    expect(await hasPreview()).toBe(false);
+    await isWet();
+
+    // The next drag previews as well, and less of an effect shows as less.
+    const wetHash = await hash();
+    await dragAmount(page, 'Space', [0]);
     await expect
       .poll(light, { timeout: ANALYSIS_TIMEOUT_MS })
-      .toBeGreaterThan(dry * 1.5);
+      .toBeLessThan(dry * 1.2);
+    expect(await hash()).toBe(wetHash);
+    await page.mouse.up();
+    await expect.poll(hash, { timeout: ANALYSIS_TIMEOUT_MS }).toBe(dryHash);
+    expect(await light()).toBeLessThan(dry * 1.2);
+  });
+
+  // Radix reports no change when a drag ends where it began (mawimbi#551).
+  test('a drag there and back leaves no preview behind', async ({ page }) => {
+    const { hash, hasPreview } = await openInSilence(page);
+    const dryHash = await hash();
+    await dragAmount(page, 'Space', [1, 0]);
+    await expect.poll(hasPreview, { timeout: ANALYSIS_TIMEOUT_MS }).toBe(true);
+    await page.mouse.up();
+    await expect.poll(hasPreview).toBe(false);
+    expect(await hash()).toBe(dryHash);
+  });
+
+  test('Crush makes a pure tone sharper, until it is taken back', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO);
+    const trackId = await getFirstTrackId(page);
+    await waitForBackgroundAnalysis(page, trackId);
+    const sharpness = async () =>
+      median(
+        await page.evaluate(
+          (id) =>
+            Array.from(
+              window.__mawimbi!.trackAnalysis.getPercepts(id)!.sharpness,
+            ),
+          trackId,
+        ),
+      );
+    const dry = await sharpness();
+    await page.getByTitle('Show effects').click();
+    const crush = page.getByRole('slider', { name: 'Crush amount' });
+    await crush.press('End');
+    await expect
+      .poll(sharpness, { timeout: ANALYSIS_TIMEOUT_MS })
+      .toBeGreaterThan(dry * 1.2);
+    await crush.press('Home');
+    await expect
+      .poll(sharpness, { timeout: ANALYSIS_TIMEOUT_MS })
+      .toBeCloseTo(dry, 6);
   });
 });
 
@@ -696,6 +704,53 @@ test.describe('String mode: reduced motion', () => {
   });
 });
 
+/**
+ * A short note, and the beam in the silence after it. That is where Space, a
+ * reverb, can be seen.
+ */
+async function openInSilence(page: Page) {
+  await openWith(
+    page,
+    makeWavFixture([
+      { kind: 'note', seconds: 1, midis: [60], partials: [1, 0.5, 0.25] },
+      { kind: 'silence', seconds: 2 },
+    ]),
+  );
+  const trackId = await getFirstTrackId(page);
+  await waitForBackgroundAnalysis(page, trackId);
+  await page.getByTitle('Show effects').click();
+  await scrubTo(page, 1.35);
+  await expectSharpAt(page, 1.35);
+  return {
+    /** Of the brightest point on the beam. */
+    light: async () => {
+      const picture = await readPicture(page);
+      const beam = beamX(picture);
+      return Math.max(...rowProfile(picture, beam - 1, beam + 1));
+    },
+    hash: () => getEffectsHash(page, trackId),
+    hasPreview: () =>
+      page.evaluate(
+        (id) => window.__mawimbi!.previewOverlay.hasOverlay(id),
+        trackId,
+      ),
+  };
+}
+
+/** Drags from where the thumb is to each share of the way, and holds. */
+async function dragAmount(page: Page, effect: string, stops: number[]) {
+  const thumb = page.getByRole('slider', { name: `${effect} amount` });
+  const track = thumb.locator('xpath=../../span[@data-slot="slider-track"]');
+  const from = (await thumb.boundingBox())!;
+  const { x, width } = (await track.boundingBox())!;
+  const y = from.y + from.height / 2;
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  for (const stop of stops) {
+    await page.mouse.move(x + width * stop, y, { steps: DRAG_STEPS });
+  }
+}
+
 /** Clicks until the button is disabled, which is where a click does nothing. */
 async function zoomFully(page: Page, title: 'Zoom in' | 'Zoom out') {
   const button = page.getByTitle(title);
@@ -703,6 +758,25 @@ async function zoomFully(page: Page, title: 'Zoom in' | 'Zoom out') {
     await button.evaluate((el) => (el as HTMLElement).click());
     await expect(button).toBeDisabled({ timeout: FRAME_MS });
   }).toPass({ intervals: [FRAME_MS] });
+}
+
+/** Counts how often the finger lies still for as long as a seek waits. */
+async function traceFingerRests(page: Page): Promise<() => Promise<number>> {
+  const seekDelayMs = 200; // SCROLL_DEBOUNCE_MS in useTimelineScroll.ts
+  const rests = await page.evaluateHandle((delay) => {
+    const count = { value: 0 };
+    let last = Infinity;
+    const onTouch = () => {
+      const now = performance.now();
+      if (now - last >= delay) count.value += 1;
+      last = now;
+    };
+    for (const type of ['touchstart', 'touchmove', 'touchend']) {
+      document.addEventListener(type, onTouch, { capture: true });
+    }
+    return count;
+  }, seekDelayMs);
+  return () => rests.evaluate((count) => count.value);
 }
 
 /**
@@ -783,7 +857,7 @@ async function isSaved(page: Page): Promise<boolean> {
   return page.evaluate(
     (expected) =>
       new Promise<boolean>((resolve, reject) => {
-        const request = indexedDB.open('mawimbi-db');
+        const request = indexedDB.open('mawimbi');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;

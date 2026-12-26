@@ -78,23 +78,14 @@ async function writeProject(options: {
     color: { r: 30 * index, g: 200 - 20 * index, b: 120 },
     fileName: `part ${index}.wav`,
     index,
+    startTime: 0,
     // One of INSTRUMENT_LABELS, or every track would be classified again.
-    instrument: 'guitar',
+    instrument: 'guitar' as const,
   }));
 
   for (const { trackId, index } of tracks) {
     const root = 40 + 4 * index;
     await storage.saveAudioData(trackId, audio.slice(0));
-    await storage.saveSpectrogramData({
-      trackId,
-      frequencyFrames: Array.from({ length: 40 }, () => new ArrayBuffer(96)),
-      timeResolution: 0.025,
-      frequencyBinCount: 96,
-      sampleRate: 44100,
-      duration: 1,
-      totalFrames: 40,
-      effectsParamsHash: dry,
-    });
     await storage.saveRhythmData({
       trackId,
       bpm: 120,

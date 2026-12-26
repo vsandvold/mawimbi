@@ -27,7 +27,7 @@ vi.stubGlobal(
 );
 
 function createAudioBuffer(): AudioBuffer {
-  const data = new Float32Array(144000);
+  const data = new Float32Array(144000).fill(0.5);
   return {
     numberOfChannels: 1,
     length: 144000,

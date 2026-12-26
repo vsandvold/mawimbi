@@ -1,83 +1,66 @@
-// melSpectrogram — essentia.js WASM mel spectrogram computation.
-//
-// Wraps EssentiaTFInputExtractor ('musicnn' type) to compute mel spectrograms
-// matching the parameters Discogs-EffNet expects: 96 mel bands, frame=512,
-// hop=256 at 16 kHz. The extractor's default patch size (187 for MusiCNN) is
-// ignored — frames are re-patched into groups of 128 for EffNet.
+// melSpectrogram — essentia.js WASM mel spectrogram computation, with the
+// parameters that Discogs-EffNet expects: 96 mel bands, frame=512, hop=256 at
+// 16 kHz.
+
+import { getEssentia } from './essentiaLoader';
 
 // EffNet input dimensions: 128 time frames × 96 mel bands per patch
 const PATCH_SIZE = 128;
 const MEL_BANDS = 96;
 
-// Hop size for frame generation. Must match the value used in the
-// MIN_AUDIO_DURATION_SECONDS calculation in InstrumentClassificationService.
-// At 16 kHz with frame=512 and hop=256: (128-1)*256 + 512 = 33,024 samples ≈ 2.07s.
-// Without this, essentia.js defaults hop to frameSize (512), requiring ~4.1s
-// for one 128-frame patch — causing "Audio too short" errors for recordings
-// between 2.1s and 4.1s.
+const FRAME_SIZE = 512;
+// Must match the MIN_AUDIO_DURATION_SECONDS calculation in
+// InstrumentClassificationService, so that every sound it lets through has at
+// least one patch: (128-1)*256 + 512 = 33,024 samples ≈ 2.07s.
 const HOP_SIZE = 256;
-
-// TensorflowInputMusiCNN already applies log compression: log10(1 + 10000 * x).
-// No additional compression needed — values from computeFrameWise are ready to use.
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let extractorInstance: any = null;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let initPromise: Promise<any> | null = null;
-
-async function getExtractor() {
-  if (extractorInstance) return extractorInstance;
-  if (initPromise) return initPromise;
-
-  initPromise = (async () => {
-    // Dynamic imports — WASM module + model extractor
-    const [{ EssentiaWASM }, { EssentiaTFInputExtractor }] = await Promise.all([
-      import('essentia.js/dist/essentia-wasm.es.js'),
-      import('essentia.js/dist/essentia.js-model.es.js'),
-    ]);
-
-    extractorInstance = new EssentiaTFInputExtractor(EssentiaWASM, 'musicnn');
-    return extractorInstance;
-  })();
-
-  extractorInstance = await initPromise;
-  initPromise = null;
-  return extractorInstance;
-}
 
 /**
  * Computes mel spectrogram patches from mono 16 kHz audio.
  *
  * Returns an array of Float32Array patches, each containing
- * PATCH_SIZE × MEL_BANDS (128 × 96 = 12288) values with log compression
- * applied. Any leftover frames that don't fill a complete patch are discarded.
+ * PATCH_SIZE × MEL_BANDS (128 × 96 = 12288) values. Any leftover frames that
+ * don't fill a complete patch are discarded.
  */
 export async function computeMelSpectrogram(
   monoAudio: Float32Array,
 ): Promise<Float32Array[]> {
-  const extractor = await getExtractor();
-
-  // computeFrameWise returns { melSpectrum, ... } where melSpectrum is an
-  // array of per-frame arrays (each of length MEL_BANDS), NOT a flat buffer.
-  const features = extractor.computeFrameWise(monoAudio, HOP_SIZE);
-  const melFrames: ArrayLike<number>[] = features.melSpectrum;
-  const totalFrames = melFrames.length;
+  const essentia = await getEssentia();
+  // The first frame is centred on the first sample. We cut them ourselves,
+  // because essentia's FrameGenerator leaves silent frames out: a sparse sound
+  // would lose its rhythm, or be too short for a single patch.
+  const totalFrames = Math.ceil((monoAudio.length + FRAME_SIZE / 2) / HOP_SIZE);
   const patchCount = Math.floor(totalFrames / PATCH_SIZE);
 
-  const patches: Float32Array[] = [];
-  for (let p = 0; p < patchCount; p++) {
+  return Array.from({ length: patchCount }, (_, p) => {
     const patch = new Float32Array(PATCH_SIZE * MEL_BANDS);
-    const startFrame = p * PATCH_SIZE;
-
     for (let f = 0; f < PATCH_SIZE; f++) {
-      const frame = melFrames[startFrame + f];
-      for (let b = 0; b < MEL_BANDS; b++) {
-        patch[f * MEL_BANDS + b] = frame[b];
-      }
+      const centre = (p * PATCH_SIZE + f) * HOP_SIZE;
+      const bands = computeMelBands(essentia, frameAt(monoAudio, centre));
+      patch.set(bands, f * MEL_BANDS);
     }
+    return patch;
+  });
+}
 
-    patches.push(patch);
-  }
+function frameAt(audio: Float32Array, centre: number): Float32Array {
+  const frame = new Float32Array(FRAME_SIZE);
+  const start = centre - FRAME_SIZE / 2;
+  const from = Math.max(start, 0);
+  frame.set(audio.subarray(from, start + FRAME_SIZE), from - start);
+  return frame;
+}
 
-  return patches;
+/** Already log-compressed, log10(1 + 10000 * x). */
+function computeMelBands(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  essentia: any,
+  frame: Float32Array,
+): Float32Array {
+  // Both vectors live in WASM memory, which nothing else frees.
+  const input = essentia.arrayToVector(frame);
+  const { bands } = essentia.TensorflowInputMusiCNN(input);
+  const values = essentia.vectorToArray(bands);
+  bands.delete();
+  input.delete();
+  return values;
 }

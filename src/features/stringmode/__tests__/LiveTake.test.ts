@@ -1,10 +1,10 @@
 // Spec 010, milestone 7: a take drawn while it is being recorded.
 import { describe, expect, it } from 'vitest';
-import { analyseCQTMagnitudes } from '../../spectrogram/CQTAnalyser';
+import { analyseCQT } from '../../analysis/CQTAnalyser';
 import {
   createPerceptualAnalyser,
   perceptHopSeconds,
-} from '../../spectrogram/percepts';
+} from '../../analysis/percepts';
 import { buildFlowLine, CH, CHANNELS, type FlowLine } from '../flowLine';
 import { LiveTake } from '../LiveTake';
 
@@ -154,7 +154,7 @@ function magnitudesOf(notes: Note[]): Float32Array[] {
     );
   });
   const frames: Float32Array[] = [];
-  analyseCQTMagnitudes(
+  analyseCQT(
     [Float32Array.from(signal)],
     SAMPLE_RATE,
     signal.length,

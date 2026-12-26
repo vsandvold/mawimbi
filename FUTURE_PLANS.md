@@ -5,6 +5,11 @@
 > docs/research/low-latency-overdubbing.md, docs/step-11-analysis.md, and open issues.
 >
 > Last updated: 2026-02-28
+>
+> **Note, 2026-12-26:** the spectrogram view and its tiles are gone; String mode
+> (`specs/010-string-mode-flowing-present.md`) is the timeline's only view. So §1
+> and §2a to §2b no longer have a subject, and where §3 speaks of markers on the
+> spectrogram, String mode is the place to show them.
 
 ---
 

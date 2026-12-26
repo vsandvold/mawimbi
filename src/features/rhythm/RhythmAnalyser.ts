@@ -2,8 +2,7 @@
 // times from a mono audio signal using essentia.js (spec 008 milestone 1).
 //
 // RhythmExtractor2013 gives the *categorical* layer (the beat a listener
-// taps) — its `ticks` feed milestone 3's induced-grid regularization, not
-// the raw rendering. OnsetRate gives the *nuance* layer (actual onset
+// taps). OnsetRate gives the *nuance* layer (actual onset
 // timing, including swing/push) — picked over SuperFluxExtractor after
 // empirical shape validation on the click/swung/clicks-then-continue
 // fixtures found SuperFlux systematically drops the first onset and
@@ -76,7 +75,7 @@ export async function analyseRhythm(
       // at all) — they leak WASM memory if never `.delete()`d, the same
       // class of bug CLAUDE.md documents for `ImageBitmap.close()`. This
       // worker's essentia instance is a session-long singleton
-      // (`SpectrogramCache.getWorker()`), so every upload would otherwise
+      // (`AnalysisWorkerClient`), so every upload would otherwise
       // leak its full-duration signal and every returned vector for the
       // rest of the session.
       deleteVector(rhythm.ticks);

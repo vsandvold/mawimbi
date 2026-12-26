@@ -1,8 +1,8 @@
 /**
  * Reads the picture that String mode draws (spec 010, "Verification").
  *
- * Every check starts from `expectStringMode`: without WebGL2 the app falls
- * back to the runway, and a test that did not ask would prove nothing.
+ * Every check starts from `expectStringMode`: without WebGL2 there is no
+ * picture, and a test that did not ask would prove nothing.
  * A picture is only read when the stage reports that it drew it, so no reading
  * depends on how fast this machine is.
  */
@@ -312,7 +312,7 @@ export async function restoreWithPercepts(
             return [key, new Float32Array(bytes.buffer)];
           }),
         );
-        const request = indexedDB.open('mawimbi-db');
+        const request = indexedDB.open('mawimbi');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
@@ -346,7 +346,7 @@ function hasStoredPercepts(page: Page, trackId: string): Promise<boolean> {
   return page.evaluate(
     ([id, store]) =>
       new Promise<boolean>((resolve, reject) => {
-        const request = indexedDB.open('mawimbi-db');
+        const request = indexedDB.open('mawimbi');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;

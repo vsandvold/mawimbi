@@ -1,5 +1,5 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
-import { expectTracks } from './helpers/stringMode';
+import { expectTracks, readStage, waitForRibbons } from './helpers/stringMode';
 import {
   installAudioContextSpy,
   ensureAudioContextRunning,
@@ -126,41 +126,15 @@ test.describe('Recording', () => {
     await expect(page.getByTitle('Enable monitoring')).toBeVisible();
   });
 
-  test('recording creates track with spectrogram, rewinds, and plays back', async ({
+  test('recording creates a track with a ribbon, rewinds, and plays back', async ({
     page,
   }) => {
-    // String mode's half of this is in `string-mode-recording.spec.ts`.
-    await page.goto('/project/test-id?runway');
-    await ensureAudioContextRunning(page);
     await recordAudio(page);
 
-    const timelineTrack = page.locator('.timeline__track');
-    await expect(timelineTrack).toBeVisible({ timeout: 5000 });
-
-    // Track has a visible spectrogram canvas with content
-    const canvas = timelineTrack.locator('canvas');
-    await expect(canvas.first()).toBeVisible({ timeout: 5000 });
-    await expect(async () => {
-      const hasContent = await canvas
-        .first()
-        .evaluate((el: HTMLCanvasElement) => {
-          const ctx = el.getContext('2d');
-          if (!ctx) return false;
-          const imageData = ctx.getImageData(0, 0, el.width, el.height);
-          return imageData.data.some((value, i) => i % 4 === 3 && value > 0);
-        });
-      expect(hasContent).toBe(true);
-    }).toPass({ timeout: 5000 });
-
-    // Transport is rewound to the start after recording stops.
-    // With inverted scroll, time=0 maps to scrollTop = maxScrollTop.
-    const { scrollTop, maxScrollTop } = await page
-      .locator('.scrubber__phantom')
-      .evaluate((el) => ({
-        scrollTop: el.scrollTop,
-        maxScrollTop: el.scrollHeight - el.clientHeight,
-      }));
-    expect(scrollTop).toBe(maxScrollTop);
+    await waitForRibbons(page);
+    await expect
+      .poll(async () => (await readStage(page)).time)
+      .toBeCloseTo(0, 6);
 
     // Recorded track can be played back
     const playButton = page.getByTitle('Play');

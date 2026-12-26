@@ -1,8 +1,6 @@
-import {
-  withDefaultEffectAmounts,
-  type EffectId,
-} from '../tracks/EffectsChain';
+import { DEFAULT_EFFECT_AMOUNTS, type EffectId } from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
+import { type InstrumentLabel } from '../classification/instrumentLabels';
 import { type TrackTempo } from '../rhythm/tempo';
 import {
   DEFAULT_VOLUME,
@@ -39,7 +37,7 @@ type MoveTrackPayload = {
 
 type SetInstrumentPayload = {
   trackId: TrackId;
-  instrument: string;
+  instrument: InstrumentLabel;
 };
 
 // Background-computed like SET_INSTRUMENT, not user-authored: the rhythm
@@ -165,7 +163,9 @@ export function reverseProjectAction(
       const { trackId, effectId } = action[1];
       const track = state.tracks.find((t) => t.trackId === trackId);
       if (!track) return null;
-      const previousAmount = withDefaultEffectAmounts(track.effects)[effectId];
+      const previousAmount = (track.effects ?? DEFAULT_EFFECT_AMOUNTS)[
+        effectId
+      ];
       return [SET_TRACK_EFFECT, { trackId, effectId, amount: previousAmount }];
     }
     case SET_TRACK_ECHO_SYNC: {
@@ -309,7 +309,7 @@ function setTrackEffect(
         ? {
             ...track,
             effects: {
-              ...withDefaultEffectAmounts(track.effects),
+              ...(track.effects ?? DEFAULT_EFFECT_AMOUNTS),
               [effectId]: amount,
             },
           }

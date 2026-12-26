@@ -70,18 +70,12 @@ test.describe('String mode: performance budget', () => {
   test('playing draws once per frame, uploads little, and leaves React alone', async ({
     page,
   }) => {
-    const runwayRequests: string[] = [];
-    page.on('request', (request) => {
-      if (/\/(RunwayTimeline|Scrubber)\.tsx/.test(request.url())) {
-        runwayRequests.push(request.url());
-      }
-    });
     await openProject(page, LONG_ENOUGH);
     await skipDrawing(page);
     await play(page, PAGE_S - 7);
     await startFrameProbe(page);
     await page.waitForTimeout(PLAY_MS);
-    const { frames, commits, tileDraws } = await stopFrameProbe(page);
+    const { frames, commits } = await stopFrameProbe(page);
     // Every line has turned a page, fetched one line per frame ahead of time.
     expect((await readStage(page)).time).toBeGreaterThan(PAGE_S);
 
@@ -91,17 +85,13 @@ test.describe('String mode: performance budget', () => {
     report(`draw calls per frame: ${Math.max(...draws)}`);
     report(`largest upload: ${(uploaded / KB).toFixed(1)} KB`);
     report(
-      `10 s of playing, ${frames.length} frames: ${commits} React commits, ` +
-        `${tileDraws} tile draws`,
+      `10 s of playing, ${frames.length} frames: ${commits} React commits`,
     );
     expect(frames.length).toBeGreaterThan(100);
     expect(Math.max(...draws)).toBe(1);
     expect(uploads).toBeGreaterThan(40); // most lines have a next page
     expect(uploaded).toBeLessThanOrEqual(64 * KB);
     expect(commits).toBe(0);
-    expect(tileDraws).toBe(0);
-    expect(runwayRequests).toEqual([]);
-    await expect(page.locator('.scrubber__playhead')).toHaveCount(0);
   });
 
   test('paused, nothing is drawn or uploaded', async ({ page }) => {

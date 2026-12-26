@@ -34,6 +34,9 @@ jobs:
       - name: Bundle size
         run: node scripts/check-bundle-size.mjs
 
+      - name: Worklets
+        run: node scripts/check-worklets.mjs
+
   e2e:
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56.x couldn't install
     # Chromium on. Now on 1.63 — unpin once 26.04 support is verified (kb/environment.md).

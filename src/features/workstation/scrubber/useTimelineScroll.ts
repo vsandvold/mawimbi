@@ -13,9 +13,8 @@ const SCROLL_DEBOUNCE_MS = 200;
 type PointerPosition = { x: number; y: number };
 
 /**
- * How one view lays time out along its native scroller. The runway runs
- * bottom to top (`useScrubberScroll`), String mode left to right
- * (`horizontalScroller`). Everything else about scrubbing is shared.
+ * How the view lays time out along its native scroller
+ * (`horizontalScroller`).
  */
 export type TimelineScroller = {
   /** Puts `time` at the present. */
@@ -23,17 +22,15 @@ export type TimelineScroller = {
   /** The time at the present, or null while nothing is mounted. */
   readTime: (pixelsPerSecond: number) => number | null;
   isAtEnd: () => boolean;
-  /** Runs on every `scroll` event, whoever caused it. */
-  handleScroll?: () => void;
   /** Applies a wheel tick the browser does not turn into a scroll itself. */
-  handleWheel?: (e: React.WheelEvent) => void;
+  handleWheel: (e: React.WheelEvent) => void;
   /**
    * Calls back once every scroll so far has been reported, and returns how to
-   * call that off. Without it, a pause between scrolls is taken for their end.
+   * call that off.
    */
-  afterScrolls?: (callback: () => void) => () => void;
+  afterScrolls: (callback: () => void) => () => void;
   /** Whether the position is one that `moveTo` did not put there. */
-  isMovedByUser?: () => boolean;
+  isMovedByUser: () => boolean;
 };
 
 type UseTimelineScrollOptions = {
@@ -42,10 +39,6 @@ type UseTimelineScrollOptions = {
   pixelsPerSecond: number;
   isPinchingRef: React.RefObject<boolean>;
   isTrackCyclingRef: React.RefObject<boolean>;
-  /** Called for every frame of playback with the engine's time. */
-  onPlaybackFrame?: (time: number) => void;
-  /** Called when the view is put somewhere without playing. Must be stable. */
-  onRest?: () => void;
 };
 
 /**
@@ -58,8 +51,6 @@ export function useTimelineScroll({
   pixelsPerSecond,
   isPinchingRef,
   isTrackCyclingRef,
-  onPlaybackFrame,
-  onRest,
 }: UseTimelineScrollOptions) {
   const playback = usePlaybackService();
   const recording = useRecordingService();
@@ -77,7 +68,7 @@ export function useTimelineScroll({
   const activePointerCountRef = useRef(0);
   const touchOriginRef = useRef<PointerPosition | null>(null);
 
-  const setScrollPosition = useCallback(
+  const syncScrollToTime = useCallback(
     (time: number) => scroller.moveTo(time, pixelsPerSecond),
     [pixelsPerSecond, scroller],
   );
@@ -97,18 +88,11 @@ export function useTimelineScroll({
         // count-in ends, scroll and transportTime resume updating.
         if (!recording.isCountingIn) {
           playback.setTransportTime(time);
-          setScrollPosition(time);
+          syncScrollToTime(time);
         }
 
-        // Captured from the render that (re)started this effect, not read
-        // live: a caller that needs fresh values reads them itself.
-        onPlaybackFrame?.(time);
-
-        // Skip end-of-scroll detection while recording — the recording
-        // spectrogram grows its container height progressively, so scrollHeight
-        // can momentarily equal clientHeight before new content is laid out.
-        // Stopping playback here would freeze transportTime updates and halt
-        // the live spectrogram scroll.
+        // Skip end-of-scroll detection while recording — a take goes on
+        // beyond the end of the project, and the scroller does not.
         // This is a safety net for the primary end-of-timeline detection
         // above (setTransportTime's isAtEndOfTimeline check): if that
         // already stopped playback this frame, isPlaying is false here and
@@ -140,18 +124,17 @@ export function useTimelineScroll({
 
     return () => cancelAnimationFrame(rafId);
     // Hook objects reference stable service singletons via getters
-  }, [playing, setScrollPosition]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playing, syncScrollToTime]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync scroll position to transportTime when not playing (e.g. after rewind).
   // Depends on playbackState (not just isPlaying) so the effect fires on
   // paused→stopped transitions — e.g. when rewind is pressed while paused.
   useEffect(() => {
     if (!playing) {
-      setScrollPosition(playback.transportTime);
-      onRest?.();
+      syncScrollToTime(playback.transportTime);
     }
     // Hook objects reference stable service singletons via getters
-  }, [playbackState, setScrollPosition]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playbackState, syncScrollToTime]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Always clears the gesture state and the armed-resume epoch, even if the
   // seek/resume below is skipped — otherwise a debounce that commits while
@@ -191,13 +174,9 @@ export function useTimelineScroll({
 
   const callOffCommitRef = useRef<(() => void) | undefined>(undefined);
   const commitAfterScrolls = () => {
-    if (scroller.afterScrolls) {
-      callOffCommitRef.current = scroller.afterScrolls(
-        setTransportTimeFromScroll,
-      );
-    } else {
-      setTransportTimeFromScroll();
-    }
+    callOffCommitRef.current = scroller.afterScrolls(
+      setTransportTimeFromScroll,
+    );
   };
   const debouncedCommit = useDebounced(commitAfterScrolls, {
     timeoutMs: SCROLL_DEBOUNCE_MS,
@@ -364,25 +343,23 @@ export function useTimelineScroll({
       type: 'wheel',
     });
     pauseForUserScroll();
-    scroller.handleWheel?.(e);
+    scroller.handleWheel(e);
     debouncedSetTransportTime();
   };
 
   // `scroll` events never drive a gesture transition themselves (that's the
-  // fix: the loop's own scrollTop writes reach this handler too, and
+  // fix: the loop's own writes reach this handler too, and
   // inferring intent from them is exactly what misclassified them as user
-  // scrubs). They only sync visuals, and — while a gesture is already
-  // active or settling — extend the seek debounce, which is what keeps
-  // touch momentum seeking working after the finger lifts. Recording is not
+  // scrubs). While a gesture is already active or settling they
+  // extend the seek debounce, which is what keeps touch momentum seeking
+  // working after the finger lifts. Recording is not
   // checked here: setTransportTimeFromScroll already skips the seek/resume
   // side effects while actively recording, and gating scheduling here too
   // risks a debounce that never gets re-armed once recording ends.
   const handleScroll = () => {
-    scroller.handleScroll?.();
-
     // Momentum can go on after its seek, if the device was too busy to report
     // it in time. While playing, the loop has moved the timeline on already.
-    if (!playing && scroller.isMovedByUser?.()) {
+    if (!playing && scroller.isMovedByUser()) {
       scrubStateRef.current = nextScrubState(scrubStateRef.current, {
         type: 'lateMomentum',
       });
@@ -392,17 +369,9 @@ export function useTimelineScroll({
     debouncedSetTransportTime();
   };
 
-  const syncScrollToTime = useCallback(
-    (time: number) => {
-      setScrollPosition(time);
-      onRest?.();
-    },
-    [setScrollPosition, onRest],
-  );
-
   // True from a user-initiated gesture until its debounced seek commits
   // (gestureActive or pendingSeek — see scrubGesture.ts). Geometry-change
-  // resyncs must not fire in this window: they would snap scrollTop back to
+  // resyncs must not fire in this window: they would snap the scroller back to
   // the stale pre-scrub transport time, yanking the timeline out from under
   // an active drag (e.g. when the drag itself collapses the mobile address
   // bar and resizes the viewport). Skipping is safe — the pending seek
@@ -410,14 +379,14 @@ export function useTimelineScroll({
   // then-current mapping.
   //
   // Deliberately does NOT also check isTrackCyclingRef: that ref stays true
-  // from a horizontal cycle gesture's release until the *next* pointerdown
+  // from a cycle gesture's release until the *next* pointerdown
   // (so the trailing synthetic click is still suppressed — see
   // useTrackCycleGesture.ts), an unbounded window with no relationship to
   // "is a geometry resync unsafe right now". Folding it in here used to
   // starve this effect's resync for as long as that window lasted — e.g. a
   // drawer opened via a toolbar button (not a phantom touch) after a
   // completed swipe would resolve new geometry but never re-sync scroll to
-  // it. Click suppression is a Scrubber.tsx-only concern; it checks
+  // it. Click suppression is usePhantomHandlers' concern; it checks
   // isTrackCyclingRef directly there instead.
   const isUserScrubbing = useCallback(
     () => isGestureInProgress(scrubStateRef.current),

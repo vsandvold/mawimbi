@@ -12,6 +12,8 @@
 // nodes. See https://github.com/Tonejs/Tone.js/issues/712.
 
 import { type ProcessorMessage } from './RecordingProcessor';
+// As a worker, or the build would ship the TypeScript source as it is.
+import recordingProcessorUrl from './RecordingProcessor?worker&url';
 
 const PROCESSOR_NAME = 'recording-processor';
 const CHANNEL_COUNT = 1;
@@ -33,8 +35,7 @@ class WorkletRecorder {
   async initialize(): Promise<void> {
     if (this.initialized) return;
 
-    const moduleUrl = new URL('./RecordingProcessor.ts', import.meta.url);
-    await this.audioContext.audioWorklet.addModule(moduleUrl);
+    await this.audioContext.audioWorklet.addModule(recordingProcessorUrl);
     this.initialized = true;
   }
 

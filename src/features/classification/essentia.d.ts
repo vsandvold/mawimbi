@@ -13,6 +13,7 @@ declare module 'essentia.js/dist/essentia.js-core.es.js' {
     reinstate(): void;
     arrayToVector(inputArray: Float32Array): VectorFloat;
     vectorToArray(inputVector: VectorFloat): Float32Array;
+    TensorflowInputMusiCNN(frame: VectorFloat): { bands: VectorFloat };
     EqualLoudness(
       signal: VectorFloat,
       sampleRate?: number,
@@ -42,15 +43,4 @@ declare module 'essentia.js/dist/essentia.js-core.es.js' {
     ): { pitch: VectorFloat; pitchConfidence: VectorFloat };
   }
   export default Essentia;
-}
-
-declare module 'essentia.js/dist/essentia.js-model.es.js' {
-  export class EssentiaTFInputExtractor {
-    constructor(wasmModule: unknown, extractorType: string);
-    computeFrameWise(audio: Float32Array): {
-      melSpectrum: Float32Array;
-      melBandsSize: number;
-      patchSize: number;
-    };
-  }
 }

@@ -77,9 +77,8 @@ async function buildEffectsChain(
   if (amounts.echo > MIN_EFFECT_AMOUNT) {
     const { wet, feedback } = mapEchoAmount(amounts.echo);
     nodes.push(
-      // Same `selectEchoDelaySeconds` call the live chain makes, so the
-      // tiles this render produces describe the delay the user is actually
-      // hearing — one shared param source, not duplicated math (spec 007
+      // Same `selectEchoDelaySeconds` call the live chain makes, so this
+      // render has the delay the user is actually hearing — one shared param source, not duplicated math (spec 007
       // Goal 5). `maxDelay` for the same reason as the live chain's.
       new Tone.FeedbackDelay({
         delayTime: selectEchoDelaySeconds(echoSync),

@@ -110,7 +110,7 @@ export const useCountIn = (
       }
       // When availableLeadIn is 0 (recording from position 0), playback
       // is NOT started here.  useMicrophone calls playback.play() after
-      // startOverdubRecording() so the scrubber animation loop activates
+      // startOverdubRecording() so the timeline's playback loop starts
       // without advancing the transport before the recording start time
       // is captured.
 
@@ -234,7 +234,7 @@ export const useClassificationSync = (tracks: Track[]) => {
 // drawer's BPM badge today, tempo-synced Echo next).
 //
 // Subscription rather than `useClassificationSync`'s render-time poll:
-// rhythm data lives in the spectrogram cache, which owns no signal, so
+// rhythm data lives in the analysis cache, which owns no signal, so
 // nothing would re-render this hook when a worker round-trip lands. The
 // initial `syncTempo()` covers data that arrived before the subscription
 // (a restored project, or a re-run of this effect).
@@ -243,7 +243,7 @@ export const useTempoSync = (tracks: Track[]) => {
   const dispatch = useProjectDispatch();
 
   useEffect(() => {
-    const cache = audioService.spectrogramCache;
+    const cache = audioService.trackAnalysis;
 
     const unsubscribes = tracks.map((track) => {
       const syncTempo = () => {
@@ -279,7 +279,7 @@ export const useTempoSync = (tracks: Track[]) => {
       };
 
       syncTempo();
-      return cache.subscribeToEntry(track.trackId, syncTempo);
+      return cache.subscribe(track.trackId, syncTempo);
     });
 
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
@@ -297,7 +297,7 @@ export const useMicrophone = (isRecording: boolean) => {
       try {
         await recording.startOverdubRecording();
         // Ensure the playback state machine transitions to 'playing' so
-        // the scrubber animation loop starts.  When recording from
+        // the timeline's playback loop starts.  When recording from
         // position 0, useCountIn does not call play() (no lead-in), so
         // this is the first play() call.  When lead-in was available,
         // play() was already called and this is a no-op.

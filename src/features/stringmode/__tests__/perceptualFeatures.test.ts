@@ -4,7 +4,7 @@ import {
   computeKernel,
   HOP_SECONDS,
   MIN_FREQUENCY,
-} from '../../spectrogram/CQTAnalyser';
+} from '../../analysis/CQTAnalyser';
 import { buildFlowLine, CH, CHANNELS, DEFAULT_LINE_OPTIONS } from '../flowLine';
 import { isPercussive, PerceptualAnalyser } from '../perceptualFeatures';
 

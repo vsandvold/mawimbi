@@ -79,8 +79,6 @@ export type FlowParams = {
   chroma: number;
 };
 
-export type FlowParamKey = keyof FlowParams;
-
 /** The look the owner settled on: Open ribbons, a welding beam, a plain wire. */
 export const STRING_MODE: FlowParams = {
   now: 0.75,

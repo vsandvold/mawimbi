@@ -15,14 +15,13 @@ import {
 } from '@preact/signals-react';
 import {
   EFFECT_ORDER,
-  withDefaultEffectAmounts,
+  DEFAULT_EFFECT_AMOUNTS,
   type EffectAmounts,
   type EffectId,
 } from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
-import type WorkletAnalyser from '../spectrogram/WorkletAnalyser';
 import { DEFAULT_VOLUME, type TrackId } from './types';
 
 export type TrackSignals = {
@@ -265,9 +264,7 @@ class TrackService {
     solo?: boolean,
     echoSync?: EchoSync | null,
   ): TrackSignals {
-    // A project persisted before a macro existed carries an effects object
-    // without it — fill the gaps rather than seeding a signal with undefined.
-    const initialEffects = withDefaultEffectAmounts(effects);
+    const initialEffects = effects ?? DEFAULT_EFFECT_AMOUNTS;
     const signals: TrackSignals = {
       volume: signal(initialVolume ?? DEFAULT_VOLUME),
       mute: signal(mute ?? false),
@@ -336,23 +333,6 @@ class TrackService {
   }
 
   // --- Mixer delegates ---
-
-  useWorkletAnalyser(analyser: WorkletAnalyser): void {
-    this.mixer.useWorkletAnalyser(analyser);
-  }
-
-  // Destination-tapped worklet analyser (spec 006 milestone 5) — the
-  // frame-stream accessor consumed by useScrubberScroll's playback
-  // visualizer, and future consumers (OnsetDetector #485, spec 005's live
-  // pitch) that need the same CQT frames without constructing their own
-  // main-thread analyser.
-  getWorkletAnalyser(): WorkletAnalyser | null {
-    return this.mixer.getWorkletAnalyser();
-  }
-
-  getLoudness(): number {
-    return this.mixer.getLoudness();
-  }
 
   retrieveChannel(trackId: string): AudioChannel | undefined {
     return this.mixer.retrieveChannel(trackId);

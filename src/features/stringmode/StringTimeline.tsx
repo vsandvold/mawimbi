@@ -4,7 +4,6 @@
 
 import {
   forwardRef,
-  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -14,6 +13,7 @@ import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useTimelineZoom } from '../../shared/hooks/useTimelineZoom';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
+import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
 import {
   getDrawerBottomStyle,
@@ -23,46 +23,38 @@ import PhantomScroller from '../workstation/scrubber/PhantomScroller';
 import { usePhantomHandlers } from '../workstation/scrubber/usePhantomHandlers';
 import { useTimelineScroll } from '../workstation/scrubber/useTimelineScroll';
 import { useTrackCycleGesture } from '../workstation/scrubber/useTrackCycleGesture';
-import { useTuningAvailable } from '../workstation/scrubber/useTuningActivation';
 import ZoomControls from '../workstation/scrubber/ZoomControls';
-import {
-  type TimelineViewHandle,
-  type TimelineViewProps,
-} from '../workstation/timelineViewTypes';
 import {
   getTimelineTrackTier,
   TIER_OPACITY,
 } from '../workstation/timelineTrackTier';
 import { useEditMode } from '../workstation/useEditMode';
-import { FlowLook } from './FlowLook';
-import { STRING_MODE } from './flowParams';
-import FlowTuningOverlay from './FlowTuningOverlay';
-import { getFlowTuning } from './flowTuningSignals';
+import { DEFAULT_PIXELS_PER_SECOND } from '../workstation/workstationSignals';
+import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
 import { useFlowEngine } from './useFlowEngine';
-import { useFlowTuning } from './useFlowTuning';
 import './StringMode.css';
-
-/** The echoes are the one thing that tuning has to build again. */
-const ECHO_REST_MS = 200;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-type StringTimelineProps = TimelineViewProps & { onUnavailable: () => void };
+export type StringTimelineHandle = {
+  syncScrollToTime: (time: number) => void;
+};
 
-const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
+type StringTimelineProps = {
+  drawerHeight: number;
+  onStopRecording: () => void;
+  pixelsPerSecond: number;
+  recordingColor: TrackColor;
+  tracks: Track[];
+};
+
+const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
   (
-    {
-      drawerHeight,
-      onStopRecording,
-      onUnavailable,
-      pixelsPerSecond,
-      recordingColor,
-      tracks,
-    },
+    { drawerHeight, onStopRecording, pixelsPerSecond, recordingColor, tracks },
     ref,
   ) => {
     const playback = usePlaybackService();
@@ -71,25 +63,18 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
     const { activeEditTrackId } = useEditMode();
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
-    const lookRef = useRef(new FlowLook());
-    const isTuningAvailable = useTuningAvailable();
-    const { isOpen: isTuning, echoTime } = useFlowTuning();
-    useEffect(() => {
-      const rest = setTimeout(
-        () => engine.lines.setEchoTime(echoTime),
-        ECHO_REST_MS,
-      );
-      return () => clearTimeout(rest);
-    }, [engine, echoTime]);
+    // One object until one of them changes: the stage compares by reference.
+    const params = useMemo(() => {
+      const zoom = pixelsPerSecond / DEFAULT_PIXELS_PER_SECOND;
+      const zoomed = atZoom(STRING_MODE, zoom);
+      return isReduced ? reducedMotion(zoomed) : zoomed;
+    }, [pixelsPerSecond, isReduced]);
 
     const phantomRef = useRef<HTMLDivElement>(null);
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
     const { isPinchingRef } = useTimelineZoom(phantomRef);
     const { isCyclingRef: isTrackCyclingRef, ...trackCycleHandlers } =
-      useTrackCycleGesture({
-        trackIds: tracks.map((track) => track.trackId),
-        cycleAxis: 'vertical',
-      });
+      useTrackCycleGesture(tracks.map((track) => track.trackId));
     const { isUserScrubbing, syncScrollToTime, ...scrubHandlers } =
       useTimelineScroll({
         scroller,
@@ -127,12 +112,6 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
     // While a take is being recorded it is one track more.
     const { isRecording } = recording;
     const laneCount = tracks.length + (isRecording ? 1 : 0);
-    const getParams = () =>
-      lookRef.current.resolve(
-        getFlowTuning() ?? STRING_MODE,
-        pixelsPerSecond,
-        isReduced,
-      );
 
     return (
       <div className="string-mode">
@@ -167,22 +146,17 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
         <StringStage
           engine={engine}
           getTime={getTime}
-          getParams={getParams}
+          params={params}
           isPlaying={() => playback.isPlaying}
-          onUnavailable={onUnavailable}
           style={getDrawerBottomStyle(drawerHeight)}
         />
         <PhantomScroller
           ref={phantomRef}
-          orientation="horizontal"
           spacerStyle={getSpacerStyle(totalTime * pixelsPerSecond)}
           style={getDrawerBottomStyle(drawerHeight)}
           {...phantomHandlers}
-          onTouchMove={scrubHandlers.handleTouchMove}
-          onTouchEnd={scrubHandlers.handleTouchEnd}
         />
         <ZoomControls style={getZoomControlsStyle(drawerHeight)} />
-        {isTuningAvailable && isTuning && <FlowTuningOverlay />}
       </div>
     );
   },

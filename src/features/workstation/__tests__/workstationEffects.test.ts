@@ -10,8 +10,8 @@ import {
   useMicrophone,
   useTempoSync,
 } from '../workstationEffects';
-import { type SpectrogramData } from '../../spectrogram/OfflineAnalyser';
 import { type RhythmData } from '../../rhythm/RhythmAnalyser';
+import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 
 const audioService = AudioService.getInstance();
 const playbackService = audioService.playbackService;
@@ -175,7 +175,7 @@ describe('useClassificationSync', () => {
     length: 132300,
     sampleRate: 44100,
     duration: 3,
-    getChannelData: () => new Float32Array(132300),
+    getChannelData: () => new Float32Array(132300).fill(0.5),
   } as unknown as AudioBuffer;
 
   it('dispatches SET_INSTRUMENT when classification completes', async () => {
@@ -271,7 +271,7 @@ describe('useClassificationSync', () => {
 });
 
 describe('useTempoSync', () => {
-  const spectrogramCache = audioService.spectrogramCache;
+  const { trackAnalysis } = audioService;
   const rhythm: RhythmData = {
     bpm: 119.84,
     confidence: 3.77,
@@ -279,21 +279,12 @@ describe('useTempoSync', () => {
     onsets: [0.02, 0.51],
   };
 
-  const spectrogramData: SpectrogramData = {
-    frequencyFrames: [],
-    timeResolution: 0.01,
-    frequencyBinCount: 128,
-    sampleRate: 44100,
-    duration: 2,
-    totalFrames: 0,
-  };
-
   // The cache is a singleton on the AudioService — a track left behind by
   // one test would make the next one's initial sync fire for the wrong data.
-  afterEach(() => spectrogramCache.invalidateAll());
+  afterEach(() => trackAnalysis.invalidateAll());
 
   const cacheTrack = (trackId: string) =>
-    spectrogramCache.setEntry(trackId, spectrogramData, []);
+    trackAnalysis.setPercepts(trackId, {} as PerceptualFeatures, 'dry');
 
   const tempoCalls = () =>
     mockProjectDispatch.mock.calls.filter(
@@ -302,7 +293,7 @@ describe('useTempoSync', () => {
 
   it('dispatches SET_TRACK_TEMPO for rhythm already cached at mount', () => {
     cacheTrack('track-1');
-    spectrogramCache.setRhythm('track-1', rhythm);
+    trackAnalysis.setRhythm('track-1', rhythm);
 
     renderHook(({ tracks }) => useTempoSync(tracks), {
       initialProps: { tracks: [mockTrack({ trackId: 'track-1' })] },
@@ -324,14 +315,14 @@ describe('useTempoSync', () => {
 
     // Nothing re-renders the workstation when a worker round-trip resolves,
     // so this only works through the cache's own subscription.
-    act(() => spectrogramCache.setRhythm('track-1', rhythm));
+    act(() => trackAnalysis.setRhythm('track-1', rhythm));
 
     expect(tempoCalls()).toHaveLength(1);
   });
 
   it('does not re-dispatch a tempo the track already carries', () => {
     cacheTrack('track-1');
-    spectrogramCache.setRhythm('track-1', rhythm);
+    trackAnalysis.setRhythm('track-1', rhythm);
     const track = mockTrack({
       trackId: 'track-1',
       tempo: { bpm: rhythm.bpm, confidence: rhythm.confidence },
@@ -357,7 +348,7 @@ describe('useTempoSync', () => {
       initialProps: { tracks: [track] },
     });
     act(() =>
-      spectrogramCache.setRhythm('track-1', { ...rhythm, bpm: Number.NaN }),
+      trackAnalysis.setRhythm('track-1', { ...rhythm, bpm: Number.NaN }),
     );
     // Stands in for the re-render a dispatch would have caused: if one had
     // slipped through, this is the iteration that would dispatch again.
@@ -379,8 +370,8 @@ describe('useTempoSync', () => {
     // analyses then resolve, one against a track the project no longer has.
     rerender({ tracks: [surviving] });
     act(() => {
-      spectrogramCache.setRhythm('track-1', rhythm);
-      spectrogramCache.setRhythm('track-2', rhythm);
+      trackAnalysis.setRhythm('track-1', rhythm);
+      trackAnalysis.setRhythm('track-2', rhythm);
     });
 
     // track-2's dispatch is the positive control: without it, "no dispatch

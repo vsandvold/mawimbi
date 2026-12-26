@@ -17,8 +17,6 @@ export type Probe = {
   frames: ProbedFrame[];
   /** React commits. */
   commits: number;
-  /** Bitmaps drawn into 2D canvases on the page: the runway's tiles. */
-  tileDraws: number;
 };
 
 declare global {
@@ -36,7 +34,6 @@ export async function installFrameProbe(page: Page): Promise<void> {
         uploadedBytes: number;
       }[],
       commits: 0,
-      tileDraws: 0,
       allCommits: 0,
       isOn: false,
     };
@@ -83,23 +80,13 @@ export async function installFrameProbe(page: Page): Promise<void> {
         onPostCommitFiberRoot: () => {},
       },
     });
-
-    const proto = CanvasRenderingContext2D.prototype;
-    const drawImage = proto.drawImage;
-    proto.drawImage = function (
-      this: CanvasRenderingContext2D,
-      ...args: unknown[]
-    ) {
-      if (probe.isOn && this.canvas.isConnected) probe.tileDraws++;
-      return (drawImage as (...a: unknown[]) => void).apply(this, args);
-    } as typeof drawImage;
   });
 }
 
 export async function startFrameProbe(page: Page): Promise<void> {
   await page.evaluate(() => {
     const probe = window.__frameProbe;
-    Object.assign(probe, { frames: [], commits: 0, tileDraws: 0, isOn: true });
+    Object.assign(probe, { frames: [], commits: 0, isOn: true });
   });
 }
 
@@ -108,9 +95,9 @@ export const countProbedFrames = (page: Page): Promise<number> =>
 
 export async function stopFrameProbe(page: Page): Promise<Probe> {
   return page.evaluate(() => {
-    const { frames, commits, tileDraws } = window.__frameProbe;
+    const { frames, commits } = window.__frameProbe;
     window.__frameProbe.isOn = false;
-    return { frames, commits, tileDraws };
+    return { frames, commits };
   });
 }
 

@@ -64,7 +64,6 @@ export function useRecordingService() {
     getLoudness: () => service.getLoudness(),
     createMagnitudeSource: () => service.createMagnitudeSource(),
     getMicrophoneSource: () => service.getMicrophoneSource(),
-    getWorkletAnalyser: () => service.getWorkletAnalyser(),
 
     // --- Overdub recording ---
 

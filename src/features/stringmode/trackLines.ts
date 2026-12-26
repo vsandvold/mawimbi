@@ -13,6 +13,7 @@ import {
   type FlowLine,
   REST_MIDI,
 } from './flowLine';
+import { STRING_MODE } from './flowParams';
 import { type FlowLayer } from './flowRenderer';
 import { isPercussive, type PerceptualFeatures } from './perceptualFeatures';
 import { buildVoiceLines, isChordal, type NoteLike, voiceGain } from './voices';
@@ -64,7 +65,6 @@ export const RESTING_LINES: TrackLines = {
 export function buildTrackLines(
   sound: TrackSound,
   projectPeak: number,
-  echoTime: number,
 ): TrackLines {
   const features = sound.preview
     ? patchFeatures(sound.features, sound.preview)
@@ -84,7 +84,7 @@ export function buildTrackLines(
     : [{ line: buildHazeLine(features, voices[0]), kind: HAZE, share: 1 }];
   voices.forEach((line, i) => {
     const share = voiceGain(i);
-    for (const echo of buildEchoLines(line, { echoTime })) {
+    for (const echo of buildEchoLines(line, STRING_MODE)) {
       parts.push({ line: echo, kind: ECHO, share });
     }
     parts.push({ line, kind: RIBBON, share });

@@ -8,11 +8,11 @@ import Workstation from '../workstation/Workstation';
 import './ProjectPage.css';
 import {
   useAutoSave,
-  useDeleteTrackAudio,
+  useStoredTrackData,
   useFullscreen,
   useLoadProject,
   useRestoreAudio,
-  useTeardownSpectrogramCache,
+  useTeardownTrackAnalysis,
   useTrackControlsSync,
   useTrackSideEffects,
   useUploadFile,
@@ -46,8 +46,8 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   const isRestoringAudio = useRestoreAudio(initialState.tracks);
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
-  useDeleteTrackAudio(state.tracks);
-  useTeardownSpectrogramCache();
+  useStoredTrackData(state.tracks);
+  useTeardownTrackAnalysis();
   useAutoSave(state);
 
   const toggleLogOverlay = useCallback(

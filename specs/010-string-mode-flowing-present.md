@@ -2,11 +2,13 @@
 
 **Status:** Delivered
 **Date:** 2026-12-25
-**Issues:** #616 (pull request #614). Open for the owner: profiling on a phone (#617) and human QA (#618). Follow-ups: #619 (remove the runway?), #620 to #622 (bugs found on the way). #593 is the throwaway spike for spec 009.
+**Issues:** #616 (pull request #614). Open for the owner: profiling on a phone (#617) and human QA (#618). Follow-up #619 is decided: the runway is removed, and with it the bugs #620 to #622. #593 is the throwaway spike for spec 009.
+
+> **Changed after delivery, 2026-12-26.** The owner had the runway and the tuning panel removed. Decisions 12 and 13 state what holds now. Where the text elsewhere compares with the runway, that is history.
 
 ## Summary
 
-String mode is the timeline's view. It takes the runway's place, and there is no control for switching between them (decision 12). It keeps spec 009's ribbon model: one layered ribbon per track, height = pitch, thickness = loudness. This spec settles how it moves and how it looks. The ribbons stay where they are. The playhead stands three quarters across and is a welding beam.
+String mode is the timeline's view. It took the runway's place and is the only view (decision 12). It keeps spec 009's ribbon model: one layered ribbon per track, height = pitch, thickness = loudness. This spec settles how it moves and how it looks. The ribbons stay where they are. The playhead stands three quarters across and is a welding beam.
 
 - **Right of it is cold wire,** level with the beam and plain. Nothing is shown ahead.
 - **At the beam** the sound strikes the wire. The contact is white-hot, as strong as that track sounds.
@@ -17,9 +19,9 @@ String mode is the timeline's view. It takes the runway's place, and there is no
 
 **It replaces spec 009 completely,** including decision 6, which exists only on the branch `claude/spec-skill-prompt-ue05wm`. What it takes over is stated here, so 009 need not be read:
 
-- No React state per frame. The view registers with `timelineRenderLoop` and is skipped when nothing changed.
-- The view lies flat, outside `ScrubberTilt`, in the same drawer-adjusted visible box as the runway (`useScrubberGeometry`'s flat variant). The two are never nested, and only one is mounted.
-- Focus, edit mode, mute and drag-target use the timeline's own opacity tiers (`getTimelineTrackClass`).
+- No React state per frame. The view has one animation loop, and a frame in which nothing changed is skipped.
+- The view lies flat, in the drawer-adjusted visible box.
+- Focus, edit mode, mute and drag-target use the timeline's own opacity tiers (`timelineTrackTier.ts`).
 - Dropped: propagation, envelopes, reflections, ripple waves, note bars, and following the most confident note of a chord. Note bars add marks that slide past.
 
 Interactive prototype, with sound, sliders and stem loading: https://claude.ai/artifact/Ka19zXNhTpyohmx8x3FEW3 (private to the owner). The model modules and 69 unit tests are already in `src/features/stringmode/`, not wired to any UI.
@@ -32,7 +34,7 @@ The owner made the main choices by looking at the prototype: Contour, then Beam 
 - Ribbons therefore preview an effect while its slider is dragged, as the tiles do (decision 10).
 - Swipe up = next track in edit mode.
 - String mode is the view. Switching between it and the runway is not a feature (decision 12).
-- The prototype's parameters stay configurable in the app (decision 13).
+- The prototype's parameters stay configurable, in a config file (decision 13, changed the same day).
 
 ## Grounding
 
@@ -177,7 +179,7 @@ Unpitched sound gets no ribbon. It is a grainy burst at the height of its loudne
 >
 > **Not measured:** GPU time on a real phone. This sandbox has software rendering only. M6 measures it.
 >
-> **Dissent.** _Simplicity:_ a second rendering stack, with context loss to handle. Accepted; it is one file. WebGL2 support is about 98 % on Android and iOS (web3dsurvey). Without it, the app falls back to the runway; do not write a second renderer for String mode.
+> **Dissent.** _Simplicity:_ a second rendering stack, with context loss to handle. Accepted; it is one file. WebGL2 support is about 98 % on Android and iOS (web3dsurvey). Without it, a notice stands in for the picture (decision 12); do not write a second renderer.
 
 **Length does not matter.** Eight ribbons with their echoes, before and after paging:
 
@@ -240,7 +242,7 @@ Three facts about Basic Pitch's output that the rules handle:
 
 **Limits.** Low notes with few overtones are beyond the CQT: its kernel is capped at 100 ms, so neighbouring semitones below about F#1 (MIDI 30) are not resolved unless there are overtones to go by. With three partials, E1 and F1 are read wrong; with eight, offline analysis holds from E1 up. The thresholds were set on these four parts and four recordings. A part that alternates solo and chords counts as chordal throughout.
 
-The runway's `drawPitchBendLine` reads the same bends as semitones, so it draws them three times too far and a steady note a semitone sharp. That is a bug in the runway, outside this spec. It gets its own issue and pull request.
+The runway's `drawPitchBendLine` reads the same bends as semitones, so it draws them three times too far and a steady note a semitone sharp. The runway is gone, and this with it.
 
 ### 10. The timeline's interactions, turned a quarter
 
@@ -284,30 +286,21 @@ The history changes with the square root of the zoom, from 0.25 s to 1 s per hal
 >
 > **Dissent.** `kb/product.md` calls the runway the product's identity and its short-term memory. With it go the spectrogram, the piano roll, the beat marks and several seconds of history. Accepted: for the picture, this spec wins. M6 updates the kb.
 
-The runway's code stays in this pull request, for two uses only:
+The runway is removed. At first it stayed as the fallback without WebGL2 and behind `?runway`; the owner then decided to drop it (2026-12-26). There is one view and one renderer.
 
-- **Fallback** when the browser has no WebGL2.
-- **`?runway`** in the address, for its own e2e specs and for comparing. Nothing in the app links to it.
+**Without WebGL2** a notice stands in for the picture. Playback, mixing, effects, recording and analysis keep working.
 
-Either way only one view is mounted, and the other's chunk is not loaded. Removing the runway for good is a separate issue, to be decided after the owner has used String mode on a phone.
+### 13. The parameters live in a config file
 
-### 13. Every parameter stays adjustable
-
-> **Decision.** All parameters of the prototype are configurable properties in the app. `STRING_MODE` holds the shipped values, in one place. The renderer takes the values with every frame, so none is a constant in the shader or the view.
+> **Decision.** All parameters of the prototype are properties of `STRING_MODE` in `flowParams.ts`, in one place. The renderer takes the values with every frame, so none is a constant in the shader or the view. To change the look, edit that file; the development server shows it at once.
 >
-> **Live tuning** reuses the app's existing overlay (dev builds, or `?tune` on a deployed build), which today tunes the runway. In String mode it shows the sliders of `flowKnobs.ts`: the prototype's panel, with the same ranges.
+> **Changed.** This spec first asked for sliders in the app, and M6 delivered them (`?tune`). The owner had the panel removed on 2026-12-26.
 
-- One signal holds the override, as `tuningSignals.ts` does for the runway. The view draws with `override ?? STRING_MODE`, then `atZoom`, then `reducedMotion` when it applies.
-- A change shows on the next frame, also while paused, when the render loop otherwise skips.
-- `echoTime` is the only parameter that needs data built again, for the echo lines. Do it in the worker once the slider rests. All others are uniforms.
-- The overlay must leave the picture visible on a phone: groups fold, and the panel can be minimised without losing the values. Closing it returns to `STRING_MODE`, as today.
-- "Copy" gives a `STRING_MODE` snippet ready to paste into `flowParams.ts`.
-
-Not adjustable: the analysis constants in `perceptualFeatures.ts`, `flowLine.ts` and `voices.ts`. They decide what is measured, not how it looks, and a change would mean analysing every track again.
+The analysis constants in `perceptualFeatures.ts`, `flowLine.ts` and `voices.ts` are not part of it. They decide what is measured, not how it looks, and a change would mean analysing every track again.
 
 ## Settings
 
-One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. There are no presets. Decision 13 says how it is tuned. `atZoom` and `reducedMotion` derive from it. The prototype's "One note, eight timbres" is the test to judge timbre by: pitch and measured loudness stay the same, so any visible change is timbre.
+One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. There are no presets. `atZoom` and `reducedMotion` derive from it. The prototype's "One note, eight timbres" is the test to judge timbre by: pitch and measured loudness stay the same, so any visible change is timbre.
 
 ## Alternatives considered
 
@@ -335,7 +328,6 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | No lag, rests, bridging, brilliance, roughness | `flowLine.test.ts` (done)                                                                          | unit            |
 | Echoes, voices, settled look                   | `flowModel.test.ts` (done)                                                                         | unit            |
 | Envelopes persist and restore                  | Reload asserts restore ran and extract did not                                                     | e2e             |
-| Existing spectrogram bytes unchanged           | Byte equality before and after the tap                                                             | unit            |
 | Ribbons do not scroll                          | Slide share on a fixture: left ≤ 25 %, right ≤ 5 %                                                 | e2e readback    |
 | Nothing ahead of the beam                      | A click-only track lights nothing more than 20 px right of the beam                                | e2e readback    |
 | Timbre reads apart from loudness               | Same note at equal loudness, dull vs brilliant: outer width within 5 %, core contrast differs ≥ 2× | e2e readback    |
@@ -344,11 +336,8 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | Song length does not matter                    | 60-minute synthetic track: feature texture ≤ 5 MB, view not empty at 0:10, 25.7 s, 30:00 and 59:50 | e2e readback    |
 | Drag direction                                 | Dragging left raises the time, right lowers it; momentum continues after release                   | e2e             |
 | Every interaction in decision 10               | One check per row of its table                                                                     | e2e             |
-| String mode is the view                        | A project opens in it with no flag; no control switches views; the runway is not mounted           | e2e             |
-| Fallback                                       | Without WebGL2 the runway shows and plays; the runway's own specs pass under `?runway`             | e2e             |
-| Every parameter has a slider                   | `flowKnobs.test.ts` (done)                                                                         | unit            |
-| Every slider reaches the picture               | Moving it while paused changes the drawn parameters on the next frame; Close restores them         | e2e             |
-| Copy gives the settings                        | The copied snippet holds every parameter with its current value                                    | unit            |
+| String mode is the view                        | A project opens in it with no flag; no address or control changes the view or its look             | e2e             |
+| Without WebGL2                                 | A notice shows; the tracks are still analysed and play                                             | e2e             |
 | Zoom keeps the time and the look               | Pinch while playing: no pause, no seek. Default zoom equals `STRING_MODE`; slide ≤ 40 % at 50 px/s | e2e readback    |
 | 12-TET                                         | 25 semitones from audio to ribbon height: each within 0.25 semitone, spacing varies < 15 % (done)  | unit            |
 | 12-TET on screen                               | Contacts of C3 to C5 are evenly spaced within 1 px                                                 | e2e readback    |
@@ -359,13 +348,13 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | Live magnitudes match the offline ones         | The worklet's own output, frame by frame, against `analyseCQT` at the same centres                 | unit            |
 | Live ribbon matches the finished one           | From 0.2 s back, the rolling window's pitch is within 10 cents of the whole take's                 | unit            |
 | Live data reaches the screen                   | Feed frames past the worklet, as `AnalysisProcessor`'s tests do: the contact follows them          | e2e readback    |
-| The worklet sends what the ribbons need        | `AnalysisProcessor.process()` posts linear magnitudes, and the same bytes as before                | unit            |
+| The worklet sends what the ribbons need        | `AnalysisProcessor.process()` posts linear magnitudes                                              | unit            |
 | Context loss recovers                          | `WEBGL_lose_context`, then non-empty readback                                                      | e2e             |
 | 60 fps on a mid-range phone at 8 tracks        | On-device profile                                                                                  | profiling issue |
 | It reads as pulses in still ribbons            | Owner, on a phone                                                                                  | human QA        |
 | Recording from a real microphone               | Owner, on a phone: the ribbon follows the voice, no dropouts, overdub works                        | human QA        |
 
-**WebGL2 in the e2e browser.** `playwright.config.ts` passes `--enable-unsafe-swiftshader`. Playwright 1.63 offers WebGL2 in software without it too, but Chromium has announced the end of that, and every test would then quietly run on the runway fallback. Each String mode check first asserts that String mode is the mounted view.
+**WebGL2 in the e2e browser.** `playwright.config.ts` passes `--enable-unsafe-swiftshader`. Playwright 1.63 offers WebGL2 in software without it too, but Chromium has announced the end of that, and every test would then run without a picture. Each check first asserts that String mode is mounted.
 
 Readback: create the renderer with `preserveDrawingBuffer: true` when the e2e bridge is on, or a reading taken after the frame is black. Every readback check first asserts that the picture is not empty: at least 200 pixels brighter than 60 of 255. Take that reading while something sounds. One silent ribbon lights 2 such pixels, by design, so a check about silence first proves the view alive at a sounding moment.
 
@@ -382,20 +371,19 @@ Test load: 8 tracks (two of them with chords), 390×844 at DPR 2, in String mode
 | Script per frame, CPU throttled 4×           | Median ≤ 2 ms, p95 ≤ 4 ms                                     | Median 0.9 ms, p95 1.8 ms                        |
 | Draw calls per frame                         | 1                                                             | 1                                                |
 | Paused for 2 s                               | 0 draws, 0 uploads                                            | 0 and 0                                          |
-| The runway, while String mode is the view    | Not mounted, its chunk not loaded, 0 tile draws               | Not mounted, not loaded, 0                       |
 | React commits caused by the view, 10 s play  | 0                                                             | 0                                                |
 | Memory growth over 60 s of play, after GC    | ≤ 1 MB                                                        | None (−0.4 MB)                                   |
 | Feature texture, 3 and 60 minutes            | The same size, ≤ 5 MB for 32 lines                            | The same, 3.0 MB for 32 lines                    |
 | Upload per frame while playing               | ≤ 64 KB                                                       | 32 KB                                            |
 | Longest main-thread task from preparing data | ≤ 50 ms for a 10-minute song, throttled 4×                    | 28 to 34 ms                                      |
 | Extra analysis time                          | ≤ 10 % on top of the CQT                                      | 4 % (`perceptsCost.test.ts`)                     |
-| Added code                                   | Loaded with the project page, ≤ 20 KB gzip without the worker | 18.4 KB (`check-bundle-size.mjs`)                |
+| Added code                                   | Loaded with the project page, ≤ 22 KB gzip without the worker | 20.7 KB (`check-bundle-size.mjs`)                |
 | Clock                                        | Drawn time within one frame of the time being heard (M3)      | Within one frame (`string-mode-picture.spec.ts`) |
 
 How to read three of these rows:
 
 - **Preparing data** is every stretch of script in String mode's and the analysis cache's modules while the project loads. The lines are built in a small worker of their own, because the analysis worker can be busy with Basic Pitch for ten seconds. React's development build has longer tasks of its own in that time, and they are not counted.
-- **Added code** is String mode's own chunk, tuning panel included. The project page as a whole loads 14.5 KB more than before, because it no longer loads the runway.
+- **Added code** is the timeline's whole chunk. While the runway existed the limit was 20 KB, because shared code sat in a chunk of its own: 24.6 KB in all, against 20.7 KB now.
 - **The texture** takes 5.06 MB for the test load, which has 54 lines and not 32.
 
 CI draws in software, so frame rate and GPU time measured there mean nothing. Do not assert or report them.
@@ -406,14 +394,14 @@ CI draws in software, so frame rate and GPU time measured there mean nothing. Do
 | ------------------------------------- | ------------------------------------------------ |
 | Frames on time over 5 minutes of play | ≥ 95 % at 60 fps, none longer than 50 ms         |
 | Sharpness                             | Still DPR 2 after 5 minutes: no step-down needed |
-| Sound                                 | No dropouts that `?runway` does not also have    |
+| Sound                                 | No dropouts                                      |
 | Beam against sound                    | No visible lag on the phone's own speaker        |
 
 To make this readable without tools, show frames on time (%), longest frame, script per frame and current DPR in the existing log overlay while String mode plays.
 
 ## Milestones
 
-All done, on the branch `string-mode` (#614). M7 landed before M6's switch, so that recording was never without a picture. #594 was closed when M3 landed.
+All done, on the branch `string-mode` (#614). They describe the way there, so they still name the runway, `spectrogram.worker.ts` and the tuning panel. M7 landed before M6's switch, so that recording was never without a picture. #594 was closed when M3 landed.
 
 1. **Tap and features.** Add an optional per-frame magnitude callback to `analyseCQTChunked`; run `PerceptualAnalyser` in `spectrogram.worker.ts`; return features with the analysis result. Checks: byte equality; feature test on `test-tone-10s`, `test-click-120bpm`, `test-chirp-10s`.
 2. **Persistence.** `percepts` store, `DB_VERSION` 5, in `TRACK_DATA_STORES`. `restoreOrExtractPercepts()` from **both** branches of `loadOrAnalyse`. Tracks saved before this have no frames, so they need one full CQT, run at idle. An effect commit re-analyses the audio (`effectsRefresh.ts`), so it must replace the percepts as well.
@@ -434,7 +422,7 @@ M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 - Hue is the track. Never pitch, never loudness.
 - Timbre is one even quality of the ribbon. Never draw partials, strands or anything countable.
 - Loudness alone sets the resting width. Attacks may swell it as they pass.
-- `STRING_MODE` and the numbers in `perceptualFeatures.ts` are settled. Adjustable does not mean open: if a check fails, fix the cause or report it; do not tune them to pass.
+- `STRING_MODE` and the numbers in `perceptualFeatures.ts` are settled. If a check fails, fix the cause or report it; do not tune them to pass.
 
 ## Open questions
 

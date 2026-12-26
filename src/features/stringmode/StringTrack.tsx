@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useTrackVolume } from '../../shared/hooks/useTrackVolume';
+import { usePreviewOverlay } from '../analysis/usePreviewOverlay';
+import { useTrackAnalysis } from '../analysis/useTrackAnalysis';
 import { type PreviewWindowRequest } from '../workstation/effectsPreview';
-import { usePreviewOverlay } from '../spectrogram/usePreviewOverlay';
-import { useSpectrogramCache } from '../spectrogram/useSpectrogramCache';
 import { resolveEchoSync } from '../tracks/echoSync';
 import { type Track, type TrackId } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
@@ -23,9 +23,8 @@ type StringTrackProps = {
 };
 
 /**
- * One track of String mode. It has the track analysed, as `Spectrogram` does
- * on the runway, and reports sound and appearance to the engine. The picture
- * itself is one canvas for all tracks.
+ * One track of String mode. It has the track analysed, and reports sound and
+ * appearance to the engine. The picture itself is one canvas for all tracks.
  */
 const StringTrack = ({
   track,
@@ -45,18 +44,16 @@ const StringTrack = ({
     trackHook.retrieveNormalizationGainDb(trackId),
   );
 
-  const entry = useSpectrogramCache(
+  const analysis = useTrackAnalysis(
     trackId,
     audioBuffer,
-    color,
     effects,
     resolveEchoSync(track.echoSync, track.tempo),
   );
-  const { previewOverlay, reportVisibleWindow } = usePreviewOverlay(
+  const { previewOverlay: preview, reportVisibleWindow } = usePreviewOverlay(
     trackId,
     audioBuffer,
-    color,
-    entry,
+    analysis?.effectsParamsHash,
   );
 
   useLayoutEffect(() => {
@@ -64,19 +61,11 @@ const StringTrack = ({
     scene.setTrack(trackId, { hue, startTime, gain, opacity, lane, laneCount });
   }, [scene, trackId, color, startTime, gain, opacity, lane, laneCount]);
 
-  const features = entry?.percepts;
-  const notes = entry?.melody?.notes ?? NO_NOTES;
+  const features = analysis?.percepts;
+  const notes = analysis?.melody?.notes ?? NO_NOTES;
   const percussive = instrument
     ? PERCUSSION_LABELS.includes(instrument)
     : undefined;
-  const preview = useMemo(
-    () =>
-      previewOverlay?.percepts && {
-        features: previewOverlay.percepts,
-        startSeconds: previewOverlay.startSeconds,
-      },
-    [previewOverlay],
-  );
   useEffect(() => {
     if (!features) return;
     lines.setSound(trackId, { features, notes, percussive, preview });

@@ -33,7 +33,7 @@ export type FlowLayer = {
 
 export type FlowView = { width: number; height: number; scale: number };
 
-/** One page of a line is one texture row: 25.6 s, the same as a tile. */
+/** One page of a line is one texture row: 25.6 s. */
 const FRAMES_PER_ROW = 1024;
 /** Pages kept per line: the ones in view, and the next one ready ahead. */
 const PAGES = 3;

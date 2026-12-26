@@ -35,8 +35,7 @@ export const DEFAULT_EFFECT_AMOUNTS: EffectAmounts = {
   tone: MIN_EFFECT_AMOUNT,
 };
 
-// Field separator of `hashEffectAmounts`' output — also what
-// `normalizeEffectsHash` splits a stored hash on.
+// Field separator of `hashEffectAmounts`' output.
 const HASH_SEPARATOR = ':';
 
 // Separator between the effect names inside the chain field, and the
@@ -46,7 +45,6 @@ const HASH_SEPARATOR = ':';
 const CHAIN_SEPARATOR = '>';
 const CHAIN_FIELD_OPEN = '[';
 const CHAIN_FIELD_CLOSE = ']';
-const CHAIN_FIELD = /^\[.*\]$/;
 
 // Layout of the hash's amount fields — append-only, and deliberately *not*
 // `EFFECT_ORDER`. A reorder must change the chain field and nothing else:
@@ -55,78 +53,19 @@ const CHAIN_FIELD = /^\[.*\]$/;
 // appends here and takes its own place in `EFFECT_ORDER`, independently.
 const HASH_FIELD_ORDER: EffectId[] = ['crush', 'space', 'echo', 'tone'];
 
-// Every shape `hashEffectAmounts` has produced, oldest last-but-one — the
-// **current** format is listed too, and migrates to itself. `layout` is the
-// amount-field layout; in the formats written before the chain field
-// existed it doubles as the chain order that build rendered through, since
-// the two were one constant then.
-//
-// - 3 fields: before Crush shipped (spec 007 M2, #558)
-// - 4 fields: before the echo's delay time joined the hash (M4, #560)
-// - 4 fields + delay: before the chain field joined (the chain reorder)
-// - chain + 4 fields + delay: this build
-//
-// **Adding a macro means appending it to `HASH_FIELD_ORDER` and adding an
-// entry here — and nothing else.** That recipe only works because this
-// build's own format is in the list: a lookup that short-circuited on "it
-// has a chain field, so it must be current" would leave every hash this
-// build writes unmigratable, and the next widening would re-analyse every
-// track in every project — the exact failure this function exists to
-// prevent, one level up from the delay-field version of it (`/code-review`
-// on PR #582, then on this change). The lookup keys on (chain field?,
-// delay field?, amount count), so a wider current format can never collide
-// with a narrower legacy one. A *reorder* needs no entry at all: the
-// layout doesn't move, only the chain field does.
-type HashFormat = {
-  layout: EffectId[];
-  hasDelay: boolean;
-  hasChain: boolean;
-};
-const HASH_FORMATS: HashFormat[] = [
-  { layout: ['space', 'echo', 'tone'], hasDelay: false, hasChain: false },
-  {
-    layout: ['crush', 'space', 'echo', 'tone'],
-    hasDelay: false,
-    hasChain: false,
-  },
-  {
-    layout: ['crush', 'space', 'echo', 'tone'],
-    hasDelay: true,
-    hasChain: false,
-  },
-  { layout: HASH_FIELD_ORDER, hasDelay: true, hasChain: true },
-];
-
 // Decimal places the echo's delay time contributes to the hash. Three is
-// millisecond resolution — finer than any visible difference in a tile, and
+// millisecond resolution — finer than any visible difference, and
 // enough that two subdivisions can never round together.
 const ECHO_DELAY_HASH_DIGITS = 3;
 
-// What a delay field looks like: `toFixed(ECHO_DELAY_HASH_DIGITS)` output.
-// A macro amount is plain `String(number)`, which never produces trailing
-// zeros after the point, so the two shapes can't be confused.
-const ECHO_DELAY_FIELD = new RegExp(`^\\d+\\.\\d{${ECHO_DELAY_HASH_DIGITS}}$`);
-
-// Fills in macros a persisted object predates. A project written by an
-// older build stores an `effects` object with only that build's macros —
-// the type says `EffectAmounts`, but the row on disk is whatever was
-// written. Reading a missing macro as `undefined` would hash to a value
-// nothing can match (re-analysing every track on load) and push `undefined`
-// into a track's effect signals.
-export function withDefaultEffectAmounts(
-  amounts: Partial<EffectAmounts> | undefined,
-): EffectAmounts {
-  return { ...DEFAULT_EFFECT_AMOUNTS, ...amounts };
-}
-
 // Stable string key for a set of amounts, not a cryptographic hash — spec
-// 004 M6 stores this alongside a track's persisted spectrogram to detect
+// 004 M6 stores this alongside a track's persisted analysis to detect
 // whether a re-render is needed against the *current* effect settings.
 //
 // `echoSync` contributes the resolved delay time rather than the
 // subdivision name, because the delay is what the render actually used: the
 // same subdivision against a re-estimated tempo is a different sound, and
-// the persisted tiles have to read as stale for it (spec 007 M4, #560).
+// the persisted analysis has to read as stale for it (spec 007 M4, #560).
 //
 // Shape: `[chain]:crush:space:echo:tone:delay` — the leading chain field
 // (see `hashChainField`) makes the *order* part of the key, so reordering
@@ -137,30 +76,16 @@ export function hashEffectAmounts(
   amounts: EffectAmounts,
   echoSync: EchoSync | null = null,
 ): string {
-  const complete = withDefaultEffectAmounts(amounts);
-  return joinEffectsHash(
-    complete,
-    hashEchoDelayField(complete, echoSync),
-    hashChainField(complete, EFFECT_ORDER),
-  );
-}
-
-function joinEffectsHash(
-  amounts: EffectAmounts,
-  delayField: string,
-  chainField: string,
-): string {
-  const fields: Array<number | string> = [chainField];
-  for (const effectId of HASH_FIELD_ORDER) {
-    fields.push(amounts[effectId]);
-  }
-  fields.push(delayField);
-  return fields.join(HASH_SEPARATOR);
+  return [
+    hashChainField(amounts),
+    ...HASH_FIELD_ORDER.map((effectId) => amounts[effectId]),
+    hashEchoDelayField(amounts, echoSync),
+  ].join(HASH_SEPARATOR);
 }
 
 // The effects the render actually passed through, in chain order. Order is
 // part of what a render *sounds* like — a filter into a reverb is not a
-// reverb into a filter — so amounts alone can't answer "are these tiles
+// reverb into a filter — so amounts alone can't answer "is this analysis
 // still current?": two renders with the same amounts under different orders
 // would hash alike whenever the reordered amounts happen to be equal.
 //
@@ -169,11 +94,8 @@ function joinEffectsHash(
 // identical whatever the order around it is, and listing the bypassed ones
 // would re-analyse every track in every existing project for a change none
 // of them can hear.
-function hashChainField(
-  amounts: EffectAmounts,
-  order: readonly EffectId[],
-): string {
-  const active = order.filter(
+function hashChainField(amounts: EffectAmounts): string {
+  const active = EFFECT_ORDER.filter(
     (effectId) => amounts[effectId] > MIN_EFFECT_AMOUNT,
   );
   return `${CHAIN_FIELD_OPEN}${active.join(CHAIN_SEPARATOR)}${CHAIN_FIELD_CLOSE}`;
@@ -190,57 +112,6 @@ function hashEchoDelayField(
 ): string {
   const audible = amounts.echo > MIN_EFFECT_AMOUNT ? echoSync : null;
   return selectEchoDelaySeconds(audible).toFixed(ECHO_DELAY_HASH_DIGITS);
-}
-
-// Migrates a stored hash to the current field set so an existing project's
-// spectrograms aren't all judged stale the first time it loads under a
-// build with more macros (spec 007 Goal 6). This is the single migration
-// point on purpose: normalize before comparing, rather than rewriting
-// persisted rows — the stored hash is only ever read to answer "is this
-// still current?", so there is nothing else to keep in sync.
-//
-// An unrecognized shape is returned unchanged, which reads as "stale" at
-// the comparison and re-analyses — the safe direction: a wrong guess at
-// what an unknown format meant would show the wrong pixels indefinitely.
-export function normalizeEffectsHash(hash: string): string {
-  const fields = hash.split(HASH_SEPARATOR);
-  const chainField = CHAIN_FIELD.test(fields[0] ?? '') ? fields[0]! : null;
-  const rest = chainField === null ? fields : fields.slice(1);
-  const hasDelay = ECHO_DELAY_FIELD.test(rest[rest.length - 1] ?? '');
-  const amountFields = hasDelay ? rest.slice(0, -1) : rest;
-
-  const format = HASH_FORMATS.find(
-    (candidate) =>
-      candidate.hasChain === (chainField !== null) &&
-      candidate.hasDelay === hasDelay &&
-      candidate.layout.length === amountFields.length,
-  );
-  if (!format) return hash;
-
-  const amounts = { ...DEFAULT_EFFECT_AMOUNTS };
-  for (const [index, effectId] of format.layout.entries()) {
-    const amount = Number(amountFields[index]);
-    if (!Number.isFinite(amount)) return hash;
-    amounts[effectId] = amount;
-  }
-  // The stored delay is what that render actually used; a format without
-  // one predates tempo sync entirely, so it played the fixed default.
-  const delayField = hasDelay
-    ? rest[rest.length - 1]!
-    : hashEchoDelayField(amounts, null);
-  return joinEffectsHash(
-    amounts,
-    delayField,
-    // A stored chain field is that render's own record of the chain it
-    // passed through — carried across verbatim, never recomputed. Only a
-    // format that predates the field needs one derived, from the order that
-    // build rendered through (which its layout doubles as): the amounts
-    // migrate to today's layout, but the chain doesn't change
-    // retroactively, so a legacy render of two or more active effects reads
-    // as stale under a reordered chain — which it is — while a dry or
-    // single-effect one still matches.
-    chainField ?? hashChainField(amounts, format.layout),
-  );
 }
 
 // Macro curves (spec 004 open question 2). Amount maps to wet/feedback/

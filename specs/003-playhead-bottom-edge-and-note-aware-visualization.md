@@ -1,8 +1,10 @@
 # 003 — Playhead: bottom-edge alignment and note-aware visualization
 
-**Status:** In progress
+**Status:** Superseded
 **Date:** 2026-07-19
 **Issues:** #479 (tracking); milestones #480 (verification harness), #481 (bottom-edge alignment), #482 (12-TET bars), #483 (fundamental emphasis), #484 (sparkles), #485 (onset pulse + QA handoff)
+
+> **Note, 2026-12-26.** The playhead meter, sparkles and pulse were removed with the runway on 2026-12-26 (spec 010, decision 12). Nothing here is left to build.
 
 ## Summary
 

@@ -34,8 +34,8 @@ export function createHorizontalScroller(
       const end = phantom.scrollWidth - phantom.clientWidth;
       return Math.ceil(phantom.scrollLeft) >= end;
     },
-    // The browser scrolls sideways for a trackpad, but not for a wheel. The
-    // wheel keeps its direction in time from the runway: up is later.
+    // The browser scrolls sideways for a trackpad, but not for a wheel. Up is
+    // later.
     handleWheel: (event) => {
       const phantom = phantomRef.current;
       const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);

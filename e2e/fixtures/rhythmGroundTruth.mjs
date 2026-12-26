@@ -32,41 +32,6 @@ export const CLICK_120BPM_TIMES = computeIsochronousClickTimes(
   CLICK_120BPM.numBeats,
 );
 
-// --- Swung eighths ---
-//
-// Each quarter-note beat is split into two eighths: the first ("downbeat"
-// eighth) starts on the beat; the second (the "and") is delayed to
-// `swingRatio` of the way through the beat instead of landing exactly
-// halfway (straight eighths = 0.5). ~62% is a deliberately non-triplet swing
-// ratio (a straight 2:1 triplet swing would be ~66.7%), chosen so the offset
-// is clearly readable against an induced isochronous grid without being the
-// "obvious" textbook ratio.
-
-export const SWUNG_CLICK = {
-  bpm: 120,
-  numBeats: 32,
-  swingRatio: 0.62,
-  clickSeconds: 0.03,
-  tailSeconds: 1.5,
-};
-
-export function computeSwungClickTimes(bpm, numBeats, swingRatio) {
-  const beatSeconds = 60 / bpm;
-  const times = [];
-  for (let beat = 0; beat < numBeats; beat++) {
-    const beatStart = beat * beatSeconds;
-    times.push(beatStart);
-    times.push(beatStart + swingRatio * beatSeconds);
-  }
-  return times;
-}
-
-export const SWUNG_CLICK_TIMES = computeSwungClickTimes(
-  SWUNG_CLICK.bpm,
-  SWUNG_CLICK.numBeats,
-  SWUNG_CLICK.swingRatio,
-);
-
 // --- Accelerando (rubato-class tempo ramp) ---
 //
 // Tempo changes per beat (not continuously): the n-th inter-click interval

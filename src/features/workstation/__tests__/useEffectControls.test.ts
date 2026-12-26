@@ -12,7 +12,7 @@ import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
 import { type EchoSubdivision } from '../../tracks/echoSync';
 import { ProjectDispatch } from '../../project/useProjectDispatch';
 import { useEffectControls } from '../useEffectControls';
-import * as previewOverlayRegistry from '../../spectrogram/previewOverlayRegistry';
+import * as previewOverlayRegistry from '../../analysis/previewOverlayRegistry';
 
 const trackService = AudioService.getInstance().trackService;
 
@@ -306,7 +306,7 @@ describe('useEffectControls echo sync', () => {
   });
 
   // The preview render has to hear what the live chain hears, or a drag
-  // previews tiles from a delay time the track isn't playing.
+  // previews the sound at a delay time the track isn't playing.
   it('passes the current sync to the live preview during an echo drag', () => {
     const requestSpy = vi.spyOn(previewOverlayRegistry, 'requestTrackPreview');
     const dispatch = vi.fn();

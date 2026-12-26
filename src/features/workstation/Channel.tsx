@@ -15,7 +15,10 @@ import {
 } from '../../shared/ui/dropdown-menu';
 import classNames from 'classnames';
 import { useClassificationService } from '../classification/useClassificationService';
-import { FALLBACK_LABEL } from '../classification/instrumentLabels';
+import {
+  FALLBACK_LABEL,
+  type InstrumentLabel,
+} from '../classification/instrumentLabels';
 import { resolveInstrument } from '../classification/resolveInstrument';
 import { type Track } from '../tracks/types';
 import { SET_INSTRUMENT } from '../project/projectPageReducer';
@@ -70,7 +73,7 @@ const Channel = ({
     classificationState === 'classifying' && downloadProgress !== null;
   const isClassifying = classificationState === 'classifying';
 
-  const handleSelectInstrument = (label: string) => {
+  const handleSelectInstrument = (label: InstrumentLabel) => {
     dispatch([SET_INSTRUMENT, { trackId, instrument: label }]);
   };
 

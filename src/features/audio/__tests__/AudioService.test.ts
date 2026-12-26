@@ -39,8 +39,8 @@ describe('sub-services', () => {
     expect(audioService.classificationService.classifications.size).toBe(0);
   });
 
-  it('creates a SpectrogramCache', () => {
-    expect(audioService.spectrogramCache).toBeDefined();
+  it('creates a TrackAnalysisCache', () => {
+    expect(audioService.trackAnalysis.get('track-1')).toBeUndefined();
   });
 });
 

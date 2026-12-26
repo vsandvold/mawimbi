@@ -193,7 +193,7 @@ class TranscriptionService {
       console.error(
         `[transcription] Transcription failed for track ${trackId}: ${detail}`,
       );
-      this.setEntry(trackId, { state: 'error' });
+      if (!this.isRemoved(trackId)) this.setEntry(trackId, { state: 'error' });
       throw new Error(`Transcription failed for track ${trackId}: ${detail}`, {
         cause: error,
       });
@@ -226,6 +226,11 @@ class TranscriptionService {
     }
   }
 
+  /** The track was claimed when its transcription began. */
+  private isRemoved(trackId: TrackId): boolean {
+    return !this.cache.has(trackId);
+  }
+
   private applyResult(
     trackId: TrackId,
     rawResult: RawTranscriptionResult,
@@ -235,6 +240,10 @@ class TranscriptionService {
       language: rawResult.language,
       segments: rawResult.segments,
     };
+    // Otherwise the row would outlive the track, and nothing deletes it
+    // (mawimbi#580).
+    if (this.isRemoved(trackId)) return transcription;
+
     this.setEntry(trackId, { state: 'done', result: transcription });
     // Fire-and-forget — persist to IndexedDB for next session
     this.persistTranscription(transcription);

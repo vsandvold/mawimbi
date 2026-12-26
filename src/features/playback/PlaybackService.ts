@@ -24,7 +24,6 @@ class PlaybackService {
   private readonly _playbackState = signal<PlaybackState>('stopped');
   private readonly _transportTime = signal(0);
   private readonly _totalTime = signal(0);
-  private readonly _loudness = signal(0);
   private readonly _isPlaying: ReadonlySignal<boolean>;
 
   // Monotonic counter bumped by every explicit state *transition* — play(),
@@ -37,7 +36,7 @@ class PlaybackService {
   // (e.g. cancelling a count-in, RecordingService's overdub lifecycle) where
   // playback may already be in the target state — bumping there too would
   // spuriously cancel an unrelated armed follow-up. Lets a caller that armed
-  // a delayed follow-up action (the scrubber's auto-resume after a debounced
+  // a delayed follow-up action (the timeline's auto-resume after a debounced
   // seek, issue #475) detect whether an explicit command intervened before
   // that follow-up fires, by comparing epoch snapshots. Nothing renders from
   // it, so a plain field is enough — no signal.
@@ -49,7 +48,6 @@ class PlaybackService {
     readonly playbackState: ReadonlySignal<PlaybackState>;
     readonly transportTime: ReadonlySignal<number>;
     readonly totalTime: ReadonlySignal<number>;
-    readonly loudness: ReadonlySignal<number>;
     readonly isPlaying: ReadonlySignal<boolean>;
   };
 
@@ -67,7 +65,6 @@ class PlaybackService {
       playbackState: this._playbackState,
       transportTime: this._transportTime,
       totalTime: this._totalTime,
-      loudness: this._loudness,
       isPlaying: this._isPlaying,
     };
   }
@@ -84,10 +81,6 @@ class PlaybackService {
 
   get totalTime(): number {
     return this._totalTime.value;
-  }
-
-  get loudness(): number {
-    return this._loudness.value;
   }
 
   get isPlaying(): boolean {
@@ -111,10 +104,6 @@ class PlaybackService {
     this._totalTime.value = time;
   }
 
-  setLoudness(value: number): void {
-    this._loudness.value = value;
-  }
-
   // --- State machine transitions (with integrated transport control) ---
 
   play(): void {
@@ -127,7 +116,7 @@ class PlaybackService {
       this.transport.seconds = 0;
     }
 
-    this.playedFrom = this.transport.seconds;
+    this.playedFrom = this.getEngineTime();
     this._playbackState.value = 'playing';
     // Skip starting the transport if it is already running.  During
     // recording, startOverdubRecording() starts the transport before
@@ -178,7 +167,8 @@ class PlaybackService {
   // --- Engine access ---
 
   getEngineTime(): number {
-    return this.transport.seconds;
+    // Tone adds up fractions, so after a stop it can read just below zero.
+    return Math.max(0, this.transport.seconds);
   }
 
   setEngineTime(time: number): void {
@@ -193,7 +183,7 @@ class PlaybackService {
    * same moment. Stopped or paused, there is no delay to account for.
    */
   getHeardTime(): number {
-    const position = this.transport.seconds;
+    const position = this.getEngineTime();
     if (!this.isPlaying) return position;
     return Math.max(this.playedFrom, position - this.getOutputDelay());
   }
@@ -214,7 +204,6 @@ class PlaybackService {
     this._playbackState.value = 'stopped';
     this._transportTime.value = 0;
     this._totalTime.value = 0;
-    this._loudness.value = 0;
     this._commandEpoch = 0;
   }
 
@@ -224,7 +213,7 @@ class PlaybackService {
 
   // Stops playback at the end of the timeline without rewinding.
   // Uses transport.pause() instead of transport.stop() to preserve
-  // the current position, so the scrubber stays at the end. Deliberately
+  // the current position, so the timeline stays at the end. Deliberately
   // does not bump the command epoch: an armed scrub auto-resume (issue #475)
   // should still fire after this, restarting playback from 0 via play()'s
   // own end-of-timeline check — the least-surprise outcome (spec 002, Open
