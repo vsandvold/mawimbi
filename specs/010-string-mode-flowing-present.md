@@ -1,6 +1,6 @@
 # 010 — String mode: the welding beam
 
-**Status:** Draft
+**Status:** Accepted, in progress (#614)
 **Date:** 2026-12-25
 **Issues:** (filled by /spec-to-issues)
 
@@ -25,6 +25,12 @@ String mode keeps spec 009's ribbon model: one layered ribbon per track, height 
 Interactive prototype, with sound, sliders and stem loading: https://claude.ai/artifact/Ka19zXNhTpyohmx8x3FEW3 (private to the owner). The model modules and 37 unit tests are already in `src/features/stringmode/`, not wired to any UI.
 
 The owner made the main choices by looking at the prototype: Contour, then Beam + Grain, then Open, then the beam, the 75 % playhead, one-sided drums and the plain wire. The details of the beam were left to our judgement. What remains is tuning on a real phone.
+
+### Confirmed by the owner, 2026-12-26
+
+- Current features stay as they are. For the picture, this spec decides.
+- Ribbons therefore preview an effect while its slider is dragged, as the tiles do (decision 10).
+- Swipe up = next track in edit mode.
 
 ## Grounding
 
@@ -143,6 +149,14 @@ White hides hue, so the contact stays a few pixels wide.
 
 Unpitched sound gets no ribbon. It is a grainy burst at the height of its loudness-weighted spectrum, so a kick sits low and a hat high. It is drawn at the present only, from the beam to about 80 px left of it, with no memory and no anticipation. Percussion comes from the instrument label when there is one, otherwise from `isPercussive()`.
 
+**From a track to its layers,** in paint order, as in the prototype the owner approved:
+
+| Track               | Layers                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| Percussion          | One haze line. No ribbon and no echoes                                    |
+| Single line         | One haze line for its breath and noise, three echo lines, then the ribbon |
+| Chords (decision 9) | Per voice: three echo lines, then the ribbon. No haze                     |
+
 ### 6. Analysis runs before the bytes
 
 `PerceptualAnalyser.push(magnitudes)` is called inside the existing CQT loop, before `magnitudeToByte`. It adds no second CQT. #594's worker re-ran the whole transform because frames are released (#540); tapping the first pass and **persisting the result** avoids that. A three-minute track is about 320 KB.
@@ -193,7 +207,7 @@ Hue = track. Lightness = sharpness (perceived brightness of the sound). Chroma =
 
 **The stage is always dark,** in the light theme too, because `screen` needs a dark ground. Only the canvas is exempt: the toolbar, drawers and dialogs around it follow the theme. `kb/product.md` records the exception.
 
-Hue alone is not a safe identity cue. With lightness given to timbre, today's five hues are 0.040 apart in OKLab at worst (green/yellow, deuteranopia), and the best possible five reach only 0.057. Changing the palette does not solve it. Identity must also come from pitch position, tap-to-focus and lanes.
+Hue alone is not a safe identity cue. With lightness given to timbre, today's five hues are 0.040 apart in OKLab at worst (green/yellow, deuteranopia), and the best possible five reach only 0.057. Changing the palette does not solve it. Identity must also come from pitch position, from focusing a track (mixer focus and edit mode) and from lanes. A tap on the stage never focuses: it plays and pauses.
 
 ### 9. Where the pitch comes from
 
@@ -222,7 +236,7 @@ Three facts about Basic Pitch's output that the rules handle:
 - **It reports overtones as quiet notes.** A note 12, 19, 24, 28, 31, 34 or 36 semitones above another, with less than 0.7 of its confidence, is dropped. Without this, the top voice of a chord is usually an overtone.
 - **It splits ringing notes when another starts.** Splits up to 60 ms apart are joined before the test for chords. After that, single-line parts score 0 to 6 % struck together, and everything with chords 35 % or more.
 
-**Limits.** The thresholds were set on these four parts and four recordings. A part that alternates solo and chords counts as chordal throughout.
+**Limits.** Low notes with few overtones are beyond the CQT: its kernel is capped at 100 ms, so neighbouring semitones below about F#1 (MIDI 30) are not resolved unless there are overtones to go by. With three partials, E1 and F1 are read wrong; with eight, offline analysis holds from E1 up. The thresholds were set on these four parts and four recordings. A part that alternates solo and chords counts as chordal throughout.
 
 The runway's `drawPitchBendLine` reads the same bends as semitones, so it draws them three times too far and a steady note a semitone sharp. That is a bug in the runway, outside this spec. It gets its own issue and pull request.
 
@@ -240,8 +254,12 @@ The runway's `drawPitchBendLine` reads the same bends as semitones, so it draws 
 | Edit mode: swipe across time                 | Swipe left = next track                                | Swipe up = next track                                         |
 | Mixer focus, reorder drag, mute, solo, fader | Opacity tiers                                          | The same tiers; the fader also sets `gain`                    |
 | Drawers, resize, rotation, fullscreen        | Geometry solved again, time kept                       | The same                                                      |
-| Recording and count-in                       | Scrub, zoom and transport locked (C9)                  | The same                                                      |
-| Effect preview and commit                    | Tiles refresh                                          | Ribbons refresh on commit, from the re-analysed audio         |
+| Recording and count-in                       | Locks (C9), see below                                  | The same                                                      |
+| Effect preview and commit                    | Tiles preview while dragging, and refresh on commit    | Ribbons do both, from the same renders                        |
+
+**The locks,** exactly as in today's code: scrubbing is locked only while a take is being recorded. Zoom is locked while recording is armed, counting in or running. The transport is locked during count-in and recording.
+
+**Effect preview.** The runway renders the seconds in view and lays the tile over the old one. String mode renders the seconds its ribbons show, which end at the present, and draws those until the change is committed or dropped. Same scheduler, same throttle, same limits.
 
 **What zoom does to the picture.** `pixelsPerSecond` sets two things:
 
@@ -302,6 +320,7 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | Reduced motion                                 | A pitch step changes the whole ribbon in the same frame; the grain is identical 1 s apart          | e2e readback    |
 | Always dark                                    | The canvas background is the same in both themes; the toolbar is not                               | e2e             |
 | Live pitch                                     | Magnitudes pushed one at a time: right pitch (±50 cents) within 100 ms of an onset                 | unit            |
+| Live magnitudes match the offline ones         | The worklet's own output, frame by frame, against `analyseCQT` at the same centres                 | unit            |
 | Live ribbon matches the finished one           | From 0.2 s back, the rolling window's pitch is within 10 cents of the whole take's                 | unit            |
 | Live data reaches the screen                   | Feed frames past the worklet, as `AnalysisProcessor`'s tests do: the contact follows them          | e2e readback    |
 | The worklet sends what the ribbons need        | `AnalysisProcessor.process()` posts linear magnitudes, and the same bytes as before                | unit            |
@@ -310,7 +329,7 @@ One set, `STRING_MODE` in `flowParams.ts`, with every parameter documented. Ther
 | It reads as pulses in still ribbons            | Owner, on a phone                                                                                  | human QA        |
 | Recording from a real microphone               | Owner, on a phone: the ribbon follows the voice, no dropouts, overdub works                        | human QA        |
 
-Readback: create the renderer with `preserveDrawingBuffer: true` when the e2e bridge is on, or a reading taken after the frame is black. Every readback check first asserts that the picture is not empty: at least 200 pixels brighter than 60 of 255.
+Readback: create the renderer with `preserveDrawingBuffer: true` when the e2e bridge is on, or a reading taken after the frame is black. Every readback check first asserts that the picture is not empty: at least 200 pixels brighter than 60 of 255. Take that reading while something sounds. One silent ribbon lights 2 such pixels, by design, so a check about silence first proves the view alive at a sounding moment.
 
 Slide share: for luminance frames `a`, `b` 1/30 s apart, with `gx` the mean horizontal gradient and `gt = b − a`, it is `(Σ gx·gt)² / (Σ gx² · Σ gt²)`.
 
@@ -333,7 +352,7 @@ Test load: 8 tracks (two of them with chords), 390×844 at DPR 2, in String mode
 | Longest main-thread task from preparing data | ≤ 50 ms for a 10-minute song, throttled 4×                          | About 70 ms per ribbon, too slow |
 | Extra analysis time                          | ≤ 10 % on top of the CQT                                            | 4 %                              |
 | Added code                                   | Loaded only when String mode opens, ≤ 20 KB gzip without the worker | 11 KB                            |
-| Clock                                        | Drawn time within one frame of engine time minus output latency     | App wiring, not built            |
+| Clock                                        | Drawn time within one frame of the time being heard (M3)            | App wiring, not built            |
 
 Preparing data is the one known miss. Build the ribbon and echo lines in the analysis worker and transfer the buffers.
 
@@ -356,11 +375,11 @@ Start from `master` with the patch applied, not from #594. That PR stays open as
 
 1. **Tap and features.** Add an optional per-frame magnitude callback to `analyseCQTChunked`; run `PerceptualAnalyser` in `spectrogram.worker.ts`; return features with the analysis result. Checks: byte equality; feature test on `test-tone-10s`, `test-click-120bpm`, `test-chirp-10s`.
 2. **Persistence.** `percepts` store, `DB_VERSION` 5, in `TRACK_DATA_STORES`. `restoreOrExtractPercepts()` from **both** branches of `loadOrAnalyse`. Tracks saved before this have no frames, so they need one full CQT, run at idle. An effect commit re-analyses the audio (`effectsRefresh.ts`), so it must replace the percepts as well.
-3. **View behind `?string`.** `StringMode.tsx` registered with `timelineRenderLoop`, outside the tilt. Port from #594: the entry flag, lazy loading, resize dirty flag, opacity tiers and paint order. Layers always come from `buildVoiceLines` (decision 9), built in the worker (see Performance budget), and again when the notes arrive. Clock: `playback.getEngineTime()` minus the context's `outputLatency`. Add context loss, a resolution step-down, and the readback helper.
+3. **View behind `?string`.** `StringMode.tsx` registered with `timelineRenderLoop`, outside the tilt. Port from #594: the entry flag, lazy loading, resize dirty flag, opacity tiers and paint order. Layers always come from `buildVoiceLines` (decision 9), built in the worker (see Performance budget), and again when the notes arrive. Clock: the time being **heard**, which is `playback.getEngineTime()` minus the context's `lookAhead` and `outputLatency`. The look-ahead counts because `transport.seconds` is the position at `Tone.now()`, and that is 50 ms after `currentTime` in this app; without it the beam would strike 50 ms early. While stopped there is no latency, and the clock is the transport position. Add context loss, a resolution step-down, and the readback helper.
 4. **Beam.** Drawn by the renderer already. Hide the old playhead and meter in this view, and reuse `BeatPulse` for the brightness of the resting line if the owner likes it.
 5. **Interaction.** Decision 10, complete. Scrub through an invisible native horizontal scroll container (`touch-action: pan-x`), with the scrub controller, zoom hook and cycle gesture shared with the runway and only their axis changed. Track input events, never `scroll` events, to tell the user from the loop. Fader gain → `2^(dB/10)` through `updateLayers`. Reduced motion: decision 11.
 6. **In the app.** A toolbar toggle switches between the runway and String mode and replaces `?string`. The runway stays the default until the owner has tried this on a phone. The choice is remembered. The view not shown does no work per frame. File the on-device profiling and human-QA issues; `/kb write`; mark spec 009 Superseded.
-7. **Recording.** The live line is a rolling window of the last 4 s (160 frames). For each analysis frame: push the magnitudes once, pick the pitch, rebuild the window's line, write it into the same array, move `startTime`, then call `updateLayers` and `refresh(layer)`. In a simulated take, the contact sat 0 px (median) from the finished take's. Two gaps to close first: the pitch pick is not causal yet (`finish()` looks at the whole take), and the live worklet posts bytes, which clip at −30 dB. It must post linear magnitudes too. After the take, the normal analysis replaces the live line.
+7. **Recording.** The live line is a rolling window of the last 4 s (160 frames). For each analysis frame: push the magnitudes once, pick the pitch, rebuild the window's line, write it into the same array, move `startTime`, then call `updateLayers` and `refresh(layer)`. In a simulated take, the contact sat 0 px (median) from the finished take's. Two gaps to close first: the pitch pick is not causal yet (`finish()` looks at the whole take), and the live worklet posts bytes, which clip at −30 dB. It must post linear magnitudes too, from windows centred half the longest kernel (50 ms) back. The window for the bytes is centred half a hop back, so its long kernels are cut off at the newest sample, and that spoils the pitch of low notes: with three partials, every frame at MIDI 30, 31 and 37 was more than 50 cents off, where the offline analysis was right. The bytes themselves stay as they are. The ribbon trails the sound by those 50 ms while recording. After the take, the normal analysis replaces the live line.
 
 M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 
