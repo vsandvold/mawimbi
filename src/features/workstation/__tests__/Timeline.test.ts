@@ -1,4 +1,4 @@
-import { getTimelineTrackClass } from '../Timeline';
+import { getTimelineTrackClass } from '../timelineTrackTier';
 import { type Track } from '../../tracks/types';
 
 function makeTrack(trackId: string): Track {

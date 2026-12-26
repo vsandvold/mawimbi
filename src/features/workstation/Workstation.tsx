@@ -12,8 +12,8 @@ import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
 import RecordingBottomSheet from './RecordingBottomSheet';
-import Scrubber, { type ScrubberHandle } from './scrubber/Scrubber';
-import Timeline from './Timeline';
+import TimelineView from './TimelineView';
+import { type TimelineViewHandle } from './timelineViewTypes';
 import ToolbarBottomSheet from './ToolbarBottomSheet';
 import { useEditMode } from './useEditMode';
 import './Workstation.css';
@@ -59,7 +59,7 @@ const Workstation = (props: WorkstationProps) => {
   // Start with the dock's default height as the base drawer height.
   const [drawerHeight, setDrawerHeight] = useState(TOOLBAR_DOCK_HEIGHT);
   const [bottomSheetHeight, setBottomSheetHeight] = useState(0);
-  const scrubberRef = useRef<ScrubberHandle>(null);
+  const timelineRef = useRef<TimelineViewHandle>(null);
 
   const {
     recordingColor,
@@ -222,7 +222,7 @@ const Workstation = (props: WorkstationProps) => {
 
   const handleRewind = useCallback(() => {
     playback.rewind();
-    scrubberRef.current?.syncScrollToTime(0);
+    timelineRef.current?.syncScrollToTime(0);
     // playback is a stable ref from context
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -230,7 +230,7 @@ const Workstation = (props: WorkstationProps) => {
   const handleLyricsSeekTo = useCallback(
     (time: number) => {
       playback.seekTo(time);
-      scrubberRef.current?.syncScrollToTime(time);
+      timelineRef.current?.syncScrollToTime(time);
     },
     // playback is a stable ref from context
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -262,19 +262,14 @@ const Workstation = (props: WorkstationProps) => {
       <div className="editor" {...rootProps}>
         <div className="editor__timeline">
           {showTimeline ? (
-            <Scrubber
-              ref={scrubberRef}
+            <TimelineView
+              ref={timelineRef}
               drawerHeight={drawerHeight}
               onStopRecording={handleStopRecording}
               pixelsPerSecond={pixelsPerSecond}
+              recordingColor={recordingColor}
               tracks={tracks}
-            >
-              <Timeline
-                pixelsPerSecond={pixelsPerSecond}
-                recordingColor={recordingColor}
-                tracks={tracks}
-              />
-            </Scrubber>
+            />
           ) : (
             <EmptyTimeline isDragActive={isDragActive} />
           )}

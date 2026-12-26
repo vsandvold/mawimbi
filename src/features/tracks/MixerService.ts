@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import EffectsChain, { type EffectId } from './EffectsChain';
 import { type EchoSync } from './echoSync';
+import { sliderToDb } from './sliderDb';
 import type WorkletAnalyser from '../spectrogram/WorkletAnalyser';
 
 const SMOOTHING = 0.8;
@@ -167,7 +168,7 @@ export class AudioChannel {
   }
 
   private rampToVolume(sliderVolume: number): void {
-    const sliderDb = this.convertToDecibel(sliderVolume);
+    const sliderDb = sliderToDb(sliderVolume);
     const targetDb = sliderDb + this.normalizationGainDb + this.dimGainDb;
     // A muted channel is silent, so there is no zipper risk — snap instead
     // of ramping (same rationale as EffectsChain's param snap on
@@ -179,10 +180,6 @@ export class AudioChannel {
       return;
     }
     this.channel.volume.rampTo(targetDb, VOLUME_RAMP_SECONDS);
-  }
-
-  private convertToDecibel(value: number): number {
-    return 20 * Math.log((value + 1) / 101);
   }
 }
 

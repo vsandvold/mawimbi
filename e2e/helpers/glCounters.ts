@@ -1,0 +1,73 @@
+/**
+ * Counts what the page asks of the GPU, by wrapping WebGL2's own methods
+ * before the app starts. It needs no cooperation from the code it measures.
+ */
+import type { Page } from '@playwright/test';
+
+export type GlCounters = {
+  draws: number;
+  uploads: number;
+  uploadedBytes: number;
+  /** Bytes of the largest float texture that was allocated. */
+  textureBytes: number;
+};
+
+declare global {
+  interface Window {
+    __glCounters: GlCounters;
+  }
+}
+
+export async function installGlCounters(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const BYTES_PER_TEXEL = 16; // RGBA32F
+    const counters = {
+      draws: 0,
+      uploads: 0,
+      uploadedBytes: 0,
+      textureBytes: 0,
+    };
+    window.__glCounters = counters;
+    const proto = WebGL2RenderingContext.prototype;
+    const sizeOf = (args: unknown[]) =>
+      args.reduce<number>(
+        (sum, arg) => sum + (ArrayBuffer.isView(arg) ? arg.byteLength : 0),
+        0,
+      );
+    const isStage = (gl: WebGL2RenderingContext) =>
+      gl.canvas instanceof HTMLCanvasElement && gl.canvas.isConnected;
+    const wrap = (name: string, count: (args: unknown[]) => void) => {
+      const methods = proto as unknown as Record<
+        string,
+        (...args: unknown[]) => unknown
+      >;
+      const original = methods[name];
+      methods[name] = function (this: WebGL2RenderingContext, ...args) {
+        if (isStage(this)) count(args);
+        return original.apply(this, args);
+      };
+    };
+    for (const name of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ]) {
+      wrap(name, () => counters.draws++);
+    }
+    for (const name of ['texSubImage2D', 'bufferData', 'bufferSubData']) {
+      wrap(name, (args) => {
+        counters.uploads++;
+        counters.uploadedBytes += sizeOf(args);
+      });
+    }
+    wrap('texImage2D', (args) => {
+      const [width, height] = [args[3] as number, args[4] as number];
+      const bytes = width * height * BYTES_PER_TEXEL;
+      counters.textureBytes = Math.max(counters.textureBytes, bytes);
+    });
+  });
+}
+
+export const readGlCounters = (page: Page): Promise<GlCounters> =>
+  page.evaluate(() => ({ ...window.__glCounters }));

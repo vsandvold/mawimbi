@@ -7,8 +7,8 @@ import {
   useRef,
 } from 'react';
 import { usePlaybackService } from '../../playback/usePlaybackService';
-import { useRecordingService } from '../../recording/useRecordingService';
 import { type Track } from '../../tracks/types';
+import { type TimelineViewHandle } from '../timelineViewTypes';
 import { useTimelineZoom } from '../../../shared/hooks/useTimelineZoom';
 import Playhead, { type PlayheadHandle } from './Playhead';
 import PhantomScroller from './PhantomScroller';
@@ -16,6 +16,8 @@ import ScrubberTilt from './ScrubberTilt';
 import ScrubberViewport from './ScrubberViewport';
 import TuningOverlay from './TuningOverlay';
 import ZoomControls from './ZoomControls';
+import { getDrawerBottomStyle, getZoomControlsStyle } from './drawerStyles';
+import { usePhantomHandlers } from './usePhantomHandlers';
 import { useTuningAvailable } from './useTuningActivation';
 import { useScrubberGeometry } from './useScrubberGeometry';
 import { useScrubberScroll, useSpacerHeight } from './useScrubberScroll';
@@ -23,9 +25,7 @@ import { useTrackCycleGesture } from './useTrackCycleGesture';
 import { useTuningOverlay } from './useTuningOverlay';
 import './Scrubber.css';
 
-export type ScrubberHandle = {
-  syncScrollToTime: (time: number) => void;
-};
+export type ScrubberHandle = TimelineViewHandle;
 
 type ScrubberProps = PropsWithChildren<{
   drawerHeight: number;
@@ -34,14 +34,8 @@ type ScrubberProps = PropsWithChildren<{
   tracks: Track[];
 }>;
 
-const baseTransformStyle = {
-  willChange: 'transform',
-  transition: 'transform 0.25s ease-out',
-};
-
 const Scrubber = forwardRef<ScrubberHandle, ScrubberProps>((props, ref) => {
   const playback = usePlaybackService();
-  const recording = useRecordingService();
   const { drawerHeight, onStopRecording, pixelsPerSecond, tracks } = props;
   const trackIds = tracks.map((track) => track.trackId);
 
@@ -72,48 +66,27 @@ const Scrubber = forwardRef<ScrubberHandle, ScrubberProps>((props, ref) => {
 
   const { isPinchingRef } = useTimelineZoom(phantomRef);
 
-  const {
-    isCyclingRef: isTrackCyclingRef,
-    handlePointerDown: handleTrackCyclePointerDown,
-    handlePointerMove: handleTrackCyclePointerMove,
-    handlePointerEnd: handleTrackCyclePointerEnd,
-  } = useTrackCycleGesture({ trackIds });
+  const { isCyclingRef: isTrackCyclingRef, ...trackCycleHandlers } =
+    useTrackCycleGesture({ trackIds });
 
-  const {
-    handlePointerDown: handleScrubPointerDown,
-    handlePointerMove: handleScrubPointerMove,
-    handlePointerEnd: handleScrubPointerEnd,
-    handleWheel,
-    handleScroll,
-    isUserScrubbing,
-    syncScrollToTime,
-  } = useScrubberScroll({
-    phantomRef,
-    offsetRef,
-    playheadRef,
-    pixelsPerSecond,
-    isPinchingRef,
+  const { isUserScrubbing, syncScrollToTime, ...scrubHandlers } =
+    useScrubberScroll({
+      phantomRef,
+      offsetRef,
+      playheadRef,
+      pixelsPerSecond,
+      isPinchingRef,
+      isTrackCyclingRef,
+      tracks,
+    });
+
+  const phantomHandlers = usePhantomHandlers({
+    trackCycleHandlers,
+    scrubHandlers,
     isTrackCyclingRef,
-    tracks,
+    isUserScrubbing,
+    onStopRecording,
   });
-
-  // The track-cycle gesture recognizer runs first so it can lock the axis
-  // and set isTrackCyclingRef before the scrub gesture's own distance check
-  // sees the same movement (mirrors how isPinchingRef pre-empts a scrub).
-  const handlePointerDown = (e: React.PointerEvent) => {
-    handleTrackCyclePointerDown(e);
-    handleScrubPointerDown(e);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    handleTrackCyclePointerMove(e);
-    handleScrubPointerMove(e);
-  };
-
-  const handlePointerEnd = () => {
-    handleTrackCyclePointerEnd();
-    handleScrubPointerEnd();
-  };
 
   const spacerHeight = useSpacerHeight(offsetRef);
 
@@ -144,24 +117,6 @@ const Scrubber = forwardRef<ScrubberHandle, ScrubberProps>((props, ref) => {
     syncScrollToTime,
   ]);
 
-  // A native click can still fire after movement crosses the scrub
-  // threshold (the browser's own click-vs-drag tolerance doesn't match
-  // SCRUB_MOVEMENT_THRESHOLD_PX) — once that movement has registered as a
-  // gesture, this is no longer "a tap" per this app's own model (C4: tap
-  // toggles, drags seek), so it must not also toggle playback. Checked
-  // alongside isTrackCyclingRef directly (not folded into isUserScrubbing,
-  // which gates the geometry-resync effect above and must stay scoped to
-  // the vertical scrub alone — see useScrubberScroll.ts's isUserScrubbing).
-  const handleTimelineClick = () => {
-    if (isUserScrubbing() || isTrackCyclingRef.current) return;
-    if (recording.isCountingIn || recording.isActivelyRecording) {
-      onStopRecording();
-      return;
-    }
-    playback.togglePlayback();
-  };
-
-  const phantomStyle = getPhantomStyle(drawerHeight);
   const zoomControlsStyle = getZoomControlsStyle(drawerHeight);
   const scrubberStyle = getScrubberStyle(
     playheadFraction,
@@ -184,14 +139,9 @@ const Scrubber = forwardRef<ScrubberHandle, ScrubberProps>((props, ref) => {
       </ScrubberViewport>
       <PhantomScroller
         ref={phantomRef}
-        spacerHeight={spacerHeight}
-        style={phantomStyle}
-        onClick={handleTimelineClick}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerEnd={handlePointerEnd}
-        onScroll={handleScroll}
-        onWheel={handleWheel}
+        spacerStyle={{ height: spacerHeight }}
+        style={getDrawerBottomStyle(drawerHeight)}
+        {...phantomHandlers}
       />
       <Playhead
         ref={playheadRef}
@@ -215,32 +165,6 @@ const Scrubber = forwardRef<ScrubberHandle, ScrubberProps>((props, ref) => {
 Scrubber.displayName = 'Scrubber';
 
 export default Scrubber;
-
-/**
- * When the drawer is open, shrinks an `inset: 0` overlay's clickable/visible
- * area to the same drawer-adjusted visible box `useScrubberGeometry` solves
- * against — shared by every such overlay so they can't drift out of sync
- * with each other or with the geometry itself.
- */
-function getDrawerBottomStyle(drawerHeight: number): CSSProperties | undefined {
-  if (drawerHeight <= 0) return undefined;
-  return { bottom: `${drawerHeight}px` };
-}
-
-/**
- * When the drawer is open, shrink the phantom scroller's clickable area
- * so it doesn't overlap the drawer controls.
- */
-function getPhantomStyle(drawerHeight: number): CSSProperties | undefined {
-  return getDrawerBottomStyle(drawerHeight);
-}
-
-function getZoomControlsStyle(drawerHeight: number): CSSProperties {
-  return {
-    ...baseTransformStyle,
-    transform: `translateY(-${drawerHeight}px)`,
-  };
-}
 
 /**
  * Exposes the playhead's screen-space position, the timeline's

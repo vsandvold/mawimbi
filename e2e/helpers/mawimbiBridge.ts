@@ -59,10 +59,10 @@ export async function scrubToMiddle(page: Page): Promise<void> {
 
 export async function getFirstTrackId(page: Page): Promise<string> {
   const trackId = await page
-    .locator('.timeline__track')
+    .locator('.timeline__track, .string-mode__track')
     .first()
     .getAttribute('data-track-id');
-  if (!trackId) throw new Error('track id not found on .timeline__track');
+  if (!trackId) throw new Error('track id not found on the timeline');
   return trackId;
 }
 

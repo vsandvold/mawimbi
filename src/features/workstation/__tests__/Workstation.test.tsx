@@ -69,12 +69,13 @@ it('renders empty timeline when tracks are empty', () => {
   expect(getByTestId('empty-timeline')).toBeInTheDocument();
 });
 
-it('renders regular timeline when tracks are non-empty', () => {
-  const { getByTestId } = render(
+it('renders regular timeline when tracks are non-empty', async () => {
+  const { findByTestId } = render(
     <Workstation {...{ ...defaultProps, tracks: [defaultTrack] }} />,
   );
 
-  expect(getByTestId('regular-timeline')).toBeInTheDocument();
+  // The view's code is loaded on demand (spec 010, decision 12).
+  expect(await findByTestId('regular-timeline')).toBeInTheDocument();
 });
 
 it('renders mixer, effects, lyrics, and recording bottom sheets', () => {

@@ -8,26 +8,27 @@ type Axis = 'horizontal' | 'vertical';
 
 type UseTrackCycleGestureOptions = {
   trackIds: TrackId[];
+  /** Across time: sideways on the runway, up and down in String mode. */
+  cycleAxis?: Axis;
 };
 
 /**
- * Recognizes a horizontal swipe on the runway as a track-cycle gesture,
- * active only while edit mode is on (spec 004, milestone 3; requires the
- * PhantomScroller's `touch-action: pan-y`, which already leaves horizontal
- * gestures to JS). Axis locks on the first movement past
- * `SCRUB_MOVEMENT_THRESHOLD_PX`, comparing horizontal vs. vertical
- * distance from the pointerdown origin — a predominantly horizontal
- * gesture cycles the active track on release; a predominantly vertical one
- * leaves the vertical scrub gesture untouched.
+ * Recognizes a swipe across time as a track-cycle gesture, active only while
+ * edit mode is on (spec 004, milestone 3; requires the PhantomScroller's
+ * `touch-action`, which leaves gestures across time to JS). Axis locks on the
+ * first movement past `SCRUB_MOVEMENT_THRESHOLD_PX`, comparing horizontal vs.
+ * vertical distance from the pointerdown origin — a gesture predominantly
+ * along `cycleAxis` cycles the active track on release; one along the other
+ * axis leaves the scrub gesture untouched.
  *
- * `isCyclingRef` reports a locked-in horizontal gesture so the vertical
- * scrub controller (`useScrubberScroll`) can stand down for it and so the
+ * `isCyclingRef` reports a locked-in cycle gesture so the scrub controller (`useTimelineScroll`) can stand down for it and so the
  * tap-to-toggle click that can still follow a touch release is suppressed
  * — the same pattern `useTimelineZoom`'s `isPinchingRef` uses to override
  * the scrub controller for a competing gesture.
  */
 export function useTrackCycleGesture({
   trackIds,
+  cycleAxis = 'horizontal',
 }: UseTrackCycleGestureOptions) {
   const isCyclingRef = useRef(false);
   const originRef = useRef<PointerPosition | null>(null);
@@ -40,7 +41,7 @@ export function useTrackCycleGesture({
   // increments the count and otherwise leaves origin/axis/isCycling alone,
   // the same way useScrubberScroll's own handlePointerDown never touches
   // scrubStateRef on a second pointer. Resetting unconditionally here would
-  // wipe out an already-locked horizontal gesture the moment any second
+  // wipe out an already-locked cycle gesture the moment any second
   // pointer briefly touches down (e.g. an incidental palm brush) without
   // ever becoming a real pinch, silently dropping a legitimate one-finger
   // swipe that never lifted.
@@ -69,28 +70,30 @@ export function useTrackCycleGesture({
     if (Math.hypot(dx, dy) < SCRUB_MOVEMENT_THRESHOLD_PX) return;
 
     axisRef.current = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
-    if (axisRef.current === 'horizontal') {
+    if (axisRef.current === cycleAxis) {
       isCyclingRef.current = true;
     }
   };
 
-  // Direction mapping (spec 004 #491): swipe left (finger moves toward
-  // negative x) = next-newer track; swipe right = next-older.
+  // Direction mapping (spec 004 #491; spec 010, decision 10): swipe left, or
+  // up, (finger moves toward negative coordinates) = next-newer track; the
+  // other way = next-older.
   const handlePointerEnd = () => {
     pointerCountRef.current = Math.max(0, pointerCountRef.current - 1);
 
     const origin = originRef.current;
     const last = lastPosRef.current;
-    const wasHorizontal = axisRef.current === 'horizontal';
+    const wasCycling = axisRef.current === cycleAxis;
     originRef.current = null;
     axisRef.current = null;
 
-    if (!wasHorizontal || !origin || !last) return;
+    if (!wasCycling || !origin || !last) return;
 
-    const dx = last.x - origin.x;
-    if (Math.abs(dx) < SCRUB_MOVEMENT_THRESHOLD_PX) return;
+    const distance =
+      cycleAxis === 'horizontal' ? last.x - origin.x : last.y - origin.y;
+    if (Math.abs(distance) < SCRUB_MOVEMENT_THRESHOLD_PX) return;
 
-    cycleActiveTrack(trackIds, dx < 0 ? 'next' : 'previous');
+    cycleActiveTrack(trackIds, distance < 0 ? 'next' : 'previous');
     // isCyclingRef intentionally stays true until the next pointerdown — a
     // synthetic click can still follow this gesture's pointerup, and it
     // must keep reading as "a gesture happened" so the click doesn't also

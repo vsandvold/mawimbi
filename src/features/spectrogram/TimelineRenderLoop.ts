@@ -32,6 +32,12 @@ export type TimelineRenderCallback = {
    */
   bypassIdle?: boolean;
   /**
+   * True for String mode, whose canvas is not part of the scroll content.
+   * While only such callbacks are registered, a frame reads neither the
+   * scroll position nor the runway's CSS geometry.
+   */
+  ignoresWindow?: boolean;
+  /**
    * Cheap, DOM-free peek at whether this callback's own inputs (tiles
    * identity, pixels-per-second, note count, …) changed since its last
    * draw. Used only to decide whether the frame as a whole is idle; the
@@ -116,6 +122,8 @@ function computeSharedCanvasWindow(scrollTop: number): SharedCanvasWindow {
   };
 }
 
+const NO_WINDOW: SharedCanvasWindow = { width: 0, height: 0, contentTop: 0 };
+
 class TimelineRenderLoop {
   // Partitioned at register/unregister time (not per-frame) so `runFrame`
   // never allocates — it only iterates these two live collections.
@@ -123,6 +131,7 @@ class TimelineRenderLoop {
   private bypassCallbacks = new Map<symbol, TimelineRenderCallback>();
   private rafId: number | null = null;
   private lastScrollTop: number | null = null;
+  private windowReaders = 0;
 
   /** Registers a callback pair and returns an unregister function. */
   register(callback: TimelineRenderCallback): () => void {
@@ -131,9 +140,10 @@ class TimelineRenderLoop {
       ? this.bypassCallbacks
       : this.normalCallbacks;
     target.set(id, callback);
+    if (!callback.ignoresWindow) this.windowReaders++;
     this.ensureRunning();
     return () => {
-      target.delete(id);
+      if (target.delete(id) && !callback.ignoresWindow) this.windowReaders--;
       if (this.normalCallbacks.size === 0 && this.bypassCallbacks.size === 0) {
         this.stop();
       }
@@ -149,7 +159,8 @@ class TimelineRenderLoop {
       return;
     }
 
-    const scrollTop = readPhantomScrollTop();
+    const needsWindow = this.windowReaders > 0;
+    const scrollTop = needsWindow ? readPhantomScrollTop() : 0;
     let anyDirty = scrollTop !== this.lastScrollTop;
 
     if (!anyDirty) {
@@ -166,7 +177,7 @@ class TimelineRenderLoop {
     if (!anyDirty && this.bypassCallbacks.size === 0) return;
 
     this.lastScrollTop = scrollTop;
-    const win = computeSharedCanvasWindow(scrollTop);
+    const win = needsWindow ? computeSharedCanvasWindow(scrollTop) : NO_WINDOW;
 
     // Every callback's measure runs before any callback's write, whether or
     // not `normalCallbacks` participates this frame.

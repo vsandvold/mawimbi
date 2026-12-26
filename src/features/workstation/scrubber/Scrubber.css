@@ -49,23 +49,6 @@
   will-change: transform;
 }
 
-/* PhantomScroller: invisible scroll overlay for native scroll physics */
-
-.scrubber__phantom {
-  position: absolute;
-  inset: 0;
-  overflow-y: scroll;
-  z-index: 1;
-  /* Allow native vertical scroll + pinch-zoom handled by JS */
-  touch-action: pan-y;
-  /* Hide scrollbar — the phantom scroller is invisible */
-  scrollbar-width: none;
-}
-
-.scrubber__phantom::-webkit-scrollbar {
-  display: none;
-}
-
 /* Playhead: loudness meter overlay, bottom edge on the playhead line */
 
 .scrubber__playhead {

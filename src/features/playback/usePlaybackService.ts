@@ -55,6 +55,7 @@ export function usePlaybackService() {
     // --- Engine access (for animation loops and workflow coordination) ---
 
     getEngineTime: () => service.getEngineTime(),
+    getHeardTime: () => service.getHeardTime(),
     setEngineTime: (time: number) => service.setEngineTime(time),
     setTransportTime: (time: number) => service.setTransportTime(time),
     setTotalTime: (time: number) => service.setTotalTime(time),

@@ -37,6 +37,20 @@ const BURST_NOISE_SEED = 538;
 export type WavSegment =
   | { kind: 'tone'; seconds: number; frequencyHz?: number }
   | { kind: 'silence'; seconds: number }
+  | {
+      kind: 'note';
+      seconds: number;
+      /** Several at once make a chord. */
+      midis: number[];
+      /** Level of the 1st, 2nd, 3rd... partial. Default: a pure tone. */
+      partials?: number[];
+      /** Peak, 0 to 1, shared by all notes and partials. */
+      level?: number;
+      /** Semitones up and down, 5 times a second. */
+      vibrato?: number;
+      /** Seconds until a struck note has decayed to a third. */
+      decay?: number;
+    }
   | { kind: 'burst'; seconds: number };
 
 export type MakeWavFixtureOptions = {
@@ -69,6 +83,14 @@ export function makeWavFixture(
         numSegmentSamples,
         sampleRate,
         segment.frequencyHz ?? DEFAULT_TONE_FREQUENCY_HZ,
+      );
+    } else if (segment.kind === 'note') {
+      writeNoteSegment(
+        buffer,
+        byteOffset,
+        numSegmentSamples,
+        sampleRate,
+        segment,
       );
     } else if (segment.kind === 'burst') {
       writeBurstSegment(buffer, byteOffset, numSegmentSamples, sampleRate);
@@ -135,6 +157,40 @@ function writeToneSegment(
     const sample = Math.round(
       TONE_AMPLITUDE * Math.sin(2 * Math.PI * frequencyHz * t),
     );
+    buffer.writeInt16LE(sample, byteOffset + i * BYTES_PER_SAMPLE);
+  }
+}
+
+const NOTE_FADE_S = 0.01;
+const VIBRATO_HZ = 5;
+const DEFAULT_NOTE_LEVEL = 0.5;
+
+function writeNoteSegment(
+  buffer: Buffer,
+  byteOffset: number,
+  numSamples: number,
+  sampleRate: number,
+  note: Extract<WavSegment, { kind: 'note' }>,
+): void {
+  const { midis, partials = [1], vibrato = 0, decay = Infinity } = note;
+  const levels = partials.reduce((sum, level) => sum + level, 0);
+  const peak =
+    ((note.level ?? DEFAULT_NOTE_LEVEL) * 32767) / (levels * midis.length);
+  const phases = midis.map(() => 0);
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const bend = vibrato * Math.sin(2 * Math.PI * VIBRATO_HZ * t);
+    let sum = 0;
+    midis.forEach((midi, voice) => {
+      const frequencyHz = 440 * 2 ** ((midi + bend - 69) / 12);
+      phases[voice] += (2 * Math.PI * frequencyHz) / sampleRate;
+      partials.forEach((level, partial) => {
+        sum += level * Math.sin((partial + 1) * phases[voice]);
+      });
+    });
+    const fromEnd = (numSamples - i) / sampleRate;
+    const fade = Math.min(1, t / NOTE_FADE_S, fromEnd / NOTE_FADE_S);
+    const sample = Math.round(sum * peak * fade * Math.exp(-t / decay));
     buffer.writeInt16LE(sample, byteOffset + i * BYTES_PER_SAMPLE);
   }
 }

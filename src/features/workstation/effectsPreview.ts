@@ -10,6 +10,7 @@
 import { throttle } from 'throttle-debounce';
 import { type SpectrogramResult } from '../spectrogram/SpectrogramCache';
 import { spectrogramStats } from '../spectrogram/SpectrogramStats';
+import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
 import { type TrackColor, type TrackId } from '../tracks/types';
@@ -93,6 +94,8 @@ export function computePreviewWindowPlan(
 
 export type PreviewOverlay = {
   tile: ImageBitmap;
+  /** The same seconds as String mode draws them (spec 010, decision 10). */
+  percepts?: PerceptualFeatures;
   startSeconds: number;
   durationSeconds: number;
 };
@@ -218,6 +221,7 @@ export class PreviewScheduler {
 
     this.deps.setPreview(trackId, {
       tile,
+      percepts: result.percepts,
       startSeconds: plan.outputStartSeconds,
       durationSeconds: plan.outputDurationSeconds,
     });
