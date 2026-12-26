@@ -98,7 +98,7 @@ export async function recordAudio(
 
   // Wait for async track creation (decode + channel setup) by polling
   // for the expected number of tracks in the DOM.
-  await expect(page.locator('.timeline__track')).toHaveCount(
+  await expect(page.locator('[data-track-id]')).toHaveCount(
     expectedTrackCount,
     { timeout: 5000 },
   );

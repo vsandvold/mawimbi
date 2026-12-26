@@ -212,6 +212,16 @@ function computeFrame(
   }
 }
 
+/** Linear magnitudes of one frame of `signal`, centred on sample `centre`. */
+export function computeMagnitudes(
+  signal: Float32Array,
+  kernel: CQTKernel,
+  centre: number,
+  magnitudes: Float32Array,
+): void {
+  computeFrame(signal, signal.length, kernel, centre, null, magnitudes);
+}
+
 /**
  * Runs CQT analysis on audio data, optionally delivering frames in chunks
  * as they're computed.

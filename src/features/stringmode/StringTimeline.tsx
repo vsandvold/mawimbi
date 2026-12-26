@@ -35,6 +35,7 @@ import { useEditMode } from '../workstation/useEditMode';
 import { FlowLook } from './FlowLook';
 import { STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
+import LiveTrack from './LiveTrack';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
 import { useFlowEngine } from './useFlowEngine';
@@ -46,7 +47,14 @@ type StringTimelineProps = TimelineViewProps & { onUnavailable: () => void };
 
 const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
   (
-    { drawerHeight, onStopRecording, onUnavailable, pixelsPerSecond, tracks },
+    {
+      drawerHeight,
+      onStopRecording,
+      onUnavailable,
+      pixelsPerSecond,
+      recordingColor,
+      tracks,
+    },
     ref,
   ) => {
     const playback = usePlaybackService();
@@ -99,6 +107,9 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
       if (recording.isCountingIn) return playback.transportTime;
       return playback.getHeardTime();
     };
+    // While a take is being recorded it is one track more.
+    const { isRecording } = recording;
+    const laneCount = tracks.length + (isRecording ? 1 : 0);
     const getParams = () =>
       lookRef.current.resolve(STRING_MODE, pixelsPerSecond, isReduced);
 
@@ -117,12 +128,21 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
               key={track.trackId}
               track={track}
               lane={lane}
-              laneCount={tracks.length}
+              laneCount={laneCount}
               opacity={TIER_OPACITY[tier]}
               engine={engine}
             />
           );
         })}
+        {isRecording && (
+          <LiveTrack
+            color={recordingColor}
+            lane={tracks.length}
+            laneCount={laneCount}
+            opacity={TIER_OPACITY.base}
+            engine={engine}
+          />
+        )}
         <StringStage
           engine={engine}
           getTime={getTime}

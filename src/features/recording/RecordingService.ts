@@ -19,6 +19,10 @@ import MicrophoneService, {
 } from './MicrophoneService';
 import LatencyCompensation from './LatencyCompensation';
 import WorkletRecorder from './WorkletRecorder';
+import {
+  createMagnitudeSource,
+  type MagnitudeSource,
+} from '../spectrogram/magnitudeSource';
 import type WorkletAnalyser from '../spectrogram/WorkletAnalyser';
 
 export type RecordingState = 'idle' | 'armed' | 'recording';
@@ -241,6 +245,15 @@ class RecordingService {
     this.microphone.useWorkletAnalyser(analyser);
   }
 
+  // Live analysis of the open microphone for String mode's ribbon. It has its
+  // own native source node, like the recorder, so neither disturbs the other.
+  // Null until the microphone is open.
+  async createMagnitudeSource(): Promise<MagnitudeSource | null> {
+    const { stream } = this.microphone;
+    if (!stream) return null;
+    return createMagnitudeSource(stream, this.getNativeContext());
+  }
+
   getWorkletAnalyser(): WorkletAnalyser | null {
     return this.microphone.getWorkletAnalyser();
   }
@@ -267,9 +280,7 @@ class RecordingService {
       // Extract the actual native AudioContext via the private _nativeContext
       // field so all worklet-path nodes are native and bypass the registry.
       // See https://github.com/Tonejs/Tone.js/issues/712.
-      const nativeCtx =
-        (rawContext as unknown as { _nativeContext?: AudioContext })
-          ._nativeContext ?? rawContext;
+      const nativeCtx = this.getNativeContext();
       this.nativeAudioContext = nativeCtx;
       const wr = new WorkletRecorder(nativeCtx);
       await wr.initialize();
@@ -415,6 +426,14 @@ class RecordingService {
     }
 
     return interleaved.buffer;
+  }
+
+  private getNativeContext(): AudioContext {
+    const rawContext = this.context.rawContext as AudioContext;
+    const { _nativeContext: nativeContext } = rawContext as AudioContext & {
+      _nativeContext?: AudioContext;
+    };
+    return nativeContext ?? rawContext;
   }
 }
 

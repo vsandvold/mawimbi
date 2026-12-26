@@ -16,7 +16,7 @@ self.onmessage = (event: MessageEvent<SoundChanges>) => {
 };
 
 function lineBuffers(built: BuiltLines): Transferable[] {
-  return built.flatMap(([, { parts }]) =>
+  return built.lines.flatMap(([, { parts }]) =>
     parts.map(({ line }) => line.data.buffer as ArrayBuffer),
   );
 }

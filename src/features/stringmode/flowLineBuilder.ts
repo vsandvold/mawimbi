@@ -18,7 +18,11 @@ export type SoundChanges = {
   echoTime: number;
 };
 
-export type BuiltLines = [TrackId, TrackLines][];
+export type BuiltLines = {
+  lines: [TrackId, TrackLines][];
+  /** The loudest moment they were drawn against. NaN without any sound. */
+  projectPeak: number;
+};
 
 export class FlowLineBuilder {
   private sounds = new Map<TrackId, Partial<TrackSound>>();
@@ -35,25 +39,27 @@ export class FlowLineBuilder {
     // Loudness is drawn against the loudest moment of the project, so one new
     // track can change how all the others look.
     const projectPeak = this.measureProjectPeak();
-    const all = projectPeak !== this.projectPeak || echoTime !== this.echoTime;
+    const all =
+      !Object.is(projectPeak, this.projectPeak) || echoTime !== this.echoTime;
     this.projectPeak = projectPeak;
     this.echoTime = echoTime;
 
     const stale = all
       ? [...this.sounds.keys()]
       : changed.map(([trackId]) => trackId);
-    return stale.flatMap((trackId): BuiltLines => {
+    const lines = stale.flatMap((trackId): BuiltLines['lines'] => {
       const sound = this.sounds.get(trackId);
       if (!sound || !hasFeatures(sound)) return [];
       return [[trackId, buildTrackLines(sound, projectPeak, echoTime)]];
     });
+    return { lines, projectPeak };
   }
 
   private measureProjectPeak(): number {
     const loudness = [...this.sounds.values()]
       .filter(hasFeatures)
       .map((sound) => sound.features.loudness);
-    return projectReference(loudness);
+    return loudness.length > 0 ? projectReference(loudness) : Number.NaN;
   }
 }
 

@@ -27,6 +27,7 @@ import { BAND, BAND_SECONDS } from './helpers/bandFixture';
 import { getEngineTime, getFirstTrackId } from './helpers/mawimbiBridge';
 import {
   beamX,
+  DEFAULT_ZOOM,
   expectNotEmpty,
   median,
   pictureAt,
@@ -34,13 +35,13 @@ import {
   readStage,
   readTracks,
   rowProfile,
+  scrubTo,
   slideShare,
   STRING_PROJECT,
   waitForRibbons,
 } from './helpers/stringMode';
 
 const TAP_MS = 60;
-const DEFAULT_ZOOM = 200;
 const SWIPE_PX = 200;
 const FULL_LIGHT = 0.9;
 const DIMMED = 0.5;
@@ -65,15 +66,6 @@ async function openWith(page: Page, ...files: string[]): Promise<void> {
     await waitForRibbons(page, ++tracks);
   }
   await dismissFullscreenOverlay(page);
-}
-
-/** Scrolls there as a trackpad does, and waits for the seek to land. */
-async function scrubTo(page: Page, time: number): Promise<void> {
-  const position = await phantom(page).evaluate((el) => el.scrollLeft);
-  await phantom(page).hover();
-  await page.mouse.wheel(time * DEFAULT_ZOOM - position, 0);
-  await expect.poll(() => getEngineTime(page)).toBeCloseTo(time, 2);
-  await expect.poll(() => drawnTime(page)).toBeCloseTo(time, 2);
 }
 
 /** The transport's time once a debounced seek has landed on what is drawn. */

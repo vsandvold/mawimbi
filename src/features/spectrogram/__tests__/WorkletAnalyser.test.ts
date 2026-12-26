@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { type AnalysisCommand } from '../AnalysisProcessor';
 import WorkletAnalyser from '../WorkletAnalyser';
 
 // --- AudioWorkletNode mock ---
@@ -213,6 +214,50 @@ describe('WorkletAnalyser', () => {
         analyser.disableCQTAnalysis();
 
         expect(analyser.cqtBinCount).toBe(0);
+      });
+    });
+
+    describe('takeMagnitudes', () => {
+      const send = (frame: number) =>
+        mockPort._simulateMessage({
+          type: 'cqtMagnitudes',
+          frame,
+          magnitudes: new Float32Array(4),
+        });
+      const frames = (analyser: WorkletAnalyser) =>
+        analyser.takeMagnitudes().map(({ frame }) => frame);
+
+      it('hands out every frame once, in order', () => {
+        const analyser = new WorkletAnalyser(createMockAudioContext());
+        void analyser.input;
+        analyser.enableCQTAnalysis(44100, { magnitudes: true });
+        [0, 1, 2].forEach(send);
+        expect(frames(analyser)).toEqual([0, 1, 2]);
+        send(3);
+        expect(frames(analyser)).toEqual([3]);
+        expect(frames(analyser)).toEqual([]);
+      });
+
+      it('keeps the newest ones when nobody takes them', () => {
+        const analyser = new WorkletAnalyser(createMockAudioContext());
+        void analyser.input;
+        analyser.enableCQTAnalysis(44100, { magnitudes: true });
+        for (let frame = 0; frame < 5000; frame++) send(frame);
+        const kept = frames(analyser);
+        expect(kept.length).toBeLessThan(1000);
+        expect(kept.at(-1)).toBe(4999);
+      });
+
+      it('asks the processor for them only when they are wanted', () => {
+        const analyser = new WorkletAnalyser(createMockAudioContext());
+        void analyser.input;
+        analyser.enableCQTAnalysis(44100);
+        analyser.enableCQTAnalysis(44100, { magnitudes: true });
+        const wanted = mockPort.postMessage.mock.calls
+          .map(([message]) => message as AnalysisCommand)
+          .filter(({ cqtKernel }) => cqtKernel)
+          .map(({ cqtMagnitudes }) => cqtMagnitudes);
+        expect(wanted).toEqual([false, true]);
       });
     });
 

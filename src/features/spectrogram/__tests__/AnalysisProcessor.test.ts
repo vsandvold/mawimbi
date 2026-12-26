@@ -1,5 +1,8 @@
 import { vi } from 'vitest';
-import { analyseCQTFromAudioBuffer } from '../CQTAnalyser';
+import {
+  analyseCQTFromAudioBuffer,
+  analyseCQTMagnitudes,
+} from '../CQTAnalyser';
 import LiveCQTAnalyser from '../LiveCQTAnalyser';
 import { findPeakBin } from './cqtTestHelpers';
 
@@ -111,5 +114,77 @@ describe('AnalysisProcessor', () => {
       (msg) => (msg as { type?: string }).type === 'loudness',
     );
     expect(loudnessMessages.length).toBeGreaterThan(0);
+  });
+});
+
+// Spec 010, milestone 7: a live ribbon needs what the bytes cannot give.
+describe('AnalysisProcessor magnitudes', () => {
+  const LOW_NOTE_HZ = 46.25; // F#1, whose kernels are the longest there are
+  const PARTIALS = [1, 0.5, 0.25];
+
+  type MagnitudesMessage = {
+    type: 'cqtMagnitudes';
+    frame: number;
+    magnitudes: Float32Array;
+  };
+
+  function runOver(signal: Float32Array, cqtMagnitudes: boolean) {
+    const processor = new AnalysisProcessor();
+    const cqtKernel = new LiveCQTAnalyser(SAMPLE_RATE).getSerializedKernel();
+    processor.port.onmessage!({
+      data: { type: 'configure', cqtAnalysis: true, cqtKernel, cqtMagnitudes },
+    } as MessageEvent);
+    feedProcessor(processor, signal);
+    const messages = getPostMessageCalls(processor);
+    return {
+      bytes: messages.filter(isCqtMessage).map(({ bins }) => bins),
+      magnitudes: messages.filter(
+        (message): message is MagnitudesMessage =>
+          (message as { type: string }).type === 'cqtMagnitudes',
+      ),
+    };
+  }
+
+  function lowNote(): Float32Array {
+    return new Float32Array(SAMPLE_RATE).map((_, i) =>
+      PARTIALS.reduce(
+        (sum, level, h) =>
+          sum +
+          0.3 *
+            level *
+            Math.sin((2 * Math.PI * LOW_NOTE_HZ * (h + 1) * i) / SAMPLE_RATE),
+        0,
+      ),
+    );
+  }
+
+  it('match the offline ones, frame by frame, at the same centres', () => {
+    const signal = lowNote();
+    const offline: Float32Array[] = [];
+    analyseCQTMagnitudes([signal], SAMPLE_RATE, signal.length, (frame) =>
+      offline.push(frame.slice()),
+    );
+
+    const { magnitudes } = runOver(signal, true);
+
+    expect(magnitudes.map(({ frame }) => frame)).toEqual(
+      magnitudes.map((_, i) => i),
+    );
+    // They trail by half the longest kernel, 50 ms.
+    expect(magnitudes.length).toBeGreaterThanOrEqual(offline.length - 3);
+    for (const { frame, magnitudes: live } of magnitudes) {
+      if (frame >= offline.length) continue;
+      live.forEach((value, bin) =>
+        expect(value).toBeCloseTo(offline[frame][bin], 6),
+      );
+    }
+  });
+
+  it('leave the bytes as they are', () => {
+    const signal = lowNote();
+    const without = runOver(signal, false);
+    const withThem = runOver(signal, true);
+    expect(without.magnitudes).toHaveLength(0);
+    expect(withThem.bytes).toEqual(without.bytes);
   });
 });

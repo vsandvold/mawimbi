@@ -201,6 +201,11 @@ export class PerceptualAnalyser {
     });
   }
 
+  /** Forgets all but the newest `count` frames, or everything. */
+  keepNewest(count: number): void {
+    this.rows.splice(0, this.rows.length - count);
+  }
+
   /** Harmonic sieve on specific loudness: the best few fundamentals. */
   private sieve(): Candidate[] {
     const { specific, offsets, halfOffsets, midi } = this;

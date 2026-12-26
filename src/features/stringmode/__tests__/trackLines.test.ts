@@ -95,7 +95,7 @@ describe('patchFeatures', () => {
 describe('FlowLineBuilder', () => {
   const sound = (features: PerceptualFeatures) => ({ features, notes: [] });
   const ids = (built: ReturnType<FlowLineBuilder['apply']>) =>
-    built.map(([trackId]) => trackId);
+    built.lines.map(([trackId]) => trackId);
 
   it('rebuilds one track alone while the loudest moment stays', () => {
     const builder = new FlowLineBuilder();

@@ -7,9 +7,13 @@
  * depends on how fast this machine is.
  */
 import type { Page } from '@playwright/test';
+import { getEngineTime } from './mawimbiBridge';
 import type { FlowParams } from '../../src/features/stringmode/flowParams';
 import type { PerceptualFeatures } from '../../src/features/stringmode/perceptualFeatures';
 import { expect } from '../fixtures';
+
+/** Pixels per second of scrolling, before anyone zooms. */
+export const DEFAULT_ZOOM = 200;
 
 /** A project that opens in String mode. */
 export const STRING_PROJECT = '/project/test-id?string';
@@ -103,6 +107,18 @@ export async function seekAndDraw(page: Page, time: number): Promise<void> {
       timeout: STAGE_TIMEOUT_MS,
     })
     .toBeCloseTo(time, 6);
+}
+
+/** Scrolls there as a trackpad does, and waits for the seek to land. */
+export async function scrubTo(page: Page, time: number): Promise<void> {
+  const phantom = page.locator('.scrubber__phantom');
+  const position = await phantom.evaluate((el) => el.scrollLeft);
+  await phantom.hover();
+  await page.mouse.wheel(time * DEFAULT_ZOOM - position, 0);
+  await expect.poll(() => getEngineTime(page)).toBeCloseTo(time, 2);
+  await expect
+    .poll(() => readStage(page).then((stage) => stage.time))
+    .toBeCloseTo(time, 2);
 }
 
 /** What each track shows, in the order of the tracks. */

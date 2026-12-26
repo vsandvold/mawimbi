@@ -15,6 +15,9 @@ type OnLines = (trackId: TrackId, lines: TrackLines) => void;
  * tracks builds each of them once and not eight times.
  */
 export class FlowLineClient {
+  /** See `BuiltLines`. As of the last lines that arrived. */
+  projectPeak = Number.NaN;
+
   private sounds = new Map<TrackId, TrackSound>();
   private changed = new Map<TrackId, Partial<TrackSound>>();
   private removed = new Set<TrackId>();
@@ -100,7 +103,8 @@ export class FlowLineClient {
     };
   }
 
-  private deliver(built: BuiltLines): void {
+  private deliver({ lines: built, projectPeak }: BuiltLines): void {
+    this.projectPeak = projectPeak;
     for (const [trackId, lines] of built) {
       // The track can be gone by the time its lines arrive.
       if (this.sounds.has(trackId)) this.onLines(trackId, lines);
