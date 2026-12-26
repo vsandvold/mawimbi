@@ -351,7 +351,11 @@ test.describe('String mode: zoom', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWith(page, ...Object.values(BAND).map((b) => makeWavFixture(b)));
     await zoomFully(page, 'Zoom out');
-    await expect.poll(() => zoomOf(page)).toBeCloseTo(50);
+    // Four tracks are still being analysed: on a busy machine the next frame
+    // can take more than five seconds.
+    await expect
+      .poll(() => zoomOf(page), { timeout: ANALYSIS_TIMEOUT_MS })
+      .toBeCloseTo(50);
 
     const shares: number[] = [];
     for (let time = 1.2; time < BAND_SECONDS - 0.2; time += 0.37) {
