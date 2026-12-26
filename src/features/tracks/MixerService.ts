@@ -1,8 +1,8 @@
 import * as Tone from 'tone';
 import EffectsChain, { type EffectId } from './EffectsChain';
 import { type EchoSync } from './echoSync';
+import { getChannelVolumeDb, TRACK_CHANNEL_COUNT } from './channelVolume';
 import TrackPlayer from './TrackPlayer';
-import { sliderToDb } from './sliderDb';
 
 const VOLUME_RAMP_SECONDS = 0.1;
 
@@ -23,7 +23,9 @@ class MixerService {
   ): void {
     const player = new TrackPlayer(startTime, audioOffset);
     if (audioBuffer) player.setSound(audioBuffer);
-    const channel = new Tone.Channel();
+    const channel = new Tone.Channel({
+      channelCount: TRACK_CHANNEL_COUNT,
+    });
     channel.connect(Tone.getDestination());
     // The chain owns the player → channel segment and splices effect
     // nodes into it as their amounts activate.
@@ -161,8 +163,9 @@ export class AudioChannel {
   }
 
   private rampToVolume(sliderVolume: number): void {
-    const sliderDb = sliderToDb(sliderVolume);
-    const targetDb = sliderDb + this.normalizationGainDb + this.dimGainDb;
+    const targetDb =
+      getChannelVolumeDb(sliderVolume, this.normalizationGainDb) +
+      this.dimGainDb;
     // A muted channel is silent, so there is no zipper risk — snap instead
     // of ramping (same rationale as EffectsChain's param snap on
     // reactivation, #492). This lets edit mode's dim land fully before the

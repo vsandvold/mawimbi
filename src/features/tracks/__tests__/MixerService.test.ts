@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import * as Tone from 'tone';
+import { STEREO_GAIN_DB } from '../channelVolume';
 import EffectsChain from '../EffectsChain';
 import MixerService, { AudioChannel } from '../MixerService';
 import type TrackPlayer from '../TrackPlayer';
@@ -24,6 +25,12 @@ beforeEach(() => {
 });
 
 describe('createChannel', () => {
+  it('keeps both sides of a stereo file', () => {
+    mixer.createChannel('track-1', {} as AudioBuffer);
+
+    expect(Tone.Channel).toHaveBeenCalledWith({ channelCount: 2 });
+  });
+
   it('starts player at given transport time and audio offset', () => {
     mixer.createChannel('track-1', {} as AudioBuffer, 0, 5.0, 0.03);
 
@@ -187,21 +194,30 @@ describe('AudioChannel', () => {
     });
 
     it('converts percentage to decibels correctly', () => {
-      // volume=100 → 20 * Math.log((100+1)/101) = 20 * Math.log(1) = 0 dB
+      // volume=100 → 20 * Math.log((100+1)/101) = 20 * Math.log(1) = 0 dB, before the stereo gain
       audioChannel.volume = 100;
-      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(0, 0.1);
+      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
+        STEREO_GAIN_DB,
+        0.1,
+      );
     });
 
     it('converts minimum volume to a negative dB value', () => {
       audioChannel.volume = 0;
       const expectedDb = 20 * Math.log(1 / 101);
-      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(expectedDb, 0.1);
+      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
+        expectedDb + STEREO_GAIN_DB,
+        0.1,
+      );
     });
 
     it('converts mid-range volume correctly', () => {
       audioChannel.volume = 50;
       const expectedDb = 20 * Math.log(51 / 101);
-      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(expectedDb, 0.1);
+      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
+        expectedDb + STEREO_GAIN_DB,
+        0.1,
+      );
     });
   });
 
@@ -218,8 +234,11 @@ describe('AudioChannel', () => {
 
       normalized.volume = 100;
 
-      // slider dB at 100 = 0, so total = 0 + 6 = 6
-      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(normGainDb, 0.1);
+      // slider dB at 100 = 0, so total = 0 + 6, and the stereo gain
+      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
+        normGainDb + STEREO_GAIN_DB,
+        0.1,
+      );
     });
 
     it('adds normalization gain to slider dB at mid volume', () => {
@@ -236,7 +255,7 @@ describe('AudioChannel', () => {
 
       const sliderDb = 20 * Math.log(51 / 101);
       expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
-        sliderDb + normGainDb,
+        sliderDb + normGainDb + STEREO_GAIN_DB,
         0.1,
       );
     });
@@ -251,8 +270,11 @@ describe('AudioChannel', () => {
 
       channel.volume = 100;
 
-      // 0 dB slider + 0 dB normalization = 0 dB
-      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(0, 0.1);
+      // 0 dB slider + 0 dB normalization
+      expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
+        STEREO_GAIN_DB,
+        0.1,
+      );
     });
   });
 
@@ -261,7 +283,10 @@ describe('AudioChannel', () => {
       audioChannel.volume = 100;
       audioChannel.setDimGainDb(-12);
 
-      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(-12, 0.1);
+      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(
+        STEREO_GAIN_DB - 12,
+        0.1,
+      );
     });
 
     it('restores the undimmed volume when cleared', () => {
@@ -269,14 +294,20 @@ describe('AudioChannel', () => {
       audioChannel.setDimGainDb(-12);
       audioChannel.setDimGainDb(0);
 
-      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(0, 0.1);
+      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(
+        STEREO_GAIN_DB,
+        0.1,
+      );
     });
 
     it('includes the dim in later volume writes', () => {
       audioChannel.setDimGainDb(-12);
       audioChannel.volume = 100;
 
-      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(-12, 0.1);
+      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(
+        STEREO_GAIN_DB - 12,
+        0.1,
+      );
     });
 
     it('snaps volume writes without ramping while the channel is muted', () => {
@@ -288,7 +319,7 @@ describe('AudioChannel', () => {
       // A muted channel is silent — the write must land instantly so the
       // dim is fully in place before any mute bypass releases.
       expect(toneChannel.volume.rampTo).not.toHaveBeenCalled();
-      expect(toneChannel.volume.value).toBe(-12);
+      expect(toneChannel.volume.value).toBe(STEREO_GAIN_DB - 12);
     });
 
     it('composes with normalization gain', () => {
@@ -303,8 +334,11 @@ describe('AudioChannel', () => {
       normalized.volume = 100;
       normalized.setDimGainDb(-12);
 
-      // slider 0 dB + 6 dB normalization − 12 dB dim
-      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(-6, 0.1);
+      // slider 0 dB + 6 dB normalization − 12 dB dim, and the stereo gain
+      expect(toneChannel.volume.rampTo).toHaveBeenLastCalledWith(
+        expect.closeTo(STEREO_GAIN_DB - 6),
+        0.1,
+      );
     });
   });
 
