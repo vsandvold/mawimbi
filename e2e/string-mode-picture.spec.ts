@@ -8,6 +8,7 @@ import {
   makeWavFixture,
   SHORT_AUDIO,
   test,
+  LONG_AUDIO,
   uploadAudioFile,
 } from './fixtures';
 import { BAND, BAND_SECONDS } from './helpers/bandFixture';
@@ -155,6 +156,14 @@ test.describe('String mode picture', () => {
     // Its brightest spot is where it crosses the resting ribbon.
     expect(Math.max(...atBeam)).toBeLessThan(Math.max(...atContact) / 3);
     expect(median(atBeam)).toBeGreaterThan(median(rowProfile(silent, 0, 20)));
+  });
+
+  test('the beam is the only playhead', async ({ page }) => {
+    await page.goto(STRING_PROJECT);
+    await uploadAudioFile(page, LONG_AUDIO);
+    await waitForRibbons(page, 1);
+    await expect(page.locator('.scrubber__playhead')).toHaveCount(0);
+    await expect(page.locator('.string-mode canvas')).toHaveCount(1);
   });
 
   test('song length does not matter', async ({ page }) => {
