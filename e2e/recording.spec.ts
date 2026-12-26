@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import {
   installAudioContextSpy,
   ensureAudioContextRunning,
@@ -49,7 +50,7 @@ test.describe('Recording', () => {
     // the recording lock below — otherwise they'd already be disabled by
     // the empty-project guard and the assertions would prove nothing.
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     await page.getByTitle('Show recording').click();
     await page.getByTitle('Record', { exact: true }).click();
@@ -72,7 +73,7 @@ test.describe('Recording', () => {
     await expect(page.getByTitle('Close')).not.toBeVisible();
 
     await page.getByTitle('Stop').click();
-    await expect(page.locator('.timeline__track')).toHaveCount(2, {
+    await expectTracks(page, 2, {
       timeout: 5000,
     });
 
@@ -128,6 +129,9 @@ test.describe('Recording', () => {
   test('recording creates track with spectrogram, rewinds, and plays back', async ({
     page,
   }) => {
+    // String mode's half of this is in `string-mode-recording.spec.ts`.
+    await page.goto('/project/test-id?runway');
+    await ensureAudioContextRunning(page);
     await recordAudio(page);
 
     const timelineTrack = page.locator('.timeline__track');
@@ -176,7 +180,7 @@ test.describe('Recording with existing tracks', () => {
 
     // Upload a backing track first
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     await recordAudio(page, {
       durationMs: 1500,

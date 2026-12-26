@@ -184,7 +184,7 @@ async function dragSpaceSliderFromCurrentTo(
 test.describe('Live effects preview while dragging', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, BURST_TAIL_AUDIO);
     await expect(page.locator('.timeline__track')).toHaveCount(1);
     // Every preview assertion below polls for at most 15 s, and a preview

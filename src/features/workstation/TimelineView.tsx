@@ -1,5 +1,5 @@
 import { forwardRef, lazy, Suspense, useState } from 'react';
-import { chooseTimelineView } from './timelineView';
+import { chooseTimelineView, giveUpStringMode } from './timelineView';
 import {
   type TimelineViewHandle,
   type TimelineViewProps,
@@ -18,7 +18,10 @@ const TimelineView = forwardRef<TimelineViewHandle, TimelineViewProps>(
           <StringTimeline
             ref={ref}
             {...props}
-            onUnavailable={() => setView('runway')}
+            onUnavailable={() => {
+              giveUpStringMode();
+              setView('runway');
+            }}
           />
         ) : (
           <RunwayTimeline ref={ref} {...props} />

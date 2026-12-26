@@ -16,7 +16,7 @@ import { expect } from '../fixtures';
 export const DEFAULT_ZOOM = 200;
 
 /** A project that opens in String mode. */
-export const STRING_PROJECT = '/project/test-id?string';
+export const STRING_PROJECT = '/project/test-id';
 
 const STAGE_TIMEOUT_MS = 30_000;
 /** "Not empty": this many pixels brighter than this (of 255). */
@@ -56,8 +56,23 @@ export async function expectStringMode(page: Page): Promise<void> {
     timeout: STAGE_TIMEOUT_MS,
   });
   await expect
-    .poll(() => page.evaluate(() => Boolean(window.__mawimbi?.stringMode)))
+    .poll(() => page.evaluate(() => Boolean(window.__mawimbi?.stringMode)), {
+      timeout: STAGE_TIMEOUT_MS,
+    })
     .toBe(true);
+}
+
+/** The timeline is there, in String mode, and has this many tracks. */
+export async function expectTracks(
+  page: Page,
+  tracks = 1,
+  options?: { timeout: number },
+): Promise<void> {
+  await expect(page.locator('.string-mode__canvas')).toBeVisible(options);
+  await expect(page.locator('.string-mode__track')).toHaveCount(
+    tracks,
+    options,
+  );
 }
 
 /** What the stage drew last, without the megabytes of the lines themselves. */

@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 
 test.describe('Project data persistence across page reload', () => {
   test('uploaded track survives reload and project appears on home page', async ({
@@ -11,14 +12,14 @@ test.describe('Project data persistence across page reload', () => {
 
     // Upload a track
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     // Wait for auto-save debounce (250ms) plus buffer
     await page.waitForTimeout(500);
 
     // Hard reload — track should survive
     await page.reload();
-    await expect(page.locator('.timeline__track')).toBeVisible({
+    await expectTracks(page, 1, {
       timeout: 10_000,
     });
 
@@ -54,7 +55,7 @@ test.describe('Effect settings persistence across page reload (spec 004)', () =>
   }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page, 1);
     await page.waitForTimeout(CONTENT_SETTLE_WAIT_MS);
 
     await openEffectsDrawer(page);
@@ -80,7 +81,7 @@ test.describe('Effect settings persistence across page reload (spec 004)', () =>
 
     await page.waitForTimeout(AUTO_SAVE_WAIT_MS);
     await page.reload();
-    await expect(page.locator('.timeline__track')).toBeVisible({
+    await expectTracks(page, 1, {
       timeout: 10_000,
     });
 
@@ -121,7 +122,7 @@ test.describe('Volume/mute/solo persistence across page reload', () => {
   }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page, 1);
     await page.waitForTimeout(CONTENT_SETTLE_WAIT_MS);
 
     await openMixer(page);
@@ -146,7 +147,7 @@ test.describe('Volume/mute/solo persistence across page reload', () => {
 
     await page.waitForTimeout(AUTO_SAVE_WAIT_MS);
     await page.reload();
-    await expect(page.locator('.timeline__track')).toBeVisible({
+    await expectTracks(page, 1, {
       timeout: 10_000,
     });
 
@@ -161,7 +162,7 @@ test.describe('Volume/mute/solo persistence across page reload', () => {
   test('muting a track survives a reload', async ({ page }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page, 1);
     await page.waitForTimeout(CONTENT_SETTLE_WAIT_MS);
 
     await openMixer(page);
@@ -173,7 +174,7 @@ test.describe('Volume/mute/solo persistence across page reload', () => {
 
     await page.waitForTimeout(AUTO_SAVE_WAIT_MS);
     await page.reload();
-    await expect(page.locator('.timeline__track')).toBeVisible({
+    await expectTracks(page, 1, {
       timeout: 10_000,
     });
 

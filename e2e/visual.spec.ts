@@ -1,6 +1,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { expect, test } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,7 +59,7 @@ test.describe('dark theme properties', () => {
     // Channel items are vertically centered
     const fileInput = page.locator('.toolbar-sheet input[type="file"]');
     await fileInput.setInputFiles(SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page, 1);
 
     await page.getByTitle('Show mixer').click();
     await expect(page.locator('.channel')).toHaveCount(1);

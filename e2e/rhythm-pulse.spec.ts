@@ -194,7 +194,7 @@ async function uploadAndAnalyse(
   page: import('@playwright/test').Page,
   fixture: string,
 ): Promise<string> {
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   await uploadAudioFile(page, fixture);
   await expect(page.locator('.timeline__track')).toBeVisible();
 

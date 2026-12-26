@@ -53,3 +53,13 @@ class FrameStats {
 }
 
 export const frameStats = new FrameStats();
+
+export function formatFrameSummary(summary: FrameSummary): string {
+  const { frames, onTimePercent, longestMs, scriptMs, scale } = summary;
+  return [
+    `Frames on time ${onTimePercent.toFixed(1)} % of ${frames}`,
+    `longest ${longestMs.toFixed(0)} ms`,
+    `script ${scriptMs.toFixed(2)} ms`,
+    `DPR ${scale}`,
+  ].join(' · ');
+}

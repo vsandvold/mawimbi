@@ -8,6 +8,7 @@ import {
   stopPlaybackTrace,
   dismissFullscreenOverlay,
 } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import { getEngineTime } from './helpers/mawimbiBridge';
 
 /**
@@ -46,11 +47,9 @@ import { getEngineTime } from './helpers/mawimbiBridge';
  * a misclassified pinch pauses and then debounce-resumes, which a poll can
  * straddle and false-pass exactly like the bugs in `playback-toggle.spec.ts`.
  *
- * Zoom is verified by reading `.spectrogram`'s inline `style.height`
- * (`= duration * pixelsPerSecond`, set in `Spectrogram.tsx`) directly,
- * rather than `getBoundingClientRect()` — the runway's 3D tilt transform
- * distorts on-screen rects (see `runway-geometry.spec.ts`), but the inline
- * style is the pre-transform layout value pinch-to-zoom actually writes.
+ * Zoom is verified by how far the timeline scrolls from its first moment to
+ * its last (`= duration * pixelsPerSecond`), the layout value that
+ * pinch-to-zoom actually writes.
  *
  * "No spurious seek" is verified via `getEngineTime` (`helpers/mawimbiBridge.ts`,
  * the real `Tone.Transport` position) rather than re-deriving time from
@@ -72,23 +71,22 @@ const POST_GESTURE_SETTLE_MS = 300;
 // "no discontinuous jump", not frame-exact timing (work-issue skill, step 2).
 const ENGINE_TIME_DRIFT_TOLERANCE_S = 0.4;
 
-async function getSpectrogramHeightPx(
+async function getTimelineLengthPx(
   page: import('@playwright/test').Page,
 ): Promise<number> {
   return page
-    .locator('.spectrogram')
-    .first()
-    .evaluate((el) => parseFloat((el as HTMLElement).style.height));
+    .locator('.scrubber__phantom')
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
 }
 
 async function getMeasurements(
   page: import('@playwright/test').Page,
-): Promise<{ heightPx: number; engineTime: number }> {
-  const [heightPx, engineTime] = await Promise.all([
-    getSpectrogramHeightPx(page),
+): Promise<{ lengthPx: number; engineTime: number }> {
+  const [lengthPx, engineTime] = await Promise.all([
+    getTimelineLengthPx(page),
     getEngineTime(page),
   ]);
-  return { heightPx, engineTime };
+  return { lengthPx, engineTime };
 }
 
 /**
@@ -116,7 +114,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, LONG_AUDIO_10S);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
     await dismissFullscreenOverlay(page);
   });
 
@@ -139,7 +137,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
     await expect(page.getByTitle('Pause')).toBeVisible();
     const after = await getMeasurements(page);
 
-    expect(after.heightPx / before.heightPx).toBeCloseTo(
+    expect(after.lengthPx / before.lengthPx).toBeCloseTo(
       PINCH_SCALE_OUT,
       ZOOM_RATIO_PRECISION_DIGITS,
     );
@@ -161,7 +159,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
     await expect(page.getByTitle('Play')).toBeVisible();
     const after = await getMeasurements(page);
 
-    expect(after.heightPx / before.heightPx).toBeCloseTo(
+    expect(after.lengthPx / before.lengthPx).toBeCloseTo(
       PINCH_SCALE_OUT,
       ZOOM_RATIO_PRECISION_DIGITS,
     );
@@ -177,7 +175,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
       .poll(() => getEngineTime(page), ENGINE_TIME_PROGRESSING_POLL_MS)
       .toBeGreaterThan(0);
 
-    const heightBefore = await getSpectrogramHeightPx(page);
+    const lengthBefore = await getTimelineLengthPx(page);
     const phantom = page.locator('.scrubber__phantom');
     await phantom.hover();
 
@@ -191,7 +189,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
     expect(trace.length).toBe(NO_TRANSITIONS);
     await expect(page.getByTitle('Pause')).toBeVisible();
 
-    const heightAfter = await getSpectrogramHeightPx(page);
-    expect(heightAfter).toBeGreaterThan(heightBefore);
+    const lengthAfter = await getTimelineLengthPx(page);
+    expect(lengthAfter).toBeGreaterThan(lengthBefore);
   });
 });

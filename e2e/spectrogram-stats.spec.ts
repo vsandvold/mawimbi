@@ -37,7 +37,7 @@ test.describe('Spectrogram stats bridge', () => {
       { kind: 'burst', seconds: BURST_SEGMENT_SECONDS },
     ]);
 
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, fixturePath);
 
     const trackId = await getFirstTrackId(page);

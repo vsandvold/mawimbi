@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { expect, test, SHORT_AUDIO, LONG_AUDIO } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 
 /**
  * Creates a Playwright ElementHandle for a DataTransfer containing the given
@@ -115,7 +116,7 @@ test.describe('Drag and drop – file upload', () => {
     await expect(
       page.getByText('Start recording, or upload some audio files'),
     ).toBeHidden();
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
     await expect(page.getByTitle('Play')).toBeEnabled();
     await expect(page.getByTitle('Show mixer')).toBeEnabled();
   });
@@ -128,7 +129,7 @@ test.describe('Drag and drop – file upload', () => {
     await dragOver(page, dt);
     await drop(page, dt);
 
-    await expect(page.locator('.timeline__track')).toHaveCount(2);
+    await expectTracks(page, 2);
   });
 
   test('rejected files are not added to the timeline', async ({ page }) => {
@@ -140,7 +141,7 @@ test.describe('Drag and drop – file upload', () => {
     await expect(
       page.getByText('Start recording, or upload some audio files'),
     ).toBeVisible();
-    await expect(page.locator('.timeline__track')).toHaveCount(0);
+    await expect(page.locator('[data-track-id]')).toHaveCount(0);
   });
 });
 

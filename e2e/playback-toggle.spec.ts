@@ -9,6 +9,7 @@ import {
   stopPlaybackTrace,
   dismissFullscreenOverlay,
 } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import type { Page } from '@playwright/test';
 
 /**
@@ -50,7 +51,7 @@ test.describe('Playback toggle stability', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, LONG_AUDIO_10S);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
     await dismissFullscreenOverlay(page);
   });
 

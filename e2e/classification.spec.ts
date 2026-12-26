@@ -1,10 +1,11 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 
 test.describe('Instrument classification on upload', () => {
   test('completes classification after file upload', async ({ page }) => {
     await page.goto('/project/test-classification');
     await uploadAudioFile(page, SHORT_AUDIO);
-    await expect(page.locator('.timeline__track')).toBeVisible();
+    await expectTracks(page);
 
     // Open the mixer to see the channel with classification state
     await page.getByTitle('Show mixer').click();

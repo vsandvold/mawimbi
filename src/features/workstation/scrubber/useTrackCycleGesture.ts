@@ -21,9 +21,9 @@ type UseTrackCycleGestureOptions = {
  * along `cycleAxis` cycles the active track on release; one along the other
  * axis leaves the scrub gesture untouched.
  *
- * `isCyclingRef` reports a locked-in cycle gesture so the scrub controller (`useTimelineScroll`) can stand down for it and so the
- * tap-to-toggle click that can still follow a touch release is suppressed
- * — the same pattern `useTimelineZoom`'s `isPinchingRef` uses to override
+ * `isCyclingRef` reports a locked-in cycle gesture so the scrub controller
+ * (`useTimelineScroll`) can stand down for it and so the tap-to-toggle click
+ * that can still follow a touch release is suppressed — the same pattern `useTimelineZoom`'s `isPinchingRef` uses to override
  * the scrub controller for a competing gesture.
  */
 export function useTrackCycleGesture({

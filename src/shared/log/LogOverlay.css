@@ -89,3 +89,8 @@
 .log-entry-debug {
   color: var(--muted-foreground);
 }
+
+.log-overlay-status {
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}

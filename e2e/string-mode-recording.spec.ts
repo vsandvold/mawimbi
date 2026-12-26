@@ -95,6 +95,16 @@ test.describe('String mode: recording', () => {
         ),
       )
       .toBe(true);
+
+    // The recording rewinds when it ends, and can be played back.
+    expect(
+      await page.locator('.scrubber__phantom').evaluate((el) => el.scrollLeft),
+    ).toBe(0);
+    await page.getByTitle('Play').click();
+    await expect(page.getByTitle('Pause')).toBeVisible();
+    await expect
+      .poll(async () => (await readStage(page)).time)
+      .toBeGreaterThan(0.2);
   });
 
   test('a sound from the microphone reaches the ribbon', async ({

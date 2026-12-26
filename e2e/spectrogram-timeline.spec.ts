@@ -91,7 +91,7 @@ test.describe('Spectrogram canvas window', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, CHIRP_AUDIO_10S);
 
     const spectrogramCanvas = page.locator('.spectrogram__canvas');

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import Fullscreen from '../../shared/fullscreen/Fullscreen';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import LogOverlay from '../../shared/log/LogOverlay';
+import FrameStatsLine from '../stringmode/FrameStatsLine';
 import Workstation from '../workstation/Workstation';
 import './ProjectPage.css';
 import {
@@ -81,7 +82,11 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
           </PageContent>
         </PageLayout>
         <FloatingBackButton />
-        <LogOverlay isOpen={isLogOverlayOpen} onClose={toggleLogOverlay} />
+        <LogOverlay
+          isOpen={isLogOverlayOpen}
+          onClose={toggleLogOverlay}
+          status={<FrameStatsLine />}
+        />
       </Fullscreen>
     </ProjectDispatch.Provider>
   );

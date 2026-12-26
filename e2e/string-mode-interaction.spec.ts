@@ -30,6 +30,7 @@ import {
   DEFAULT_ZOOM,
   expectNotEmpty,
   median,
+  passFrames,
   pictureAt,
   readPicture,
   readStage,
@@ -315,6 +316,63 @@ test.describe('String mode: tracks', () => {
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });
 
+  test('edit mode: the buttons select, and stop at both ends', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO, SHORT_AUDIO);
+    await page.getByTitle('Show effects').click();
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await expect(page.getByTitle('Next track')).toBeDisabled();
+    await swipeTimeline(page, SWIPE_PX / 2); // nor does a swipe go further
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+
+    await page.getByTitle('Previous track').click();
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+    await expect(page.getByTitle('Previous track')).toBeDisabled();
+    await swipeTimeline(page, -SWIPE_PX / 2);
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+  });
+
+  test('edit mode still plays on a tap, and scrubs sideways', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO_10S);
+    await page.getByTitle('Show effects').click();
+    await tracePlaybackState(page);
+    await touchTap(page, TAP_MS);
+    await expect(pauseButton(page)).toBeVisible();
+    await touchTap(page, TAP_MS);
+    await expect(playButton(page)).toBeVisible();
+    expect(await stopPlaybackTrace(page)).toHaveLength(2);
+
+    const before = await getEngineTime(page);
+    await swipeTimelineHorizontal(page, SWIPE_PX);
+    await expect.poll(() => getEngineTime(page)).toBeGreaterThan(before + 0.5);
+    await expect(playButton(page)).toBeVisible();
+  });
+
+  test('edit mode shows a muted track', async ({ page }) => {
+    await openWith(page, LONG_AUDIO, SHORT_AUDIO);
+    await openMixer(page);
+    await mute(page.locator('.mixer__channel').last());
+    await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
+    await page.getByTitle('Close').click();
+    await page.getByTitle('Show effects').click();
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await page.getByTitle('Previous track').click();
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+  });
+
+  test('edit mode survives losing its track', async ({ page }) => {
+    await openWith(page, LONG_AUDIO, SHORT_AUDIO);
+    await page.getByTitle('Show effects').click();
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    // Behind the drawer only the pointer is kept away; the keyboard is not.
+    await page.getByTitle('Undo').evaluate((el) => (el as HTMLElement).click());
+    await expect(page.locator('.string-mode__track')).toHaveCount(1);
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT]);
+  });
+
   test('mute hides a track, solo hides the others', async ({ page }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await openMixer(page);
@@ -361,6 +419,53 @@ test.describe('String mode: tracks', () => {
     expect(other.gain).toBe(otherBefore.gain);
   });
 
+  test('focus ends with the press, and a right click starts none', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO, SHORT_AUDIO);
+    await openMixer(page);
+    const thumb = page
+      .locator('.mixer__channel')
+      .first()
+      .locator('[data-slot="slider-thumb"]');
+    const { x, y } = await centreOfBox(thumb);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await page.mouse.up();
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
+
+    await page.mouse.click(x, y, { button: 'right' });
+    await passFrames(page, 5);
+    expect(await opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
+  });
+
+  test('a muted track shows while it is dragged, not while it is crossed', async ({
+    page,
+  }) => {
+    await openWith(page, LONG_AUDIO, SHORT_AUDIO);
+    await openMixer(page);
+    await mute(page.locator('.mixer__channel').first());
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, 0]);
+
+    const handles = page.locator('.channel__move');
+    const muted = await centreOfBox(handles.first());
+    const other = await centreOfBox(handles.last());
+    await page.mouse.move(muted.x, muted.y);
+    await page.mouse.down();
+    await page.mouse.move(muted.x, muted.y + NUDGE_PX);
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await page.mouse.up();
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, 0]);
+
+    await page.mouse.move(other.x, other.y);
+    await page.mouse.down();
+    await dragTo(page, other, muted);
+    await passFrames(page, 5);
+    expect(await opacities(page)).toEqual([FULL_LIGHT, 0]);
+    await page.mouse.up();
+  });
+
   test('dragging a channel lifts its track, and dropping it moves it', async ({
     page,
   }) => {
@@ -374,13 +479,7 @@ test.describe('String mode: tracks', () => {
     await page.mouse.down();
     await page.mouse.move(from.x, from.y + NUDGE_PX);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    for (let step = 1; step <= DRAG_STEPS; step++) {
-      await page.mouse.move(
-        from.x,
-        from.y + ((to.y - from.y) * step) / DRAG_STEPS,
-      );
-      await page.waitForTimeout(FRAME_MS); // dnd-kit needs time between moves
-    }
+    await dragTo(page, from, to);
     await expect.poll(() => opacities(page)).toEqual([DRAG_TARGET, FULL_LIGHT]);
     await page.mouse.up();
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
@@ -406,6 +505,22 @@ test.describe('String mode: tracks', () => {
     expectNotEmpty(await pictureAt(page, 1));
   });
 });
+
+async function mute(channel: Locator): Promise<void> {
+  await channel.getByTitle('On').click();
+  await channel.getByTitle('Solo').click();
+  await expect(channel.getByTitle('Muted')).toBeVisible();
+}
+
+type Point = { x: number; y: number };
+
+async function dragTo(page: Page, from: Point, to: Point): Promise<void> {
+  for (let step = 1; step <= DRAG_STEPS; step++) {
+    const y = from.y + ((to.y - from.y) * step) / DRAG_STEPS;
+    await page.mouse.move(from.x, y);
+    await page.waitForTimeout(FRAME_MS); // dnd-kit needs time between moves
+  }
+}
 
 test.describe('String mode: layout', () => {
   test('a drawer shrinks the stage and keeps the time', async ({ page }) => {

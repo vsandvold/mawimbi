@@ -5,6 +5,12 @@ import {
   getConfigOverride,
   resetTuningSignals,
 } from '../scrubber/tuningSignals';
+import {
+  getFlowTuning,
+  closeFlowTuning,
+} from '../../stringmode/flowTuningSignals';
+import { STRING_MODE } from '../../stringmode/flowParams';
+import * as timelineView from '../timelineView';
 import ToolbarBottomSheet from '../ToolbarBottomSheet';
 
 const defaultProps = {
@@ -33,8 +39,10 @@ const defaultProps = {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   act(() => {
     resetTuningSignals();
+    closeFlowTuning();
   });
 });
 
@@ -94,4 +102,19 @@ it('disables the runway tuning option on an empty project', async () => {
   await user.click(tuningItem);
 
   expect(getConfigOverride()).toBeNull();
+});
+
+it('tunes String mode while that is the view', async () => {
+  vi.stubEnv('DEV', true);
+  vi.spyOn(timelineView, 'chooseTimelineView').mockReturnValue('string');
+  render(<ToolbarBottomSheet {...defaultProps} />);
+
+  const user = await openOverflowMenu();
+  expect(screen.queryByText('Show Runway Tuning')).toBeNull();
+  await user.click(await screen.findByText('Show Tuning'));
+  expect(getFlowTuning()).toEqual(STRING_MODE);
+  expect(getConfigOverride()).toBeNull();
+
+  await openOverflowMenu();
+  expect(await screen.findByText('Hide Tuning')).toBeInTheDocument();
 });

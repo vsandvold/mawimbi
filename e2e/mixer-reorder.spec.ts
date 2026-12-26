@@ -5,6 +5,7 @@ import {
   SHORT_AUDIO,
   LONG_AUDIO,
 } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 
 // Time to wait after the mixer opens so its 300 ms slide-in transition has
 // fully settled before @dnd-kit measures droppable rects.
@@ -103,7 +104,7 @@ test.describe('Mixer channel reordering', () => {
     // Upload two tracks
     await uploadAudioFile(page, SHORT_AUDIO);
     await uploadAudioFile(page, LONG_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(2);
+    await expectTracks(page, 2);
 
     // Open the mixer and wait for the 300 ms slide-in animation to finish so
     // @dnd-kit can measure accurate droppable rects.
@@ -150,7 +151,7 @@ test.describe('Mixer channel reordering – touch', () => {
 
     await uploadAudioFile(page, SHORT_AUDIO);
     await uploadAudioFile(page, LONG_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(2);
+    await expectTracks(page, 2);
 
     await page.getByTitle('Show mixer').click();
     await expect(page.locator('.channel')).toHaveCount(2);

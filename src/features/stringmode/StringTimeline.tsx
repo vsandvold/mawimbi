@@ -4,6 +4,7 @@
 
 import {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -22,6 +23,7 @@ import PhantomScroller from '../workstation/scrubber/PhantomScroller';
 import { usePhantomHandlers } from '../workstation/scrubber/usePhantomHandlers';
 import { useTimelineScroll } from '../workstation/scrubber/useTimelineScroll';
 import { useTrackCycleGesture } from '../workstation/scrubber/useTrackCycleGesture';
+import { useTuningAvailable } from '../workstation/scrubber/useTuningActivation';
 import ZoomControls from '../workstation/scrubber/ZoomControls';
 import {
   type TimelineViewHandle,
@@ -34,12 +36,18 @@ import {
 import { useEditMode } from '../workstation/useEditMode';
 import { FlowLook } from './FlowLook';
 import { STRING_MODE } from './flowParams';
+import FlowTuningOverlay from './FlowTuningOverlay';
+import { getFlowTuning } from './flowTuningSignals';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
 import { useFlowEngine } from './useFlowEngine';
+import { useFlowTuning } from './useFlowTuning';
 import './StringMode.css';
+
+/** The echoes are the one thing that tuning has to build again. */
+const ECHO_REST_MS = 200;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -64,6 +72,15 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
     const lookRef = useRef(new FlowLook());
+    const isTuningAvailable = useTuningAvailable();
+    const { isOpen: isTuning, echoTime } = useFlowTuning();
+    useEffect(() => {
+      const rest = setTimeout(
+        () => engine.lines.setEchoTime(echoTime),
+        ECHO_REST_MS,
+      );
+      return () => clearTimeout(rest);
+    }, [engine, echoTime]);
 
     const phantomRef = useRef<HTMLDivElement>(null);
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
@@ -111,7 +128,11 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
     const { isRecording } = recording;
     const laneCount = tracks.length + (isRecording ? 1 : 0);
     const getParams = () =>
-      lookRef.current.resolve(STRING_MODE, pixelsPerSecond, isReduced);
+      lookRef.current.resolve(
+        getFlowTuning() ?? STRING_MODE,
+        pixelsPerSecond,
+        isReduced,
+      );
 
     return (
       <div className="string-mode">
@@ -161,6 +182,7 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
           onTouchEnd={scrubHandlers.handleTouchEnd}
         />
         <ZoomControls style={getZoomControlsStyle(drawerHeight)} />
+        {isTuningAvailable && isTuning && <FlowTuningOverlay />}
       </div>
     );
   },

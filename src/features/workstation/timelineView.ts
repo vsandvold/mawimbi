@@ -3,16 +3,21 @@
 
 export type TimelineViewName = 'string' | 'runway';
 
-const STRING_QUERY_PARAM = 'string';
+/** For comparing the two while the runway still exists. */
+const RUNWAY_QUERY_PARAM = 'runway';
 
 let canDrawStringMode: boolean | null = null;
 
-/** Read once per mount, like `useTuningAvailable`. */
 export function chooseTimelineView(): TimelineViewName {
   const query = new URLSearchParams(window.location.search);
-  if (!query.has(STRING_QUERY_PARAM)) return 'runway';
+  if (query.has(RUNWAY_QUERY_PARAM)) return 'runway';
   canDrawStringMode ??= hasWebGL2();
   return canDrawStringMode ? 'string' : 'runway';
+}
+
+/** The browser promised a context and then could not draw. Until a reload. */
+export function giveUpStringMode(): void {
+  canDrawStringMode = false;
 }
 
 function hasWebGL2(): boolean {

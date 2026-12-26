@@ -166,7 +166,7 @@ async function uploadAndAnalyse(
   fixture: string,
 ): Promise<string> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   await uploadAudioFile(page, fixture);
   await expect(page.locator('.timeline__track')).toBeVisible();
 

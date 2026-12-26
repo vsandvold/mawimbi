@@ -54,7 +54,7 @@ const MAX_DIMMED_OPACITY = 0.7;
  * dimming assertion below relies on.
  */
 async function setUpTwoTracks(page: import('@playwright/test').Page) {
-  await page.goto('/project/test-id');
+  await page.goto('/project/test-id?runway');
   await uploadAudioFile(page, LONG_AUDIO);
   await expect(page.locator('.timeline__track')).toHaveCount(1);
   await uploadAudioFile(page, SHORT_AUDIO);

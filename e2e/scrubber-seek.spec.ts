@@ -22,7 +22,7 @@ async function wheelScrollTimeline(
 
 test.describe('Drag and scroll timeline to seek while playing', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, LONG_AUDIO_10S);
     await expect(page.locator('.timeline__track')).toBeVisible();
   });

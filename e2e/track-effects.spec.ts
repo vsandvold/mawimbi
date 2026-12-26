@@ -6,6 +6,7 @@ import {
   CLICK_120BPM_AUDIO,
   LONG_AUDIO,
 } from './fixtures';
+import { expectTracks } from './helpers/stringMode';
 import { meanLuminance } from './helpers/pixelDecode';
 import {
   getFirstTrackId,
@@ -90,7 +91,7 @@ test.describe('Spectrogram refresh from the post-effect render', () => {
     // pixels" pattern) — the runway's real nonlinear projection would
     // otherwise make the elapsed→pixel offset above inexact.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, BURST_TAIL_AUDIO);
     await expect(page.locator('.timeline__track')).toHaveCount(1);
     await page.waitForTimeout(CONTENT_SETTLE_WAIT_MS);
@@ -151,7 +152,7 @@ test.describe('Effects drawer fits the smallest sheet snap', () => {
   }) => {
     await page.goto('/project/test-id');
     await uploadAudioFile(page, LONG_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page);
     await openEffectsDrawer(page);
 
     const fit = await page.evaluate(() => {
@@ -220,7 +221,7 @@ test.describe('Tempo-synced Echo', () => {
 
     await page.goto('/project/test-id');
     await uploadAudioFile(page, CLICK_120BPM_AUDIO);
-    await expect(page.locator('.timeline__track')).toHaveCount(1);
+    await expectTracks(page);
     await openEffectsDrawer(page);
 
     // The badge is the visible proof the estimate has landed; the
@@ -333,7 +334,7 @@ test.describe('Crush macro', () => {
     // Flattens the tilt so elapsed time maps linearly to on-screen Y — same
     // reason as the tail suite above.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, LONG_AUDIO);
     await expect(page.locator('.timeline__track')).toHaveCount(1);
     // Melody and rhythm extraction share the spectrogram worker; a preview

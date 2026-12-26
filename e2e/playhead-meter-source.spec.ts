@@ -36,7 +36,7 @@ test.describe('Playhead meter frame source', () => {
   test('worklet CQT is used (not the main-thread fallback) across a play/pause/scrub session', async ({
     page,
   }) => {
-    await page.goto('/project/test-id');
+    await page.goto('/project/test-id?runway');
     await uploadAudioFile(page, LONG_AUDIO_10S);
     await expect(page.locator('.timeline__track')).toBeVisible();
 
