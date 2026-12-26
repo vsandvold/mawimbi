@@ -427,7 +427,7 @@ M1 and M3's renderer work can run in parallel; M4 and M5 both need M3.
 ## Open questions
 
 1. **Is 0.75 s of history enough** on a tablet or desktop, where the left side is wide? One parameter, `travel`.
-2. **Should the resting line pulse with the beat?** See M4.
+2. **Should the resting line pulse with the beat?** The owner asked for the beat on 2026-12-26. Two looks can be compared, each with its own strength in `flowParams.ts`; **the choice is open**. `beatBeam`: the beam, and its contacts with it, brightens on the beat and fades. `beatWave`: the beat also runs out along every ribbon as light, never as width, so an attack can be seen to be early or late. Both start at the beat and never before it, and stop a bar after the last attack. Until the choice is made, `?beat=off`, `beam`, `wave` or `both` selects a look (`beatLook.ts`, temporary).
 3. **Pan** stays unencoded until #168.
 
 ## References

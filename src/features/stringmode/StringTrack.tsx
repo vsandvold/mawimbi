@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { useTrackVolume } from '../../shared/hooks/useTrackVolume';
 import { usePreviewOverlay } from '../analysis/usePreviewOverlay';
 import { useTrackAnalysis } from '../analysis/useTrackAnalysis';
+import { isPercussionLabel } from '../classification/instrumentLabels';
 import { type PreviewWindowRequest } from '../workstation/effectsPreview';
 import { resolveEchoSync } from '../tracks/echoSync';
 import { type Track, type TrackId } from '../tracks/types';
@@ -10,8 +11,6 @@ import { type FlowEngine } from './useFlowEngine';
 import { faderGain, trackHue } from './trackLook';
 import { type NoteLike } from './voices';
 
-/** Labels that `InstrumentClassificationService` gives to unpitched tracks. */
-const PERCUSSION_LABELS = ['drums', 'percussion'];
 const NO_NOTES: readonly NoteLike[] = [];
 
 type StringTrackProps = {
@@ -63,9 +62,7 @@ const StringTrack = ({
 
   const features = analysis?.percepts;
   const notes = analysis?.melody?.notes ?? NO_NOTES;
-  const percussive = instrument
-    ? PERCUSSION_LABELS.includes(instrument)
-    : undefined;
+  const percussive = instrument ? isPercussionLabel(instrument) : undefined;
   useEffect(() => {
     if (!features) return;
     lines.setSound(trackId, { features, notes, percussive, preview });

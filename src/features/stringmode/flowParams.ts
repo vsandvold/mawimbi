@@ -40,6 +40,13 @@ export type FlowParams = {
   weld: number;
   /** px. How far the beam's light reaches from a loud contact. */
   weldReach: number;
+  // --- Beat: the pulse a listener taps, felt at the present ---
+  /** 0..2. How much the beam brightens on the beat, and its contacts with it. */
+  beatBeam: number;
+  /** 0..2. How strongly the beat runs out along all ribbons as one light. */
+  beatWave: number;
+  /** s. How long a beat takes to fade. Shorter than the fastest beat. */
+  beatDecay: number;
   // --- Pitch and loudness ---
   /** Fraction of the height the pitch axis spans. */
   excursion: number;
@@ -95,6 +102,9 @@ export const STRING_MODE: FlowParams = {
   focus: 0.16,
   weld: 1.2,
   weldReach: 120,
+  beatBeam: 1,
+  beatWave: 0,
+  beatDecay: 0.12,
   excursion: 0.84,
   lanes: 0,
   thickness: 28,
@@ -127,5 +137,14 @@ export function atZoom(params: FlowParams, zoom: number): FlowParams {
  * lie level, move only when the pitch does, and still follow loudness.
  */
 export function reducedMotion(params: FlowParams): FlowParams {
-  return { ...params, travel: 0, flare: 0, pulse: 0, ripple: 0, simmer: 0 };
+  return {
+    ...params,
+    travel: 0,
+    flare: 0,
+    pulse: 0,
+    ripple: 0,
+    simmer: 0,
+    beatBeam: 0,
+    beatWave: 0,
+  };
 }

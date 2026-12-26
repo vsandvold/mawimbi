@@ -12,6 +12,7 @@ import {
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useTimelineZoom } from '../../shared/hooks/useTimelineZoom';
 import { usePlaybackService } from '../playback/usePlaybackService';
+import { useBeats } from '../rhythm/useBeats';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
@@ -30,6 +31,7 @@ import {
 } from '../workstation/timelineTrackTier';
 import { useEditMode } from '../workstation/useEditMode';
 import { DEFAULT_PIXELS_PER_SECOND } from '../workstation/workstationSignals';
+import { BEAT_LOOK } from './beatLook';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
@@ -63,10 +65,12 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const { activeEditTrackId } = useEditMode();
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
+    const beats = useBeats(tracks);
+    useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
     // One object until one of them changes: the stage compares by reference.
     const params = useMemo(() => {
       const zoom = pixelsPerSecond / DEFAULT_PIXELS_PER_SECOND;
-      const zoomed = atZoom(STRING_MODE, zoom);
+      const zoomed = atZoom({ ...STRING_MODE, ...BEAT_LOOK }, zoom);
       return isReduced ? reducedMotion(zoomed) : zoomed;
     }, [pixelsPerSecond, isReduced]);
 

@@ -12,6 +12,7 @@
 
 import { AXIS_HIGH_MIDI, AXIS_LOW_MIDI, type FlowLine } from './flowLine';
 import { type FlowParams } from './flowParams';
+import { ageOfBeats, SHOWN_BEATS } from './beatAges';
 
 export type FlowLayer = {
   line: FlowLine;
@@ -52,6 +53,8 @@ uniform vec4 uMotion;      // damping, dispersion, pulse, focus
 uniform vec4 uShape;       // excursion, lanes, thickness, glow
 uniform vec4 uTone;        // lightMin, lightMax, chroma, focusGain
 uniform vec4 uPlace;       // burst px, echo, beam reach px, ripple
+uniform vec3 uBeat;        // beam, wave, decay s
+uniform float uBeats[${SHOWN_BEATS}]; // s since the last beats
 layout(location=0) in vec4 aSeries;  // first row, frame count, hop, start
 layout(location=1) in vec4 aTrack;   // hue, gain, opacity, kind
 layout(location=2) in vec4 aLane;    // lane, lane count, low, high
@@ -60,6 +63,7 @@ out vec4 vSound;           // loudness, tonalness, attack, sharpness
 out vec2 vTimbre;          // brilliance, roughness
 out vec4 vFade;            // detail, energy, focus, slope cosine
 flat out float vKind;
+out float vBeat;           // light of the beat
 out float vThread;
 out vec3 vColor;
 out vec3 vCore;
@@ -81,6 +85,17 @@ void sampleAt(float t, out vec4 a, out vec4 b) {
   frame(i, a0, b0); frame(i + 1, a1, b1);
   a = mix(a0, a1, fract(p)); b = mix(b0, b1, fract(p));
   a.y *= inside; b.w *= inside;
+}
+// Light of the beat as it was "delay" seconds ago. It starts at the beat and
+// never before, because nothing here announces what is to come.
+float beatAt(float delay, float decay) {
+  float light = 0.0;
+  float rise = 0.012 + uMotion.y * delay;
+  for (int i = 0; i < ${SHOWN_BEATS}; i++) {
+    float since = uBeats[i] - delay;
+    if (since > 0.0) light = max(light, min(since / rise, 1.0) * exp(-since / decay));
+  }
+  return light;
 }
 // Distance from the present. Left: in half screens, so moving the present
 // never stretches or speeds up what was heard. Right: 1 at the right edge.
@@ -171,11 +186,13 @@ void main() {
   float hush = step(1e-4, aTrack.y);
   float pxPerSemitone = uShape.x * uSize.y / (HIGH - LOW);
   vec4 a, b;
+  vBeat = 0.0;
 
   if (kind > 3.5) {
     // The playhead: a welding beam. One faint line, and on it the light of
     // every contact. Two columns make the quad, the rest collapse.
     float edge = column == 0 ? -1.0 : 1.0;
+    vBeat = uBeat.x * beatAt(0.0, uBeat.z);
     float reach = 16.0, y = 0.5 * uSize.y, tall = y, half_ = 1.0;
     a = vec4(0.0); b = vec4(0.0);
     vFade = vec4(1.0, 1.0, 1.0, 1.0);
@@ -274,9 +291,12 @@ void main() {
   float halo = 14.0 * cosine;
   // The beam lights the ribbon: right of it the wire is cold.
   float focus = right > 0.5 ? near : exp(-0.5 * q * q / (uMotion.w * uMotion.w));
+  // On the ribbons the beat is short, so that it is seen to run.
+  vBeat = uBeat.y * beatAt(delay, 0.4 * uBeat.z + uMotion.y * delay) * (right > 0.5 ? near : sqrt(carry)) * aTrack.z * hush;
   float energy = carry * max(0.1, 1.0 + 0.75 * rippled);
   float reach = half_ * 2.0 + halo * 2.0 * step(0.001, uShape.w) + 3.0;
-  if (loud < 0.01) reach = min(reach, 4.0);
+  if (loud < 0.01 && vBeat < 0.01) reach = min(reach, 4.0);
+  if (vBeat > 0.01) reach = max(reach, 20.0);
   float soft = right * (1.0 - near) * (0.35 + 0.65 * q) * smoothstep(0.0, 0.06, loud);
   reach += 8.0 * soft;
   vPosition = vec3(y, half_, soft);
@@ -294,7 +314,7 @@ uniform vec4 uFill;   // body, contour, haze, grain
 uniform vec3 uLight;  // glow, flare, weld
 uniform float uScale, uHeight, uPitch, uClock; // texture px, texture steps
 in vec3 vPosition; in vec4 vSound; in vec2 vTimbre;
-in vec4 vFade; flat in float vKind; in float vThread; in vec3 vColor; in vec3 vCore;
+in vec4 vFade; flat in float vKind; in float vBeat; in float vThread; in vec3 vColor; in vec3 vCore;
 out vec4 color;
 
 // Integer hash: the same on every GPU, with no stripes at large values.
@@ -350,7 +370,8 @@ void main() {
   if (vKind > 4.5) {
     // The beam at rest: only enough to say where now is.
     float end = 1.0 - abs(v) / h;
-    light = vec3(0.80, 0.86, 1.0) * bell(vPosition.z, 1.0) * smoothstep(0.0, 0.25, end) * 0.13 * uLight.z;
+    float line = bell(vPosition.z, 1.0) * (0.13 + 0.3 * vBeat) + 0.07 * vBeat * bell(vPosition.z, 6.0);
+    light = vec3(0.80, 0.86, 1.0) * line * smoothstep(0.0, 0.25, end) * uLight.z;
   } else if (vKind > 3.5) {
     // A contact. White-hot where the beam meets the ribbon, taking the
     // ribbon's colour further out. Roughness makes it sputter in place.
@@ -360,7 +381,7 @@ void main() {
     float ray = (bell(dx, 1.2) + 0.22 * bell(dx, 6.0)) * fall * sputter;
     float pool = bell(dx, 3.5 + 0.12 * vFade.x) * bell(v, 0.8 * vFade.x + 1.5) * step(0.5, tonal);
     vec3 hot = mix(vColor, vec3(1.0, 0.985, 0.96), exp(-5.0 * away));
-    light = (hot * ray * (0.75 + 0.6 * vSound.z) + mix(vCore, vec3(1.0), 0.6) * pool * 0.7) * energy * uLight.z;
+    light = (hot * ray * (0.75 + 0.6 * vSound.z) + mix(vCore, vec3(1.0), 0.6) * pool * 0.7) * energy * uLight.z * (1.0 + 0.5 * vBeat);
   } else if (vKind < 0.5) {
     // A hit: a grainy cloud at the present, placed where its energy sits.
     float amount = loud * smoothstep(0.3, 0.8, 1.0 - tonal);
@@ -420,6 +441,9 @@ void main() {
     vec3 thread = vColor * line * 0.26;
     light *= mix(0.6, 1.0, vFade.w) * mix(0.18, 1.0, min(energy, 1.6)) * seen * (1.0 + 0.55 * focus * loud);
     light = max(light, thread * vThread);
+    // The beat is light alone. Swelling is what attacks do, so an attack can be
+    // seen early, late or on the beat.
+    light += vCore * vBeat * (0.9 * bell(v, 2.2) + 0.4 * bell(v, 9.0));
   }
   float dither = (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   color = vec4(clamp(light + dither, 0.0, 1.0), 1.0);
@@ -434,7 +458,12 @@ export type FlowRenderer = {
    * `updateLayers` if its start time or count changed too.
    */
   refresh(layer: number): void;
-  render(T: number, params: FlowParams, view: FlowView): void;
+  render(
+    T: number,
+    params: FlowParams,
+    view: FlowView,
+    beats: readonly number[],
+  ): void;
   dispose(): void;
 };
 
@@ -583,7 +612,7 @@ export function createFlowRenderer(
     refresh(layer) {
       loaded.fill(-1, layer * PAGES, (layer + 1) * PAGES);
     },
-    render(T, p, view) {
+    render(T, p, view, beats) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);
       if (canvas.width !== width || canvas.height !== height) {
@@ -643,6 +672,8 @@ export function createFlowRenderer(
         gl.uniform3f(at.uTexture, p.beam, p.surface, p.edge);
         gl.uniform4f(at.uFill, p.body, p.contour, p.haze, p.grain);
         gl.uniform3f(at.uLight, p.glow, p.flare, p.weld);
+        gl.uniform3f(at.uBeat, p.beatBeam, p.beatWave, p.beatDecay);
+        gl.uniform1fv(at['uBeats[0]'], ageOfBeats(beats, T));
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, columns * 2, count);
       }
     },

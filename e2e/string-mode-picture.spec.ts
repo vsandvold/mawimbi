@@ -11,6 +11,7 @@ import {
   LONG_AUDIO,
   uploadAudioFile,
 } from './fixtures';
+import { CLICK_120BPM_TIMES } from './fixtures/rhythmGroundTruth.mjs';
 import { BAND, BAND_SECONDS } from './helpers/bandFixture';
 import { installGlCounters, readGlCounters } from './helpers/glCounters';
 import { getFirstTrackId } from './helpers/mawimbiBridge';
@@ -78,6 +79,39 @@ test.describe('String mode picture', () => {
       const from = beamX(picture) + reach * picture.scale;
       expect(countLit(picture, from)).toBe(0);
     }
+  });
+
+  test('the beam brightens on the beat, and not before', async ({ page }) => {
+    test.setTimeout(LONG_TEST_MS);
+    // Transcription takes longest, and the beat does not need it.
+    await page.route('**/basic-pitch-model/**', (route) =>
+      route.fulfill({ status: 404, body: '' }),
+    );
+    await page.goto(STRING_PROJECT);
+    await uploadAudioFile(page, CLICK_120BPM_AUDIO);
+    await waitForRibbons(page);
+    const readBeats = () =>
+      page.evaluate(() => [...window.__mawimbi!.stringMode!.getState().beats]);
+    await expect
+      .poll(async () => (await readBeats()).length, { timeout: 60_000 })
+      .toBeGreaterThan(0);
+
+    const click = CLICK_120BPM_TIMES[12];
+    const misses = (await readBeats()).map((beat) => Math.abs(beat - click));
+    expect(Math.min(...misses)).toBeLessThan(0.02);
+
+    // The foot of the beam, where no click sounds and lights it.
+    const footAt = async (time: number) => {
+      const picture = await pictureAt(page, time);
+      const x = beamX(picture);
+      const rows = rowProfile(picture, x - picture.scale, x + picture.scale);
+      const { height, scale } = picture;
+      return median(rows.slice(height - 150 * scale, height - 50 * scale));
+    };
+    const rest = await footAt(click + 0.45);
+    expect(rest).toBeGreaterThan(0);
+    expect(await footAt(click - 0.03)).toBeLessThan(1.1 * rest);
+    expect(await footAt(click + 0.04)).toBeGreaterThan(1.5 * rest);
   });
 
   test('timbre reads apart from loudness', async ({ page }) => {

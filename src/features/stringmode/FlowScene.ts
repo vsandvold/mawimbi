@@ -20,6 +20,8 @@ export type SceneTrack = {
 export class FlowScene {
   /** Grows with every change, so a frame can tell whether to draw. */
   version = 0;
+  /** Where the beats are, in seconds, ascending. */
+  beats: readonly number[] = [];
 
   private tracks = new Map<TrackId, SceneTrack>();
   private lines = new Map<TrackId, TrackLines>();
@@ -32,6 +34,11 @@ export class FlowScene {
 
   setLines(trackId: TrackId, lines: TrackLines): void {
     this.lines.set(trackId, lines);
+    this.version++;
+  }
+
+  setBeats(beats: readonly number[]): void {
+    this.beats = beats;
     this.version++;
   }
 
