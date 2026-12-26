@@ -22,6 +22,10 @@ if (!HTMLCanvasElement.prototype.getContext) {
 // other id, which the synthetic events in tests never satisfy
 Element.prototype.setPointerCapture = () => {};
 
+// jsdom does not implement blob URLs
+URL.createObjectURL ??= () => 'blob:mock-url';
+URL.revokeObjectURL ??= () => {};
+
 // jsdom does not implement matchMedia — provide a default stub (no
 // preference matched) so components can query media features without
 // throwing. Tests that need a specific match override it locally.

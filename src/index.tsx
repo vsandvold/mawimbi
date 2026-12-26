@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { BrowserSupportProvider } from './browserSupport';
 import App from './App';
 import AudioStartup from './features/audio/AudioStartup';
@@ -11,15 +11,17 @@ import './index.css';
 // Intercept console methods before any logging occurs
 LogService.install();
 
+// The routes are in App. Only this kind of router can hold back a navigation
+// (LeaveRecordingDialog).
+const router = createBrowserRouter([{ path: '*', element: <App /> }]);
+
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <>
     <AudioStartup />
     <ThemeProvider>
       <BrowserSupportProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </BrowserSupportProvider>
       <Toaster />
     </ThemeProvider>

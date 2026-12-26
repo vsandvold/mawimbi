@@ -126,15 +126,22 @@ describe('getMutedChannels', () => {
 describe('AudioChannel', () => {
   let toneChannel: Tone.Channel;
   let audioChannel: AudioChannel;
+  let player: Tone.Player;
 
   beforeEach(() => {
+    player = { dispose: vi.fn() } as unknown as Tone.Player;
     toneChannel = {
       mute: false,
       solo: false,
       volume: { rampTo: vi.fn() },
       dispose: vi.fn(),
     } as unknown as Tone.Channel;
-    audioChannel = new AudioChannel('ch-1', toneChannel, makeEffectsChain());
+    audioChannel = new AudioChannel(
+      'ch-1',
+      player,
+      toneChannel,
+      makeEffectsChain(),
+    );
   });
 
   it('exposes the channel id', () => {
@@ -199,6 +206,7 @@ describe('AudioChannel', () => {
       const normGainDb = 6;
       const normalized = new AudioChannel(
         'ch-norm',
+        player,
         toneChannel,
         makeEffectsChain(),
         normGainDb,
@@ -214,6 +222,7 @@ describe('AudioChannel', () => {
       const normGainDb = 12;
       const normalized = new AudioChannel(
         'ch-norm',
+        player,
         toneChannel,
         makeEffectsChain(),
         normGainDb,
@@ -231,6 +240,7 @@ describe('AudioChannel', () => {
     it('defaults normalization gain to 0 when not provided', () => {
       const channel = new AudioChannel(
         'ch-default',
+        player,
         toneChannel,
         makeEffectsChain(),
       );
@@ -280,6 +290,7 @@ describe('AudioChannel', () => {
     it('composes with normalization gain', () => {
       const normalized = new AudioChannel(
         'ch-norm',
+        player,
         toneChannel,
         makeEffectsChain(),
         6,
@@ -297,6 +308,11 @@ describe('AudioChannel', () => {
     it('disposes the underlying Tone.Channel', () => {
       audioChannel.dispose();
       expect(toneChannel.dispose).toHaveBeenCalled();
+    });
+
+    it('disposes the player, which else stays on the transport', () => {
+      audioChannel.dispose();
+      expect(player.dispose).toHaveBeenCalled();
     });
   });
 });
