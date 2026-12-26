@@ -24,7 +24,11 @@ import {
 } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { BAND, BAND_SECONDS } from './helpers/bandFixture';
-import { getEngineTime, getFirstTrackId } from './helpers/mawimbiBridge';
+import {
+  getEngineAndWallTime,
+  getEngineTime,
+  getFirstTrackId,
+} from './helpers/mawimbiBridge';
 import {
   beamX,
   DEFAULT_ZOOM,
@@ -51,6 +55,8 @@ const NUDGE_PX = 5;
 const DRAG_STEPS = 10;
 const FRAME_MS = 16;
 const ANALYSIS_TIMEOUT_MS = 30_000;
+
+const HELD_NOTE = { kind: 'note', midis: [60], partials: [1, 0.5] } as const;
 
 const phantom = (page: Page) => page.locator('.scrubber__phantom');
 const playButton = (page: Page) => page.getByTitle('Play');
@@ -245,20 +251,21 @@ test.describe('String mode: zoom', () => {
   };
 
   test('a pinch while playing neither pauses nor seeks', async ({ page }) => {
-    await openWith(page, LONG_AUDIO_10S);
+    // Long enough not to end during the pinch on a slow machine.
+    await openWith(page, makeWavFixture([{ ...HELD_NOTE, seconds: 30 }]));
     await playButton(page).click();
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(0.2);
     expect(await zoomOf(page)).toBeCloseTo(DEFAULT_ZOOM);
 
     await tracePlaybackState(page);
-    const before = await getEngineTime(page);
-    const startedAt = Date.now();
+    const before = await getEngineAndWallTime(page);
     await pinchTimeline(page, 1.5);
-    const after = await getEngineTime(page);
-    const elapsed = (Date.now() - startedAt) / 1000;
+    const after = await getEngineAndWallTime(page);
 
     expect(await playbackTrace(page)).toHaveLength(0);
-    expect(Math.abs(after - before - elapsed)).toBeLessThan(0.4);
+    const played = after.engineTime - before.engineTime;
+    const elapsed = after.wallTime - before.wallTime;
+    expect(Math.abs(played - elapsed)).toBeLessThan(0.4);
     await expect.poll(async () => (await zoomOf(page)) / 300).toBeCloseTo(1, 1);
   });
 

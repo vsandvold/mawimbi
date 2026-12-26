@@ -9,7 +9,7 @@ import {
   dismissFullscreenOverlay,
 } from './fixtures';
 import { expectTracks } from './helpers/stringMode';
-import { getEngineTime } from './helpers/mawimbiBridge';
+import { getEngineAndWallTime, getEngineTime } from './helpers/mawimbiBridge';
 
 /**
  * Pinch-to-zoom integration (spec 002 milestone 4, issue #476): a two-finger
@@ -81,31 +81,27 @@ async function getTimelineLengthPx(
 
 async function getMeasurements(
   page: import('@playwright/test').Page,
-): Promise<{ lengthPx: number; engineTime: number }> {
-  const [lengthPx, engineTime] = await Promise.all([
+): Promise<{ lengthPx: number; engineTime: number; wallTime: number }> {
+  const [lengthPx, times] = await Promise.all([
     getTimelineLengthPx(page),
-    getEngineTime(page),
+    getEngineAndWallTime(page),
   ]);
-  return { lengthPx, engineTime };
+  return { lengthPx, ...times };
 }
 
 /**
  * Runs `gesture`, asserting the play/pause button made no transitions of
  * its own during it (only the transitions the test's own setup caused,
- * before tracing started, count). Returns the gesture's wall-clock duration
- * for callers that need to reason about expected engine-time progress.
+ * before tracing started, count).
  */
 async function runGestureExpectingStablePlayback(
   page: import('@playwright/test').Page,
   gesture: () => Promise<void>,
-): Promise<number> {
+): Promise<void> {
   await tracePlaybackState(page);
-  const start = Date.now();
   await gesture();
-  const elapsedMs = Date.now() - start;
   const trace = await stopPlaybackTrace(page);
   expect(trace.length).toBe(NO_TRANSITIONS);
-  return elapsedMs;
 }
 
 test.describe('Pinch-to-zoom / scrub integration', () => {
@@ -130,7 +126,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
       .toBeGreaterThan(0);
 
     const before = await getMeasurements(page);
-    const elapsedMs = await runGestureExpectingStablePlayback(page, () =>
+    await runGestureExpectingStablePlayback(page, () =>
       pinchTimeline(page, PINCH_SCALE_OUT),
     );
 
@@ -142,7 +138,8 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
       ZOOM_RATIO_PRECISION_DIGITS,
     );
 
-    const drift = after.engineTime - before.engineTime - elapsedMs / 1000;
+    const elapsed = after.wallTime - before.wallTime;
+    const drift = after.engineTime - before.engineTime - elapsed;
     expect(Math.abs(drift)).toBeLessThan(ENGINE_TIME_DRIFT_TOLERANCE_S);
   });
 
