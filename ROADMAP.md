@@ -9,9 +9,9 @@ This page holds the direction and the order of phases, nothing else. Plans are s
 | Phase | What it adds | Done when |
 | --- | --- | --- |
 | 1. Foundation | One checked set of edit commands for the screen and the agent; several edits as one undo step; pitch shift (#561); WAV export of the mix; a request to the browser to keep project data | A test adds echo, shifts pitch and undoes both in one step without the screen, and the exported file matches the mix |
-| 2. Agent for the mix | A chat sheet; tools for effects, volume, mute, solo, pitch, track order, project name and questions; a set of about 40 test requests, built first | Echo on the guitar and vocals down two semitones work on a phone, each undone with one tap; at least 90 % of the test requests give the expected edit |
+| 2. Agent for the mix | A chat sheet; tools for effects, volume, mute, solo, pitch, track order, project name and questions; a set of about 40 test requests, built first; a project file, so that a copy can be kept outside the browser | Echo on the guitar and vocals down two semitones work on a phone, each undone with one tap; at least 90 % of the test requests give the expected edit; a project moves from phone to computer as one file and sounds the same |
 | 3. Clips and arranging | Audio files separate from their place in the song; cut, move, trim, loop and fade, on the beat; a way to see time that fits String mode (prototype first); memory measured with long projects (#180) | A verse and chorus are built from one recording, by hand or by asking, and survive a reload |
-| 4. Takes, files and mixing | Punch-in and several takes on clips (#174, #175); an audio library; a project file; time stretch (#562), panning (#168), volume changes over time | A project moves from phone to computer as one file and sounds the same |
+| 4. Takes, files and mixing | Punch-in and several takes on clips (#174, #175); an audio library; time stretch (#562), panning (#168), volume changes over time | A part is recorded again without losing the first take, and one recording is used in two projects |
 | 5. Reach, chosen later | MIDI instruments (#182), drum machine (#188), installable web app (#184), accounts and cloud storage | Set when the phase is chosen |
 
 ## Working assumptions
@@ -21,7 +21,7 @@ These hold until the owner decides otherwise.
 - **Scope of the DAW:** everything needed to record, arrange, mix and export a song. Ease wins over professional depth (`kb/product.md`), so plug-ins and notation stay out.
 - **Punch-in waits for clips.** #525 and #526 record over the original audio. With clips, punch-in is a new clip on top and the old take stays.
 - **The agent's prototype runs on a developer's computer.** Calling Claude from the live site needs a small server to hold the key. That is Mawimbi's first server part, so it needs the owner's approval before it is built.
-- **Storage is local, plus project files.** Accounts and cloud storage are phase 5 at the earliest.
+- **Storage is local, plus project files.** The project file comes in phase 2 (owner, 2026-12-26), because Safari may delete projects that are not visited. Accounts and cloud storage are phase 5 at the earliest.
 
 ## Earlier plans
 
