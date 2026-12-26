@@ -22,6 +22,8 @@ const defaultProps = {
   redo: vi.fn(),
   canUndo: false,
   canRedo: false,
+  exportMix: vi.fn(),
+  canExport: true,
   onRewind: vi.fn(),
   onToggleRecording: vi.fn(),
   sheetOffset: 0,
@@ -45,3 +47,21 @@ it('disables the lyrics, mixer, and effects toggles while the recording lifecycl
   expect(screen.getByTitle('Show mixer')).toBeDisabled();
   expect(screen.getByTitle('Show effects')).toBeDisabled();
 });
+
+const exportItem = () => screen.findByRole('menuitem', { name: 'Export mix' });
+
+it('exports the mix', async () => {
+  render(<ToolbarBottomSheet {...defaultProps} />);
+  await openOverflowMenu();
+  await userEvent.click(await exportItem());
+  expect(defaultProps.exportMix).toHaveBeenCalledOnce();
+});
+
+it.each([{ canExport: false }, { isRecordingLocked: true }])(
+  'offers no export with %o',
+  async (props) => {
+    render(<ToolbarBottomSheet {...defaultProps} {...props} />);
+    await openOverflowMenu();
+    expect(await exportItem()).toHaveAttribute('aria-disabled', 'true');
+  },
+);

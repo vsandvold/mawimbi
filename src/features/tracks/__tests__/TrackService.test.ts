@@ -900,5 +900,53 @@ describe('TrackService', () => {
       expect(Tone.Player).not.toHaveBeenCalled();
       expect(getSound('a')).toBeUndefined();
     });
+
+    describe('whenPitchReady', () => {
+      const wait = (...trackIds: string[]) => {
+        const onReady = vi.fn();
+        void service.whenPitchReady(trackIds).then(onReady);
+        return onReady;
+      };
+      const restore = (trackId: string, pitchSemitones: number) =>
+        service.restoreTrack(trackId, new ArrayBuffer(8), 0, {
+          pitchSemitones,
+        });
+      const settle = () => vi.advanceTimersByTimeAsync(0);
+
+      it('waits until the new sound can be retrieved', async () => {
+        await restore('a', 0);
+        service.setPitch('a', 1);
+        const onReady = wait('a');
+        await settle();
+        expect(onReady).not.toHaveBeenCalled();
+
+        await vi.runAllTimersAsync();
+        expect(onReady).toHaveBeenCalledOnce();
+        expect(service.retrieveSound('a')).toBe(shifted);
+      });
+
+      it('waits only for the tracks it was asked about', async () => {
+        await restore('a', 0);
+        await restore('b', 0);
+        service.setPitch('b', 1);
+        const onReady = wait('a');
+        await settle();
+        expect(onReady).toHaveBeenCalledOnce();
+      });
+
+      it.each([
+        ['deleted', () => service.deleteChannel('a')],
+        ['left with its project', () => service.reset()],
+      ])('does not hang when the track is %s', async (_name, leave) => {
+        renderPitch.mockReturnValue(new Promise(() => {}));
+        await restore('a', 1);
+        const onReady = wait('a');
+        await settle();
+        expect(onReady).not.toHaveBeenCalled();
+        leave();
+        await settle();
+        expect(onReady).toHaveBeenCalledOnce();
+      });
+    });
   });
 });

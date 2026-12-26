@@ -55,7 +55,9 @@ declare global {
       >;
       previewOverlay: { hasOverlay: typeof hasActivePreviewOverlay };
       debugGetGlobalContextName: () => string;
-      project?: Pick<ProjectHistory, 'getState' | 'edit' | 'undo' | 'redo'>;
+      project?: Pick<ProjectHistory, 'getState' | 'edit' | 'undo' | 'redo'> & {
+        exportMix: () => Promise<void>;
+      };
       stringMode?: { getState: () => StageState };
     };
   }

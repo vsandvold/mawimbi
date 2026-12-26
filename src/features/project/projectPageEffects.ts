@@ -477,14 +477,18 @@ export const useProjectTeardown = () => {
 };
 
 // Lets e2e tests edit without the screen; see global.d.ts for scope.
-export const useProjectBridge = (history: ProjectHistory) => {
+export const useProjectBridge = (
+  history: ProjectHistory,
+  exportMix: () => Promise<void>,
+) => {
   useEffect(() => {
     if (!import.meta.env.DEV || !window.__mawimbi) return;
-    window.__mawimbi.project = history;
+    const { getState, edit, undo, redo } = history;
+    window.__mawimbi.project = { getState, edit, undo, redo, exportMix };
     return () => {
       if (window.__mawimbi) delete window.__mawimbi.project;
     };
-  }, [history]);
+  }, [history, exportMix]);
 };
 
 export const useFullscreen = () => {
