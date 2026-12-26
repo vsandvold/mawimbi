@@ -24,7 +24,7 @@ export const useStoreTrackAudio = () => {
         await saveAudioData(trackId, audioData);
       } catch (error) {
         console.warn('[storage] Could not save the audio of a track', error);
-        message(`${name} is not saved. ${describeFailure(error)}`, {
+        message(`${name} is not saved. ${describeStorageFailure(error)}`, {
           type: 'warning',
           key: messageKey,
           isLasting: true,
@@ -39,10 +39,10 @@ export const useStoreTrackAudio = () => {
   );
 };
 
-function describeFailure(error: unknown): string {
+export function describeStorageFailure(error: unknown): string {
   const isStorageFull =
     (error as DOMException | null)?.name === 'QuotaExceededError';
   return isStorageFull
     ? 'Storage is full. Export your mix or delete a project.'
-    : 'Storing it failed.';
+    : 'Storing failed.';
 }

@@ -208,7 +208,7 @@ Adding *any* `useState` whose setter fires from an effect in this hook (directly
 `src/shared/workerWindowPolyfill.ts` aliases `globalThis.window = self` and must stay the **first** import in any worker that loads `@spotify/basic-pitch` (see `analysis.worker.ts`) — TensorFlow.js references `window` in its setTimeout mechanism and throws `window is not defined` in worker scope otherwise (PR #394).
 
 ### A new track counts as saved only after `useStoreTrackAudio` says so
-IndexedDB writes fail when storage is full, and an unawaited one fails silently (#632). Store the audio of a new track through this hook, which warns the user, and report success only if it returns true. A message that must be read is `isLasting`, with a key of its own: another message with the same key replaces it.
+IndexedDB writes fail when storage is full, and an unawaited one fails silently (#632). Store the audio of a new track through this hook, which warns the user, and report success only if it returns true. A message that must be read is `isLasting`, with a key of its own: another message with the same key replaces it. Changes to the project itself are covered by `useAutoSave`, which warns once until saving works again.
 
 ### CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).
