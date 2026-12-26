@@ -13,16 +13,23 @@ type MessageOptions = {
   isLasting?: boolean;
 };
 
+// Also set for other messages, as undefined: one that replaces a lasting
+// message would inherit what it does not set.
 const LASTING = {
   duration: Infinity,
   closeButton: true,
   position: 'top-center',
 } as const;
+const NOT_LASTING = {
+  duration: undefined,
+  closeButton: undefined,
+  position: undefined,
+};
 
 const useMessage = () => {
   return useCallback(
     (msg: string, { type, key, isLasting }: MessageOptions) => {
-      toast[type](msg, { id: key, ...(isLasting && LASTING) });
+      toast[type](msg, { id: key, ...(isLasting ? LASTING : NOT_LASTING) });
     },
     [],
   );
