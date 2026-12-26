@@ -4,9 +4,11 @@ import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type SpectrogramData } from './OfflineAnalyser';
 import {
   loadMelodyData,
+  loadPerceptsData,
   loadRhythmData,
   loadSpectrogramData,
   saveMelodyData,
+  savePerceptsData,
   saveRhythmData,
   saveSpectrogramData,
   type MelodyStoreData,
@@ -14,6 +16,7 @@ import {
   type SpectrogramStoreData,
 } from '../project/ProjectStorageService';
 import { type RhythmData } from '../rhythm/RhythmAnalyser';
+import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type TrackSpectrogramEntry } from './SpectrogramCache';
 import { type TrackColor } from '../tracks/types';
 import {
@@ -171,6 +174,9 @@ export function useSpectrogramCache(
               result.data,
               result.tiles,
               hash,
+              undefined,
+              true,
+              result.percepts,
             ),
           releaseFrames: (id) =>
             audioService.spectrogramCache.releaseFrames(id),
@@ -198,13 +204,13 @@ export function useSpectrogramCache(
 
     const loadOrAnalyse = async () => {
       // Check IndexedDB for previously stored spectrogram data
-      const [storedSpectrogram, storedMelody, storedRhythm] = await Promise.all(
-        [
+      const [storedSpectrogram, storedMelody, storedRhythm, storedPercepts] =
+        await Promise.all([
           loadSpectrogramData(trackId),
           loadMelodyData(trackId),
           loadRhythmData(trackId),
-        ],
-      );
+          loadPerceptsData(trackId),
+        ]);
 
       if (cancelled) return;
 
@@ -278,6 +284,39 @@ export function useSpectrogramCache(
         extractAndCacheRhythm(audioService, trackId, audioBuffer, refreshEntry);
       };
 
+      // Called from both branches below, like the two above. An analysis that
+      // just ran has already put percepts on the entry, so they only need
+      // saving. Otherwise a stored row counts only if it was made from the
+      // same effects as the entry it joins.
+      const restoreOrExtractPercepts = () => {
+        const { spectrogramCache } = audioService;
+        const analysed = spectrogramCache.getPercepts(trackId);
+        if (analysed) {
+          persistPercepts(trackId, analysed, effectsHash);
+          return;
+        }
+        if (
+          storedPercepts &&
+          normalizeEffectsHash(storedPercepts.effectsParamsHash) === effectsHash
+        ) {
+          spectrogramCache.setPercepts(trackId, storedPercepts.features);
+          console.log(
+            `[percepts] Restored ${storedPercepts.features.count} cached frames for track ${trackId} from IndexedDB`,
+          );
+          return;
+        }
+        // The track was saved before percepts were (spec 010 M2). Its frames
+        // are gone, so this takes a whole CQT: wait until nothing is waiting.
+        whenIdle(() =>
+          extractAndCachePercepts(
+            audioService,
+            trackId,
+            effectsHash,
+            renderForAnalysis,
+          ),
+        );
+      };
+
       if (storedSpectrogram) {
         // Normalized at the boundary where persisted data enters, so the
         // comparison below — and the `restore` that follows it, whose hash
@@ -339,6 +378,7 @@ export function useSpectrogramCache(
 
         restoreOrExtractMelody();
         restoreOrExtractRhythm();
+        restoreOrExtractPercepts();
 
         setEntry(audioService.spectrogramCache.getEntry(trackId));
         return;
@@ -392,6 +432,8 @@ export function useSpectrogramCache(
 
       // Restore or extract rhythm in the background (spec 008 milestone 2)
       restoreOrExtractRhythm();
+
+      restoreOrExtractPercepts();
     };
 
     loadOrAnalyse();
@@ -472,4 +514,56 @@ function extractAndCacheRhythm(
         `[rhythm] Rhythm extraction failed for track ${trackId}: ${detail}`,
       );
     });
+}
+
+function whenIdle(work: () => void): void {
+  // Safari has no requestIdleCallback.
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(work);
+  else setTimeout(work);
+}
+
+function persistPercepts(
+  trackId: string,
+  features: PerceptualFeatures,
+  effectsParamsHash: string,
+): void {
+  savePerceptsData({ trackId, features, effectsParamsHash }).catch((error) => {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[percepts] Failed to persist percepts for track ${trackId}: ${detail}`,
+    );
+  });
+}
+
+async function extractAndCachePercepts(
+  audioService: ReturnType<typeof useAudioService>,
+  trackId: string,
+  effectsHash: string,
+  render: () => Promise<AudioBuffer>,
+): Promise<void> {
+  const cache = audioService.spectrogramCache;
+  // Gone (deleted, the same guard as melody's) or already refreshed with
+  // other effects, whose percepts came along with that refresh.
+  const isCurrent = () => {
+    const entry = cache.getEntry(trackId);
+    return (
+      entry !== undefined &&
+      (entry.effectsParamsHash ?? DRY_EFFECTS_HASH) === effectsHash
+    );
+  };
+  try {
+    if (!isCurrent()) return;
+    const features = await cache.extractPerceptsInWorker(await render());
+    console.log(
+      `[percepts] Extracted ${features.count} frames for track ${trackId}`,
+    );
+    if (!isCurrent()) return;
+    cache.setPercepts(trackId, features);
+    persistPercepts(trackId, features, effectsHash);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[percepts] Extraction failed for track ${trackId}: ${detail}`,
+    );
+  }
 }

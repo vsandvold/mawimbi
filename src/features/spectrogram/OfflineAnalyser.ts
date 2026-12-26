@@ -30,8 +30,10 @@ class OfflineAnalyser {
    * 24 bins/octave from 32.7 Hz (C1) to Nyquist — the single analysis
    * path used by all visualizations.
    */
-  analyseToFrames(): SpectrogramData {
-    return analyseCQTFromAudioBuffer(this.audioBuffer);
+  analyseToFrames(
+    onMagnitudes?: (magnitudes: Float32Array) => void,
+  ): SpectrogramData {
+    return analyseCQTFromAudioBuffer(this.audioBuffer, onMagnitudes);
   }
 }
 

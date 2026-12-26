@@ -1,3 +1,4 @@
+import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { vi } from 'vitest';
 import { type TrackColor } from '../../tracks/types';
 import { type MelodyData } from '../../transcription/MelodyExtractor';
@@ -324,6 +325,37 @@ describe('restore', () => {
     cache.restore('track-1', MOCK_SPECTROGRAM_DATA, COLOR);
 
     expect(mockRenderTiles).toHaveBeenCalledWith(MOCK_SPECTROGRAM_DATA, COLOR);
+  });
+});
+
+describe('percepts', () => {
+  const heard = { hop: 0.025, count: 0 } as PerceptualFeatures;
+
+  it('survive a new write for the same effects', () => {
+    const cache = new SpectrogramCache();
+    cache.setEntry('t', MOCK_SPECTROGRAM_DATA, [], 'dry');
+    cache.setPercepts('t', heard);
+    cache.setEntry('t', MOCK_SPECTROGRAM_DATA, [], 'dry');
+    expect(cache.getPercepts('t')).toBe(heard);
+  });
+
+  it('go when the effects change, because the sound did', () => {
+    const cache = new SpectrogramCache();
+    cache.setEntry('t', MOCK_SPECTROGRAM_DATA, [], 'dry');
+    cache.setPercepts('t', heard);
+    cache.setEntry('t', MOCK_SPECTROGRAM_DATA, [], 'wet');
+    expect(cache.getPercepts('t')).toBeUndefined();
+  });
+
+  it('survive the release of the frames, and tell subscribers', () => {
+    const cache = new SpectrogramCache();
+    cache.setEntry('t', MOCK_SPECTROGRAM_DATA, []);
+    const told = vi.fn();
+    cache.subscribeToEntry('t', told);
+    cache.setPercepts('t', heard);
+    cache.releaseFrames('t');
+    expect(cache.getPercepts('t')).toBe(heard);
+    expect(told).toHaveBeenCalledOnce();
   });
 });
 

@@ -172,14 +172,16 @@ function magnitudeToByte(magnitude: number): number {
  * Computes one CQT frame at a given sample offset.
  *
  * Each CQ bin's kernel is centered at the hop position. Samples outside
- * the signal bounds are treated as zero (implicit zero-padding).
+ * the signal bounds are treated as zero (implicit zero-padding). Writes the
+ * display bytes, the linear magnitudes, or both.
  */
 function computeFrame(
   signal: Float32Array,
   signalLength: number,
   kernel: CQTKernel,
   hopPosition: number,
-  output: Uint8Array,
+  output: Uint8Array | null,
+  magnitudes: Float32Array | null,
 ): void {
   const { bins, numberBins } = kernel;
 
@@ -205,7 +207,8 @@ function computeFrame(
     }
 
     const magnitude = Math.sqrt(sumReal * sumReal + sumImag * sumImag);
-    output[k] = magnitudeToByte(magnitude);
+    if (magnitudes) magnitudes[k] = magnitude;
+    if (output) output[k] = magnitudeToByte(magnitude);
   }
 }
 
@@ -228,6 +231,10 @@ function computeFrame(
  * main-thread fallback path (via `analyseCQT` below, a fixed-chunk-size
  * wrapper). It produces the same SpectrogramData output type as the
  * previous multi-band STFT pipeline.
+ *
+ * `onMagnitudes` receives every frame's linear magnitudes before they become
+ * bytes (spec 010, decision 6). The array is reused for the next frame, so a
+ * caller that keeps it must copy it.
  */
 export function analyseCQTChunked(
   channelData: Float32Array[],
@@ -235,6 +242,7 @@ export function analyseCQTChunked(
   length: number,
   chunkFrames: number,
   onChunk?: (frames: Uint8Array[], startFrame: number) => void,
+  onMagnitudes?: (magnitudes: Float32Array) => void,
 ): SpectrogramData {
   const kernel = computeKernel(sampleRate);
   const { numberBins, hopSize } = kernel;
@@ -245,12 +253,15 @@ export function analyseCQTChunked(
   const frameCount = Math.floor(duration / HOP_SECONDS);
   const frequencyFrames: Uint8Array[] = new Array(frameCount);
 
+  const magnitudes = onMagnitudes ? new Float32Array(numberBins) : null;
+
   let chunkStart = 0;
   for (let f = 0; f < frameCount; f++) {
     const hopPosition = (f + 1) * hopSize;
     const frame = new Uint8Array(numberBins);
-    computeFrame(signal, length, kernel, hopPosition, frame);
+    computeFrame(signal, length, kernel, hopPosition, frame, magnitudes);
     frequencyFrames[f] = frame;
+    if (magnitudes) onMagnitudes?.(magnitudes);
 
     const isChunkBoundary = f - chunkStart + 1 === chunkFrames;
     const isLastFrame = f === frameCount - 1;
@@ -268,6 +279,27 @@ export function analyseCQTChunked(
     duration,
     totalFrames: frameCount,
   };
+}
+
+/**
+ * The same transform at the same times, for its linear magnitudes only. The
+ * array passed to `onMagnitudes` is reused for the next frame.
+ */
+export function analyseCQTMagnitudes(
+  channelData: Float32Array[],
+  sampleRate: number,
+  length: number,
+  onMagnitudes: (magnitudes: Float32Array) => void,
+): void {
+  const kernel = computeKernel(sampleRate);
+  const signal = mixToMono(channelData, length);
+  const magnitudes = new Float32Array(kernel.numberBins);
+  const frameCount = Math.floor(length / sampleRate / HOP_SECONDS);
+  for (let f = 0; f < frameCount; f++) {
+    const hopPosition = (f + 1) * kernel.hopSize;
+    computeFrame(signal, length, kernel, hopPosition, null, magnitudes);
+    onMagnitudes(magnitudes);
+  }
 }
 
 /**
@@ -290,12 +322,20 @@ export function analyseCQT(
  */
 export function analyseCQTFromAudioBuffer(
   audioBuffer: AudioBuffer,
+  onMagnitudes?: (magnitudes: Float32Array) => void,
 ): SpectrogramData {
   const channelData: Float32Array[] = [];
   for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
     channelData.push(audioBuffer.getChannelData(ch));
   }
-  return analyseCQT(channelData, audioBuffer.sampleRate, audioBuffer.length);
+  return analyseCQTChunked(
+    channelData,
+    audioBuffer.sampleRate,
+    audioBuffer.length,
+    Infinity,
+    undefined,
+    onMagnitudes,
+  );
 }
 
 // Exported for testing

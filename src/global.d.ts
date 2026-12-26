@@ -43,11 +43,14 @@ declare global {
      * rhythm data (beat ticks, tempo, confidence, onsets) the same way
      * `getMelody` exposes transcribed notes — no DOM/CSS surface an e2e test
      * could otherwise read this from.
+     *
+     * `getPercepts` (spec 010, M2) does the same for what String mode draws
+     * from.
      */
     __mawimbi?: {
       spectrogramCache: Pick<
         SpectrogramCache,
-        'getMelody' | 'getRhythm' | 'getEntry'
+        'getMelody' | 'getRhythm' | 'getPercepts' | 'getEntry'
       >;
       spectrogramStats: Pick<SpectrogramStats, 'getTrackStats' | 'getCounters'>;
       playback: Pick<PlaybackService, 'getEngineTime'>;

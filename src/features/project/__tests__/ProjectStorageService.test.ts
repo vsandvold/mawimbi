@@ -272,13 +272,13 @@ describe('ProjectStorageService', () => {
     // call sites happen to clean it up — is what catches the failure mode
     // mawimbi#540 actually shipped: a standalone delete added at one call
     // site, leaving the other to drift.
-    it('sweeps every store in TRACK_DATA_STORES, rhythms included', () => {
-      expect(TRACK_DATA_STORES).toContain('rhythms');
+    it('sweeps every store in TRACK_DATA_STORES, rhythms and percepts included', () => {
       expect([...TRACK_DATA_STORES]).toEqual([
         'audioData',
         'spectrograms',
         'melodies',
         'rhythms',
+        'percepts',
         'transcriptions',
       ]);
     });
