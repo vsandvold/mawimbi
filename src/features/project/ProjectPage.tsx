@@ -11,8 +11,8 @@ import {
   useStoredTrackData,
   useFullscreen,
   useLoadProject,
+  useProjectTeardown,
   useRestoreAudio,
-  useTeardownTrackAnalysis,
   useTrackControlsSync,
   useTrackSideEffects,
   useUploadFile,
@@ -47,7 +47,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
   useStoredTrackData(state.tracks);
-  useTeardownTrackAnalysis();
+  useProjectTeardown();
   useAutoSave(state);
 
   const toggleLogOverlay = useCallback(

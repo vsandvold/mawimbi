@@ -21,7 +21,8 @@ import {
   useStoredTrackData,
   useLoadProject,
   useRestoreAudio,
-  useTeardownTrackAnalysis,
+  useProjectTeardown,
+  useUploadFile,
 } from '../projectPageEffects';
 import { type ProjectState } from '../projectPageReducer';
 import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
@@ -29,11 +30,15 @@ import { type Track } from '../../tracks/types';
 
 const mockInvalidate = vi.fn();
 const mockInvalidateAll = vi.fn();
+const mockRewind = vi.fn();
+const mockResetTracks = vi.fn();
 const mockHydrate = vi.fn();
 const mockRemoveTranscription = vi.fn();
 
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => ({
+    playbackService: { rewind: mockRewind },
+    trackService: { reset: mockResetTracks },
     trackAnalysis: {
       invalidate: mockInvalidate,
       invalidateAll: mockInvalidateAll,
@@ -91,6 +96,8 @@ beforeEach(() => {
   resetDB();
   mockInvalidate.mockClear();
   mockInvalidateAll.mockClear();
+  mockRewind.mockClear();
+  mockResetTracks.mockClear();
 });
 
 describe('useLoadProject', () => {
@@ -221,10 +228,12 @@ describe('useAutoSave', () => {
   });
 });
 
+const mockCreateTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
 const mockRestoreTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
 
 vi.mock('../../tracks/useTrackService', () => ({
   useTrackService: () => ({
+    createTrack: mockCreateTrack,
     restoreTrack: mockRestoreTrack,
   }),
 }));
@@ -615,9 +624,9 @@ describe('useStoredTrackData', () => {
   });
 });
 
-describe('useTeardownTrackAnalysis', () => {
+describe('useProjectTeardown', () => {
   it('does not invalidate the cache while mounted', () => {
-    renderHook(() => useTeardownTrackAnalysis());
+    renderHook(() => useProjectTeardown());
 
     expect(mockInvalidateAll).not.toHaveBeenCalled();
   });
@@ -625,10 +634,50 @@ describe('useTeardownTrackAnalysis', () => {
   // Fires on ProjectPageContent unmounting — leaving the project for Home,
   // or switching to a different project (both remount it, keyed by id).
   it('invalidates every analysis on unmount', () => {
-    const { unmount } = renderHook(() => useTeardownTrackAnalysis());
+    const { unmount } = renderHook(() => useProjectTeardown());
 
     unmount();
 
     expect(mockInvalidateAll).toHaveBeenCalledOnce();
+  });
+
+  it('stops playback and unloads every track on unmount', () => {
+    const { unmount } = renderHook(() => useProjectTeardown());
+    expect(mockResetTracks).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(mockRewind).toHaveBeenCalledOnce();
+    expect(mockResetTracks).toHaveBeenCalledOnce();
+  });
+});
+
+describe('useUploadFile', () => {
+  const file = new File(['audio'], 'drums.wav');
+
+  beforeEach(() => mockCreateTrack.mockClear());
+
+  it('adds the file as a track', async () => {
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useUploadFile(dispatch));
+
+    result.current(file);
+
+    await waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
+  });
+
+  it('drops a file that is still being read when the project closes', async () => {
+    const { result, unmount } = renderHook(() => useUploadFile(vi.fn()));
+
+    result.current(file);
+    unmount();
+
+    // A reader that starts later is done later: the dropped one had its time.
+    await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = resolve;
+      reader.readAsArrayBuffer(file);
+    });
+    expect(mockCreateTrack).not.toHaveBeenCalled();
   });
 });

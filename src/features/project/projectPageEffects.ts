@@ -31,12 +31,22 @@ import { createInitialState } from './useProjectReducer';
 export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
   const trackHook = useTrackService();
   const message = useMessage();
+  const readersRef = useRef(new Set<FileReader>());
+
+  // A file still being read when the project closes would be added to the
+  // project opened next.
+  useEffect(() => {
+    const readers = readersRef.current;
+    return () => readers.forEach((reader) => reader.abort());
+  }, []);
 
   const uploadFile = useCallback(
     (file: File) => {
       const fileName = file.name;
       const key = `uploadFile-${fileName}`;
       const reader = new FileReader();
+      readersRef.current.add(reader);
+      reader.onloadend = () => readersRef.current.delete(reader);
       reader.onabort = () => message(fileName, { type: 'info', key });
       reader.onerror = () => message(fileName, { type: 'error', key });
       reader.onload = () => {
@@ -384,17 +394,18 @@ export const useStoredTrackData = (tracks: Track[]) => {
   }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
 };
 
-// Fires on project teardown (unmounting `ProjectPageContent`, keyed by
-// project id — leaving for Home or switching to a different project both
-// unmount it) so a previous project's analyses don't linger in memory
-// for the rest of the session (spec 006 Goal 2, mawimbi#540). The restore
-// path (`useTrackAnalysis`'s IndexedDB check) rebuilds the cache from
-// scratch on next mount regardless of what was evicted here.
-export const useTeardownTrackAnalysis = () => {
+// Fires when the project page closes: unmounting `ProjectPageContent`, keyed
+// by project id, for Home or for another project. The services outlive the
+// page, so without this the project's tracks keep playing along with the next
+// project, and its analyses stay in memory (mawimbi#540). Opening a project
+// loads both again.
+export const useProjectTeardown = () => {
   const audioService = useAudioService();
 
   useEffect(() => {
     return () => {
+      audioService.playbackService.rewind();
+      audioService.trackService.reset();
       audioService.trackAnalysis.invalidateAll();
     };
     // Hook callbacks reference stable service singletons

@@ -2,11 +2,6 @@ import { vi } from 'vitest';
 import * as Tone from 'tone';
 import TrackService, { EDIT_FOCUS_DIM_DB } from '../TrackService';
 
-// jsdom doesn't implement URL.createObjectURL
-if (typeof URL.createObjectURL === 'undefined') {
-  URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-url');
-}
-
 function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
   const channelData = new Float32Array(100).fill(0.2);
   return {
@@ -122,6 +117,42 @@ describe('TrackService', () => {
 
       expect(service.getSignals('track-1')).toBeUndefined();
       expect(service.getSignals('track-2')).toBeUndefined();
+    });
+
+    // The engine outlives the page: whatever is left here keeps sounding in
+    // the next project.
+    it('silences and forgets every track', async () => {
+      const { trackId } = await service.createTrack(new ArrayBuffer(8));
+      const player = vi.mocked(Tone.Player).mock.results.at(-1)!.value;
+      const channel = vi.mocked(Tone.Channel).mock.results.at(-1)!.value;
+
+      service.reset();
+
+      expect(player.dispose).toHaveBeenCalled();
+      expect(channel.dispose).toHaveBeenCalled();
+      expect(service.retrieveChannel(trackId)).toBeUndefined();
+      expect(service.retrieveAudioBuffer(trackId)).toBeUndefined();
+      expect(service.getTotalTime()).toBe(0);
+    });
+
+    it('does not add an upload that was still being read', async () => {
+      const upload = service.createTrack(new ArrayBuffer(8));
+
+      service.reset();
+
+      await expect(upload).rejects.toThrow();
+      expect(Array.from(service.signalKeys())).toEqual([]);
+      expect(service.getTotalTime()).toBe(0);
+    });
+
+    it('does not add a stored track that was still being read', async () => {
+      const restored = service.restoreTrack('track-1', new ArrayBuffer(8), 0);
+
+      service.reset();
+
+      await expect(restored).rejects.toThrow();
+      expect(service.retrieveChannel('track-1')).toBeUndefined();
+      expect(service.getTotalTime()).toBe(0);
     });
   });
 
