@@ -303,6 +303,28 @@ describe('RecordingService', () => {
     });
   });
 
+  describe('discardRecording', () => {
+    it('ends the take and closes the microphone', async () => {
+      service.arm();
+      service.startRecording();
+      await service.startOverdubRecording();
+      const recorder = vi.mocked(Tone.Recorder).mock.results.at(-1)!.value;
+      recorder.state = 'started';
+      const closeMicrophone = vi.spyOn(service, 'closeMicrophone');
+
+      service.discardRecording();
+
+      expect(service.recordingState).toBe('idle');
+      expect(recorder.stop).toHaveBeenCalled();
+      expect(closeMicrophone).toHaveBeenCalled();
+    });
+
+    it('does nothing when there is no take', () => {
+      expect(() => service.discardRecording()).not.toThrow();
+      expect(service.recordingState).toBe('idle');
+    });
+  });
+
   describe('stopOverdubRecording', () => {
     it('trims the recorded buffer by the latency compensation', async () => {
       const sampleRate = 44100;
