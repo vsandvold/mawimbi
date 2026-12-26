@@ -713,7 +713,7 @@ describe('useUploadFile', () => {
   it.each([
     {
       error: new DOMException('', 'QuotaExceededError'),
-      text: 'drums.wav is not saved. Storage is full. Delete a project.',
+      text: 'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
     },
     {
       error: new Error('disk broken'),

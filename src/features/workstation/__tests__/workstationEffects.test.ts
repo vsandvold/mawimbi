@@ -169,7 +169,7 @@ describe('useMicrophone', () => {
 
     expect(mockProjectDispatch).toHaveBeenCalledOnce();
     expect(mockMessage).toHaveBeenLastCalledWith(
-      'Recording is not saved. Storage is full. Delete a project.',
+      'Recording is not saved. Storage is full. Export your mix or delete a project.',
       {
         type: 'warning',
         key: 'recording-recorded-track-1',
