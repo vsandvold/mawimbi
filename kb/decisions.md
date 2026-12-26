@@ -4,6 +4,16 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — String mode replaces the runway, on a WebGL2 renderer, with the analysis kept outside the view
+
+**Decision:** The timeline draws `features/stringmode/` in one instanced WebGL2 call per frame (spec 010, #614). Without WebGL2 the runway stands in; there is no second renderer for String mode. Each view is its own lazy chunk, and only one is mounted.
+**Why WebGL2:** the picture needs a profile across a bending ribbon, which a Canvas 2D gradient cannot give, and Canvas 2D took 2 to 5 ms of script per frame for 8 tracks. Cost does not depend on the song's length, because features reach the GPU in 25.6 s pages.
+**Why the lines have their own small worker:** building them takes about 70 ms per ribbon for a ten-minute song, too long for the main thread, and the analysis worker can be busy with Basic Pitch for ten seconds.
+**Why perceptual features are persisted (`percepts` store):** the CQT's frames are released after the tiles are made (#540). Listening in on the first pass costs 4 % more; running it again would double it.
+**Why the live ribbon has its own microphone tap:** the shared worklet analyser never starts (#621), and repairing it would have changed the runway's meter, which had to stay as it was.
+**Clock:** the picture shows the time being *heard*: transport position minus look-ahead and output latency. `transport.seconds` alone is 50 ms early in this app.
+**Source:** `specs/010-string-mode-flowing-present.md`, PR #614.
+
 ## 2026-07-26 — The pulse is continued past the last *tracked beat*, not past the last onset; gaps are not filled, because neither essentia nor the grid produces one
 
 **Decision:** spec 008 milestone 6 (#572) ships only the tail half of Goal 5. `extrapolateTicks` continues the induced grid past its final point at the median of its last `LOCAL_INTERVAL_WINDOW_BEATS` intervals — the same span `induceBeatGrid` smooths over, so the ghost continues at the tempo the last drawn rungs already show — bounded twice: by `PHANTOM_HORIZON_BEATS` (4) and by the number of intervals actually observed. The "or across a detected gap" clause of the issue is **not built**.
