@@ -1,8 +1,8 @@
 # 011 — Editing foundation: edit commands, pitch, export, safe storage
 
-**Status:** Draft
+**Status:** Issues filed
 **Date:** 2026-12-26
-**Issues:** (filled by /spec-to-issues, after the owner has approved this spec)
+**Issues:** #629 (tracking); milestones #630, #631, #632, #633, #634, #635, #636. Approved by the owner on 2026-12-26.
 
 ## Summary
 
@@ -24,7 +24,7 @@ There is no agent in this phase.
 **Issues and pull requests**
 
 - #561 (spec 007, milestone 5) is the prior plan for pitch shift. This spec takes it over and changes four points, see decision 4. #562 (time stretch) stays for roadmap phase 4.
-- #625 is open and changes the same code: it unloads a project's tracks on closing, disposes players, and saves at once. **It must be merged before milestone 2.** Its helper `e2e/helpers/soundOutput.ts` is also what the export is compared with.
+- #625 is merged and changed the same code: it unloads a project's tracks on closing, disposes players, and saves at once. Its helper `e2e/helpers/soundOutput.ts` is what the export is compared with.
 - #525 and #526 (punch-in) are untouched. The roadmap assumes that they wait for clips.
 - No issue or spec covers a mixdown.
 
@@ -85,7 +85,7 @@ From the code: `useUploadFile` and `useMicrophone` do not wait for `saveAudioDat
 - **An agent, a chat, or tool definitions for a model.** Phase 2. The commands are plain data, so that phase can describe them to a model without changing them.
 - **New screen controls for deleting a track or renaming a project.** The commands exist; nothing on the screen offers them today (`ProjectPageHeader.tsx` is not in use). That is a separate, small product decision.
 - **Time stretch, clips, panning, single-track export, MP3.** Later phases.
-- **A project file, accounts or cloud storage.** See open question 1.
+- **A project file, accounts or cloud storage.** The project file comes in phase 2, see decision 8.
 - **Storing the pitched audio.** It is computed again on loading, as spec 007 decided.
 - **Keeping the singer's vocal character (formants) when shifting.** The library can do it. Human QA decides first whether it is needed.
 
@@ -171,7 +171,7 @@ Channels are created with two channels, and stereo files are turned down by 3 dB
 - **The app asks once per session,** after the first upload or recording has been stored, never on page load. Firefox shows a question, and that is the moment when it makes sense.
 - **The home page** adds one line under the storage bar. Agreed: "Your browser keeps these projects." Otherwise: "Your browser may delete these projects if you don't visit for a while." On an iPhone or iPad it adds that opening Mawimbi from the Home Screen helps.
 
-This lowers the risk but does not remove it. Only a copy outside the browser does (open question 1).
+This lowers the risk but does not remove it. Only a copy outside the browser does. **The project file therefore moves from phase 4 to phase 2** (owner, 2026-12-26).
 
 ## Verification design
 
@@ -209,7 +209,7 @@ This lowers the risk but does not remove it. Only a copy outside the browser doe
 
 ## Milestones
 
-Each is one pull request. #625 comes first.
+Each is one pull request.
 
 1. **Measuring tools and fixtures.**
 2. **Edit commands and undo** (goals 1 to 3), with the three undo fixes and the test bridge.
@@ -221,10 +221,9 @@ Each is one pull request. #625 comes first.
 
 At most two are built at the same time, as the roadmap proposal suggests: 3 or 4 can run beside 2.
 
-**When this spec is approved:** file the issues, close #561 in favour of milestone 5, and note on #556 that time stretch moves to phase 4.
+Milestone 5 replaces #561. Time stretch (#562) moves to phase 4.
 
 ## Open questions
 
-1. **Is local storage enough for now?** This spec assumes that projects stay in the browser until phase 4 brings a project file. On an iPhone they can disappear after seven days of browser use without a visit, unless Safari agrees to keep them. If that is too risky, the project file should move up into phase 2. Nothing in this spec would change. _The owner decides._
-2. **Is the shifted sound good enough,** for bass above all? Human QA in milestone 7. If not, try the library's other settings before another library.
-3. **Do exports need MP3 or a share button on phones?** Feedback after milestone 6.
+1. **Is the shifted sound good enough,** for bass above all? Human QA in milestone 7. If not, try the library's other settings before another library.
+2. **Do exports need MP3 or a share button on phones?** Feedback after milestone 6.
