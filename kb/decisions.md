@@ -4,7 +4,20 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — The runway and the tuning panel are removed; String mode is the only view, its look a config file
+
+**Decision:** Owner: "Remove the old runway entirely. Also remove the configuration panel. String mode parameters stay in config files." `?runway`, `?tune` and everything only they needed are gone, and `features/spectrogram/` became `features/analysis/`, which measures and draws nothing. This settles #619 and replaces the fallback in the entry below.
+**Without WebGL2** the project page shows a notice where the picture would be. Playback, mixing, effects, recording and analysis work, because `StringTrack` hosts the analysis and draws nothing.
+**The old `spectrograms` store is emptied, not deleted, and the database version stays 5.** Deleting a store needs a new version. An open tab with the old version would block the upgrade, and an older build would then fail to open the database at all (`VersionError`). An empty store costs nothing.
+**The migration of old effects hashes (`HASH_FORMATS`) is gone.** It saved re-rendering spectrograms. A hash that does not match now means one new analysis of that track. If a later effect changes the hash format, every track is analysed once more, unless a migration is written then.
+**Percepts are analysed again by effect cleanup, not by a scheduler:** the next commit cancels the running one, so an old result cannot land after a newer one.
+**Bundle limit 22 KB instead of 20:** the timeline's chunk now holds the code it used to share with the runway. Everything the timeline loads went from 24.6 to 20.7 KB (gzip).
+**What went with the runway:** the spectrogram picture, the piano roll, beat rungs, onset ticks, the arrival pulse, sparkles and the loudness meter at the playhead. Melody and rhythm are still computed and stored, for tempo, Echo and the ribbons. Entries below about these parts are history.
+**Source:** owner request 2026-12-26; `specs/010-string-mode-flowing-present.md`, decisions 12 and 13.
+
 ## 2026-12-26 — String mode replaces the runway, on a WebGL2 renderer, with the analysis kept outside the view
+
+**Partly superseded** by the entry above: there is no runway to fall back on or to compare with.
 
 **Decision:** The timeline draws `features/stringmode/` in one instanced WebGL2 call per frame (spec 010, #614). Without WebGL2 the runway stands in; there is no second renderer for String mode. Each view is its own lazy chunk, and only one is mounted.
 **Why WebGL2:** the picture needs a profile across a bending ribbon, which a Canvas 2D gradient cannot give, and Canvas 2D took 2 to 5 ms of script per frame for 8 tracks. Cost does not depend on the song's length, because features reach the GPU in 25.6 s pages.

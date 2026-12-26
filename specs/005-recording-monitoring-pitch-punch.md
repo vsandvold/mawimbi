@@ -4,6 +4,8 @@
 **Date:** 2026-07-21
 **Issues:** #521 (tracking) → #522 (harness), #523 (drawer), #524 (monitoring), #525 (splice core), #526 (punch workflow), #527 (stretch: live pitch data path), #528 (stretch: live pitch overlay)
 
+> **Note, 2026-12-26.** The runway and its live spectrogram are gone since 2026-12-26. A take shows as a live ribbon (spec 010, M7), which also covers the live pitch of the stretch phase. Monitoring and punch-in are not affected.
+
 ## Summary
 
 Extends the recording feature along the three lines the open issue backlog plans for it: a dedicated recording drawer that becomes the feature's home in the workstation UI, input monitoring while recording (#171), punch-in/out recording over an existing track (#174), and — as an explicit stretch phase — live pitch display on the in-progress recording (#302, reconciled with the Basic Pitch migration; two candidate designs recorded, choice deferred). The spec also documents the current recording solution as the baseline it builds on — including the live spectrogram during recording, which already shipped and needs no new work. Target user is the creative amateur overdubbing takes on a phone or laptop (`kb/product.md`).

@@ -1,8 +1,10 @@
 # 006 — Spectrogram rendering: performance, memory, and live analysis foundation
 
-**Status:** In progress
+**Status:** Superseded
 **Date:** 2026-07-22
 **Issues:** #537 (tracking) → #538 (harness), #539 (progressive analysis), #540 (cache lifecycle), #541 (render loop + fade), #542 (live analysis), #543 (effects preview), #544 (close-out)
+
+> **Note, 2026-12-26.** The spectrogram, its tiles and the render loop were removed with the runway on 2026-12-26 (spec 010, decision 12). What remains is the live analysis on the audio thread and the preview of effects, both in `features/analysis/`.
 
 ## Summary
 

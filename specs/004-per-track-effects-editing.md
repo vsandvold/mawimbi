@@ -4,6 +4,8 @@
 **Date:** 2026-07-19
 **Issues:** #488 (tracking); milestones #489, #490, #491, #492, #493, #494, #495
 
+> **Note, 2026-12-26.** The runway and its spectrogram are gone since 2026-12-26 (spec 010, decision 12). The effects, the edit mode and the drawer stay; what they show is String mode now.
+
 ## Summary
 
 A per-track editing mode on the runway. Opening the new Effects drawer puts the workstation into a "spring-modal" state: one active track visually separates from the mix — the rest recede — and can be manipulated with a small set of one-knob audio effects (reverb, echo, tone) whose result is audible immediately and reflected in the track's spectrogram shortly after. Swiping left/right on the runway cycles which track is active, with the ascent/descent animated. Closing the drawer collapses everything back into the single mixed view. The edit mode is deliberately designed as the future container for track-editing operations (trim, slip), which are out of scope here.
