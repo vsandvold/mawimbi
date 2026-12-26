@@ -26,5 +26,5 @@ Facts about what Mawimbi is for and the rules that shape feature decisions. Cite
 
 ## Prioritization signals
 
-- Long-term direction lives in `FUTURE_PLANS.md` and open issues labeled `future-plan`. **Caveat:** `FUTURE_PLANS.md` was last updated 2026-02-28 and several sections have since shipped (§4 recording/count-in via #199, #202, #209–#219; §7a pinch-zoom via #196) or been superseded (§1a–1c by CQT, see kb/domain.md) — verify against code before executing a plan from it.
+- Direction and the order of phases live in `ROADMAP.md`: the agent first, then the DAW (owner, 2026-12-26). Ideas not yet placed are open issues labeled `future-plan`; many date from February 2026, so verify against code before planning from one.
 - Visual polish of the timeline is actively invested in (String mode, spec 010); regressions there are treated as serious.
