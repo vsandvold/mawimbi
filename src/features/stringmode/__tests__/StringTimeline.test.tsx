@@ -24,6 +24,7 @@ const PROJECT_SECONDS = 7.5;
 const tracks = ['track-1', 'track-2'].map((trackId, index) => ({
   trackId,
   index,
+  startTime: 0,
   color: { r: 0, g: 0, b: 0 },
   fileName: trackId,
 }));

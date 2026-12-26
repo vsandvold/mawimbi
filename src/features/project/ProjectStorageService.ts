@@ -4,14 +4,8 @@ import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type Track } from '../tracks/types';
 import { type TranscriptionSegment } from '../transcription/types';
 
-const DB_NAME = 'mawimbi-db';
-const DB_VERSION = 5;
-
-// Held the runway's picture of every track, megabytes each. It is emptied but
-// not removed: that takes a new version, which an older build could not open,
-// and which waits for ever while another tab holds the old one (mawimbi#593).
-// The next version that is needed anyway can delete it.
-const RETIRED_STORE = 'spectrograms';
+const DB_NAME = 'mawimbi';
+const DB_VERSION = 1;
 
 // Every IndexedDB store keyed by trackId — the single source of truth for
 // "what does a track own." `deleteProject` and `deleteTrackData` both build
@@ -96,8 +90,6 @@ interface MawimbiDB extends DBSchema {
     key: string;
     value: { trackId: string; data: ArrayBuffer };
   };
-  /** Empty. See `RETIRED_STORE`. */
-  spectrograms: { key: string; value: never };
   melodies: {
     key: string;
     value: MelodyStoreData;
@@ -121,38 +113,16 @@ let dbPromise: Promise<IDBPDatabase<MawimbiDB>> | null = null;
 function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
   if (!dbPromise) {
     const opening = openDB<MawimbiDB>(DB_NAME, DB_VERSION, {
-      upgrade(db, oldVersion) {
-        if (oldVersion < 1) {
-          const projectStore = db.createObjectStore('projects', {
-            keyPath: 'id',
-          });
-          projectStore.createIndex('by-updatedAt', 'updatedAt');
-
-          db.createObjectStore('audioData', { keyPath: 'trackId' });
-          db.createObjectStore(RETIRED_STORE, { keyPath: 'trackId' });
+      upgrade(db) {
+        const projectStore = db.createObjectStore('projects', {
+          keyPath: 'id',
+        });
+        projectStore.createIndex('by-updatedAt', 'updatedAt');
+        for (const store of TRACK_DATA_STORES) {
+          db.createObjectStore(store, { keyPath: 'trackId' });
         }
-        if (oldVersion < 2) {
-          db.createObjectStore('melodies', { keyPath: 'trackId' });
-        }
-        if (oldVersion < 3) {
-          db.createObjectStore('transcriptions', { keyPath: 'trackId' });
-        }
-        if (oldVersion < 4) {
-          db.createObjectStore('rhythms', { keyPath: 'trackId' });
-        }
-        if (oldVersion < 5) {
-          db.createObjectStore('percepts', { keyPath: 'trackId' });
-        }
-      },
-      blocked() {
-        // Version upgrade blocked by another tab holding an older connection.
-        // The openDB promise will hang until that tab closes or refreshes.
-        console.warn('Database upgrade blocked. Close other tabs to continue.');
       },
     });
-    opening
-      .then((db) => db.clear(RETIRED_STORE))
-      .catch((error) => console.warn('Could not free storage:', error));
     dbPromise = opening.catch((error) => {
       // Reset so the next call retries instead of returning this cached rejection
       dbPromise = null;

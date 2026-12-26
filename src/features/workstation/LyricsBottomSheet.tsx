@@ -132,7 +132,7 @@ const TrackTranscription = ({
     onTranscribe(track.trackId);
   }, [onTranscribe, track.trackId]);
 
-  const trackStartTime = track.startTime ?? 0;
+  const trackStartTime = track.startTime;
 
   return (
     <li className="lyrics-bottom-sheet__item">

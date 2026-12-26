@@ -21,6 +21,7 @@ function createTrack(overrides: Partial<Track> = {}): Track {
     color: { r: 77, g: 238, b: 234 },
     fileName: 'drums.wav',
     index: 0,
+    startTime: 0,
     ...overrides,
   };
 }
@@ -61,7 +62,7 @@ describe('effect settings persistence (spec 004 M5)', () => {
     expect(loaded!.tracks[0].effects).toEqual(effects);
   });
 
-  it('leaves tracks with no effects set as undefined (pre-spec-004 data)', async () => {
+  it('leaves tracks with no effects set as undefined', async () => {
     const stored = createStoredProject({ tracks: [createTrack()] });
 
     await saveProject(stored);

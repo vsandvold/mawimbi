@@ -21,13 +21,6 @@ export type InstrumentLabel = (typeof INSTRUMENT_LABELS)[number];
 
 export const FALLBACK_LABEL: InstrumentLabel = 'unknown';
 
-// A track's persisted `instrument` is a plain string (it round-trips through
-// IndexedDB and predates this list), so anything read back from storage has
-// to be narrowed before it can be treated as a label.
-export function isInstrumentLabel(value: string): value is InstrumentLabel {
-  return (INSTRUMENT_LABELS as readonly string[]).includes(value);
-}
-
 /**
  * The 40 Jamendo instrument classes, ordered to match the model's output
  * tensor indices.

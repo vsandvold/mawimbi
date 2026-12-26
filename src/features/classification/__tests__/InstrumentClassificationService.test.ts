@@ -848,12 +848,6 @@ describe('InstrumentClassificationService', () => {
       expect(globalThis.Worker).not.toHaveBeenCalled();
     });
 
-    it('ignores a label that is not a known instrument', () => {
-      service.hydrate('track-1', 'kazoo');
-
-      expect(service.getClassificationState('track-1')).toBe('idle');
-    });
-
     it('does not overwrite a completed classification', async () => {
       const promise = service.classify('track-1', createAudioBuffer());
       simulateWorkerResult('electricguitar', 0.85);

@@ -857,7 +857,7 @@ async function isSaved(page: Page): Promise<boolean> {
   return page.evaluate(
     (expected) =>
       new Promise<boolean>((resolve, reject) => {
-        const request = indexedDB.open('mawimbi-db');
+        const request = indexedDB.open('mawimbi');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;

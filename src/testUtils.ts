@@ -10,6 +10,7 @@ export function mockTrack(trackProps: Partial<Track> = {}): Track {
     fileName: 'test.wav',
     trackId: 'track-0',
     index: 0,
+    startTime: 0,
     ...trackProps,
   };
 }

@@ -59,6 +59,7 @@ function createStoredProject(
         color: { r: 77, g: 238, b: 234 },
         fileName: 'drums.wav',
         index: 0,
+        startTime: 0,
       },
     ],
     nextColorId: 1,
@@ -234,6 +235,7 @@ function createTrack(overrides: Partial<Track> = {}): Track {
     color: { r: 77, g: 238, b: 234 },
     fileName: 'drums.wav',
     index: 0,
+    startTime: 0,
     ...overrides,
   };
 }

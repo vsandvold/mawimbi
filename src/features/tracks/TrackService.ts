@@ -15,7 +15,7 @@ import {
 } from '@preact/signals-react';
 import {
   EFFECT_ORDER,
-  withDefaultEffectAmounts,
+  DEFAULT_EFFECT_AMOUNTS,
   type EffectAmounts,
   type EffectId,
 } from './EffectsChain';
@@ -264,9 +264,7 @@ class TrackService {
     solo?: boolean,
     echoSync?: EchoSync | null,
   ): TrackSignals {
-    // A project persisted before a macro existed carries an effects object
-    // without it — fill the gaps rather than seeding a signal with undefined.
-    const initialEffects = withDefaultEffectAmounts(effects);
+    const initialEffects = effects ?? DEFAULT_EFFECT_AMOUNTS;
     const signals: TrackSignals = {
       volume: signal(initialVolume ?? DEFAULT_VOLUME),
       mute: signal(mute ?? false),

@@ -58,18 +58,6 @@ const HASH_FIELD_ORDER: EffectId[] = ['crush', 'space', 'echo', 'tone'];
 // enough that two subdivisions can never round together.
 const ECHO_DELAY_HASH_DIGITS = 3;
 
-// Fills in macros a persisted object predates. A project written by an
-// older build stores an `effects` object with only that build's macros —
-// the type says `EffectAmounts`, but the row on disk is whatever was
-// written. Reading a missing macro as `undefined` would hash to a value
-// nothing can match (re-analysing every track on load) and push `undefined`
-// into a track's effect signals.
-export function withDefaultEffectAmounts(
-  amounts: Partial<EffectAmounts> | undefined,
-): EffectAmounts {
-  return { ...DEFAULT_EFFECT_AMOUNTS, ...amounts };
-}
-
 // Stable string key for a set of amounts, not a cryptographic hash — spec
 // 004 M6 stores this alongside a track's persisted analysis to detect
 // whether a re-render is needed against the *current* effect settings.
@@ -88,11 +76,10 @@ export function hashEffectAmounts(
   amounts: EffectAmounts,
   echoSync: EchoSync | null = null,
 ): string {
-  const complete = withDefaultEffectAmounts(amounts);
   return [
-    hashChainField(complete),
-    ...HASH_FIELD_ORDER.map((effectId) => complete[effectId]),
-    hashEchoDelayField(complete, echoSync),
+    hashChainField(amounts),
+    ...HASH_FIELD_ORDER.map((effectId) => amounts[effectId]),
+    hashEchoDelayField(amounts, echoSync),
   ].join(HASH_SEPARATOR);
 }
 

@@ -6,12 +6,15 @@
 // a classification that is still arriving on a freshly uploaded track, which
 // has no persisted label yet.
 
-import { type ClassificationResult } from './InstrumentClassificationService';
+import {
+  type ClassificationResult,
+  type InstrumentLabel,
+} from './InstrumentClassificationService';
 import { type Track } from '../tracks/types';
 
 export function resolveInstrument(
   track: Track,
   classification: ClassificationResult | undefined,
-): string | undefined {
+): InstrumentLabel | undefined {
   return track.instrument ?? classification?.label;
 }

@@ -78,8 +78,9 @@ async function writeProject(options: {
     color: { r: 30 * index, g: 200 - 20 * index, b: 120 },
     fileName: `part ${index}.wav`,
     index,
+    startTime: 0,
     // One of INSTRUMENT_LABELS, or every track would be classified again.
-    instrument: 'guitar',
+    instrument: 'guitar' as const,
   }));
 
   for (const { trackId, index } of tracks) {

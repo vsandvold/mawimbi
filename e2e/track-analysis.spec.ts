@@ -37,32 +37,29 @@ test.describe('Track analysis', () => {
     expect(analysed()).toHaveLength(3);
   });
 
-  // Tracks from before String mode have no percepts, but a picture of the
-  // runway that nothing reads any more.
-  test('is completed for a track of an older version', async ({ page }) => {
+  // The page can close before a row is written, or the write can fail.
+  test('is completed when a part of it was never stored', async ({ page }) => {
     const analysed = watchAnalyses(page);
     const trackId = await uploadAndStore(page);
     const before = await readAnalysis(page, trackId);
     await page.evaluate(async (id) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('mawimbi-db');
+        const request = indexedDB.open('mawimbi');
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
-      const tx = db.transaction(['percepts', 'spectrograms'], 'readwrite');
+      const tx = db.transaction('percepts', 'readwrite');
       tx.objectStore('percepts').delete(id);
-      tx.objectStore('spectrograms').put({ trackId: id });
       await new Promise((resolve) => (tx.oncomplete = resolve));
       db.close();
     }, trackId);
-    expect(await storesWith(page, trackId, 'spectrograms')).toBe(true);
+    expect(await storesWith(page, trackId, 'percepts')).toBe(false);
 
     await page.reload();
     await waitForRibbons(page);
     await expect.poll(() => readAnalysis(page, trackId)).toEqual(before);
     expect(analysed().slice(3)).toEqual(['percepts']);
     await expect.poll(() => storesWith(page, trackId, 'percepts')).toBe(true);
-    expect(await storesWith(page, trackId, 'spectrograms')).toBe(false);
   });
 
   test('is forgotten when the project closes, and comes back with it', async ({
@@ -136,7 +133,7 @@ function storesWith(page: Page, trackId: string, store: string) {
   return page.evaluate(
     ([id, name]) =>
       new Promise<boolean>((resolve, reject) => {
-        const request = indexedDB.open('mawimbi-db');
+        const request = indexedDB.open('mawimbi');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;

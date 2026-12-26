@@ -8,12 +8,12 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision:** Owner: "Remove the old runway entirely. Also remove the configuration panel. String mode parameters stay in config files." `?runway`, `?tune` and everything only they needed are gone, and `features/spectrogram/` became `features/analysis/`, which measures and draws nothing. This settles #619 and replaces the fallback in the entry below.
 **Without WebGL2** the project page shows a notice where the picture would be. Playback, mixing, effects, recording and analysis work, because `StringTrack` hosts the analysis and draws nothing.
-**The old `spectrograms` store is emptied, not deleted, and the database version stays 5.** Deleting a store needs a new version. An open tab with the old version would block the upgrade, and an older build would then fail to open the database at all (`VersionError`). An empty store costs nothing.
-**The migration of old effects hashes (`HASH_FORMATS`) is gone.** It saved re-rendering spectrograms. A hash that does not match now means one new analysis of that track. If a later effect changes the hash format, every track is analysed once more, unless a migration is written then.
+**Projects of earlier versions are not supported** (owner, same day: "Remove support for old projects"). There are no recordings to keep, so nothing is converted. The app keeps its projects in a new database, `mawimbi`, version 1, and ignores `mawimbi-db`. With it went the chain of schema upgrades, the retired `spectrograms` store, the filling in of effects that an old project lacks, and the migration of old effects hashes (`HASH_FORMATS`).
+**From here on, a change of the stored format needs a decision:** raise the version and upgrade, or drop support again. A raised version waits for ever while another tab holds the old one, so handle `blocked` then (#593).
 **Percepts are analysed again by effect cleanup, not by a scheduler:** the next commit cancels the running one, so an old result cannot land after a newer one.
 **Bundle limit 22 KB instead of 20:** the timeline's chunk now holds the code it used to share with the runway. Everything the timeline loads went from 24.6 to 20.7 KB (gzip).
 **What went with the runway:** the spectrogram picture, the piano roll, beat rungs, onset ticks, the arrival pulse, sparkles and the loudness meter at the playhead. Melody and rhythm are still computed and stored, for tempo, Echo and the ribbons. Entries below about these parts are history.
-**Source:** owner request 2026-12-26; `specs/010-string-mode-flowing-present.md`, decisions 12 and 13.
+**Source:** two owner requests, 2026-12-26; `specs/010-string-mode-flowing-present.md`, decisions 12 and 13.
 
 ## 2026-12-26 — String mode replaces the runway, on a WebGL2 renderer, with the analysis kept outside the view
 

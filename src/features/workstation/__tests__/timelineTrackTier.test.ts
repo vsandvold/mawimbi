@@ -6,6 +6,7 @@ const track = {
   color: { r: 0, g: 0, b: 0 },
   fileName: 'test.wav',
   index: 0,
+  startTime: 0,
 };
 const nothing = {
   muted: [] as string[],

@@ -31,6 +31,7 @@ const track1: Track = {
   color: COLOR_PALETTE[0],
   fileName: 'drums.wav',
   index: 0,
+  startTime: 0,
 };
 
 const track2: Track = {
@@ -38,6 +39,7 @@ const track2: Track = {
   color: COLOR_PALETTE[1],
   fileName: 'bass.wav',
   index: 1,
+  startTime: 0,
 };
 
 const track3: Track = {
@@ -45,6 +47,7 @@ const track3: Track = {
   color: COLOR_PALETTE[2],
   fileName: 'vocals.wav',
   index: 2,
+  startTime: 0,
 };
 
 describe('projectReducer', () => {
@@ -465,14 +468,10 @@ describe('SET_TRACK_EFFECT', () => {
     expect(result.tracks[1].effects).toBeUndefined();
   });
 
-  // The track's stored `effects` here is deliberately the pre-Crush,
-  // three-field shape a persisted project can still carry — committing one
-  // macro fills in the ones that build predated (spec 007 M2, #558) instead
-  // of leaving them undefined.
-  it('preserves other effect amounts on the same track, filling in macros a stored object predates', () => {
+  it('preserves other effect amounts on the same track', () => {
     const trackWithEffects: Track = {
       ...track1,
-      effects: { crush: 0, space: 10, echo: 20, tone: 30 } as Track['effects'],
+      effects: { crush: 0, space: 10, echo: 20, tone: 30 },
     };
     const state = createState([trackWithEffects]);
 

@@ -15,7 +15,6 @@ import type { TrackId } from '../tracks/types';
 import type { WorkerMessage, ClassifyResponse } from './classification.worker';
 import {
   FALLBACK_LABEL,
-  isInstrumentLabel,
   JAMENDO_CLASSES,
   mapToInstrumentLabel,
   type InstrumentLabel,
@@ -156,14 +155,13 @@ class InstrumentClassificationService {
   //
   // Marking the entry `done` is what makes `classify()` short-circuit, so
   // hydration has to happen before the track is restored.
-  hydrate(trackId: TrackId, instrument: string): void {
+  hydrate(trackId: TrackId, instrument: InstrumentLabel): void {
     // Only a completed classification outranks the persisted label. The cache
     // is a session-long singleton that nothing clears in production, so a
     // track left in `error` by a blocked model download would otherwise stay
     // that way — and re-entering the project would re-run the whole download
     // and inference for a label already on the track record.
     if (this.getClassificationState(trackId) === 'done') return;
-    if (!isInstrumentLabel(instrument)) return;
 
     // The persisted record carries no score — it is only ever logged, and a
     // restored label is not a fresh prediction to report confidence for.

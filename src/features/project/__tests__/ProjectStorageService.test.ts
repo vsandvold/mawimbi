@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { openDB } from 'idb';
 import {
   saveProject,
   loadProject,
@@ -148,6 +147,7 @@ describe('ProjectStorageService', () => {
             color: { r: 77, g: 238, b: 234 },
             fileName: 'drums.wav',
             index: 0,
+            startTime: 0,
           },
         ],
         nextColorId: 1,
@@ -171,6 +171,7 @@ describe('ProjectStorageService', () => {
             color: { r: 77, g: 238, b: 234 },
             fileName: 'drums.wav',
             index: 0,
+            startTime: 0,
             tempo: { bpm: 119.84, confidence: 3.77 },
           },
         ],
@@ -196,12 +197,14 @@ describe('ProjectStorageService', () => {
             color: { r: 77, g: 238, b: 234 },
             fileName: 'drums.wav',
             index: 0,
+            startTime: 0,
           },
           {
             trackId: 'track-2',
             color: { r: 116, g: 238, b: 21 },
             fileName: 'bass.wav',
             index: 1,
+            startTime: 0,
           },
         ],
       });
@@ -328,30 +331,6 @@ describe('ProjectStorageService', () => {
 
     it('deleting non-existent audio data does not throw', async () => {
       await expect(deleteAudioData('does-not-exist')).resolves.toBeUndefined();
-    });
-  });
-
-  // Pictures of the runway from an older build, megabytes per track.
-  describe('the retired spectrogram store', () => {
-    it('is emptied, and everything else stays', async () => {
-      await saveProject(createProject());
-      await saveAudioData('track-1', new ArrayBuffer(100));
-      await saveMelodyData(createMelodyData('track-1'));
-      const raw = await openDB('mawimbi-db');
-      await raw.put('spectrograms', { trackId: 'track-1' });
-      raw.close();
-
-      resetDB();
-      expect(await loadAudioData('track-1')).not.toBeNull();
-      expect(await loadProject('project-1')).toBeDefined();
-      expect(await loadMelodyData('track-1')).not.toBeNull();
-      const after = await openDB('mawimbi-db');
-      await vi.waitFor(async () =>
-        expect(await after.count('spectrograms')).toBe(0),
-      );
-      // An older build can still open it.
-      expect(after.version).toBe(5);
-      after.close();
     });
   });
 

@@ -486,18 +486,6 @@ describe('hashEffectAmounts', () => {
     );
   });
 
-  // A project persisted before spec 007 stores an `effects` object with no
-  // `crush` field at all — the type says otherwise, but the row on disk is
-  // whatever the older build wrote. Reading it as `undefined` would hash to
-  // a value nothing can ever match, re-analysing every track on every load.
-  it('treats an amounts object missing the newer macros as those macros at their defaults', () => {
-    const legacyAmounts = { space: 10, echo: 20, tone: 30 } as EffectAmounts;
-
-    expect(hashEffectAmounts(legacyAmounts)).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, ...legacyAmounts }),
-    );
-  });
-
   // The order the render passed through is part of the key, not just the
   // amounts: two chains carrying equal amounts on effects whose order
   // changed would otherwise hash alike, and the analysis of the old order
