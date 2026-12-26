@@ -19,6 +19,7 @@ Work down this list; prefer the earliest level that can actually falsify the cla
 
 - **A fallback hides a broken main path, and tests of the development server cannot see a build problem.** Both audio worklets failed on the deployed site, because the build shipped them as TypeScript and recording quietly fell back (2026-12). Check what the build produces (`scripts/check-worklets.mjs`), and let every fallback say in the console that it was taken.
 - **After undo and redo, reload.** The page looks right from memory even when the stored rows are gone; that hid the loss of a track's audio (2026-12; `track-analysis.spec.ts`).
+- **Test a full storage with the browser's own quota, set before the page loads** (CDP `Storage.overrideQuotaForOrigin`). Chromium remembers for some seconds how much room there was, so a limit set after the first write lets later writes through, and `navigator.storage.estimate()` never shows the limit (#632; `storage.spec.ts`).
 - **A request block needs proof that it blocks.** The e2e route `**/models/*.onnx` never matched, so upload tests could fetch about 50 MB each. `*` does not cross a `/` in Playwright globs.
 - **Silent or mocked test audio can hide the real library's behaviour.** The classifier's tests used silent buffers and a fake essentia, so nobody saw that essentia drops silent frames. They now run the real one on audible buffers.
 
