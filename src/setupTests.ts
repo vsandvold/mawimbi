@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { vi } from 'vitest';
 
 window.TONE_SILENCE_LOGGING = true;
@@ -18,10 +18,9 @@ if (!HTMLCanvasElement.prototype.getContext) {
   HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null);
 }
 
-// jsdom does not implement pointer capture
-if (!Element.prototype.setPointerCapture) {
-  Element.prototype.setPointerCapture = () => {};
-}
+// jsdom only captures pointers it has seen go down itself and throws for any
+// other id, which the synthetic events in tests never satisfy
+Element.prototype.setPointerCapture = () => {};
 
 // jsdom does not implement blob URLs
 URL.createObjectURL ??= () => 'blob:mock-url';
