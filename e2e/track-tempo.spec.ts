@@ -37,10 +37,10 @@ test('a click track shows its estimated BPM in the effects drawer', async ({
   test.setTimeout(BADGE_TIMEOUT_MS + 30_000);
 
   // Melody extraction contributes nothing here and is the expensive job on
-  // the shared spectrogram worker (kb/verification.md, #577) — on a 17 s
+  // the shared analysis worker (kb/verification.md, #577) — on a 17 s
   // fixture it delays the rhythm result this test waits for by tens of
   // seconds. Basic Pitch's model is self-hosted, so `fixtures.ts`'s
-  // `blockModelRequests` (only `/models/*.onnx`) doesn't reach it; blocking
+  // `blockModelRequests` (only `.onnx` files under `/models/`) doesn't reach it; blocking
   // it makes `extractMelodyInWorker` reject, which its caller already
   // handles as a logged warning.
   await page.route('**/basic-pitch-model/**', (route) =>

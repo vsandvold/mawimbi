@@ -3,10 +3,8 @@
  *
  * - test-tone-short.wav: 0.5 second 440 Hz sine wave (mono, 16-bit, 44100 Hz)
  * - test-tone-long.wav:  2.0 second 440 Hz sine wave (mono, 16-bit, 44100 Hz)
- * - test-burst-tail.wav: 0.15s decaying noise burst + 1.85s true silence
  * - test-click-120bpm.wav: 32 percussive clicks at a known 120 BPM, plus
  *   trailing silence (tempo-estimator fixture, spec 007 M1)
- * - test-click-120bpm-swung.wav: 120 BPM, ~62% swung eighths (spec 008 M1)
  * - test-click-accelerando.wav: clicks ramping 100→140 BPM (spec 008 M1)
  * - test-click-then-continue.wav: 16 clicks at 120 BPM, then a continuous
  *   tone with no further clicks (spec 008 M1)
@@ -23,8 +21,6 @@ import { writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import {
-  SWUNG_CLICK,
-  SWUNG_CLICK_TIMES,
   ACCELERANDO_CLICK,
   ACCELERANDO_CLICK_TIMES,
   CLICKS_THEN_CONTINUE,
@@ -52,8 +48,8 @@ function createSeededRandom(seed) {
 
 /**
  * Writes an exponentially-decaying noise burst — the shared shape behind
- * every percussive-hit fixture in this file (test-burst-tail.wav,
- * test-early-burst-14s.wav, test-click-120bpm.wav) — into `buffer` starting
+ * every percussive-hit fixture in this file
+ * (test-early-burst-14s.wav, test-click-120bpm.wav) — into `buffer` starting
  * at `startSample`. `random` is an already-seeded generator (not a seed),
  * so callers that need the sequence to keep advancing across repeated
  * bursts (test-click-120bpm.wav's per-beat clicks) can pass one shared
@@ -141,47 +137,12 @@ function generateChirpWav(durationSeconds, startFreq, endFreq, sampleRate = 4410
   return buffer;
 }
 
-/**
- * Generates a percussive fixture: a short exponentially-decaying white-noise
- * burst followed by true digital silence. Broadband noise (rather than a
- * tone) mimics a percussive hit's energy spread across the spectrogram's
- * frequency bins; the trailing silence gives reverb-tail assertions a known
- * near-black dry region to compare against (spec 004, #489).
- */
 // Number of decay time-constants that fit inside the burst window — at 5,
 // the envelope reaches e^-5 (~1% of peak) by the burst's end, so the
 // burst/silence boundary has no audible discontinuity.
 const BURST_TIME_CONSTANTS = 5;
 // Arbitrary fixed seed — only its determinism matters, not its value.
-const BURST_TAIL_NOISE_SEED = 442;
-
-function generateBurstTailWav(burstSeconds, silenceSeconds, sampleRate = 44100) {
-  const numSamples = Math.floor(sampleRate * (burstSeconds + silenceSeconds));
-  const burstSamples = Math.floor(sampleRate * burstSeconds);
-  const headerSize = 44;
-  const bytesPerSample = 2;
-  const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-
-  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
-
-  const amplitude = 0.8 * 32767;
-  const decayTimeConstant = burstSeconds / BURST_TIME_CONSTANTS;
-  const random = createSeededRandom(BURST_TAIL_NOISE_SEED);
-  writeNoiseBurst(buffer, {
-    headerSize,
-    bytesPerSample,
-    numSamples,
-    sampleRate,
-    startSample: 0,
-    lenSamples: burstSamples,
-    decayTimeConstant,
-    amplitude,
-    random,
-  });
-  // Remaining samples stay zeroed by Buffer.alloc — true silence.
-
-  return buffer;
-}
+const BURST_NOISE_SEED = 442;
 
 // Generate short fixture (0.5s)
 const shortWav = generateWav(0.5, 440);
@@ -199,15 +160,9 @@ const chirpWav = generateChirpWav(10.0, 200, 4000);
 writeFileSync(join(__dirname, 'test-chirp-10s.wav'), chirpWav);
 console.log(`Created test-chirp-10s.wav (${chirpWav.length} bytes)`);
 
-// Generate percussive burst-tail fixture (0.15s decaying noise + 1.85s silence)
-const burstTailWav = generateBurstTailWav(0.15, 1.85);
-writeFileSync(join(__dirname, 'test-burst-tail.wav'), burstTailWav);
-console.log(`Created test-burst-tail.wav (${burstTailWav.length} bytes)`);
-
 /**
  * Generates a long, mostly-silent fixture with a single decaying noise
- * burst positioned near the *start* only — deliberately asymmetric (not
- * mirrored front/back like test-burst-tail.wav) so a reversed time axis is
+ * burst positioned near the *start* only — deliberately asymmetric — so a reversed time axis is
  * unambiguous: the energy would move from an early time-bucket to a late
  * one, not just swap between two symmetric ends (mawimbi#554).
  */
@@ -219,7 +174,7 @@ function generateEarlyBurstWav(durationSeconds, burstStartSeconds, burstLenSecon
   writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   const amplitude = 0.85 * 32767;
-  const random = createSeededRandom(BURST_TAIL_NOISE_SEED);
+  const random = createSeededRandom(BURST_NOISE_SEED);
   const startSample = Math.floor(burstStartSeconds * sampleRate);
   const lenSamples = Math.floor(burstLenSeconds * sampleRate);
   const decayTimeConstant = burstLenSeconds / BURST_TIME_CONSTANTS;
@@ -246,11 +201,9 @@ console.log(`Created test-early-burst-14s.wav (${earlyBurstWav.length} bytes)`);
 /**
  * Generates a percussive click-track fixture at a known, fixed BPM: a
  * short decaying noise burst (the same envelope shape as
- * generateBurstTailWav's percussive hit) repeated on every beat, followed
+ * test-early-burst-14s.wav) repeated on every beat, followed
  * by true silence. Gives a tempo estimator (spec 007 M1/M3) a
- * ground-truth BPM to check its output against, and — like
- * test-burst-tail.wav — a known-silent tail for reverb/delay assertions
- * that need a near-black dry region to compare against.
+ * ground-truth BPM to check its output against.
  */
 const CLICK_TIME_CONSTANTS = 8;
 const CLICK_NOISE_SEED = 120;
@@ -309,7 +262,7 @@ console.log(`Created test-click-120bpm.wav (${clickTrackWav.length} bytes)`);
  * Writes a decaying noise burst (the same percussive-hit envelope as
  * `writeNoiseBurst`) at each time in `times` (seconds) — the generalized
  * form of `generateClickTrackWav`'s fixed-interval loop, used by every
- * ground-truth-driven click fixture below (swung, accelerando, then-silence)
+ * ground-truth-driven click fixture below (accelerando, then-silence)
  * so their audio is built from the exact times a test will assert against.
  */
 function writeClicksAtTimes(buffer, times, { headerSize, bytesPerSample, numSamples, sampleRate, clickSamples, decayTimeConstant, amplitude, random }) {
@@ -348,43 +301,6 @@ function writeToneSegment(buffer, { headerSize, bytesPerSample, numSamples, samp
     buffer.writeInt16LE(sample, headerSize + idx * bytesPerSample);
   }
 }
-
-/**
- * Generates the swung-click fixture (spec 008 M1): 120 BPM with ~62% swung
- * eighths — the geometry-is-the-annotation claim (onset ticks offset
- * against the induced beat grid) needs a fixture with a known, non-straight
- * micro-timing to prove against.
- */
-function generateSwungClickWav(times, clickSeconds, tailSeconds, sampleRate = 44100) {
-  const durationSeconds = times[times.length - 1] + clickSeconds + tailSeconds;
-  const numSamples = Math.floor(sampleRate * durationSeconds);
-  const headerSize = 44;
-  const bytesPerSample = 2;
-  const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
-
-  writeClicksAtTimes(buffer, times, {
-    headerSize,
-    bytesPerSample,
-    numSamples,
-    sampleRate,
-    clickSamples: Math.floor(sampleRate * clickSeconds),
-    decayTimeConstant: clickSeconds / CLICK_TIME_CONSTANTS,
-    amplitude: 0.9 * 32767,
-    random: createSeededRandom(SWUNG_NOISE_SEED),
-  });
-
-  return buffer;
-}
-
-const SWUNG_NOISE_SEED = 162;
-const swungClickWav = generateSwungClickWav(
-  SWUNG_CLICK_TIMES,
-  SWUNG_CLICK.clickSeconds,
-  SWUNG_CLICK.tailSeconds,
-);
-writeFileSync(join(__dirname, 'test-click-120bpm-swung.wav'), swungClickWav);
-console.log(`Created test-click-120bpm-swung.wav (${swungClickWav.length} bytes)`);
 
 /**
  * Generates the accelerando fixture (spec 008 M1): clicks ramping 100→140

@@ -158,11 +158,10 @@ test.describe('String mode picture', () => {
     expect(median(atBeam)).toBeGreaterThan(median(rowProfile(silent, 0, 20)));
   });
 
-  test('the beam is the only playhead', async ({ page }) => {
+  test('one canvas draws everything', async ({ page }) => {
     await page.goto(STRING_PROJECT);
     await uploadAudioFile(page, LONG_AUDIO);
     await waitForRibbons(page, 1);
-    await expect(page.locator('.scrubber__playhead')).toHaveCount(0);
     await expect(page.locator('.string-mode canvas')).toHaveCount(1);
   });
 

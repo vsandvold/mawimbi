@@ -85,16 +85,6 @@ async function writeProject(options: {
   for (const { trackId, index } of tracks) {
     const root = 40 + 4 * index;
     await storage.saveAudioData(trackId, audio.slice(0));
-    await storage.saveSpectrogramData({
-      trackId,
-      frequencyFrames: Array.from({ length: 40 }, () => new ArrayBuffer(96)),
-      timeResolution: 0.025,
-      frequencyBinCount: 96,
-      sampleRate: 44100,
-      duration: 1,
-      totalFrames: 40,
-      effectsParamsHash: dry,
-    });
     await storage.saveRhythmData({
       trackId,
       bpm: 120,

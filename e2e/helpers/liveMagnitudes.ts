@@ -4,7 +4,7 @@
  * check of the picture needs to know what was sung.
  */
 import type { Page } from '@playwright/test';
-import { analyseCQTMagnitudes } from '../../src/features/spectrogram/CQTAnalyser';
+import { analyseCQT } from '../../src/features/analysis/CQTAnalyser';
 
 const PARTIALS = [1, 0.5, 0.25, 0.12];
 const LEVEL = 0.2;
@@ -35,23 +35,17 @@ export async function installLiveMagnitudes(page: Page): Promise<void> {
         const { port } = this;
         const post = port.postMessage.bind(port);
         let handler: Handler | null = null;
-        port.addEventListener('message', (event) => {
-          if (event.data.type !== 'cqtMagnitudes') handler?.(event);
-        });
-        port.start();
         Object.defineProperty(port, 'onmessage', {
           set: (next: Handler) => {
             handler = next;
           },
         });
-        port.postMessage = (message: unknown, transfer?: unknown) => {
-          const { cqtMagnitudes } = message as { cqtMagnitudes?: boolean };
-          if (cqtMagnitudes) {
-            deliver = handler;
-            frame = 0;
-            startedAt = performance.now();
-          }
-          post(message, transfer as Transferable[]);
+        // The kernel starts it, null ends it.
+        port.postMessage = (kernel: unknown) => {
+          deliver = kernel ? handler : null;
+          frame = 0;
+          startedAt = performance.now();
+          post(kernel);
         };
       }
     } as typeof AudioWorkletNode;
@@ -60,7 +54,7 @@ export async function installLiveMagnitudes(page: Page): Promise<void> {
       const due = Math.floor((performance.now() - startedAt) / hopMs);
       while (deliver && voice.length > 0 && frame < due) {
         const magnitudes = Float32Array.from(voice);
-        deliver({ data: { type: 'cqtMagnitudes', frame, magnitudes } });
+        deliver({ data: { frame, magnitudes } });
         frame++;
       }
     }, hopMs);
@@ -91,7 +85,7 @@ function steadyTone(midi: number | null, sampleRate: number): number[] {
     ),
   );
   const frames: number[][] = [];
-  analyseCQTMagnitudes([signal], sampleRate, signal.length, (magnitudes) =>
+  analyseCQT([signal], sampleRate, signal.length, (magnitudes) =>
     frames.push([...magnitudes]),
   );
   return frames[Math.floor(frames.length / 2)];

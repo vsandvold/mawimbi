@@ -1,10 +1,8 @@
 /**
  * Shared CDP touch-gesture helpers for e2e specs that exercise the
- * scrubber's touch paths. Playwright's mouse API cannot drive touch input
+ * timeline's touch paths. Playwright's mouse API cannot drive touch input
  * (CLAUDE.md, "Touch gestures"), so these dispatch raw CDP touch events at
- * `.scrubber__phantom` — the untransformed overlay that captures all scroll
- * interactions and whose bounding box isn't distorted by the runway's 3D
- * transform (unlike the tilted content beneath it).
+ * `.scrubber__phantom`, the overlay that captures all scroll interactions.
  */
 import type { CDPSession, Page } from '@playwright/test';
 
@@ -106,20 +104,16 @@ async function swipeTimelineAxis(
 }
 
 /**
- * Simulates a vertical touch-swipe on the timeline, mirroring what a real
- * user does when dragging the timeline with their finger.
+ * Simulates a vertical touch-swipe, across time. It cycles the active track in
+ * edit mode and does nothing otherwise. Positive `deltaY` moves the finger up.
  */
 export async function swipeTimeline(page: Page, deltaY: number): Promise<void> {
   await swipeTimelineAxis(page, 'y', deltaY);
 }
 
 /**
- * Simulates a horizontal touch-swipe on the timeline. Outside edit mode
- * this is a no-op (touch-action: pan-y leaves horizontal movement to JS,
- * and nothing currently reads it); in edit mode it cycles the active track
- * (spec 004, milestone 3). Positive `deltaX` swipes left (finger moves
- * toward negative x) — the same "swipe left" a real left-swipe gesture
- * produces.
+ * Simulates a horizontal touch-swipe, which scrubs. Positive `deltaX` moves
+ * the finger to the left, to a later time.
  */
 export async function swipeTimelineHorizontal(
   page: Page,
