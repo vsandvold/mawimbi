@@ -53,6 +53,7 @@ export function usePlaybackService() {
 
     getEngineTime: () => service.getEngineTime(),
     getHeardTime: () => service.getHeardTime(),
+    getOutputDelay: () => service.getOutputDelay(),
     setEngineTime: (time: number) => service.setEngineTime(time),
     setTransportTime: (time: number) => service.setTransportTime(time),
     setTotalTime: (time: number) => service.setTotalTime(time),

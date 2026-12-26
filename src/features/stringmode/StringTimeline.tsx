@@ -12,7 +12,6 @@ import {
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useTimelineZoom } from '../../shared/hooks/useTimelineZoom';
 import { usePlaybackService } from '../playback/usePlaybackService';
-import { useBeats } from '../rhythm/useBeats';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
@@ -47,6 +46,8 @@ export type StringTimelineHandle = {
 };
 
 type StringTimelineProps = {
+  /** Of the whole project, in seconds. The same array until they change. */
+  beats: readonly number[];
   drawerHeight: number;
   onStopRecording: () => void;
   pixelsPerSecond: number;
@@ -56,7 +57,14 @@ type StringTimelineProps = {
 
 const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
   (
-    { drawerHeight, onStopRecording, pixelsPerSecond, recordingColor, tracks },
+    {
+      beats,
+      drawerHeight,
+      onStopRecording,
+      pixelsPerSecond,
+      recordingColor,
+      tracks,
+    },
     ref,
   ) => {
     const playback = usePlaybackService();
@@ -65,7 +73,6 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const { activeEditTrackId } = useEditMode();
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
-    const beats = useBeats(tracks);
     useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
     // One object until one of them changes: the stage compares by reference.
     const params = useMemo(() => {

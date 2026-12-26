@@ -21,6 +21,8 @@ const PAST_DEBOUNCE_MS = 250;
 const FRAME_MS = 16;
 const PROJECT_SECONDS = 7.5;
 
+const NO_BEATS: number[] = [];
+
 const tracks = ['track-1', 'track-2'].map((trackId, index) => ({
   trackId,
   index,
@@ -328,6 +330,7 @@ function mount({
   const { container } = render(
     <StringTimeline
       ref={handle}
+      beats={NO_BEATS}
       drawerHeight={drawerHeight}
       onStopRecording={onStopRecording}
       pixelsPerSecond={PIXELS_PER_SECOND}

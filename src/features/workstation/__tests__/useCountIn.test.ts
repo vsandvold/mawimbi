@@ -12,11 +12,14 @@ vi.mock('../../message', () => ({
   default: () => vi.fn(),
 }));
 
+const NO_BEATS: number[] = [];
+
 let prepareMicSpy: ReturnType<typeof vi.spyOn>;
 let closeMicSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.spyOn(playbackService, 'getOutputDelay').mockReturnValue(0);
   prepareMicSpy = vi
     .spyOn(recordingService, 'prepareMicrophone')
     .mockResolvedValue(undefined);
@@ -37,7 +40,7 @@ afterEach(() => {
 it('prepares microphone when count-in starts', async () => {
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -50,7 +53,7 @@ it('sets isPlaying and isRecording signals during count-in with full lead-in', a
   Tone.getTransport().seconds = 5.0;
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -64,7 +67,7 @@ it('returns beat numbers 1 through 4', async () => {
   const onComplete = vi.fn();
 
   const { result } = renderHook(
-    ({ active }) => useCountIn(active, onComplete),
+    ({ active }) => useCountIn(active, NO_BEATS, onComplete),
     { initialProps: { active: true } },
   );
 
@@ -90,7 +93,7 @@ it('returns beat numbers 1 through 4', async () => {
 it('calls onComplete after all beats finish', async () => {
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -110,7 +113,7 @@ it('returns null after count-in completes', async () => {
   const onComplete = vi.fn();
 
   const { result } = renderHook(
-    ({ active }) => useCountIn(active, onComplete),
+    ({ active }) => useCountIn(active, NO_BEATS, onComplete),
     { initialProps: { active: true } },
   );
 
@@ -129,7 +132,7 @@ it('cleans up microphone and signals when cancelled', async () => {
   const onComplete = vi.fn();
 
   const { rerender } = renderHook(
-    ({ active }) => useCountIn(active, onComplete),
+    ({ active }) => useCountIn(active, NO_BEATS, onComplete),
     { initialProps: { active: true } },
   );
 
@@ -148,7 +151,7 @@ it('does not clean up microphone when count-in completes normally', async () => 
   const onComplete = vi.fn();
 
   const { rerender } = renderHook(
-    ({ active }) => useCountIn(active, onComplete),
+    ({ active }) => useCountIn(active, NO_BEATS, onComplete),
     { initialProps: { active: true } },
   );
 
@@ -174,7 +177,7 @@ it('returns null when not counting in', () => {
   const onComplete = vi.fn();
 
   const { result } = renderHook(
-    ({ active }) => useCountIn(active, onComplete),
+    ({ active }) => useCountIn(active, NO_BEATS, onComplete),
     { initialProps: { active: false } },
   );
 
@@ -185,7 +188,7 @@ it('does not start playback during count-in when transport is at position 0', as
   Tone.getTransport().seconds = 0;
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -202,7 +205,7 @@ it('does not start playback after count-in completes at position 0', async () =>
   Tone.getTransport().seconds = 0;
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -227,7 +230,7 @@ it('delays playback start when lead-in is shorter than count-in duration', async
   Tone.getTransport().seconds = 0.5;
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -251,7 +254,7 @@ it('seeks transport back by count-in duration before starting playback', async (
   const setEngineTimeSpy = vi.spyOn(playbackService, 'setEngineTime');
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -266,7 +269,7 @@ it('clamps seek-back to zero when transport is near start', async () => {
   const setEngineTimeSpy = vi.spyOn(playbackService, 'setEngineTime');
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -278,7 +281,7 @@ it('clamps seek-back to zero when transport is near start', async () => {
 it('sets isCountingIn signal during count-in', async () => {
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -290,7 +293,7 @@ it('sets isCountingIn signal during count-in', async () => {
 it('clears isCountingIn signal after count-in completes', async () => {
   const onComplete = vi.fn();
 
-  renderHook(({ active }) => useCountIn(active, onComplete), {
+  renderHook(({ active }) => useCountIn(active, NO_BEATS, onComplete), {
     initialProps: { active: true },
   });
 
@@ -309,7 +312,7 @@ it('clears isCountingIn signal when cancelled', async () => {
   const onComplete = vi.fn();
 
   const { rerender } = renderHook(
-    ({ active }) => useCountIn(active, onComplete),
+    ({ active }) => useCountIn(active, NO_BEATS, onComplete),
     { initialProps: { active: true } },
   );
 
@@ -319,4 +322,34 @@ it('clears isCountingIn signal when cancelled', async () => {
   rerender({ active: false });
 
   expect(recordingService.isCountingIn).toBe(false);
+});
+
+it('counts on the beats of the lead-in, as they are heard', async () => {
+  // 100 BPM, and a recording that starts a tenth of a second after a beat.
+  const beats = Array.from({ length: 20 }, (_, i) => i * 0.6);
+  const HEARD_LATE_MS = 80;
+  vi.spyOn(playbackService, 'getOutputDelay').mockReturnValue(
+    HEARD_LATE_MS / 1000,
+  );
+  Tone.getTransport().seconds = beats[10] + 0.1;
+  const setEngineTimeSpy = vi.spyOn(playbackService, 'setEngineTime');
+  const onComplete = vi.fn();
+  const { result } = renderHook(() => useCountIn(true, beats, onComplete));
+  const pass = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  await pass(0);
+  expect(setEngineTimeSpy.mock.lastCall![0]).toBeCloseTo(beats[6], 6);
+  expect(result.current).toBeNull();
+  await pass(HEARD_LATE_MS);
+  for (const beat of [1, 2, 3, 4]) {
+    expect(result.current).toBe(beat);
+    if (beat < 4) await pass(600);
+  }
+  expect(onComplete).not.toHaveBeenCalled();
+  // Four beats and the tenth of a second, less what has passed.
+  await pass(4 * 600 + 100 - 3 * 600 - HEARD_LATE_MS);
+  expect(onComplete).toHaveBeenCalledOnce();
 });
