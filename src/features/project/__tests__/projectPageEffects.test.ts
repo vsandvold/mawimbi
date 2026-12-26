@@ -223,6 +223,63 @@ describe('useAutoSave', () => {
   });
 });
 
+describe('useAutoSave, when the project cannot be stored', () => {
+  const FULL = 'Your changes are not saved. Storage is full. Delete a project.';
+  const change = (title: string) => ({ state: createProjectState({ title }) });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns once, and says when saving works again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const save = vi
+      .spyOn(storage, 'saveProject')
+      .mockRejectedValue(new DOMException('', 'QuotaExceededError'));
+    const { rerender } = renderHook(({ state }) => useAutoSave(state), {
+      initialProps: change('A'),
+    });
+
+    rerender(change('B'));
+    await settle();
+    rerender(change('C'));
+    await settle();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(mockMessage).toHaveBeenCalledOnce();
+    const [text, options] = mockMessage.mock.calls[0];
+    expect(text).toBe(FULL);
+    expect(options).toMatchObject({ type: 'warning', isLasting: true });
+
+    save.mockResolvedValue(undefined);
+    rerender(change('D'));
+    await settle();
+    // In place of the warning, which would no longer be true.
+    expect(mockMessage).toHaveBeenCalledTimes(2);
+    expect(mockMessage).toHaveBeenLastCalledWith(
+      'Your changes are saved again.',
+      { type: 'success', key: options.key },
+    );
+
+    save.mockRejectedValue(new Error('disk broken'));
+    rerender(change('E'));
+    await settle();
+    expect(mockMessage).toHaveBeenLastCalledWith(
+      'Your changes are not saved. Storing failed.',
+      options,
+    );
+  });
+
+  it('says nothing when saving works', async () => {
+    const save = vi.spyOn(storage, 'saveProject');
+    const { rerender } = renderHook(({ state }) => useAutoSave(state), {
+      initialProps: change('A'),
+    });
+    rerender(change('B'));
+    await settle();
+    expect(save).toHaveBeenCalledOnce();
+    expect(mockMessage).not.toHaveBeenCalled();
+  });
+});
+
 const mockCreateTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
 const mockRestoreTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
 
@@ -580,6 +637,38 @@ describe('useStoredTrackData', () => {
     expect(Boolean(await loadAudioData('track-1'))).toBe(isKept);
   });
 
+  it('warns when a redone upload cannot be stored, and keeps the audio for the next try', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const restore = vi
+      .spyOn(storage, 'restoreTrackData')
+      .mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'));
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    const tracks = [createTrack({ trackId: 'track-1' })];
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks } },
+    );
+
+    rerender({ tracks: [] });
+    rerender({ tracks });
+    await waitFor(() =>
+      expect(mockMessage).toHaveBeenCalledExactlyOnceWith(
+        'drums.wav is not saved. Storage is full. Delete a project.',
+        expect.objectContaining({ type: 'warning', isLasting: true }),
+      ),
+    );
+    expect(await loadAudioData('track-1')).toBeNull();
+
+    // There is nothing stored to read this time, only what was held.
+    rerender({ tracks: [] });
+    rerender({ tracks });
+    await waitFor(async () =>
+      expect((await loadAudioData('track-1'))?.byteLength).toBe(16),
+    );
+    expect(restore).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
+
   it('drops the lyrics, even those still being written', () => {
     const { rerender } = renderHook(
       ({ tracks }) => useStoredTrackData(tracks),
@@ -688,7 +777,7 @@ describe('useUploadFile', () => {
     },
     {
       error: new Error('disk broken'),
-      text: 'drums.wav is not saved. Storing it failed.',
+      text: 'drums.wav is not saved. Storing failed.',
     },
   ])('keeps the track and warns: "$text"', async ({ error, text }) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});

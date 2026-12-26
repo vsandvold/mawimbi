@@ -31,6 +31,8 @@ const TONE_SECONDS = 20;
 const AUDIBLE = 0.02;
 // Room for the project record, not for the sound.
 const SMALL_QUOTA_BYTES = 150_000;
+// Not even for the project record.
+const NO_QUOTA_BYTES = 1;
 // Other messages close by themselves after four.
 const LONGER_THAN_A_MESSAGE_MS = 6000;
 
@@ -48,11 +50,15 @@ const tone = () =>
  * Limits the storage first: the browser remembers for some seconds how much
  * room there was, and would let a later write through.
  */
-async function openProjectWithLittleStorage(page: Page, baseURL: string) {
+async function openProjectWithLittleStorage(
+  page: Page,
+  baseURL: string,
+  quotaSize = SMALL_QUOTA_BYTES,
+) {
   const client = await page.context().newCDPSession(page);
   await client.send('Storage.overrideQuotaForOrigin', {
     origin: new URL(baseURL).origin,
-    quotaSize: SMALL_QUOTA_BYTES,
+    quotaSize,
   });
   await page.goto('/project/full');
 }
@@ -138,6 +144,21 @@ test.describe('When storage is full', () => {
       'Recording is not saved. Storage is full.',
     );
     await expect(page.getByText('Recording stopped')).toHaveCount(0);
+  });
+
+  test('changes to the project are not lost without a word', async ({
+    page,
+    baseURL,
+  }) => {
+    await openProjectWithLittleStorage(page, baseURL!, NO_QUOTA_BYTES);
+
+    await uploadAudioFile(page, tone());
+
+    await expect(
+      messages(page, 'warning').filter({
+        hasText: 'Your changes are not saved. Storage is full.',
+      }),
+    ).toBeVisible();
   });
 });
 
