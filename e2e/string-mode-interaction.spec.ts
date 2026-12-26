@@ -212,6 +212,20 @@ test.describe('String mode: scrubbing', () => {
     await expect(strip).toHaveCSS('opacity', '0');
   });
 
+  test('a mouse may let go outside the timeline', async ({ page }) => {
+    await openWith(page, LONG_AUDIO_10S);
+    const box = (await phantom(page).boundingBox())!;
+    await page.mouse.move(box.x + 200, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 200, { steps: 5 });
+    await page.mouse.move(box.x + 150, box.y + box.height + 20, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(page.locator('.overview-strip')).toHaveCSS('opacity', '0');
+    await page.mouse.click(box.x + 200, box.y + 200);
+    await expect(pauseButton(page)).toBeVisible();
+  });
+
   test('momentum carries on after the finger has left', async ({ page }) => {
     await openWith(page, LONG_AUDIO_10S);
     await withFinger(page, (moveBy) => moveBy(-SWIPE_PX));

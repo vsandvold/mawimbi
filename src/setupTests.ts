@@ -18,6 +18,11 @@ if (!HTMLCanvasElement.prototype.getContext) {
   HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null);
 }
 
+// jsdom does not implement pointer capture
+if (!Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = () => {};
+}
+
 // jsdom does not implement matchMedia — provide a default stub (no
 // preference matched) so components can query media features without
 // throwing. Tests that need a specific match override it locally.

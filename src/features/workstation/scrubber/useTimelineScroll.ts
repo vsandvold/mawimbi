@@ -187,7 +187,8 @@ export function useTimelineScroll({
   };
   const cancelCommit = () => {
     callOffCommitRef.current?.();
-    debouncedCommit.cancel();
+    // Without `upcomingOnly` no later scrub would ever end.
+    debouncedCommit.cancel({ upcomingOnly: true });
   };
   useEffect(() => () => callOffCommitRef.current?.(), []);
 
@@ -232,6 +233,9 @@ export function useTimelineScroll({
   // multi-touch, never a single-finger scrub, so it must never reach the
   // movement-threshold check below (G5).
   const handlePointerDown = (e: React.PointerEvent) => {
+    // A mouse may be released anywhere, and that has to end the gesture too.
+    // Touch is captured by the browser itself.
+    e.currentTarget.setPointerCapture(e.pointerId);
     activePointerCountRef.current += 1;
     pointerDownPosRef.current =
       activePointerCountRef.current === 1
