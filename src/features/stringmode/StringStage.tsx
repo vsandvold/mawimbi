@@ -1,5 +1,4 @@
-import { type CSSProperties, useEffect, useRef } from 'react';
-import { timelineRenderLoop } from '../spectrogram/TimelineRenderLoop';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { FlowStage } from './FlowStage';
 import { type FlowParams } from './flowParams';
 import { frameStats } from './frameStats';
@@ -12,30 +11,29 @@ const WINDOW_LEAD_S = 0.1;
 type StringStageProps = {
   engine: FlowEngine;
   getTime: () => number;
-  getParams: () => FlowParams;
+  params: FlowParams;
   isPlaying: () => boolean;
-  /** Called when the browser refuses to draw, so the runway can take over. */
-  onUnavailable: () => void;
   style?: CSSProperties;
 };
 
-/** The canvas. Everything it shows arrives through the engine and getters. */
+/** The canvas. Everything it shows arrives through the engine and the props. */
 const StringStage = ({ style, ...props }: StringStageProps) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const latestRef = useRef(props);
   latestRef.current = props;
+  const [canDraw, setCanDraw] = useState(true);
 
   useEffect(() => {
     const box = stageRef.current;
     const canvas = canvasRef.current;
     if (!box || !canvas) return;
-    const { scene, windows } = latestRef.current.engine;
+    const { scene, windows, updates } = latestRef.current.engine;
 
     const stage = new FlowStage(canvas, {
       scene,
       getTime: () => latestRef.current.getTime(),
-      getParams: () => latestRef.current.getParams(),
+      getParams: () => latestRef.current.params,
       isPlaying: () => latestRef.current.isPlaying(),
       onDrawn: (time, params) => {
         const start = time - 2 * params.now * params.travel - WINDOW_MARGIN_S;
@@ -44,16 +42,15 @@ const StringStage = ({ style, ...props }: StringStageProps) => {
       },
     });
     if (!stage.isUsable) {
-      latestRef.current.onUnavailable();
+      setCanDraw(false);
       return;
     }
 
     frameStats.reset();
-    const unregister = timelineRenderLoop.register({
-      ignoresWindow: true,
-      peekDirty: () => stage.isDirty(),
-      measure: () => {},
-      write: () => stage.draw(),
+    let frame = requestAnimationFrame(function drawFrame() {
+      frame = requestAnimationFrame(drawFrame);
+      updates.forEach((update) => update());
+      stage.draw();
     });
     // The size comes from here, so that no frame has to read layout.
     const observer = new ResizeObserver(([{ contentRect }]) =>
@@ -67,14 +64,21 @@ const StringStage = ({ style, ...props }: StringStageProps) => {
     return () => {
       if (window.__mawimbi) delete window.__mawimbi.stringMode;
       observer.disconnect();
-      unregister();
+      cancelAnimationFrame(frame);
       stage.dispose();
     };
   }, []);
 
   return (
     <div ref={stageRef} className="string-mode__stage" style={style}>
-      <canvas ref={canvasRef} className="string-mode__canvas" />
+      {canDraw ? (
+        <canvas ref={canvasRef} className="string-mode__canvas" />
+      ) : (
+        <p className="string-mode__notice" role="status">
+          This browser cannot draw the timeline, because it has no WebGL 2.
+          Sound, mixer, effects and recording work as usual.
+        </p>
+      )}
     </div>
   );
 };

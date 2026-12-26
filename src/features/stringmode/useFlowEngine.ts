@@ -10,6 +10,8 @@ export type FlowEngine = {
   scene: FlowScene;
   lines: FlowLineClient;
   windows: Map<TrackId, WindowReporter>;
+  /** Run before every frame, so that it shows the newest. */
+  updates: Set<() => void>;
 };
 
 /** What String mode draws from, alive as long as the view is mounted. */
@@ -27,5 +29,6 @@ function createEngine(): FlowEngine {
       scene.setLines(trackId, lines),
     ),
     windows: new Map(),
+    updates: new Set(),
   };
 }

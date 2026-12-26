@@ -7,6 +7,12 @@ import { type TranscriptionSegment } from '../transcription/types';
 const DB_NAME = 'mawimbi-db';
 const DB_VERSION = 5;
 
+// Held the runway's picture of every track, megabytes each. It is emptied but
+// not removed: that takes a new version, which an older build could not open,
+// and which waits for ever while another tab holds the old one (mawimbi#593).
+// The next version that is needed anyway can delete it.
+const RETIRED_STORE = 'spectrograms';
+
 // Every IndexedDB store keyed by trackId — the single source of truth for
 // "what does a track own." `deleteProject` and `deleteTrackData` both build
 // their per-track cleanup from this list instead of each hand-maintaining
@@ -17,7 +23,6 @@ const DB_VERSION = 5;
 // sweep a given store.
 export const TRACK_DATA_STORES = [
   'audioData',
-  'spectrograms',
   'melodies',
   'rhythms',
   'percepts',
@@ -32,25 +37,6 @@ export type StoredProject = {
   nextIndex: number;
   createdAt: number;
   updatedAt: number;
-};
-
-export type SpectrogramStoreData = {
-  trackId: string;
-  frequencyFrames: ArrayBuffer[];
-  timeResolution: number;
-  frequencyBinCount: number;
-  sampleRate: number;
-  duration: number;
-  // Hash of the effect amounts this spectrogram was rendered from (spec 004
-  // M6 `hashEffectAmounts`). A mismatch against the track's current effects
-  // means the tiles are stale and need re-analysis. Absent on entries
-  // rendered before spec 004 (dry data — an empty-amounts hash is a safe
-  // stand-in, since M6 has not shipped a re-analysis workflow yet).
-  effectsParamsHash?: string;
-  // Frame count at analysis time (mawimbi#540, spec 006 M3). Absent on
-  // entries persisted before this milestone — `fromSpectrogramStoreData`
-  // falls back to deriving it from `duration`/`timeResolution` for those.
-  totalFrames?: number;
 };
 
 export type MelodyStoreData = {
@@ -83,9 +69,8 @@ export type RhythmStoreData = {
 };
 
 // What String mode draws from (spec 010, decision 6): about 320 KB for a
-// three-minute track. Kept because the CQT frames it came from are not
-// (mawimbi#540), and it carries the same effects hash as `spectrograms`
-// because effects change what is heard.
+// three-minute track. The hash says which effects it was made with, because
+// they change what is heard.
 export type PerceptsStoreData = {
   trackId: string;
   features: PerceptualFeatures;
@@ -108,10 +93,8 @@ interface MawimbiDB extends DBSchema {
     key: string;
     value: { trackId: string; data: ArrayBuffer };
   };
-  spectrograms: {
-    key: string;
-    value: SpectrogramStoreData;
-  };
+  /** Empty. See `RETIRED_STORE`. */
+  spectrograms: { key: string; value: never };
   melodies: {
     key: string;
     value: MelodyStoreData;
@@ -134,7 +117,7 @@ let dbPromise: Promise<IDBPDatabase<MawimbiDB>> | null = null;
 
 function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
   if (!dbPromise) {
-    dbPromise = openDB<MawimbiDB>(DB_NAME, DB_VERSION, {
+    const opening = openDB<MawimbiDB>(DB_NAME, DB_VERSION, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) {
           const projectStore = db.createObjectStore('projects', {
@@ -143,7 +126,7 @@ function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
           projectStore.createIndex('by-updatedAt', 'updatedAt');
 
           db.createObjectStore('audioData', { keyPath: 'trackId' });
-          db.createObjectStore('spectrograms', { keyPath: 'trackId' });
+          db.createObjectStore(RETIRED_STORE, { keyPath: 'trackId' });
         }
         if (oldVersion < 2) {
           db.createObjectStore('melodies', { keyPath: 'trackId' });
@@ -163,7 +146,11 @@ function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
         // The openDB promise will hang until that tab closes or refreshes.
         console.warn('Database upgrade blocked. Close other tabs to continue.');
       },
-    }).catch((error) => {
+    });
+    opening
+      .then((db) => db.clear(RETIRED_STORE))
+      .catch((error) => console.warn('Could not free storage:', error));
+    dbPromise = opening.catch((error) => {
       // Reset so the next call retries instead of returning this cached rejection
       dbPromise = null;
       throw error;
@@ -240,26 +227,6 @@ export async function loadAudioData(
 export async function deleteAudioData(trackId: string): Promise<void> {
   const db = await getDB();
   await db.delete('audioData', trackId);
-}
-
-export async function saveSpectrogramData(
-  data: SpectrogramStoreData,
-): Promise<void> {
-  const db = await getDB();
-  await db.put('spectrograms', data);
-}
-
-export async function loadSpectrogramData(
-  trackId: string,
-): Promise<SpectrogramStoreData | null> {
-  const db = await getDB();
-  const entry = await db.get('spectrograms', trackId);
-  return entry ?? null;
-}
-
-export async function deleteSpectrogramData(trackId: string): Promise<void> {
-  const db = await getDB();
-  await db.delete('spectrograms', trackId);
 }
 
 export async function saveMelodyData(data: MelodyStoreData): Promise<void> {

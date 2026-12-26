@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import { openDB } from 'idb';
 import {
   saveProject,
   loadProject,
@@ -9,9 +10,6 @@ import {
   saveAudioData,
   loadAudioData,
   deleteAudioData,
-  saveSpectrogramData,
-  loadSpectrogramData,
-  deleteSpectrogramData,
   saveMelodyData,
   loadMelodyData,
   deleteMelodyData,
@@ -25,7 +23,6 @@ import {
   resetDB,
   TRACK_DATA_STORES,
   type StoredProject,
-  type SpectrogramStoreData,
   type MelodyStoreData,
   type RhythmStoreData,
   type TranscriptionStoreData,
@@ -41,17 +38,6 @@ function createProject(overrides: Partial<StoredProject> = {}): StoredProject {
     createdAt: 1000,
     updatedAt: 1000,
     ...overrides,
-  };
-}
-
-function createSpectrogramData(trackId: string): SpectrogramStoreData {
-  return {
-    trackId,
-    frequencyFrames: [new ArrayBuffer(16), new ArrayBuffer(16)],
-    timeResolution: 512,
-    frequencyBinCount: 128,
-    sampleRate: 44100,
-    duration: 2.5,
   };
 }
 
@@ -201,7 +187,7 @@ describe('ProjectStorageService', () => {
   });
 
   describe('deleteProject cleans up related data', () => {
-    it('deletes associated audio, spectrogram, melody, rhythm, and transcription data', async () => {
+    it('deletes associated audio, melody, rhythm, and transcription data', async () => {
       const project = createProject({
         tracks: [
           {
@@ -221,8 +207,6 @@ describe('ProjectStorageService', () => {
       await saveProject(project);
       await saveAudioData('track-1', new ArrayBuffer(100));
       await saveAudioData('track-2', new ArrayBuffer(200));
-      await saveSpectrogramData(createSpectrogramData('track-1'));
-      await saveSpectrogramData(createSpectrogramData('track-2'));
       await saveMelodyData(createMelodyData('track-1'));
       await saveMelodyData(createMelodyData('track-2'));
       await saveRhythmData(createRhythmData('track-1'));
@@ -234,8 +218,6 @@ describe('ProjectStorageService', () => {
 
       expect(await loadAudioData('track-1')).toBeNull();
       expect(await loadAudioData('track-2')).toBeNull();
-      expect(await loadSpectrogramData('track-1')).toBeNull();
-      expect(await loadSpectrogramData('track-2')).toBeNull();
       expect(await loadMelodyData('track-1')).toBeNull();
       expect(await loadMelodyData('track-2')).toBeNull();
       expect(await loadRhythmData('track-1')).toBeNull();
@@ -250,9 +232,8 @@ describe('ProjectStorageService', () => {
   // list instead of each hand-maintaining its own — this is the single-
   // track counterpart used by `useDeleteTrackAudio`.
   describe('deleteTrackData', () => {
-    it('deletes audio, spectrogram, melody, rhythm, and transcription data for one track', async () => {
+    it('deletes audio, melody, rhythm, and transcription data for one track', async () => {
       await saveAudioData('track-1', new ArrayBuffer(100));
-      await saveSpectrogramData(createSpectrogramData('track-1'));
       await saveMelodyData(createMelodyData('track-1'));
       await saveRhythmData(createRhythmData('track-1'));
       await saveTranscription(createTranscriptionData('track-1'));
@@ -260,7 +241,6 @@ describe('ProjectStorageService', () => {
       await deleteTrackData('track-1');
 
       expect(await loadAudioData('track-1')).toBeNull();
-      expect(await loadSpectrogramData('track-1')).toBeNull();
       expect(await loadMelodyData('track-1')).toBeNull();
       expect(await loadRhythmData('track-1')).toBeNull();
       expect(await loadTranscription('track-1')).toBeNull();
@@ -275,7 +255,6 @@ describe('ProjectStorageService', () => {
     it('sweeps every store in TRACK_DATA_STORES, rhythms and percepts included', () => {
       expect([...TRACK_DATA_STORES]).toEqual([
         'audioData',
-        'spectrograms',
         'melodies',
         'rhythms',
         'percepts',
@@ -286,15 +265,11 @@ describe('ProjectStorageService', () => {
     it('does not affect other tracks', async () => {
       await saveAudioData('track-1', new ArrayBuffer(100));
       await saveAudioData('track-2', new ArrayBuffer(200));
-      await saveSpectrogramData(createSpectrogramData('track-1'));
-      await saveSpectrogramData(createSpectrogramData('track-2'));
 
       await deleteTrackData('track-1');
 
       expect(await loadAudioData('track-1')).toBeNull();
-      expect(await loadSpectrogramData('track-1')).toBeNull();
       expect(await loadAudioData('track-2')).not.toBeNull();
-      expect(await loadSpectrogramData('track-2')).not.toBeNull();
     });
 
     it('deleting an unknown track does not throw', async () => {
@@ -340,47 +315,27 @@ describe('ProjectStorageService', () => {
     });
   });
 
-  describe('spectrogram data CRUD', () => {
-    it('saves and loads spectrogram data', async () => {
-      const data = createSpectrogramData('track-1');
-      await saveSpectrogramData(data);
+  // Pictures of the runway from an older build, megabytes per track.
+  describe('the retired spectrogram store', () => {
+    it('is emptied, and everything else stays', async () => {
+      await saveProject(createProject());
+      await saveAudioData('track-1', new ArrayBuffer(100));
+      await saveMelodyData(createMelodyData('track-1'));
+      const raw = await openDB('mawimbi-db');
+      await raw.put('spectrograms', { trackId: 'track-1' });
+      raw.close();
 
-      const loaded = await loadSpectrogramData('track-1');
-      expect(loaded?.trackId).toBe('track-1');
-      expect(loaded?.timeResolution).toBe(512);
-      expect(loaded?.frequencyBinCount).toBe(128);
-      expect(loaded?.sampleRate).toBe(44100);
-      expect(loaded?.duration).toBe(2.5);
-      expect(loaded?.frequencyFrames).toHaveLength(2);
-    });
-
-    it('returns null for non-existent spectrogram data', async () => {
-      const loaded = await loadSpectrogramData('does-not-exist');
-      expect(loaded).toBeNull();
-    });
-
-    it('overwrites existing spectrogram data', async () => {
-      await saveSpectrogramData(createSpectrogramData('track-1'));
-      const updated = createSpectrogramData('track-1');
-      updated.duration = 5.0;
-      await saveSpectrogramData(updated);
-
-      const loaded = await loadSpectrogramData('track-1');
-      expect(loaded?.duration).toBe(5.0);
-    });
-
-    it('deletes spectrogram data', async () => {
-      await saveSpectrogramData(createSpectrogramData('track-1'));
-      await deleteSpectrogramData('track-1');
-
-      const loaded = await loadSpectrogramData('track-1');
-      expect(loaded).toBeNull();
-    });
-
-    it('deleting non-existent spectrogram data does not throw', async () => {
-      await expect(
-        deleteSpectrogramData('does-not-exist'),
-      ).resolves.toBeUndefined();
+      resetDB();
+      expect(await loadAudioData('track-1')).not.toBeNull();
+      expect(await loadProject('project-1')).toBeDefined();
+      expect(await loadMelodyData('track-1')).not.toBeNull();
+      const after = await openDB('mawimbi-db');
+      await vi.waitFor(async () =>
+        expect(await after.count('spectrograms')).toBe(0),
+      );
+      // An older build can still open it.
+      expect(after.version).toBe(5);
+      after.close();
     });
   });
 

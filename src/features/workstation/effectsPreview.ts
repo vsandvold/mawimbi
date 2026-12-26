@@ -1,41 +1,18 @@
-// Live effects preview while dragging — spec 006 M6 (mawimbi#543), sibling
-// of EffectsRefreshScheduler (effectsRefresh.ts). While a slider drag is
-// live, throttled (latest-wins) ticks render a capped window of the
-// track's post-effect audio and hand the resulting tile to the draw loop
-// as a provisional overlay (Spectrogram.tsx). The preview never touches
-// SpectrogramCache's entries or hash semantics — no setEntry, no
-// saveSpectrogramData — so a provisional render can never be mistaken for,
-// or persisted as, a committed result (Decision 1, the #494 bug class).
+// Live effects preview while dragging (spec 006 M6, mawimbi#543). While an
+// effect slider is held, throttled ticks render and analyse the few seconds
+// that are on the screen. The preview is only ever handed to the view, never
+// cached or stored, so it cannot be mistaken for a committed result.
 
 import { throttle } from 'throttle-debounce';
-import { type SpectrogramResult } from '../spectrogram/SpectrogramCache';
-import { spectrogramStats } from '../spectrogram/SpectrogramStats';
 import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
-import { type TrackColor, type TrackId } from '../tracks/types';
 
 export const PREVIEW_THROTTLE_MS = 150;
-// Halved from 12/2 after measuring real render+analyse latency in-session
-// (session notes, not yet in kb/): a near-cap (~11-12s) preview tick
-// averaged ~3.3s (0.8-1.8s offline render + 1.0-3.8s CQT analysis, sandboxed
-// headless measurement), utterly dwarfing PREVIEW_THROTTLE_MS — the throttle
-// was never the bottleneck, tick duration was. Both stages scale ~linearly
-// with rendered duration, so this should roughly halve average latency.
-// Default zoom's own visible window (~11.3s) was already brushing the old
-// 12s cap, so this also trims coverage at ordinary zoom, not just at the
-// zoomed-out extreme — accepted given a future playhead-relative preview
-// (limiting the window to already-played runway) would make a small cap the
-// right semantic anyway, not just a latency compromise. Revisit with M7's
-// on-device QA (spec 006 open question 1) once that lands.
+// A tick takes as long as its window: measured at 3.3 s for 12 s of audio,
+// far more than the throttle. A shorter window shows less, but shows it sooner.
 export const PREVIEW_WINDOW_MAX_SECONDS = 6;
 export const PREVIEW_PREROLL_SECONDS = 1;
-// Canvas-pixel height of the alpha feather applied at both edges of the
-// provisional overlay (Spectrogram.tsx) — separate from the far-edge fade
-// (`FAR_EDGE_FADE_PX`, Spectrogram.tsx), which only applies at a track's
-// true end. Kept here so every `PREVIEW_*` tunable lives in one place
-// (spec 006 M6 requirement 5).
-export const PREVIEW_FEATHER_PX = 24;
 
 export type PreviewWindowRequest = {
   /**
@@ -92,12 +69,10 @@ export function computePreviewWindowPlan(
   };
 }
 
+/** The seconds that sound different, as `TrackSound` takes them. */
 export type PreviewOverlay = {
-  tile: ImageBitmap;
-  /** The same seconds as String mode draws them (spec 010, decision 10). */
-  percepts?: PerceptualFeatures;
+  features: PerceptualFeatures;
   startSeconds: number;
-  durationSeconds: number;
 };
 
 export type PreviewDeps = {
@@ -107,93 +82,50 @@ export type PreviewDeps = {
     plan: PreviewWindowPlan,
     echoSync: EchoSync | null,
   ) => Promise<AudioBuffer>;
-  analyseToResult: (
-    audioBuffer: AudioBuffer,
-    color: TrackColor,
-  ) => Promise<SpectrogramResult>;
-  setPreview: (trackId: TrackId, overlay: PreviewOverlay) => void;
-  clearPreview: (trackId: TrackId) => void;
+  analysePercepts: (audioBuffer: AudioBuffer) => Promise<PerceptualFeatures>;
+  setPreview: (overlay: PreviewOverlay | undefined) => void;
 };
 
-type Throttled = ((
-  audioBuffer: AudioBuffer,
-  color: TrackColor,
-  amounts: EffectAmounts,
-  request: PreviewWindowRequest,
-  echoSync: EchoSync | null,
-) => void) & { cancel: (options?: { upcomingOnly?: boolean }) => void };
-
+/** The previews of one track. */
 export class PreviewScheduler {
-  private deps: PreviewDeps;
-  private throttled = new Map<TrackId, Throttled>();
-  private latestRequestId = new Map<TrackId, number>();
-  private nextRequestId = 0;
-  private disposed = false;
+  private latestRequestId = 0;
 
-  constructor(deps: PreviewDeps) {
-    this.deps = deps;
+  /**
+   * Throttled, not debounced, so a drag previews as it goes and not only at
+   * its end. Runs with the newest amounts when a window has passed.
+   */
+  readonly schedule = throttle(
+    PREVIEW_THROTTLE_MS,
+    (
+      audioBuffer: AudioBuffer,
+      amounts: EffectAmounts,
+      request: PreviewWindowRequest,
+      echoSync: EchoSync | null,
+    ) => {
+      this.run(audioBuffer, amounts, request, echoSync).catch((error) =>
+        console.warn('[preview] Failed:', error),
+      );
+    },
+  );
+
+  constructor(private readonly deps: PreviewDeps) {}
+
+  /** Ends a drag: the pending tick, the one in flight and the picture go. */
+  clear(): void {
+    // Without `upcomingOnly` the throttled function would never run again.
+    this.schedule.cancel({ upcomingOnly: true });
+    this.latestRequestId++;
+    this.deps.setPreview(undefined);
   }
 
-  // Schedules a preview tick for `trackId`. Throttled (not debounced) so a
-  // fast drag still previews progressively instead of only once at the
-  // end — at most one render starts per `PREVIEW_THROTTLE_MS` window, using
-  // the latest amounts/window seen when that window elapses.
-  schedule(
-    trackId: TrackId,
-    audioBuffer: AudioBuffer,
-    color: TrackColor,
-    amounts: EffectAmounts,
-    request: PreviewWindowRequest,
-    echoSync: EchoSync | null = null,
-  ): void {
-    if (this.disposed) return;
-    let fn = this.throttled.get(trackId);
-    if (!fn) {
-      fn = throttle(
-        PREVIEW_THROTTLE_MS,
-        (
-          buffer: AudioBuffer,
-          col: TrackColor,
-          amt: EffectAmounts,
-          req: PreviewWindowRequest,
-          sync: EchoSync | null,
-        ) => {
-          this.run(trackId, buffer, col, amt, req, sync);
-        },
-      ) as Throttled;
-      this.throttled.set(trackId, fn);
-    }
-    fn(audioBuffer, color, amounts, request, echoSync);
-  }
-
-  // Drops any pending throttled tick for `trackId`, invalidates any
-  // in-flight render (its result lands but is discarded — `isStale` below),
-  // and clears the overlay. Called when the commit refresh lands (its
-  // full-track result supersedes the windowed preview) or when the drag
-  // itself is abandoned (track cycled, drawer closed, unmount).
-  //
-  // `{ upcomingOnly: true }` matters: without it, throttle-debounce's
-  // `cancel()` sets an internal `cancelled` flag that is never reset,
-  // permanently disabling this track's cached throttled wrapper — since
-  // `clear()` runs at the end of every drag, that made only the first drag
-  // on a track ever produce a preview. `upcomingOnly` drops just the
-  // pending trailing tick, leaving the wrapper usable for the next drag.
-  clear(trackId: TrackId): void {
-    this.throttled.get(trackId)?.cancel({ upcomingOnly: true });
-    this.latestRequestId.set(trackId, ++this.nextRequestId);
-    this.deps.clearPreview(trackId);
-  }
-
+  /** For good: nothing runs or arrives after this. */
   dispose(): void {
-    this.disposed = true;
-    for (const fn of this.throttled.values()) fn.cancel();
-    this.throttled.clear();
+    this.schedule.cancel();
+    this.latestRequestId++;
   }
 
   private async run(
-    trackId: TrackId,
     audioBuffer: AudioBuffer,
-    color: TrackColor,
     amounts: EffectAmounts,
     request: PreviewWindowRequest,
     echoSync: EchoSync | null,
@@ -201,9 +133,8 @@ export class PreviewScheduler {
     const plan = computePreviewWindowPlan(request, audioBuffer.duration);
     if (!plan) return;
 
-    const requestId = ++this.nextRequestId;
-    this.latestRequestId.set(trackId, requestId);
-    if (import.meta.env.DEV) spectrogramStats.incrementPreviewRenders();
+    const requestId = ++this.latestRequestId;
+    const isStale = () => requestId !== this.latestRequestId;
 
     const rendered = await this.deps.renderOfflineWindow(
       audioBuffer,
@@ -211,23 +142,9 @@ export class PreviewScheduler {
       plan,
       echoSync,
     );
-    if (this.isStale(trackId, requestId)) return;
-
-    const result = await this.deps.analyseToResult(rendered, color);
-    if (this.isStale(trackId, requestId)) return;
-
-    const [tile] = result.tiles;
-    if (!tile) return;
-
-    this.deps.setPreview(trackId, {
-      tile,
-      percepts: result.percepts,
-      startSeconds: plan.outputStartSeconds,
-      durationSeconds: plan.outputDurationSeconds,
-    });
-  }
-
-  private isStale(trackId: TrackId, requestId: number): boolean {
-    return this.disposed || this.latestRequestId.get(trackId) !== requestId;
+    if (isStale()) return;
+    const features = await this.deps.analysePercepts(rendered);
+    if (isStale()) return;
+    this.deps.setPreview({ features, startSeconds: plan.outputStartSeconds });
   }
 }

@@ -7,7 +7,6 @@ import EffectsChain, {
   mapEchoAmount,
   mapSpaceAmount,
   mapToneAmount,
-  normalizeEffectsHash,
   MAX_EFFECT_AMOUNT,
   MIN_EFFECT_AMOUNT,
   type EffectAmounts,
@@ -501,7 +500,7 @@ describe('hashEffectAmounts', () => {
 
   // The order the render passed through is part of the key, not just the
   // amounts: two chains carrying equal amounts on effects whose order
-  // changed would otherwise hash alike, and the tiles from the old order
+  // changed would otherwise hash alike, and the analysis of the old order
   // would read as current forever. Only the *active* effects are listed —
   // amount 0 is a bypass, so it isn't in the chain to be ordered.
   it('leads with the active effects in chain order', () => {
@@ -526,147 +525,11 @@ describe('hashEffectAmounts', () => {
   });
 });
 
-// Spec 007 milestone 2 (#558). Adding Crush widens `hashEffectAmounts`'
-// output from three fields to four; every spectrogram persisted by an
-// earlier build carries the three-field form. Without normalizing before
-// comparison, the first load under this build finds *every* stored hash
-// stale and re-renders + re-analyses every track in every project — minutes
-// of work, silently, for no visual change.
-describe('normalizeEffectsHash', () => {
-  it('maps a legacy three-field hash onto the current format with defaults for the new macros', () => {
-    expect(normalizeEffectsHash('0:0:0')).toBe(
-      hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS),
-    );
-    expect(normalizeEffectsHash('50:0:0')).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, space: 50 }),
-    );
-    expect(normalizeEffectsHash('0:25:0')).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, echo: 25 }),
-    );
-  });
-
-  it('leaves a current-format hash untouched', () => {
-    const current = hashEffectAmounts({
-      crush: 60,
-      space: 10,
-      echo: 20,
-      tone: 30,
-    });
-
-    expect(normalizeEffectsHash(current)).toBe(current);
-  });
-
-  // ...but by *migrating it to itself*, not by short-circuiting on "it has
-  // a chain field, so it must be current". That distinction is invisible
-  // today and decides the next widening: a lookup that returned early on
-  // the chain field would leave every hash this build writes unmigratable,
-  // so adding a format entry — the whole documented recipe — wouldn't help
-  // and every project would re-analyse on first load under the wider
-  // format. Observable only through a field this build would never write:
-  // a trailing-zero amount survives an early return and is re-joined as a
-  // plain number by the parser (`/code-review` on the chain-order change).
-  it('recognizes the current format through the same lookup as the legacy ones', () => {
-    expect(normalizeEffectsHash('[space]:0:50.0:0:0:0.250')).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, space: 50 }),
-    );
-  });
-
-  it('does not make a legacy hash match a non-default value of a newer macro', () => {
-    expect(normalizeEffectsHash('50:0:0')).not.toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, crush: 50, space: 50 }),
-    );
-  });
-
-  it('leaves an unrecognized hash shape alone rather than guessing at it', () => {
-    expect(normalizeEffectsHash('1:2')).toBe('1:2');
-    expect(normalizeEffectsHash('a:b:c')).toBe('a:b:c');
-  });
-
-  // The lookup asks "does this hash carry a delay field?" before matching
-  // remaining fields by count, so the next macro addition can't make a
-  // legacy macros-only hash collide with a macros-plus-delay one
-  // (`/code-review` on PR #582). Simulated here by the shape a five-macro
-  // build's hash would have: no format claims it, so it is left alone.
-  it('leaves a hash whose field count no format claims alone, delay field or not', () => {
-    expect(normalizeEffectsHash('0:0:0:0:0:0.375')).toBe('0:0:0:0:0:0.375');
-    // A macro amount is never `toFixed`-formatted, so a four-field legacy
-    // hash ending in a plain integer is read as macros-only and migrates.
-    expect(normalizeEffectsHash('0:0:40:0')).not.toBe('0:0:40:0');
-  });
-
-  // Spec 007 milestone 4 (#560) widens the hash a second time, with the
-  // echo's delay time. Projects persisted between #558 and #560 carry the
-  // four-field form; both legacy shapes have to normalize, or the same
-  // mass-re-analysis this suite exists to prevent happens to every project
-  // saved in that window.
-  it('maps a four-field (pre-echo-sync) hash onto the current format', () => {
-    expect(normalizeEffectsHash('0:0:0:0')).toBe(
-      hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS),
-    );
-    expect(normalizeEffectsHash('0:0:0:30')).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, tone: 30 }),
-    );
-  });
-
-  // The format written between #560 and the chain reorder: four macros plus
-  // the delay, no chain field. Its delay is carried across as stored rather
-  // than recomputed — a render made under a tempo sync used that delay, and
-  // recomputing the unsynced default would mark it stale for nothing.
-  it('maps a four-field-plus-delay (pre-reorder) hash onto the current format, keeping its delay', () => {
-    expect(normalizeEffectsHash('0:0:0:0:0.250')).toBe(
-      hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS),
-    );
-    expect(normalizeEffectsHash('0:0:40:0:0.500')).toBe(
-      hashEffectAmounts(
-        { ...DEFAULT_EFFECT_AMOUNTS, echo: 40 },
-        { subdivision: 'quarter', bpm: 120 },
-      ),
-    );
-  });
-
-  // The reorder half of the migration. A legacy hash's amounts move to
-  // today's layout, but the chain it rendered through doesn't change
-  // retroactively — so a render that passed through two or more effects
-  // whose order has since changed has to read as stale, while one that
-  // passed through fewer than two (nothing to reorder) keeps matching.
-  it('keeps a legacy dry or single-effect hash current across a chain reorder', () => {
-    expect(normalizeEffectsHash('0:0:0')).toBe(
-      hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS),
-    );
-    expect(normalizeEffectsHash('0:0:75')).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, tone: 75 }),
-    );
-  });
-
-  it('reads a legacy multi-effect hash as stale across a chain reorder', () => {
-    // Rendered space → echo → tone; this build plays tone → echo → space,
-    // so the persisted tiles describe audio it no longer produces.
-    expect(normalizeEffectsHash('0:25:75')).not.toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, echo: 25, tone: 75 }),
-    );
-    expect(normalizeEffectsHash('60:10:20:30')).not.toBe(
-      hashEffectAmounts({ crush: 60, space: 10, echo: 20, tone: 30 }),
-    );
-  });
-
-  it('normalizes a four-field hash to the unsynced delay time, not to some synced one', () => {
-    expect(normalizeEffectsHash('0:0:40:0')).toBe(
-      hashEffectAmounts({ ...DEFAULT_EFFECT_AMOUNTS, echo: 40 }, null),
-    );
-    expect(normalizeEffectsHash('0:0:40:0')).not.toBe(
-      hashEffectAmounts(
-        { ...DEFAULT_EFFECT_AMOUNTS, echo: 40 },
-        { subdivision: 'quarter', bpm: 120 },
-      ),
-    );
-  });
-});
-
 /**
  * Tempo-synced Echo — spec 007 Goal 5 / milestone 4 (#560).
  *
  * Delay time is `subdivision × 60/BPM`, resolved through one shared
- * function so the live chain, the offline tile render and the params hash
+ * function so the live chain, the offline render and the params hash
  * cannot drift apart (issue requirement 2).
  */
 describe('tempo-synced echo delay time', () => {
@@ -810,7 +673,7 @@ describe('tempo-synced echo in the live chain', () => {
 
 /**
  * The offline render and the live chain must agree on the delay time — the
- * spectrogram is a claim about what the track sounds like, and a tile drawn
+ * picture is a claim about what the track sounds like, and one drawn
  * from a different delay than the audio uses is a lie the user can hear but
  * not see (issue requirement 2, "a single shared param source, not
  * duplicated math").
@@ -851,7 +714,7 @@ describe('offline render / live chain agreement', () => {
 
   // The offline render builds its chain from hand-ordered `if` branches, so
   // it can silently drift from EFFECT_ORDER — and a drifted order draws
-  // tiles for audio the live chain never plays, which is the same class of
+  // a picture of audio the live chain never plays, which is the same class of
   // lie as a mismatched delay time, one level up.
   it('renders effects in the live chain’s order', async () => {
     const everything: EffectAmounts = {

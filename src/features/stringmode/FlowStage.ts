@@ -78,10 +78,10 @@ export class FlowStage {
   }
 
   /**
-   * Must say no whenever `draw` would refuse to draw. Otherwise one callback
-   * keeps the whole render loop awake (CLAUDE.md, `peekDirty`).
+   * Whether there is anything new to show. Runs every frame, so it neither
+   * allocates nor reads the DOM.
    */
-  isDirty(): boolean {
+  private isDirty(): boolean {
     if (!this.canDraw()) return false;
     const { scene, getTime, getParams } = this.options;
     return (

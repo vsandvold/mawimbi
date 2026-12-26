@@ -2,8 +2,6 @@ import AudioService from '../../audio/AudioService';
 import { resetFocusSignals } from '../focusSignals';
 import { resetEditModeSignals } from '../../workstation/editModeSignals';
 import { resetWorkstationSignals } from '../../workstation/workstationSignals';
-import { closeFlowTuning } from '../../stringmode/flowTuningSignals';
-import { resetTuningSignals } from '../../workstation/scrubber/tuningSignals';
 
 export function resetAllSignals(): void {
   const audioService = AudioService.getInstance();
@@ -14,6 +12,4 @@ export function resetAllSignals(): void {
   resetFocusSignals();
   resetEditModeSignals();
   resetWorkstationSignals();
-  resetTuningSignals();
-  closeFlowTuning();
 }

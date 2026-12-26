@@ -12,7 +12,7 @@ import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
 import { type EchoSubdivision } from '../../tracks/echoSync';
 import { ProjectDispatch } from '../../project/useProjectDispatch';
 import { useEffectControls } from '../useEffectControls';
-import * as previewOverlayRegistry from '../../spectrogram/previewOverlayRegistry';
+import * as previewOverlayRegistry from '../../analysis/previewOverlayRegistry';
 
 const trackService = AudioService.getInstance().trackService;
 

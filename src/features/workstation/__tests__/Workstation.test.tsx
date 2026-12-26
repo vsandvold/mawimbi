@@ -1,5 +1,4 @@
 import { render } from '@testing-library/react';
-import { type ReactNode } from 'react';
 import { vi } from 'vitest';
 import { useFileDropzone } from '../../../shared/dropzone/useFileDropzone';
 import { mockTrack } from '../../../testUtils';
@@ -21,13 +20,8 @@ vi.mock('../BottomSheet', () => ({
     <div data-testid="bottom-sheet">{title}</div>
   ),
 }));
-vi.mock('../scrubber/Scrubber', () => ({
-  default: ({ children }: { children: ReactNode }) => (
-    <div data-testid="scrubber">{children}</div>
-  ),
-}));
-vi.mock('../Timeline', () => ({
-  default: () => <div data-testid="regular-timeline"></div>,
+vi.mock('../../stringmode/StringTimeline', () => ({
+  default: () => <div data-testid="string-timeline"></div>,
 }));
 vi.mock('../ToolbarBottomSheet', () => ({
   default: () => <div data-testid="toolbar-bottom-sheet"></div>,
@@ -69,13 +63,13 @@ it('renders empty timeline when tracks are empty', () => {
   expect(getByTestId('empty-timeline')).toBeInTheDocument();
 });
 
-it('renders regular timeline when tracks are non-empty', async () => {
+it('renders the timeline when tracks are non-empty', async () => {
   const { findByTestId } = render(
     <Workstation {...{ ...defaultProps, tracks: [defaultTrack] }} />,
   );
 
-  // The view's code is loaded on demand (spec 010, decision 12).
-  expect(await findByTestId('regular-timeline')).toBeInTheDocument();
+  // Its code is loaded on demand.
+  expect(await findByTestId('string-timeline')).toBeInTheDocument();
 });
 
 it('renders mixer, effects, lyrics, and recording bottom sheets', () => {

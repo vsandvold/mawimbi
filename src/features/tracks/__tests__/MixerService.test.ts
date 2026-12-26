@@ -22,44 +22,6 @@ beforeEach(() => {
   mixer = new MixerService();
 });
 
-describe('getLoudness', () => {
-  it('returns 0 when meter value is 0', () => {
-    const meterInstance = vi.mocked(Tone.Meter).mock.results[0].value;
-    meterInstance.getValue.mockReturnValue(0);
-
-    expect(mixer.getLoudness()).toBe(0);
-  });
-
-  it('returns 1 when meter value is 1', () => {
-    const meterInstance = vi.mocked(Tone.Meter).mock.results[0].value;
-    meterInstance.getValue.mockReturnValue(1);
-
-    expect(mixer.getLoudness()).toBe(1);
-  });
-
-  it('applies power curve to meter value', () => {
-    const meterInstance = vi.mocked(Tone.Meter).mock.results[0].value;
-    meterInstance.getValue.mockReturnValue(0.5);
-
-    const expected = Math.pow(0.5, 0.6);
-    expect(mixer.getLoudness()).toBeCloseTo(expected);
-  });
-
-  it('clamps negative meter values to 0', () => {
-    const meterInstance = vi.mocked(Tone.Meter).mock.results[0].value;
-    meterInstance.getValue.mockReturnValue(-0.5);
-
-    expect(mixer.getLoudness()).toBe(0);
-  });
-
-  it('returns 0 when meter returns an array', () => {
-    const meterInstance = vi.mocked(Tone.Meter).mock.results[0].value;
-    meterInstance.getValue.mockReturnValue([0.5, 0.6] as unknown as number);
-
-    expect(mixer.getLoudness()).toBe(0);
-  });
-});
-
 describe('createChannel', () => {
   it('starts player at given transport time and audio offset', () => {
     mixer.createChannel('track-1', {} as AudioBuffer, 0, 5.0, 0.03);

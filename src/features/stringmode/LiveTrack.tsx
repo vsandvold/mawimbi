@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { type MagnitudeSource } from '../analysis/magnitudeSource';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
-import { type MagnitudeSource } from '../spectrogram/magnitudeSource';
-import { timelineRenderLoop } from '../spectrogram/TimelineRenderLoop';
 import { type TrackColor } from '../tracks/types';
 import { AXIS_HIGH_MIDI, AXIS_LOW_MIDI } from './flowLine';
 import { type SceneTrack } from './FlowScene';
@@ -32,7 +31,7 @@ const LiveTrack = ({
   opacity,
   engine,
 }: LiveTrackProps) => {
-  const { scene, lines } = engine;
+  const { scene, lines, updates } = engine;
   const playback = usePlaybackService();
   const recording = useRecordingService();
 
@@ -83,23 +82,16 @@ const LiveTrack = ({
         laneHigh: AXIS_HIGH_MIDI,
       });
     };
-    // In the first phase of the frame, so that the stage draws the news.
-    const unregister = timelineRenderLoop.register({
-      bypassIdle: true,
-      ignoresWindow: true,
-      peekDirty: () => true,
-      measure: update,
-      write: () => {},
-    });
+    updates.add(update);
     return () => {
       isUnmounted = true;
-      unregister();
+      updates.delete(update);
       source?.dispose();
       // Last, or one more frame would bring the line back for good.
       scene.removeTrack(LIVE_TRACK_ID);
     };
     // Hook objects reference stable service singletons via getters
-  }, [scene, lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scene, lines, updates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     scene.setTrack(LIVE_TRACK_ID, {

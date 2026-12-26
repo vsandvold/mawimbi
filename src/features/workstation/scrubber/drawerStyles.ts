@@ -7,10 +7,8 @@ const baseTransformStyle = {
 
 /**
  * When the drawer is open, shrinks an `inset: 0` overlay's clickable/visible
- * area to the same drawer-adjusted visible box `useScrubberGeometry` solves
- * against — shared by every such overlay so they can't drift out of sync
- * with each other or with the geometry itself. String mode's stage is one of
- * them, too.
+ * area to what the drawer leaves visible. The stage and the scroller over it
+ * share this, so that they cannot drift apart.
  */
 export function getDrawerBottomStyle(
   drawerHeight: number,

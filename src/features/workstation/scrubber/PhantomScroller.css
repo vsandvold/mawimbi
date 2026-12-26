@@ -1,26 +1,20 @@
-/* PhantomScroller: invisible scroll overlay for native scroll physics */
+/* PhantomScroller: invisible scroll overlay for native scroll physics.
+   Time runs sideways. A swipe across it changes the track, and that swipe,
+   like the pinch-zoom, is handled by JS. */
 
 .scrubber__phantom {
   position: absolute;
   inset: 0;
-  overflow-y: scroll;
+  overflow-x: scroll;
+  overflow-y: hidden;
   z-index: 1;
-  /* Allow native vertical scroll + pinch-zoom handled by JS */
-  touch-action: pan-y;
+  touch-action: pan-x;
+  /* A sideways trackpad scroll must not become the browser's "back" */
+  overscroll-behavior-x: contain;
   /* Hide scrollbar — the phantom scroller is invisible */
   scrollbar-width: none;
 }
 
 .scrubber__phantom::-webkit-scrollbar {
   display: none;
-}
-
-/* String mode: time runs sideways, and a swipe across it changes the track */
-
-.scrubber__phantom--horizontal {
-  overflow-x: scroll;
-  overflow-y: hidden;
-  touch-action: pan-x;
-  /* A sideways trackpad scroll must not become the browser's "back" */
-  overscroll-behavior-x: contain;
 }

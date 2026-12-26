@@ -1,5 +1,4 @@
 import * as Tone from 'tone';
-import type WorkletAnalyser from '../spectrogram/WorkletAnalyser';
 
 // Low-latency getUserMedia constraints for recording. Disables browser
 // processing (echo cancellation, noise suppression, AGC) that adds latency
@@ -46,7 +45,6 @@ type UserMediaInternal = {
 class MicrophoneService {
   private microphone: Tone.UserMedia;
   private meter: Tone.Meter;
-  private workletAnalyser: WorkletAnalyser | null = null;
   private _stream: MediaStream | null = null;
   // Input monitoring (spec 005 Decision 3): a Tone.Gain the mic connects
   // through only while monitoring is enabled, entirely inside the Tone
@@ -132,23 +130,7 @@ class MicrophoneService {
     return 20 * Math.log((value + 1) / 101);
   }
 
-  // Replace Tone.Meter with a WorkletAnalyser for loudness metering.
-  // Call after the analyser has been initialized (module loaded).
-  // Re-routes the microphone connection from Tone.Meter to the worklet.
-  useWorkletAnalyser(analyser: WorkletAnalyser): void {
-    this.microphone.disconnect(this.meter);
-    this.workletAnalyser = analyser;
-    this.microphone.connect(analyser.input as unknown as Tone.ToneAudioNode);
-  }
-
-  getWorkletAnalyser(): WorkletAnalyser | null {
-    return this.workletAnalyser;
-  }
-
   getLoudness(): number {
-    if (this.workletAnalyser) {
-      return this.workletAnalyser.getRawRms();
-    }
     const value = this.meter.getValue();
     return typeof value === 'number' ? Math.max(0, value) : 0;
   }

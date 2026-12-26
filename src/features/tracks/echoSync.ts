@@ -1,10 +1,10 @@
 // Tempo-synced Echo — the single source of the track's delay time (spec 007
 // Goal 5, #560).
 //
-// The live chain (`EffectsChain`), the offline tile render
+// The live chain (`EffectsChain`), the offline render
 // (`renderTrackOffline`), the live preview window, and the persisted params
 // hash all resolve their delay time through `selectEchoDelaySeconds` here,
-// so "what the user hears" and "what the spectrogram shows" cannot drift
+// so "what the user hears" and "what the timeline shows" cannot drift
 // apart by duplicating the arithmetic.
 //
 // What a track *stores* is the subdivision, not a delay time: the seconds

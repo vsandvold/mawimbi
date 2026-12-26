@@ -1,8 +1,6 @@
 // How strongly each track shows, and why: edit mode, mixer focus, mute and the
-// reorder drag. One decision for both views. The runway takes the class name,
-// String mode the opacity (spec 010, decision 10).
+// reorder drag (spec 010, decision 10).
 
-import classNames from 'classnames';
 import { type Track, type TrackId } from '../tracks/types';
 
 type TimelineTrackTier =
@@ -14,7 +12,6 @@ type TimelineTrackTier =
   | 'edit-active'
   | 'edit-background';
 
-/** `Timeline.css` holds the same numbers; a unit test compares the two. */
 export const TIER_OPACITY: Record<TimelineTrackTier, number> = {
   base: 0.9,
   foreground: 0.9,
@@ -25,25 +22,6 @@ export const TIER_OPACITY: Record<TimelineTrackTier, number> = {
   'edit-background': 0.5,
 };
 
-export function getTimelineTrackClass(
-  track: Track,
-  mutedTracks: TrackId[],
-  focusedTracks: TrackId[],
-  dragTargetTrackId: TrackId | null,
-  activeEditTrackId: TrackId | null,
-): string {
-  const tier = getTimelineTrackTier(
-    track,
-    mutedTracks,
-    focusedTracks,
-    dragTargetTrackId,
-    activeEditTrackId,
-  );
-  return classNames('timeline__track', {
-    [`timeline__track--${tier}`]: tier !== 'base',
-  });
-}
-
 export function getTimelineTrackTier(
   track: Track,
   mutedTracks: TrackId[],
@@ -51,7 +29,7 @@ export function getTimelineTrackTier(
   dragTargetTrackId: TrackId | null,
   activeEditTrackId: TrackId | null,
 ): TimelineTrackTier {
-  // Edit-mode classes replace focus and mute classes entirely (spec 004,
+  // Edit mode replaces focus and mute entirely (spec 004,
   // Goal 1) — every track stays visible while cycling the active layer.
   // Muting is temporarily bypassed sonically as well (TrackService's edit
   // focus), so a muted track renders dimmed like any other background

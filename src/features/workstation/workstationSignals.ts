@@ -1,8 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals-react';
 
-// Exported for e2e specs that predict on-screen positions from track times
-// (`rhythm-runway.spec.ts`) — hardcoding the zoom there would silently
-// invalidate every predicted Y if this default ever moved.
+// String mode's look is settled for this zoom (`atZoom`).
 export const DEFAULT_PIXELS_PER_SECOND = 200;
 export const MIN_PIXELS_PER_SECOND = 50;
 export const MAX_PIXELS_PER_SECOND = 800;

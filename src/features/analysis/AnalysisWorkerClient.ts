@@ -1,0 +1,94 @@
+import { type MelodyData } from '../transcription/MelodyExtractor';
+import { type RhythmData } from '../rhythm/RhythmAnalyser';
+import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
+import {
+  type AnalysisKind,
+  type AnalysisResponse,
+  type AnalysisResults,
+} from './analysis.worker';
+import { analysePercepts } from './percepts';
+
+type PendingRequest = {
+  // Each request is only ever answered with the result it asked for.
+  resolve: (data: never) => void;
+  reject: (error: Error) => void;
+};
+
+/** Sends audio to the analysis worker, and hands out its answers. */
+class AnalysisWorkerClient {
+  private worker: Worker | null = null;
+  private nextId = 0;
+  private pending = new Map<number, PendingRequest>();
+
+  /** Falls back to the main thread: without percepts there is no picture. */
+  async analysePercepts(audioBuffer: AudioBuffer): Promise<PerceptualFeatures> {
+    try {
+      return await this.request('percepts', audioBuffer);
+    } catch (error) {
+      console.warn('[percepts] Worker failed, using the main thread:', error);
+      const { sampleRate, length } = audioBuffer;
+      return analysePercepts(readChannels(audioBuffer), sampleRate, length);
+    }
+  }
+
+  extractMelody(audioBuffer: AudioBuffer): Promise<MelodyData> {
+    return this.request('melody', audioBuffer);
+  }
+
+  extractRhythm(audioBuffer: AudioBuffer): Promise<RhythmData> {
+    return this.request('rhythm', audioBuffer);
+  }
+
+  // Async, so that a browser that refuses to start the worker rejects, too.
+  private async request<K extends AnalysisKind>(
+    kind: K,
+    audioBuffer: AudioBuffer,
+  ): Promise<AnalysisResults[K]> {
+    const worker = (this.worker ??= this.startWorker());
+    const id = this.nextId++;
+    // Copies, because the player still needs the originals.
+    const channelData = readChannels(audioBuffer).map((data) => data.slice());
+    const { sampleRate, length } = audioBuffer;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      worker.postMessage(
+        { id, kind, channelData, sampleRate, length },
+        channelData.map((channel) => channel.buffer),
+      );
+    });
+  }
+
+  private startWorker(): Worker {
+    const worker = new Worker(
+      new URL('./analysis.worker.ts', import.meta.url),
+      {
+        type: 'module',
+      },
+    );
+    worker.onmessage = ({ data }: MessageEvent<AnalysisResponse>) => {
+      const request = this.pending.get(data.id);
+      this.pending.delete(data.id);
+      if (data.type === 'error') request?.reject(new Error(data.message));
+      else request?.resolve(data.data as never);
+    };
+    worker.onerror = (event) => {
+      console.error('[analysis] Worker crashed:', event);
+      // The next request starts another one.
+      worker.terminate();
+      this.worker = null;
+      for (const { reject } of this.pending.values()) {
+        reject(new Error('The analysis worker crashed'));
+      }
+      this.pending.clear();
+    };
+    return worker;
+  }
+}
+
+function readChannels(audioBuffer: AudioBuffer): Float32Array[] {
+  return Array.from({ length: audioBuffer.numberOfChannels }, (_, channel) =>
+    audioBuffer.getChannelData(channel),
+  );
+}
+
+export default AnalysisWorkerClient;

@@ -12,7 +12,7 @@ import {
   useFullscreen,
   useLoadProject,
   useRestoreAudio,
-  useTeardownSpectrogramCache,
+  useTeardownTrackAnalysis,
   useTrackControlsSync,
   useTrackSideEffects,
   useUploadFile,
@@ -47,7 +47,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
   useDeleteTrackAudio(state.tracks);
-  useTeardownSpectrogramCache();
+  useTeardownTrackAnalysis();
   useAutoSave(state);
 
   const toggleLogOverlay = useCallback(

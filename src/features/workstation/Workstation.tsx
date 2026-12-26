@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { useTrackService } from '../tracks/useTrackService';
@@ -12,8 +19,7 @@ import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
 import RecordingBottomSheet from './RecordingBottomSheet';
-import TimelineView from './TimelineView';
-import { type TimelineViewHandle } from './timelineViewTypes';
+import { type StringTimelineHandle } from '../stringmode/StringTimeline';
 import ToolbarBottomSheet from './ToolbarBottomSheet';
 import { useEditMode } from './useEditMode';
 import './Workstation.css';
@@ -26,6 +32,9 @@ import {
   useToggleMonitoring,
   useTotalTime,
 } from './workstationEffects';
+
+// Loaded with the first track, so an empty project does not wait for it.
+const StringTimeline = lazy(() => import('../stringmode/StringTimeline'));
 
 type ActiveSheet = 'mixer' | 'lyrics' | 'effects' | 'recording' | null;
 
@@ -59,7 +68,7 @@ const Workstation = (props: WorkstationProps) => {
   // Start with the dock's default height as the base drawer height.
   const [drawerHeight, setDrawerHeight] = useState(TOOLBAR_DOCK_HEIGHT);
   const [bottomSheetHeight, setBottomSheetHeight] = useState(0);
-  const timelineRef = useRef<TimelineViewHandle>(null);
+  const timelineRef = useRef<StringTimelineHandle>(null);
 
   const {
     recordingColor,
@@ -162,7 +171,7 @@ const Workstation = (props: WorkstationProps) => {
   // toolbar toggle, arming a recording, or unmounting entirely (project
   // navigation) — reliably exits edit mode. A prior version called
   // enterEditMode/exitEditMode only from handleEffectsOpenChange, which
-  // left activeEditTrackId stale (and Timeline permanently dimmed with no
+  // left activeEditTrackId stale (and the timeline permanently dimmed with no
   // drawer open) whenever activeSheet changed some other way.
   useEffect(() => {
     if (activeSheet === 'effects') {
@@ -262,14 +271,16 @@ const Workstation = (props: WorkstationProps) => {
       <div className="editor" {...rootProps}>
         <div className="editor__timeline">
           {showTimeline ? (
-            <TimelineView
-              ref={timelineRef}
-              drawerHeight={drawerHeight}
-              onStopRecording={handleStopRecording}
-              pixelsPerSecond={pixelsPerSecond}
-              recordingColor={recordingColor}
-              tracks={tracks}
-            />
+            <Suspense fallback={null}>
+              <StringTimeline
+                ref={timelineRef}
+                drawerHeight={drawerHeight}
+                onStopRecording={handleStopRecording}
+                pixelsPerSecond={pixelsPerSecond}
+                recordingColor={recordingColor}
+                tracks={tracks}
+              />
+            </Suspense>
           ) : (
             <EmptyTimeline isDragActive={isDragActive} />
           )}

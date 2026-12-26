@@ -36,9 +36,6 @@ export function usePlaybackService() {
     get totalTime(): number {
       return service.signals.totalTime.value;
     },
-    get loudness(): number {
-      return service.signals.loudness.value;
-    },
     get commandEpoch(): number {
       return service.commandEpoch;
     },
@@ -59,7 +56,6 @@ export function usePlaybackService() {
     setEngineTime: (time: number) => service.setEngineTime(time),
     setTransportTime: (time: number) => service.setTransportTime(time),
     setTotalTime: (time: number) => service.setTotalTime(time),
-    setLoudness: (value: number) => service.setLoudness(value),
 
     // --- Reset ---
 

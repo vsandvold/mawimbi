@@ -1,17 +1,19 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, beforeEach } from 'vitest';
+import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { hashEffectAmounts } from '../../tracks/EffectsChain';
 import { type Track } from '../../tracks/types';
 import {
   loadProject,
-  loadSpectrogramData,
+  loadPerceptsData,
   resetDB,
   saveProject,
-  saveSpectrogramData,
-  type SpectrogramStoreData,
+  savePerceptsData,
   type StoredProject,
 } from '../ProjectStorageService';
+
+const features = {} as PerceptualFeatures;
 
 function createTrack(overrides: Partial<Track> = {}): Track {
   return {
@@ -68,25 +70,19 @@ describe('effect settings persistence (spec 004 M5)', () => {
     expect(loaded!.tracks[0].effects).toBeUndefined();
   });
 
-  it("round-trips a spectrogram entry's effects params hash", async () => {
+  it('round-trips the effects params hash of the percepts', async () => {
     const effects = { crush: 0, space: 100, echo: 0, tone: 0 };
     const hash = hashEffectAmounts(effects);
-    const data: SpectrogramStoreData = {
+    await savePerceptsData({
       trackId: 'track-1',
-      frequencyFrames: [new ArrayBuffer(4)],
-      timeResolution: 0.025,
-      frequencyBinCount: 2,
-      sampleRate: 44100,
-      duration: 0.05,
+      features,
       effectsParamsHash: hash,
-    };
-
-    await saveSpectrogramData(data);
-    const loaded = await loadSpectrogramData('track-1');
+    });
+    const loaded = await loadPerceptsData('track-1');
 
     expect(loaded!.effectsParamsHash).toBe(hash);
     // The hash restored from storage still matches a fresh computation from
-    // the same amounts — this is the staleness check #494 will run on load.
+    // the same amounts — this is the staleness check that runs on load.
     expect(loaded!.effectsParamsHash).toBe(hashEffectAmounts(effects));
   });
 
@@ -97,17 +93,13 @@ describe('effect settings persistence (spec 004 M5)', () => {
       echo: 0,
       tone: 0,
     });
-    await saveSpectrogramData({
+    await savePerceptsData({
       trackId: 'track-1',
-      frequencyFrames: [new ArrayBuffer(4)],
-      timeResolution: 0.025,
-      frequencyBinCount: 2,
-      sampleRate: 44100,
-      duration: 0.05,
+      features,
       effectsParamsHash: storedHash,
     });
 
-    const loaded = await loadSpectrogramData('track-1');
+    const loaded = await loadPerceptsData('track-1');
     const currentHash = hashEffectAmounts({
       crush: 0,
       space: 50,
@@ -153,23 +145,19 @@ describe('echo sync persistence (spec 007 M4, #560)', () => {
     expect(loaded!.tracks[0].echoSync).toBeUndefined();
   });
 
-  it("round-trips a synced spectrogram's params hash and detects a tempo re-estimate as stale", async () => {
+  it("round-trips a synced track's params hash and detects a tempo re-estimate as stale", async () => {
     const effects = { crush: 0, space: 0, echo: 60, tone: 0 };
     const hash = hashEffectAmounts(effects, {
       subdivision: 'quarter',
       bpm: 120,
     });
-    await saveSpectrogramData({
+    await savePerceptsData({
       trackId: 'track-1',
-      frequencyFrames: [new ArrayBuffer(4)],
-      timeResolution: 0.025,
-      frequencyBinCount: 2,
-      sampleRate: 44100,
-      duration: 0.05,
+      features,
       effectsParamsHash: hash,
     });
 
-    const loaded = await loadSpectrogramData('track-1');
+    const loaded = await loadPerceptsData('track-1');
 
     expect(loaded!.effectsParamsHash).toBe(hash);
     expect(loaded!.effectsParamsHash).not.toBe(

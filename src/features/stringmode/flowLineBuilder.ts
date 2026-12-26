@@ -15,7 +15,6 @@ import {
 export type SoundChanges = {
   changed: [TrackId, Partial<TrackSound>][];
   removed: TrackId[];
-  echoTime: number;
 };
 
 export type BuiltLines = {
@@ -26,11 +25,10 @@ export type BuiltLines = {
 
 export class FlowLineBuilder {
   private sounds = new Map<TrackId, Partial<TrackSound>>();
-  private echoTime = Number.NaN;
   private projectPeak = Number.NaN;
 
   /** Lines of every track that needs new ones. */
-  apply({ changed, removed, echoTime }: SoundChanges): BuiltLines {
+  apply({ changed, removed }: SoundChanges): BuiltLines {
     for (const trackId of removed) this.sounds.delete(trackId);
     for (const [trackId, change] of changed) {
       this.sounds.set(trackId, { ...this.sounds.get(trackId), ...change });
@@ -39,10 +37,8 @@ export class FlowLineBuilder {
     // Loudness is drawn against the loudest moment of the project, so one new
     // track can change how all the others look.
     const projectPeak = this.measureProjectPeak();
-    const all =
-      !Object.is(projectPeak, this.projectPeak) || echoTime !== this.echoTime;
+    const all = !Object.is(projectPeak, this.projectPeak);
     this.projectPeak = projectPeak;
-    this.echoTime = echoTime;
 
     const stale = all
       ? [...this.sounds.keys()]
@@ -50,7 +46,7 @@ export class FlowLineBuilder {
     const lines = stale.flatMap((trackId): BuiltLines['lines'] => {
       const sound = this.sounds.get(trackId);
       if (!sound || !hasFeatures(sound)) return [];
-      return [[trackId, buildTrackLines(sound, projectPeak, echoTime)]];
+      return [[trackId, buildTrackLines(sound, projectPeak)]];
     });
     return { lines, projectPeak };
   }

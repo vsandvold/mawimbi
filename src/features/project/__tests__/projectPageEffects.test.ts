@@ -6,12 +6,12 @@ import {
   saveProject,
   saveAudioData,
   saveMelodyData,
-  saveSpectrogramData,
+  savePerceptsData,
   saveTranscription,
   loadProject,
   loadAudioData,
   loadMelodyData,
-  loadSpectrogramData,
+  loadPerceptsData,
   loadTranscription,
   resetDB,
   type StoredProject,
@@ -21,9 +21,10 @@ import {
   useDeleteTrackAudio,
   useLoadProject,
   useRestoreAudio,
-  useTeardownSpectrogramCache,
+  useTeardownTrackAnalysis,
 } from '../projectPageEffects';
 import { type ProjectState } from '../projectPageReducer';
+import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { type Track } from '../../tracks/types';
 
 const mockInvalidate = vi.fn();
@@ -32,7 +33,7 @@ const mockHydrate = vi.fn();
 
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => ({
-    spectrogramCache: {
+    trackAnalysis: {
       invalidate: mockInvalidate,
       invalidateAll: mockInvalidateAll,
     },
@@ -459,14 +460,11 @@ describe('useDeleteTrackAudio', () => {
     expect(audio2).not.toBeNull();
   });
 
-  it('deletes spectrogram data when a track is removed', async () => {
-    await saveSpectrogramData({
+  it('deletes percepts when a track is removed', async () => {
+    await savePerceptsData({
       trackId: 'track-1',
-      frequencyFrames: [new ArrayBuffer(4)],
-      timeResolution: 0.025,
-      frequencyBinCount: 2,
-      sampleRate: 44100,
-      duration: 0.05,
+      features: {} as PerceptualFeatures,
+      effectsParamsHash: 'dry',
     });
 
     const initialTracks = [createTrack({ trackId: 'track-1' })];
@@ -478,8 +476,7 @@ describe('useDeleteTrackAudio', () => {
     rerender({ tracks: [] });
 
     await waitFor(async () => {
-      const spectrogram = await loadSpectrogramData('track-1');
-      expect(spectrogram).toBeNull();
+      expect(await loadPerceptsData('track-1')).toBeNull();
     });
   });
 
@@ -535,9 +532,8 @@ describe('useDeleteTrackAudio', () => {
     });
   });
 
-  // mawimbi#540 (spec 006 M3) — bounded memory: a removed track's tiles
-  // and frames must not linger in the in-memory spectrogram cache either.
-  it('invalidates the spectrogram cache entry when a track is removed', () => {
+  // mawimbi#540 (spec 006 M3) — bounded memory.
+  it('invalidates the analysis when a track is removed', () => {
     const initialTracks = [createTrack({ trackId: 'track-1' })];
     const { rerender } = renderHook(
       ({ tracks }) => useDeleteTrackAudio(tracks),
@@ -549,7 +545,7 @@ describe('useDeleteTrackAudio', () => {
     expect(mockInvalidate).toHaveBeenCalledWith('track-1');
   });
 
-  it('does not invalidate the spectrogram cache for tracks that remain', () => {
+  it('does not invalidate the analysis of tracks that remain', () => {
     const initialTracks = [
       createTrack({ trackId: 'track-1' }),
       createTrack({ trackId: 'track-2', index: 1 }),
@@ -566,17 +562,17 @@ describe('useDeleteTrackAudio', () => {
   });
 });
 
-describe('useTeardownSpectrogramCache', () => {
+describe('useTeardownTrackAnalysis', () => {
   it('does not invalidate the cache while mounted', () => {
-    renderHook(() => useTeardownSpectrogramCache());
+    renderHook(() => useTeardownTrackAnalysis());
 
     expect(mockInvalidateAll).not.toHaveBeenCalled();
   });
 
   // Fires on ProjectPageContent unmounting — leaving the project for Home,
   // or switching to a different project (both remount it, keyed by id).
-  it('invalidates the entire spectrogram cache on unmount', () => {
-    const { unmount } = renderHook(() => useTeardownSpectrogramCache());
+  it('invalidates every analysis on unmount', () => {
+    const { unmount } = renderHook(() => useTeardownTrackAnalysis());
 
     unmount();
 

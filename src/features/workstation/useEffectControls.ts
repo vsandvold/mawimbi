@@ -17,7 +17,7 @@ import useProjectDispatch from '../project/useProjectDispatch';
 import {
   clearTrackPreview,
   requestTrackPreview,
-} from '../spectrogram/previewOverlayRegistry';
+} from '../analysis/previewOverlayRegistry';
 
 // `tempo` and `echoSubdivision` come from the track record rather than being
 // read here, for two reasons: the drawer's BPM badge and the subdivision

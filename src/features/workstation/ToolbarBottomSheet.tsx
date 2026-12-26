@@ -17,10 +17,6 @@ import {
 } from '../../shared/ui/dropdown-menu';
 import ControlSvg from '../../icons/control.svg?react';
 import FloatingToolbar from './FloatingToolbar';
-import { useFlowTuning } from '../stringmode/useFlowTuning';
-import { chooseTimelineView } from './timelineView';
-import { useTuningAvailable } from './scrubber/useTuningActivation';
-import { useTuningOverlay } from './scrubber/useTuningOverlay';
 import { useBottomSheetDrag } from './useBottomSheetDrag';
 import './Toolbar.css';
 import './ToolbarBottomSheet.css';
@@ -206,7 +202,6 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               <Redo />
             </Button>
             <OverflowMenu
-              isEmpty={isEmpty}
               isFullscreen={isFullscreen}
               toggleFullscreen={toggleFullscreen}
               isLogOverlayOpen={isLogOverlayOpen}
@@ -262,7 +257,6 @@ const UploadButton = (props: UploadButtonProps) => {
 };
 
 type OverflowMenuProps = {
-  isEmpty: boolean;
   isFullscreen: boolean;
   toggleFullscreen: (state?: boolean) => void;
   isLogOverlayOpen: boolean;
@@ -270,14 +264,8 @@ type OverflowMenuProps = {
 };
 
 const OverflowMenu = (props: OverflowMenuProps) => {
-  const {
-    isEmpty,
-    isFullscreen,
-    toggleFullscreen,
-    isLogOverlayOpen,
-    toggleLogOverlay,
-  } = props;
-  const isTuningAvailable = useTuningAvailable();
+  const { isFullscreen, toggleFullscreen, isLogOverlayOpen, toggleLogOverlay } =
+    props;
 
   return (
     <DropdownMenu>
@@ -298,29 +286,8 @@ const OverflowMenu = (props: OverflowMenuProps) => {
         <DropdownMenuItem onClick={toggleLogOverlay}>
           {isLogOverlayOpen ? 'Hide Logs' : 'View Logs'}
         </DropdownMenuItem>
-        {isTuningAvailable && <TuningMenuItem isEmpty={isEmpty} />}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-};
-
-// Mounted when the menu opens, so it knows which view there is by then.
-const TuningMenuItem = ({ isEmpty }: { isEmpty: boolean }) => {
-  const isStringMode = chooseTimelineView() === 'string';
-  const runwayTuning = useTuningOverlay();
-  const flowTuning = useFlowTuning();
-  const { isOpen, toggle } = isStringMode ? flowTuning : runwayTuning;
-  const name = isStringMode ? 'Tuning' : 'Runway Tuning';
-
-  return (
-    // Disabled when empty: the overlay only renders inside the timeline's
-    // view, which Workstation unmounts when there's no timeline to show. The
-    // disabled prop alone only fades the item via CSS, so the click is
-    // guarded too — toggling the signal with nothing mounted to display it
-    // would silently no-op now and pop the overlay open unexpectedly later.
-    <DropdownMenuItem disabled={isEmpty} onClick={() => !isEmpty && toggle()}>
-      {isOpen ? `Hide ${name}` : `Show ${name}`}
-    </DropdownMenuItem>
   );
 };
 

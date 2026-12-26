@@ -358,7 +358,7 @@ export const useDeleteTrackAudio = (tracks: Track[]) => {
     for (const track of previousTracks) {
       if (!currIds.has(track.trackId)) {
         // `deleteTrackData` sweeps every store a track owns (audioData/
-        // spectrograms/melodies/transcriptions) from the same shared list
+        // percepts/melodies/transcriptions) from the same shared list
         // `deleteProject` uses — before mawimbi#540's IndexedDB orphan
         // audit, this hook hand-maintained its own list and had drifted
         // from `deleteProject`'s (missing `melodies`); every single-track
@@ -366,10 +366,10 @@ export const useDeleteTrackAudio = (tracks: Track[]) => {
         // behind forever.
         deleteTrackData(track.trackId);
         // Cheaper to rebuild (re-analyse from the still-in-memory audio
-        // buffer, kb/decisions.md 2026-02-22) than to keep tiles/frames
-        // alive for a track that's gone from the project — undo restoring
-        // the track re-runs `useSpectrogramCache`'s normal mount path.
-        audioService.spectrogramCache.invalidate(track.trackId);
+        // buffer, kb/decisions.md 2026-02-22) than to keep the analysis
+        // of a track that's gone from the project — undo restoring
+        // the track re-runs `useTrackAnalysis`'s normal mount path.
+        audioService.trackAnalysis.invalidate(track.trackId);
       }
     }
 
@@ -380,16 +380,16 @@ export const useDeleteTrackAudio = (tracks: Track[]) => {
 
 // Fires on project teardown (unmounting `ProjectPageContent`, keyed by
 // project id — leaving for Home or switching to a different project both
-// unmount it) so a previous project's tiles don't linger in GPU/JS memory
+// unmount it) so a previous project's analyses don't linger in memory
 // for the rest of the session (spec 006 Goal 2, mawimbi#540). The restore
-// path (`useSpectrogramCache`'s IndexedDB check) rebuilds the cache from
+// path (`useTrackAnalysis`'s IndexedDB check) rebuilds the cache from
 // scratch on next mount regardless of what was evicted here.
-export const useTeardownSpectrogramCache = () => {
+export const useTeardownTrackAnalysis = () => {
   const audioService = useAudioService();
 
   useEffect(() => {
     return () => {
-      audioService.spectrogramCache.invalidateAll();
+      audioService.trackAnalysis.invalidateAll();
     };
     // Hook callbacks reference stable service singletons
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

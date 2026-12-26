@@ -4,7 +4,6 @@ import {
   FlowLineBuilder,
   type SoundChanges,
 } from './flowLineBuilder';
-import { STRING_MODE } from './flowParams';
 import { type TrackLines, type TrackSound } from './trackLines';
 
 type OnLines = (trackId: TrackId, lines: TrackLines) => void;
@@ -21,7 +20,6 @@ export class FlowLineClient {
   private sounds = new Map<TrackId, TrackSound>();
   private changed = new Map<TrackId, Partial<TrackSound>>();
   private removed = new Set<TrackId>();
-  private echoTime = STRING_MODE.echoTime;
   private worker: Worker | null = null;
   private fallback: FlowLineBuilder | null = null;
   private isFlushQueued = false;
@@ -40,12 +38,6 @@ export class FlowLineClient {
     if (!this.sounds.delete(trackId)) return;
     this.changed.delete(trackId);
     this.removed.add(trackId);
-    this.queueFlush();
-  }
-
-  setEchoTime(echoTime: number): void {
-    if (echoTime === this.echoTime) return;
-    this.echoTime = echoTime;
     this.queueFlush();
   }
 
@@ -70,7 +62,6 @@ export class FlowLineClient {
     const changes: SoundChanges = {
       changed: [...this.changed],
       removed: [...this.removed],
-      echoTime: this.echoTime,
     };
     this.changed.clear();
     this.removed.clear();

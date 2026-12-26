@@ -31,10 +31,6 @@ describe('PlaybackService', () => {
       expect(service.totalTime).toBe(0);
     });
 
-    it('has loudness at 0', () => {
-      expect(service.loudness).toBe(0);
-    });
-
     it('reports isPlaying as false', () => {
       expect(service.isPlaying).toBe(false);
     });
@@ -320,14 +316,12 @@ describe('PlaybackService', () => {
       service.play();
       service.setTransportTime(99);
       service.setTotalTime(120);
-      service.setLoudness(-6);
 
       service.reset();
 
       expect(service.playbackState).toBe('stopped');
       expect(service.transportTime).toBe(0);
       expect(service.totalTime).toBe(0);
-      expect(service.loudness).toBe(0);
       expect(service.commandEpoch).toBe(0);
     });
   });
