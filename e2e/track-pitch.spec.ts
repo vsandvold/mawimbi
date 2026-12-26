@@ -280,14 +280,12 @@ test.describe('in a project', () => {
     await openDrawer(page);
     await expect(pitch(page)).toHaveAttribute('aria-busy', 'false');
 
-    // Starts the context, which is what gives the recorder a clock.
+    // Starts the context, which is what gives the recorder a clock. After the
+    // tone, or its echoes would still be there in the recording.
+    await page.evaluate(() => window.__mawimbi!.playback.seekTo(2));
     await play(page);
     await page.getByTitle('Pause').click();
     await page.evaluate(() => window.__mawimbi!.playback.seekTo(0));
-    // The echoes of that first start
-    await expect
-      .poll(() => getOutputLevel(page, 2 * TONE_HZ))
-      .toBeLessThan(ABSENT);
     const stop = await recordOutput(page);
     await play(page);
     await expect
