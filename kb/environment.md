@@ -2,6 +2,15 @@
 
 Observed incidents behind the remote-environment guidance in CLAUDE.md (the "If `tsc`/`vitest`/`playwright` suddenly fail with missing-package errors" block). The operational instructions live there; this file is the evidence, so future sessions can judge whether that guidance still holds — or retire it if the platform changes.
 
+## 2026-12-26 — versions held below latest
+
+A full dependency bump left these behind on purpose. Lift each hold when its reason is gone.
+
+- `eslint` and `@eslint/js` stay on 9: `eslint-plugin-react` 7.37.5 does not allow ESLint 10.
+- `typescript` stays on 6: `typescript-eslint` 8.77 requires `<6.1.0`.
+- `jsdom` is `~31.2.0`: with 31.3.0, Vitest 5.1.2 cannot read a jsdom `Blob`, and every test that calls `URL.createObjectURL` fails.
+- `@playwright/test` stays on `~1.63.0`: 1.66 expects Chromium revision 1260, and the environment has 1243.
+
 ## 2026-03 — @playwright/test must match the environment's cached Chromium
 
 - Bumping `@playwright/test` 1.56→1.58 (PR #398) broke every e2e run with "Executable doesn't exist": the remote environment caches Chromium revision 1194 (the 1.56 build), while 1.58 expects revision 1208 and cannot download it. PR #416 downgraded and pinned `^1.56.1` (moved to `~1.63.0` on 2026-12-21, see below). A dependabot-style bump of `@playwright/test` alone will break e2e until the environment's cached browser moves — check the cached revision before accepting one.

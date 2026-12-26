@@ -19,7 +19,6 @@
     "jsx": "react-jsx",
     "useDefineForClassFields": true,
     "types": ["vitest/globals"],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
