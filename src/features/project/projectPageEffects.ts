@@ -27,7 +27,10 @@ import {
   SET_INITIAL_VOLUME,
 } from './projectPageReducer';
 import type ProjectHistory from './ProjectHistory';
-import { useStoreTrackAudio } from './useStoreTrackAudio';
+import {
+  describeStorageFailure,
+  useStoreTrackAudio,
+} from './useStoreTrackAudio';
 
 export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
   const trackHook = useTrackService();
@@ -258,6 +261,8 @@ export const useLoadProject = (id: string): ProjectState | null => {
 // Saves every change at once. A project is a small record, and changes arrive
 // one by one (a slider's when it is released), so there is nothing to wait for.
 export const useAutoSave = (state: ProjectState) => {
+  const message = useMessage();
+  const hasFailedRef = useRef(false);
   const createdAtRef = useRef<Promise<number | undefined>>(undefined);
 
   // Later saves keep the date of the first
@@ -284,10 +289,24 @@ export const useAutoSave = (state: ProjectState) => {
         createdAt: createdAt ?? stored.createdAt,
       });
     };
-    save().catch((error) => {
-      console.warn('[storage] Could not save the project', error);
-    });
-  }, [state]);
+    const key = `project-${state.id}`;
+    save()
+      .then(() => {
+        if (!hasFailedRef.current) return;
+        hasFailedRef.current = false;
+        message('Your changes are saved again.', { type: 'success', key });
+      })
+      .catch((error) => {
+        console.warn('[storage] Could not save the project', error);
+        // Once, not with every change: the user may have closed it.
+        if (hasFailedRef.current) return;
+        hasFailedRef.current = true;
+        message(
+          `Your changes are not saved. ${describeStorageFailure(error)}`,
+          { type: 'warning', key, isLasting: true },
+        );
+      });
+  }, [state, message]);
 };
 
 export const useRestoreAudio = (
@@ -372,6 +391,7 @@ export const useRestoreAudio = (
 // history ends with the page, so what was deleted need not be kept for longer.
 export const useStoredTrackData = (tracks: Track[]) => {
   const { trackAnalysis, transcriptionService } = useAudioService();
+  const message = useMessage();
   const previousIdsRef = useRef(new Set(tracks.map((t) => t.trackId)));
   const deletedRef = useRef(new Map<TrackId, TrackData>());
   // One after the other: a redo has to wait for what the undo reads.
@@ -391,18 +411,30 @@ export const useStoredTrackData = (tracks: Track[]) => {
     for (const trackId of previousIds) {
       if (currentIds.has(trackId)) continue;
       enqueue(async () => {
-        deleted.set(trackId, await deleteTrackData(trackId));
+        const rows = await deleteTrackData(trackId);
+        // What an earlier redo could not write back is still held here.
+        const held = deleted.get(trackId) ?? [];
+        deleted.set(trackId, new Map([...held, ...rows]));
       });
       // Both also tell work that is still going on not to write its result.
       transcriptionService.removeTranscription(trackId);
       trackAnalysis.invalidate(trackId);
     }
-    for (const trackId of currentIds) {
+    for (const { trackId, fileName } of tracks) {
       if (previousIds.has(trackId)) continue;
       enqueue(async () => {
         const data = deleted.get(trackId);
-        if (data) await restoreTrackData(data);
-        deleted.delete(trackId);
+        if (!data) return;
+        try {
+          await restoreTrackData(data);
+          deleted.delete(trackId);
+        } catch (error) {
+          console.warn('[storage] Could not write a track back', error);
+          message(
+            `${fileName} is not saved. ${describeStorageFailure(error)}`,
+            { type: 'warning', key: `redo-${trackId}`, isLasting: true },
+          );
+        }
       });
     }
     // Hook callbacks reference stable service singletons

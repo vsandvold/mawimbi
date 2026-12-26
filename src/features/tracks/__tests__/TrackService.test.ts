@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import * as Tone from 'tone';
+import { STEREO_GAIN_DB } from '../channelVolume';
 import TrackService, { EDIT_FOCUS_DIM_DB } from '../TrackService';
 
 function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
@@ -280,10 +281,10 @@ describe('TrackService', () => {
   describe('setEditFocus (edit-mode audio)', () => {
     // The mocked audio buffer sits exactly at the normalization target
     // (RMS 0.2), so initialVolume is 100 and the synced channel volume is
-    // 0 dB — any dim offset shows up as the ramp target verbatim.
+    // the stereo gain alone — taking that off leaves the dim offset.
     const lastRampDb = (toneChannel: {
       volume: { rampTo: ReturnType<typeof vi.fn> };
-    }) => toneChannel.volume.rampTo.mock.lastCall?.[0];
+    }) => toneChannel.volume.rampTo.mock.lastCall?.[0] - STEREO_GAIN_DB;
 
     it('bypasses channel mute while edit focus is active and restores it on exit', async () => {
       const { trackId } = await service.createTrack(new ArrayBuffer(8));
@@ -380,7 +381,10 @@ describe('TrackService', () => {
       // still muted — a ramp would let the freshly un-muted channel play
       // up to 12 dB above its dimmed level for the ramp duration.
       expect(firstTone.mute).toBe(false);
-      expect(firstTone.volume.value).toBeCloseTo(EDIT_FOCUS_DIM_DB, 5);
+      expect(firstTone.volume.value).toBeCloseTo(
+        EDIT_FOCUS_DIM_DB + STEREO_GAIN_DB,
+        5,
+      );
     });
 
     it('applies the bypass and dim to a channel recreated mid-edit', async () => {
