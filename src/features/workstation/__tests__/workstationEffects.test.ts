@@ -10,6 +10,10 @@ import {
   useMicrophone,
   useTempoSync,
 } from '../workstationEffects';
+import {
+  askToKeepStorage,
+  saveAudioData,
+} from '../../project/ProjectStorageService';
 import { type RhythmData } from '../../rhythm/RhythmAnalyser';
 import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 
@@ -25,14 +29,15 @@ vi.mock('../../project/useProjectDispatch', () => ({
 }));
 
 vi.mock('../../project/ProjectStorageService', () => ({
-  saveAudioData: vi.fn().mockResolvedValue(undefined),
+  saveAudioData: vi.fn(),
+  askToKeepStorage: vi.fn(),
 }));
 
 const { mockMessage } = vi.hoisted(() => ({
   mockMessage: vi.fn(),
 }));
 
-vi.mock('../../message', () => ({
+vi.mock('../../../shared/message', () => ({
   default: () => mockMessage,
 }));
 
@@ -122,6 +127,59 @@ describe('useMicrophone', () => {
         volume: 80,
       },
     ]);
+  });
+
+  it('reports the recording as done once it is stored', async () => {
+    const { rerender } = renderHook(
+      ({ isRec }: { isRec: boolean }) => useMicrophone(isRec),
+      { initialProps: { isRec: true } },
+    );
+    await act(async () => {});
+    let finishStoring = () => {};
+    vi.mocked(saveAudioData).mockReturnValueOnce(
+      new Promise((resolve) => (finishStoring = resolve)),
+    );
+    const done = ['Recording stopped', expect.anything()] as const;
+
+    rerender({ isRec: false });
+    await act(async () => {});
+    expect(saveAudioData).toHaveBeenCalledOnce();
+    // The user can go on in the meantime.
+    expect(recordingService.recordingState).toBe('idle');
+    expect(mockMessage).not.toHaveBeenCalledWith(...done);
+
+    await act(async () => finishStoring());
+    expect(mockMessage).toHaveBeenCalledWith(...done);
+    expect(askToKeepStorage).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a recording that cannot be stored, and warns', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { rerender } = renderHook(
+      ({ isRec }: { isRec: boolean }) => useMicrophone(isRec),
+      { initialProps: { isRec: true } },
+    );
+    await act(async () => {});
+    vi.mocked(saveAudioData).mockRejectedValueOnce(
+      new DOMException('', 'QuotaExceededError'),
+    );
+
+    rerender({ isRec: false });
+    await act(async () => {});
+
+    expect(mockProjectDispatch).toHaveBeenCalledOnce();
+    expect(mockMessage).toHaveBeenLastCalledWith(
+      'Recording is not saved. Storage is full. Delete a project.',
+      {
+        type: 'warning',
+        key: 'recording-recorded-track-1',
+        isLasting: true,
+      },
+    );
+    expect(mockMessage).not.toHaveBeenCalledWith(
+      'Recording stopped',
+      expect.anything(),
+    );
   });
 
   it('transitions recording state to idle when recording stops', async () => {

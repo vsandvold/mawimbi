@@ -295,6 +295,32 @@ export async function getStorageEstimate(): Promise<StorageEstimate> {
   return { usage: undefined, quota: undefined };
 }
 
+let hasAskedToKeepStorage = false;
+
+/**
+ * Asks the browser not to delete the data by itself, once per page load. Call
+ * it when there is something to keep: Firefox shows the user a question.
+ */
+export async function askToKeepStorage(): Promise<void> {
+  if (hasAskedToKeepStorage) return;
+  hasAskedToKeepStorage = true;
+  try {
+    await navigator.storage?.persist?.();
+  } catch (error) {
+    console.warn('[storage] Could not ask to keep the data', error);
+  }
+}
+
+/** Whether the browser agreed to keep the data. Not knowing counts as no. */
+export async function isStorageKept(): Promise<boolean> {
+  try {
+    return (await navigator.storage?.persisted?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
+
 export function resetDB(): void {
   dbPromise = null;
+  hasAskedToKeepStorage = false;
 }
