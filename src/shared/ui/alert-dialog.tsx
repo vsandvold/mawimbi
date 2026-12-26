@@ -24,7 +24,12 @@ function AlertDialogPortal({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
   return (
-    <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
+    <AlertDialogPrimitive.Portal
+      data-slot="alert-dialog-portal"
+      // In full screen, nothing outside that element is shown.
+      container={document.fullscreenElement}
+      {...props}
+    />
   );
 }
 

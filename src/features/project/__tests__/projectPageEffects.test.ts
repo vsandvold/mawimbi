@@ -32,12 +32,14 @@ const mockInvalidate = vi.fn();
 const mockInvalidateAll = vi.fn();
 const mockRewind = vi.fn();
 const mockResetTracks = vi.fn();
+const mockDiscardRecording = vi.fn();
 const mockHydrate = vi.fn();
 const mockRemoveTranscription = vi.fn();
 
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => ({
     playbackService: { rewind: mockRewind },
+    recordingService: { discardRecording: mockDiscardRecording },
     trackService: { reset: mockResetTracks },
     trackAnalysis: {
       invalidate: mockInvalidate,
@@ -98,6 +100,7 @@ beforeEach(() => {
   mockInvalidateAll.mockClear();
   mockRewind.mockClear();
   mockResetTracks.mockClear();
+  mockDiscardRecording.mockClear();
 });
 
 describe('useLoadProject', () => {
@@ -195,36 +198,24 @@ describe('useAutoSave', () => {
     expect(saved!.createdAt).toBe(1000);
   });
 
-  it('debounces rapid state changes', async () => {
-    const stored = createStoredProject();
-    await saveProject(stored);
-
-    const saveSpy = vi.spyOn(
-      await import('../ProjectStorageService'),
-      'saveProject',
+  // A pause before saving is a pause in which closing the page loses the
+  // change, or in which Home still lists the project as it was.
+  it('saves at once, and the last change last', async () => {
+    await saveProject(createStoredProject({ createdAt: 1000 }));
+    const { rerender, unmount } = renderHook(
+      ({ state }) => useAutoSave(state),
+      { initialProps: { state: createProjectState() } },
     );
 
-    const state1 = createProjectState();
-    const { rerender } = renderHook(({ state }) => useAutoSave(state), {
-      initialProps: { state: state1 },
-    });
-
-    // Multiple rapid changes
     rerender({ state: createProjectState({ title: 'A' }) });
     rerender({ state: createProjectState({ title: 'B' }) });
-    rerender({ state: createProjectState({ title: 'C' }) });
+    unmount();
+    // Long enough to write, too short for a pause.
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
-    await waitFor(async () => {
-      const saved = await loadProject('test-id');
-      expect(saved!.title).toBe('C');
-    });
-
-    // The debounce should coalesce saves — fewer saves than state changes
-    // We check that the final value is correct (debounce kept the latest)
     const saved = await loadProject('test-id');
-    expect(saved!.title).toBe('C');
-
-    saveSpy.mockRestore();
+    expect(saved!.title).toBe('B');
+    expect(saved!.createdAt).toBe(1000);
   });
 });
 
@@ -641,12 +632,13 @@ describe('useProjectTeardown', () => {
     expect(mockInvalidateAll).toHaveBeenCalledOnce();
   });
 
-  it('stops playback and unloads every track on unmount', () => {
+  it('ends a take, stops playback and unloads every track on unmount', () => {
     const { unmount } = renderHook(() => useProjectTeardown());
     expect(mockResetTracks).not.toHaveBeenCalled();
 
     unmount();
 
+    expect(mockDiscardRecording).toHaveBeenCalledOnce();
     expect(mockRewind).toHaveBeenCalledOnce();
     expect(mockResetTracks).toHaveBeenCalledOnce();
   });

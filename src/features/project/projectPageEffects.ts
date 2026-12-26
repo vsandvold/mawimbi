@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAudioService } from '../audio/useAudioService';
 import { useTrackService } from '../tracks/useTrackService';
-import useDebounced from '../../shared/hooks/useDebounced';
 import {
   deleteTrackData,
   loadAudioData,
@@ -245,31 +244,18 @@ export const useLoadProject = (id: string): ProjectState | null => {
   return initialState;
 };
 
-const AUTO_SAVE_DEBOUNCE_MS = 250;
-
+// Saves every change at once. A project is a small record, and changes arrive
+// one by one (a slider's when it is released), so there is nothing to wait for.
 export const useAutoSave = (state: ProjectState) => {
-  const createdAtRef = useRef<number | null>(null);
+  const createdAtRef = useRef<Promise<number | undefined>>(undefined);
 
-  // Capture createdAt from the initial save so subsequent saves preserve it
+  // Later saves keep the date of the first
   useEffect(() => {
-    loadProject(state.id).then((stored) => {
-      if (stored) {
-        createdAtRef.current = stored.createdAt;
-      }
-    });
+    createdAtRef.current = loadProject(state.id).then(
+      (stored) => stored?.createdAt,
+    );
     // Only run on mount
   }, [state.id]);
-
-  const save = useDebounced(
-    () => {
-      const stored = toStoredProject(state);
-      if (createdAtRef.current) {
-        stored.createdAt = createdAtRef.current;
-      }
-      saveProject(stored);
-    },
-    { timeoutMs: AUTO_SAVE_DEBOUNCE_MS },
-  );
 
   // Skip the initial render — useLoadProject already saves new projects
   const isFirstRender = useRef(true);
@@ -279,9 +265,18 @@ export const useAutoSave = (state: ProjectState) => {
       isFirstRender.current = false;
       return;
     }
-    save();
-    // save is stable (useMemo in useDebounced)
-  }, [state, save]);
+    const save = async () => {
+      const stored = toStoredProject(state);
+      const createdAt = await createdAtRef.current;
+      await saveProject({
+        ...stored,
+        createdAt: createdAt ?? stored.createdAt,
+      });
+    };
+    save().catch((error) => {
+      console.warn('[storage] Could not save the project', error);
+    });
+  }, [state]);
 };
 
 export const useRestoreAudio = (tracks: Track[]) => {
@@ -397,13 +392,14 @@ export const useStoredTrackData = (tracks: Track[]) => {
 // Fires when the project page closes: unmounting `ProjectPageContent`, keyed
 // by project id, for Home or for another project. The services outlive the
 // page, so without this the project's tracks keep playing along with the next
-// project, and its analyses stay in memory (mawimbi#540). Opening a project
+// project, a take goes on, and the analyses stay in memory (mawimbi#540). Opening a project
 // loads both again.
 export const useProjectTeardown = () => {
   const audioService = useAudioService();
 
   useEffect(() => {
     return () => {
+      audioService.recordingService.discardRecording();
       audioService.playbackService.rewind();
       audioService.trackService.reset();
       audioService.trackAnalysis.invalidateAll();

@@ -19,6 +19,7 @@ import {
 } from './projectPageEffects';
 import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 import FloatingBackButton from './FloatingBackButton';
+import LeaveRecordingDialog from './LeaveRecordingDialog';
 import { ProjectDispatch } from './useProjectDispatch';
 import useProjectReducer from './useProjectReducer';
 
@@ -82,6 +83,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
           </PageContent>
         </PageLayout>
         <FloatingBackButton />
+        <LeaveRecordingDialog />
         <LogOverlay
           isOpen={isLogOverlayOpen}
           onClose={toggleLogOverlay}
