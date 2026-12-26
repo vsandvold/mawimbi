@@ -12,6 +12,8 @@ type PhantomScrollerProps = PropsWithChildren<{
   onPointerDown: (e: React.PointerEvent) => void;
   onPointerMove: (e: React.PointerEvent) => void;
   onPointerEnd: () => void;
+  onTouchMove?: (e: React.TouchEvent) => void;
+  onTouchEnd?: () => void;
   onScroll: () => void;
   onWheel: (e: React.WheelEvent) => void;
 }>;
@@ -39,6 +41,8 @@ const PhantomScroller = forwardRef<HTMLDivElement, PhantomScrollerProps>(
       onPointerDown,
       onPointerMove,
       onPointerEnd,
+      onTouchMove,
+      onTouchEnd,
       onScroll,
       onWheel,
     },
@@ -57,6 +61,9 @@ const PhantomScroller = forwardRef<HTMLDivElement, PhantomScrollerProps>(
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         onLostPointerCapture={onPointerEnd}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
         onScroll={onScroll}
         onWheel={onWheel}
       >

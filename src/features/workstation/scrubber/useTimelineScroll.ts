@@ -68,6 +68,7 @@ export function useTimelineScroll({
   const armedResumeEpochRef = useRef<number | null>(null);
   const pointerDownPosRef = useRef<PointerPosition | null>(null);
   const activePointerCountRef = useRef(0);
+  const touchOriginRef = useRef<PointerPosition | null>(null);
 
   const setScrollPosition = useCallback(
     (time: number) => scroller.moveTo(time, pixelsPerSecond),
@@ -296,6 +297,39 @@ export function useTimelineScroll({
     }
   };
 
+  // The browser takes the pointer away as soon as it scrolls, so the pointer
+  // events above see only the start of a drag. A finger that rests longer than
+  // the debounce commits the seek, and moving on is then a new gesture that
+  // only touch events can tell. It has to pass the same threshold.
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const isPointerTaken = activePointerCountRef.current === 0;
+    if (!isPointerTaken || e.touches.length !== 1) return;
+    if (recording.isActivelyRecording) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    const origin = touchOriginRef.current;
+    if (!origin || scrubStateRef.current !== 'idle') {
+      touchOriginRef.current = { x, y };
+      return;
+    }
+    scrubStateRef.current = nextScrubState(scrubStateRef.current, {
+      type: 'pointerMove',
+      distancePx: Math.hypot(x - origin.x, y - origin.y),
+    });
+    if (scrubStateRef.current !== 'idle') {
+      pauseForUserScroll();
+      debouncedSetTransportTime();
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchOriginRef.current = null;
+    const wasActive = scrubStateRef.current === 'gestureActive';
+    scrubStateRef.current = nextScrubState(scrubStateRef.current, {
+      type: 'pointerEnd',
+    });
+    if (wasActive) debouncedSetTransportTime();
+  };
+
   const handleWheel = (e: React.WheelEvent) => {
     // Ctrl/Meta+wheel is zoom, not scroll
     if (e.ctrlKey || e.metaKey) return;
@@ -360,6 +394,8 @@ export function useTimelineScroll({
     handlePointerDown,
     handlePointerMove,
     handlePointerEnd,
+    handleTouchMove,
+    handleTouchEnd,
     handleWheel,
     handleScroll,
     isUserScrubbing,

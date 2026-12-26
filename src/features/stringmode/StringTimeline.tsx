@@ -137,6 +137,8 @@ const StringTimeline = forwardRef<TimelineViewHandle, StringTimelineProps>(
           spacerStyle={getSpacerStyle(totalTime * pixelsPerSecond)}
           style={getDrawerBottomStyle(drawerHeight)}
           {...phantomHandlers}
+          onTouchMove={scrubHandlers.handleTouchMove}
+          onTouchEnd={scrubHandlers.handleTouchEnd}
         />
         <ZoomControls style={getZoomControlsStyle(drawerHeight)} />
       </div>
