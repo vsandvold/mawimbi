@@ -10,6 +10,8 @@ export type GlCounters = {
   uploadedBytes: number;
   /** Bytes of the largest float texture that was allocated. */
   textureBytes: number;
+  /** Draw calls are counted, but not carried out. See `skipDrawing`. */
+  isSkipping: boolean;
 };
 
 declare global {
@@ -26,6 +28,7 @@ export async function installGlCounters(page: Page): Promise<void> {
       uploads: 0,
       uploadedBytes: 0,
       textureBytes: 0,
+      isSkipping: false,
     };
     window.__glCounters = counters;
     const proto = WebGL2RenderingContext.prototype;
@@ -36,14 +39,21 @@ export async function installGlCounters(page: Page): Promise<void> {
       );
     const isStage = (gl: WebGL2RenderingContext) =>
       gl.canvas instanceof HTMLCanvasElement && gl.canvas.isConnected;
-    const wrap = (name: string, count: (args: unknown[]) => void) => {
+    const wrap = (
+      name: string,
+      count: (args: unknown[]) => void,
+      isDrawing = false,
+    ) => {
       const methods = proto as unknown as Record<
         string,
         (...args: unknown[]) => unknown
       >;
       const original = methods[name];
       methods[name] = function (this: WebGL2RenderingContext, ...args) {
-        if (isStage(this)) count(args);
+        if (isStage(this)) {
+          count(args);
+          if (isDrawing && counters.isSkipping) return undefined;
+        }
         return original.apply(this, args);
       };
     };
@@ -53,7 +63,7 @@ export async function installGlCounters(page: Page): Promise<void> {
       'drawArraysInstanced',
       'drawElementsInstanced',
     ]) {
-      wrap(name, () => counters.draws++);
+      wrap(name, () => counters.draws++, true);
     }
     // The array handed over is the whole line; only a part of it is sent.
     wrap('texSubImage2D', (args) => {
@@ -77,3 +87,14 @@ export async function installGlCounters(page: Page): Promise<void> {
 
 export const readGlCounters = (page: Page): Promise<GlCounters> =>
   page.evaluate(() => ({ ...window.__glCounters }));
+
+/**
+ * Leaves out what the graphics chip would do. In software that takes up to a
+ * second per frame, and whatever the app spreads over frames then piles up.
+ * All the script still runs, at the frame rate it was made for.
+ */
+export async function skipDrawing(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.__glCounters.isSkipping = true;
+  });
+}

@@ -103,6 +103,9 @@ export async function startFrameProbe(page: Page): Promise<void> {
   });
 }
 
+export const countProbedFrames = (page: Page): Promise<number> =>
+  page.evaluate(() => window.__frameProbe.frames.length);
+
 export async function stopFrameProbe(page: Page): Promise<Probe> {
   return page.evaluate(() => {
     const { frames, commits, tileDraws } = window.__frameProbe;

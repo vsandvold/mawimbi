@@ -10,8 +10,13 @@ import {
   seedBudgetProject,
   waitForBudgetLines,
 } from './helpers/budgetProject';
-import { installGlCounters, readGlCounters } from './helpers/glCounters';
 import {
+  installGlCounters,
+  readGlCounters,
+  skipDrawing,
+} from './helpers/glCounters';
+import {
+  countProbedFrames,
   installFrameProbe,
   startFrameProbe,
   stopFrameProbe,
@@ -29,7 +34,6 @@ const MB = 1024 * KB;
 const PLAY_MS = 10_000;
 /** What one page of the texture holds. */
 const PAGE_S = 25.6;
-const TINY_STAGE = { width: 320, height: 90 };
 const LONG_ENOUGH = { audioSeconds: 80, analysedSeconds: 80 };
 
 test.describe('String mode: performance budget', () => {
@@ -47,13 +51,18 @@ test.describe('String mode: performance budget', () => {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
     await play(page, PAGE_S - 5);
     await startFrameProbe(page);
-    await page.waitForTimeout(2 * PLAY_MS);
+    // Drawn for real, so a slow machine needs most of the song for them.
+    await expect
+      .poll(() => countProbedFrames(page), { timeout: 60_000 })
+      .toBeGreaterThan(30);
+    await expect
+      .poll(async () => (await readStage(page)).time, { timeout: 60_000 })
+      .toBeGreaterThan(PAGE_S + 1);
     const { frames } = await stopFrameProbe(page);
 
     const cost = frames.map(({ scriptMs }) => scriptMs).sort((a, b) => a - b);
     const at = (share: number) => cost[Math.floor(cost.length * share)];
     report(`script per frame: median ${at(0.5)} ms, p95 ${at(0.95)} ms`);
-    expect(cost.length).toBeGreaterThan(20);
     expect(at(0.5)).toBeLessThanOrEqual(2);
     expect(at(0.95)).toBeLessThanOrEqual(4);
   });
@@ -68,39 +77,29 @@ test.describe('String mode: performance budget', () => {
       }
     });
     await openProject(page, LONG_ENOUGH);
-    await play(page, 5);
+    await skipDrawing(page);
+    await play(page, PAGE_S - 7);
     await startFrameProbe(page);
     await page.waitForTimeout(PLAY_MS);
-    const view = await stopFrameProbe(page);
+    const { frames, commits, tileDraws } = await stopFrameProbe(page);
+    // Every line has turned a page, fetched one line per frame ahead of time.
+    expect((await readStage(page)).time).toBeGreaterThan(PAGE_S);
 
-    // The next page is fetched during the 5 s before it is needed, one line
-    // per frame. Software is only fast enough for that on a tiny stage, and
-    // what a frame sends does not depend on the size of the stage.
-    expect((await readStage(page)).time).toBeLessThan(PAGE_S - 5);
-    await page.setViewportSize(TINY_STAGE);
-    await startFrameProbe(page);
-    await expect
-      .poll(async () => (await readStage(page)).time, { timeout: 30_000 })
-      .toBeGreaterThan(PAGE_S + 1);
-    const { frames } = await stopFrameProbe(page);
-
-    const draws = Math.max(
-      ...[...view.frames, ...frames].map((frame) => frame.draws),
-    );
+    const draws = frames.map((frame) => frame.draws);
     const uploads = frames.filter((frame) => frame.uploadedBytes > 0).length;
     const uploaded = Math.max(...frames.map((frame) => frame.uploadedBytes));
-    report(`draw calls per frame: ${draws}`);
+    report(`draw calls per frame: ${Math.max(...draws)}`);
     report(`largest upload: ${(uploaded / KB).toFixed(1)} KB`);
     report(
-      `10 s of playing: ${view.commits} React commits, ` +
-        `${view.tileDraws} tile draws`,
+      `10 s of playing, ${frames.length} frames: ${commits} React commits, ` +
+        `${tileDraws} tile draws`,
     );
-    expect(view.frames.length).toBeGreaterThan(20);
-    expect(draws).toBe(1);
+    expect(frames.length).toBeGreaterThan(100);
+    expect(Math.max(...draws)).toBe(1);
     expect(uploads).toBeGreaterThan(40); // most lines have a next page
     expect(uploaded).toBeLessThanOrEqual(64 * KB);
-    expect(view.commits).toBe(0);
-    expect(view.tileDraws).toBe(0);
+    expect(commits).toBe(0);
+    expect(tileDraws).toBe(0);
     expect(runwayRequests).toEqual([]);
     await expect(page.locator('.scrubber__playhead')).toHaveCount(0);
   });

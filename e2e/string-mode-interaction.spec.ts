@@ -77,6 +77,12 @@ async function expectSoughtTo(page: Page, near: number): Promise<void> {
     .toBeCloseTo(0, 6);
 }
 
+/** The trace is taken once per frame, and a busy machine draws one a second. */
+async function playbackTrace(page: Page) {
+  await passFrames(page, 2);
+  return stopPlaybackTrace(page);
+}
+
 test.describe('String mode: transport', () => {
   test.use({ hasTouch: true });
 
@@ -88,7 +94,7 @@ test.describe('String mode: transport', () => {
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(0.3);
     await touchTap(page, TAP_MS);
     await expect(playButton(page)).toBeVisible();
-    const trace = await stopPlaybackTrace(page);
+    const trace = await playbackTrace(page);
     expect(trace.map(({ title }) => title)).toEqual(['Pause', 'Play']);
   });
 
@@ -166,9 +172,11 @@ test.describe('String mode: scrubbing', () => {
       .poll(() => phantom(page).evaluate((el) => el.scrollLeft))
       .toBeGreaterThan(SWIPE_PX + 20);
     await expect
+      .poll(() => getEngineTime(page))
+      .toBeGreaterThan(SWIPE_PX / DEFAULT_ZOOM);
+    await expect
       .poll(async () => (await drawnTime(page)) - (await getEngineTime(page)))
       .toBeCloseTo(0, 6);
-    expect(await getEngineTime(page)).toBeGreaterThan(SWIPE_PX / DEFAULT_ZOOM);
   });
 
   test('scrubbing while playing pauses, then plays on from there', async ({
@@ -179,9 +187,11 @@ test.describe('String mode: scrubbing', () => {
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(0.2);
     await tracePlaybackState(page);
     await swipeTimelineHorizontal(page, 2 * SWIPE_PX);
-    await expect(pauseButton(page)).toBeVisible();
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(2);
-    const trace = await stopPlaybackTrace(page);
+    // The transport follows once the timeline has come to rest.
+    await expect.poll(() => getEngineTime(page)).toBeGreaterThan(2);
+    await expect(pauseButton(page)).toBeVisible();
+    const trace = await playbackTrace(page);
     expect(trace.map(({ title }) => title)).toEqual(['Play', 'Pause']);
   });
 
@@ -247,7 +257,7 @@ test.describe('String mode: zoom', () => {
     const after = await getEngineTime(page);
     const elapsed = (Date.now() - startedAt) / 1000;
 
-    expect(await stopPlaybackTrace(page)).toHaveLength(0);
+    expect(await playbackTrace(page)).toHaveLength(0);
     expect(Math.abs(after - before - elapsed)).toBeLessThan(0.4);
     await expect.poll(async () => (await zoomOf(page)) / 300).toBeCloseTo(1, 1);
   });
@@ -341,9 +351,10 @@ test.describe('String mode: tracks', () => {
     await tracePlaybackState(page);
     await touchTap(page, TAP_MS);
     await expect(pauseButton(page)).toBeVisible();
+    await passFrames(page, 2);
     await touchTap(page, TAP_MS);
     await expect(playButton(page)).toBeVisible();
-    expect(await stopPlaybackTrace(page)).toHaveLength(2);
+    expect(await playbackTrace(page)).toHaveLength(2);
 
     const before = await getEngineTime(page);
     await swipeTimelineHorizontal(page, SWIPE_PX);
@@ -561,7 +572,7 @@ test.describe('String mode: layout', () => {
     const before = await drawnTime(page);
     await page.setViewportSize({ width: 900, height: 600 });
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(before + 0.3);
-    expect(await stopPlaybackTrace(page)).toHaveLength(0);
+    expect(await playbackTrace(page)).toHaveLength(0);
   });
 
   test('fullscreen keeps the time', async ({ page }) => {
