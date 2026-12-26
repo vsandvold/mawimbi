@@ -7,7 +7,6 @@ import { planCountIn } from '../rhythm/planCountIn';
 import { useTrackService } from '../tracks/useTrackService';
 
 import useKeypress from '../../shared/hooks/useKeypress';
-import { saveAudioData } from '../project/ProjectStorageService';
 import useMessage from '../../shared/message';
 import { type Track } from '../tracks/types';
 import {
@@ -16,6 +15,7 @@ import {
   SET_TRACK_TEMPO,
 } from '../project/projectPageReducer';
 import useProjectDispatch from '../project/useProjectDispatch';
+import { useStoreTrackAudio } from '../project/useStoreTrackAudio';
 
 const RECORDING_FILE_NAME = 'Recording';
 
@@ -296,6 +296,7 @@ export const useMicrophone = (isRecording: boolean) => {
   const trackHook = useTrackService();
   const projectDispatch = useProjectDispatch();
   const message = useMessage();
+  const storeTrackAudio = useStoreTrackAudio();
   const isClosedRef = useRef(false);
 
   useEffect(() => {
@@ -339,7 +340,13 @@ export const useMicrophone = (isRecording: boolean) => {
           arrayBuffer,
           startTime,
         );
-        saveAudioData(trackId, arrayBuffer);
+        const storing = storeTrackAudio({
+          trackId,
+          name: RECORDING_FILE_NAME,
+          audioData: arrayBuffer,
+          // Not 'microphone', which the next recording replaces.
+          messageKey: `recording-${trackId}`,
+        });
         projectDispatch([
           ADD_TRACK,
           { trackId, fileName: RECORDING_FILE_NAME, startTime },
@@ -349,10 +356,12 @@ export const useMicrophone = (isRecording: boolean) => {
         // play to hear the recording in context (standard DAW behavior).
         playback.pause();
         playback.setTransportTime(playback.getEngineTime());
-        message('Recording stopped', {
-          type: 'success',
-          key: 'microphone',
-        });
+        if (await storing) {
+          message('Recording stopped', {
+            type: 'success',
+            key: 'microphone',
+          });
+        }
       } catch {
         recording.stopRecording();
         playback.pause();

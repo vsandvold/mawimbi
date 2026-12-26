@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
+import * as storage from '../ProjectStorageService';
 import {
   saveProject,
   saveAudioData,
@@ -27,6 +28,9 @@ import {
 import { type ProjectState } from '../projectPageReducer';
 import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { type Track } from '../../tracks/types';
+
+const { mockMessage } = vi.hoisted(() => ({ mockMessage: vi.fn() }));
+vi.mock('../../../shared/message', () => ({ default: () => mockMessage }));
 
 const mockInvalidate = vi.fn();
 const mockInvalidateAll = vi.fn();
@@ -647,7 +651,10 @@ describe('useProjectTeardown', () => {
 describe('useUploadFile', () => {
   const file = new File(['audio'], 'drums.wav');
 
+  const messageTypes = () => mockMessage.mock.calls.map(([, { type }]) => type);
+
   beforeEach(() => mockCreateTrack.mockClear());
+  afterEach(() => vi.restoreAllMocks());
 
   it('adds the file as a track', async () => {
     const dispatch = vi.fn();
@@ -656,6 +663,61 @@ describe('useUploadFile', () => {
     result.current(file);
 
     await waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
+  });
+
+  it('reports success only once the audio is stored', async () => {
+    let finishStoring = () => {};
+    vi.spyOn(storage, 'saveAudioData').mockReturnValue(
+      new Promise((resolve) => (finishStoring = resolve)),
+    );
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useUploadFile(dispatch));
+
+    result.current(file);
+    await waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
+    expect(messageTypes()).toEqual(['loading']);
+
+    finishStoring();
+    await waitFor(() => expect(messageTypes()).toEqual(['loading', 'success']));
+  });
+
+  it.each([
+    {
+      error: new DOMException('', 'QuotaExceededError'),
+      text: 'drums.wav is not saved. Storage is full. Delete a project.',
+    },
+    {
+      error: new Error('disk broken'),
+      text: 'drums.wav is not saved. Storing it failed.',
+    },
+  ])('keeps the track and warns: "$text"', async ({ error, text }) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(storage, 'saveAudioData').mockRejectedValue(error);
+    const askToKeep = vi.spyOn(storage, 'askToKeepStorage');
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useUploadFile(dispatch));
+
+    result.current(file);
+
+    await waitFor(() => expect(messageTypes()).toEqual(['loading', 'warning']));
+    const [loading, warning] = mockMessage.mock.calls;
+    // In place of the loading message, which would otherwise stay.
+    expect(warning).toEqual([
+      text,
+      { type: 'warning', key: loading[1].key, isLasting: true },
+    ]);
+    expect(dispatch).toHaveBeenCalledOnce();
+    expect(askToKeep).not.toHaveBeenCalled();
+  });
+
+  it('uploading a file again leaves the first message alone', () => {
+    const { result } = renderHook(() => useUploadFile(vi.fn()));
+
+    result.current(file);
+    result.current(file);
+
+    const [first, second] = mockMessage.mock.calls;
+    expect(first[1].key).not.toBe(second[1].key);
   });
 
   it('drops a file that is still being read when the project closes', async () => {

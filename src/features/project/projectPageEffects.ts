@@ -6,7 +6,6 @@ import {
   loadAudioData,
   loadProject,
   restoreTrackData,
-  saveAudioData,
   saveProject,
   type StoredProject,
   type TrackData,
@@ -26,10 +25,12 @@ import {
   type ProjectState,
 } from './projectPageReducer';
 import { createInitialState } from './useProjectReducer';
+import { useStoreTrackAudio } from './useStoreTrackAudio';
 
 export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
   const trackHook = useTrackService();
   const message = useMessage();
+  const storeTrackAudio = useStoreTrackAudio();
   const readersRef = useRef(new Set<FileReader>());
 
   // A file still being read when the project closes would be added to the
@@ -42,7 +43,9 @@ export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
   const uploadFile = useCallback(
     (file: File) => {
       const fileName = file.name;
-      const key = `uploadFile-${fileName}`;
+      // Not the file name: uploading a file again must not replace the warning
+      // that the first one was not saved.
+      const key = `uploadFile-${crypto.randomUUID()}`;
       const reader = new FileReader();
       readersRef.current.add(reader);
       reader.onloadend = () => readersRef.current.delete(reader);
@@ -55,10 +58,16 @@ export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
         const audioDataForStorage = arrayBuffer.slice(0);
         trackHook
           .createTrack(arrayBuffer)
-          .then(({ trackId }) => {
-            saveAudioData(trackId, audioDataForStorage);
+          .then(async ({ trackId }) => {
+            const storing = storeTrackAudio({
+              trackId,
+              name: fileName,
+              audioData: audioDataForStorage,
+              messageKey: key,
+            });
+            // Stored or not, the track can be used now.
             dispatch([ADD_TRACK, { trackId, fileName }]);
-            message(fileName, { type: 'success', key });
+            if (await storing) message(fileName, { type: 'success', key });
           })
           .catch((error) => {
             message(`${fileName}: ${error}`, { type: 'error', key });

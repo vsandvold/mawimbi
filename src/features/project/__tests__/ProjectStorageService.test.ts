@@ -19,7 +19,9 @@ import {
   saveTranscription,
   loadTranscription,
   deleteTranscription,
+  askToKeepStorage,
   getStorageEstimate,
+  isStorageKept,
   resetDB,
   TRACK_DATA_STORES,
   type StoredProject,
@@ -488,6 +490,57 @@ describe('ProjectStorageService', () => {
       const estimate = await getStorageEstimate();
       expect(estimate.usage).toBeUndefined();
       expect(estimate.quota).toBeUndefined();
+    });
+  });
+
+  describe('keeping the data', () => {
+    function stubStorage(value: Partial<StorageManager> | undefined) {
+      Object.defineProperty(navigator, 'storage', {
+        value,
+        configurable: true,
+      });
+    }
+
+    it('asks the browser once', async () => {
+      const persist = vi.fn().mockResolvedValue(false);
+      stubStorage({ persist });
+
+      await askToKeepStorage();
+      await askToKeepStorage();
+
+      expect(persist).toHaveBeenCalledOnce();
+    });
+
+    it('goes on, and does not ask again, when asking fails', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const persist = vi.fn().mockRejectedValue(new Error('no'));
+      stubStorage({ persist });
+
+      await askToKeepStorage();
+      await askToKeepStorage();
+
+      expect(persist).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
+
+    it.each([{ value: undefined }, { value: {} }])(
+      'does without the function: $value',
+      async ({ value }) => {
+        stubStorage(value);
+
+        await expect(askToKeepStorage()).resolves.toBeUndefined();
+        expect(await isStorageKept()).toBe(false);
+      },
+    );
+
+    it('says what the browser answered', async () => {
+      stubStorage({ persisted: async () => true });
+      expect(await isStorageKept()).toBe(true);
+      stubStorage({ persisted: async () => false });
+      expect(await isStorageKept()).toBe(false);
+      stubStorage({ persisted: () => Promise.reject(new Error('no')) });
+      expect(await isStorageKept()).toBe(false);
     });
   });
 });
