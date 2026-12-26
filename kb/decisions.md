@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — Edits are the reducer's own actions, checked, in a store outside React
+
+**Decision:** `ProjectHistory` replaces `useUndoReducer`. `edit(commands)` refuses a command with a reason (`checkEdit.ts`), applies all commands or none, and makes them one undo step. No second vocabulary for the agent of roadmap phase 2: the reducer's tuples are the commands.
+**Why a store:** `edit` has to answer at once, and two edits in a row must see each other. React reducer state is only visible after the next render.
+**Why the way back is computed when a step is undone:** redo used to replay the original action. For an upload that made a new track, with another colour and no instrument.
+**Why not snapshots:** undo would also throw away an instrument or tempo found in the meantime.
+**A new track's record is complete** (volume, mute, solo, effects). Undo of the first volume change used to fall back to 100, which made a quiet file 14 times louder than before.
+**Source:** `specs/011-editing-foundation.md`, decisions 1 and 2; issue #631.
+
 ## 2026-12-26 — The beat comes back as light at the beam, not as a grid
 
 **Decision:** `rhythm/findBeats.ts` turns ticks and onsets into beats, `selectBeatTrack.ts` picks the one track that carries them, and the beam brightens on each beat. The picture stays a pure function of features, time and parameters.
@@ -426,6 +435,8 @@ Separately, the recording track's own `container.style.height`/`marginBottom` wr
 **Source:** PRs #115, #120.
 
 ## 2026-02-22 — Undo/redo: command history over project mutations only
+
+**Partly superseded** by the 2026-12-26 entry on edits: `ProjectHistory` replaced `useUndoReducer`, and the way back is computed again at each undo and redo.
 
 **Decision:** `useUndoReducer` records reverse actions computed from *pre-mutation* state; workstation UI state is deliberately separate so view toggles can never be "undone"; `AudioSourceRepository` buffers are intentionally never disposed in-session, so undo-delete restores a track without re-decoding.
 **Why:** The non-disposal especially reads as a leak to a future reader — it is a cache.

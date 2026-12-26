@@ -24,7 +24,7 @@ import {
 } from '../tracks/focusSignals';
 import { type Track, type TrackId } from '../tracks/types';
 import { MOVE_TRACK } from '../project/projectPageReducer';
-import useProjectDispatch from '../project/useProjectDispatch';
+import useProjectEdit from '../project/useProjectEdit';
 import Channel from './Channel';
 import './Mixer.css';
 
@@ -34,7 +34,7 @@ type MixerProps = {
 
 const Mixer = ({ tracks }: MixerProps) => {
   const { mutedTracks } = useTrackService();
-  const projectDispatch = useProjectDispatch();
+  const edit = useProjectEdit();
   const sensors = useSensors(useSensor(PointerSensor));
   const [openDropdownId, setOpenDropdownId] = useState<TrackId | null>(null);
 
@@ -84,7 +84,7 @@ const Mixer = ({ tracks }: MixerProps) => {
     const newRevIdx = reversedIds.indexOf(over.id as TrackId);
     const fromIndex = offset - oldRevIdx;
     const toIndex = offset - newRevIdx;
-    projectDispatch([MOVE_TRACK, { fromIndex, toIndex }]);
+    edit([[MOVE_TRACK, { fromIndex, toIndex }]]);
   }
 
   // Belt-and-suspenders: if the whole mixer sheet unmounts mid-drag (e.g.

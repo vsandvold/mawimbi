@@ -25,7 +25,11 @@ import {
   useProjectTeardown,
   useUploadFile,
 } from '../projectPageEffects';
-import { type ProjectState } from '../projectPageReducer';
+import {
+  ADD_TRACK,
+  SET_INITIAL_VOLUME,
+  type ProjectState,
+} from '../projectPageReducer';
 import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { type Track } from '../../tracks/types';
 
@@ -280,8 +284,12 @@ describe('useAutoSave, when the project cannot be stored', () => {
   });
 });
 
-const mockCreateTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
-const mockRestoreTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
+const mockCreateTrack = vi
+  .fn()
+  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40 });
+const mockRestoreTrack = vi
+  .fn()
+  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40 });
 
 vi.mock('../../tracks/useTrackService', () => ({
   useTrackService: () => ({
@@ -306,7 +314,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack()];
     saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     expect(result.current).toBe(true);
   });
@@ -315,7 +323,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack()];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -330,7 +338,7 @@ describe('useRestoreAudio', () => {
     await saveAudioData('track-1', new ArrayBuffer(16));
     await saveAudioData('track-2', new ArrayBuffer(32));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -364,7 +372,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1', instrument: 'drums' })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -383,7 +391,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1' })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -396,7 +404,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1', startTime: 3.5 })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -415,7 +423,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1', effects })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -435,7 +443,7 @@ describe('useRestoreAudio', () => {
     ];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -449,11 +457,28 @@ describe('useRestoreAudio', () => {
     );
   });
 
+  it('gives a volume to a track that was saved without one, and only then', async () => {
+    const tracks = [
+      createTrack({ trackId: 'track-1' }),
+      createTrack({ trackId: 'track-2', index: 1, volume: 0 }),
+    ];
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    await saveAudioData('track-2', new ArrayBuffer(16));
+    const dispatch = vi.fn();
+
+    const { result } = renderHook(() => useRestoreAudio(tracks, dispatch));
+
+    await waitFor(() => expect(result.current).toBe(false));
+    expect(dispatch.mock.calls).toEqual([
+      [[SET_INITIAL_VOLUME, { trackId: 'track-1', volume: 40 }]],
+    ]);
+  });
+
   it('skips tracks with missing audio data', async () => {
     const tracks = [createTrack({ trackId: 'track-1' })];
     // No audio data saved for track-1
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -463,7 +488,7 @@ describe('useRestoreAudio', () => {
   });
 
   it('returns false immediately when no tracks exist', async () => {
-    const { result } = renderHook(() => useRestoreAudio([]));
+    const { result } = renderHook(() => useRestoreAudio([], vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -475,7 +500,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack()];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -752,6 +777,10 @@ describe('useUploadFile', () => {
     result.current(file);
 
     await waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
+    expect(dispatch).toHaveBeenCalledWith([
+      ADD_TRACK,
+      { trackId: 'track-1', fileName: 'drums.wav', volume: 40 },
+    ]);
   });
 
   it('reports success only once the audio is stored', async () => {
