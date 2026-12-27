@@ -10,7 +10,6 @@ import {
   uploadAudioFile,
   type WavSegment,
 } from './fixtures';
-import { waitForBackgroundAnalysis } from './helpers/mawimbiBridge';
 import { cut, getLevelAt, getOnsetTimes, getRms } from './helpers/measureSound';
 import {
   chooseProjectFile,
@@ -28,7 +27,7 @@ import { seedProject } from './helpers/seedProject';
 import { getOutputLevel, listenToOutput } from './helpers/soundOutput';
 import { expectTracks } from './helpers/stringMode';
 import { catchWavDownload, type WavFile } from './helpers/wavFile';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** A project as one file (spec 012, goals 10 to 13). */
 
@@ -103,7 +102,7 @@ test('a project sounds the same in a browser that has never seen it', async ({
   page,
   browser,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(90_000);
   await installAudioContextSpy(page);
   await seedProject(page, {
     ...PROJECT,
@@ -130,6 +129,9 @@ test('a project sounds the same in a browser that has never seen it', async ({
         volume: 60,
         effects: { ...dry, echo: 60 },
         echoSync: 'dottedEighth',
+        // What the analysis finds as well. Waiting for it, behind five other
+        // tracks, takes more than a minute on a slow machine.
+        tempo: { bpm: 120, confidence: 3.5 },
       },
     ],
   });
@@ -139,10 +141,7 @@ test('a project sounds the same in a browser that has never seen it', async ({
   await recordAudio(page, { expectedTrackCount: 6 });
   await expect(page.getByText('Recording stopped')).toBeVisible();
   await page.getByTitle('Hide recording').click();
-  // The echo follows the tempo that is found.
-  await waitForBackgroundAnalysis(page, 'track-4');
   const before = await getProject(page);
-  expect(before.tracks[4].tempo!.confidence).toBeGreaterThan(1.1);
 
   const original = await exportMix(page);
   const file = await saveProjectFile(page);
@@ -191,6 +190,8 @@ test('a project sounds the same in a browser that has never seen it', async ({
   const starts = getOnsetTimes(clicks, original.sampleRate);
   const copiedStarts = getOnsetTimes(copiedClicks, copy.sampleRate);
   expect(starts.length).toBeGreaterThan(MIN_CLICKS);
+  // The echo follows the tempo: a dotted eighth, not the 0.25 s without one.
+  expect(starts[1] - starts[0]).toBeCloseTo(0.375, 2);
   expect(copiedStarts).toHaveLength(starts.length);
   starts.forEach((start, i) =>
     expect(Math.abs(copiedStarts[i] - start)).toBeLessThan(MAX_START_OFF_S),
@@ -256,11 +257,9 @@ test('opened twice, it makes projects that do not depend on each other', async (
   await expect(projects).toHaveCount(3);
 
   // The original is the oldest and so the last.
-  await projects.last().getByLabel('Delete project').click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await deleteFromList(page, projects.last());
   await expect(projects).toHaveCount(2);
-  await projects.first().getByLabel('Delete project').click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await deleteFromList(page, projects.first());
   await expect(projects).toHaveCount(1);
 
   await projects.first().click();
@@ -402,6 +401,14 @@ test('a file of version 1 opens and sounds as it did', async ({ page }) => {
   // Silent until the late track begins.
   expect(levelAt(mix, LATE_HZ, 1.25)).toBeLessThan(ABSENT);
 });
+
+async function deleteFromList(page: Page, project: Locator) {
+  await project.getByLabel('Delete project').click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  // It fades out, and would catch the next click.
+  await expect(dialog).toHaveCount(0);
+}
 
 /** Before the page is opened: see `storage.spec.ts`. */
 async function setQuota(page: Page, baseURL: string, quotaSize: number) {

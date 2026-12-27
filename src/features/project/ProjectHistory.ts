@@ -21,8 +21,10 @@ export type EditResult =
   | { ok: true; changed: boolean }
   | { ok: false; commandIndex: number; reason: string };
 
-// What undoes, or redoes, one edit: actions in the order to apply them.
-type Step = ProjectAction[];
+// What undoes, or redoes, one edit: actions in the order to apply them. What
+// the agent does for one request is one step, also over several edits (spec
+// 012, decision 5).
+type Step = { actions: ProjectAction[]; requestId?: string };
 
 class ProjectHistory {
   private state: ProjectState;
@@ -51,10 +53,11 @@ class ProjectHistory {
     return this.future.length > 0;
   }
 
-  // Applies all commands as one undo step, or none of them.
-  readonly edit = (commands: EditCommand[]): EditResult => {
+  // Applies all commands as one undo step, or none of them. They join the
+  // latest step if that belongs to the same request.
+  readonly edit = (commands: EditCommand[], requestId?: string): EditResult => {
     let state = this.state;
-    const reverseStep: Step = [];
+    const reverseActions: ProjectAction[] = [];
 
     for (const [commandIndex, command] of commands.entries()) {
       const reason = checkEdit(state, command);
@@ -63,11 +66,15 @@ class ProjectHistory {
       const reverse = reverseProjectAction(state, command);
       if (reverse === null || isSameAction(command, reverse)) continue;
       state = projectReducer(state, command);
-      reverseStep.unshift(reverse);
+      reverseActions.unshift(reverse);
     }
 
     const changed = !isSameProject(this.state, state);
-    if (changed) this.commit(state, reverseStep);
+    if (changed && this.isLatestRequest(requestId)) {
+      this.commitToLatestStep(state, reverseActions);
+    } else if (changed) {
+      this.commit(state, { actions: reverseActions, requestId });
+    }
     return { ok: true, changed };
   };
 
@@ -76,7 +83,9 @@ class ProjectHistory {
   readonly dispatch = (action: ReportedAction): void => {
     const state = projectReducer(this.state, action);
     if (action[0] === ADD_TRACK) {
-      this.commit(state, [reverseProjectAction(this.state, action)!]);
+      this.commit(state, {
+        actions: [reverseProjectAction(this.state, action)!],
+      });
     } else {
       this.setState(state);
     }
@@ -85,6 +94,26 @@ class ProjectHistory {
   readonly undo = (): void => this.moveStep(this.past, this.future);
 
   readonly redo = (): void => this.moveStep(this.future, this.past);
+
+  private isLatestRequest(requestId: string | undefined): boolean {
+    return requestId !== undefined && this.past.at(-1)?.requestId === requestId;
+  }
+
+  private commitToLatestStep(
+    state: ProjectState,
+    reverseActions: ProjectAction[],
+  ): void {
+    const step = this.past.pop()!;
+    const actions = [...reverseActions, ...step.actions];
+    const isTakenBack = isSameProject(applyStep(state, actions).state, state);
+    if (isTakenBack) {
+      // Otherwise the next undo would do nothing.
+      this.future = [];
+      this.setState(state);
+    } else {
+      this.commit(state, { ...step, actions });
+    }
+  }
 
   private commit(state: ProjectState, reverseStep: Step): void {
     this.past.push(reverseStep);
@@ -99,14 +128,8 @@ class ProjectHistory {
     const step = from.pop();
     if (!step) return;
 
-    let state = this.state;
-    const reverseStep: Step = [];
-    for (const action of step) {
-      const reverse = reverseProjectAction(state, action);
-      if (reverse !== null) reverseStep.unshift(reverse);
-      state = projectReducer(state, action);
-    }
-    to.push(reverseStep);
+    const { state, reverseActions } = applyStep(this.state, step.actions);
+    to.push({ ...step, actions: reverseActions });
     this.setState(state);
   }
 
@@ -114,6 +137,17 @@ class ProjectHistory {
     this.state = state;
     for (const listener of [...this.listeners]) listener();
   }
+}
+
+function applyStep(initialState: ProjectState, actions: ProjectAction[]) {
+  let state = initialState;
+  const reverseActions: ProjectAction[] = [];
+  for (const action of actions) {
+    const reverse = reverseProjectAction(state, action);
+    if (reverse !== null) reverseActions.unshift(reverse);
+    state = projectReducer(state, action);
+  }
+  return { state, reverseActions };
 }
 
 function isSameAction(command: EditCommand, reverse: ProjectAction): boolean {

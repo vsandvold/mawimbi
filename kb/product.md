@@ -15,7 +15,7 @@ Facts about what Mawimbi is for and the rules that shape feature decisions. Cite
 
 ## Business rules
 
-- **Local-first, no accounts.** Projects persist to IndexedDB in the browser; there is no backend. Deployed as a static site on Netlify (https://mawimbi.netlify.app/). Any feature requiring a server needs explicit product sign-off first.
+- **Local-first, no accounts.** Projects persist to IndexedDB in the browser; there is no backend. Deployed as a static site on Netlify (https://mawimbi.netlify.app/). Any feature requiring a server needs explicit product sign-off first. **One is approved** (owner, 2026-12-27): a Netlify function for the mix agent, behind an access code, limited to $10 a month (spec 012, decision 1). Everything else must keep working without it.
 - **"Saved" means saved** (spec 011, goal 9). An upload or recording reports success only once its audio is stored. If it cannot be, the track stays usable for the session and a lasting warning says so.
 - **A browser may delete local projects,** Safari after seven days of use without a visit. The app asks the browser to keep them after the first stored upload or recording, never on page load, and the home page says what it answered. Only a copy outside the browser is safe, which is why the project file came in roadmap phase 2 (owner, 2026-12-26). "Save project file" in the "More" menu makes one, and the storage warnings point to it.
 - **A project file opens in every later version** (spec 012, goal 13). Stricter than for stored projects, whose old formats need not be supported. It holds the sound as it was uploaded, in a form that any ZIP program reads, so nobody needs Mawimbi to get their sound back. Opening one always adds a project and never replaces one.

@@ -45,6 +45,13 @@ type MoveTrackPayload = {
   toIndex: number;
 };
 
+// All tracks, in the order of `ProjectState.tracks`. Unlike the positions of
+// `MoveTrackPayload`, it means the same wherever it stands in a list of
+// commands, which makes it hard for the agent to get wrong (spec 012).
+type SetTrackOrderPayload = {
+  trackIds: TrackId[];
+};
+
 type SetInstrumentPayload = {
   trackId: TrackId;
   instrument: InstrumentLabel;
@@ -103,11 +110,12 @@ type RenameProjectPayload = {
   title: string;
 };
 
-// What a user, or later an agent, can ask for. Plain data that goes through
+// What a user or the agent can ask for. Plain data that goes through
 // `ProjectHistory.edit`, which checks it (spec 011, decision 1).
 export type EditCommand =
   | [typeof DELETE_TRACK, DeleteTrackPayload]
   | [typeof MOVE_TRACK, MoveTrackPayload]
+  | [typeof SET_TRACK_ORDER, SetTrackOrderPayload]
   | [typeof SET_TRACK_EFFECT, SetTrackEffectPayload]
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
   | [typeof SET_TRACK_PITCH, SetTrackPitchPayload]
@@ -137,6 +145,7 @@ export const ADD_TRACK = 'ADD_TRACK';
 export const RESTORE_TRACK = 'RESTORE_TRACK';
 export const DELETE_TRACK = 'DELETE_TRACK';
 export const MOVE_TRACK = 'MOVE_TRACK';
+export const SET_TRACK_ORDER = 'SET_TRACK_ORDER';
 export const SET_INSTRUMENT = 'SET_INSTRUMENT';
 export const SET_TRACK_TEMPO = 'SET_TRACK_TEMPO';
 export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
@@ -170,6 +179,8 @@ export function projectReducer(
       return deleteTrack(state, action[1]);
     case MOVE_TRACK:
       return { ...state, tracks: moveTrack(state.tracks, action[1]) };
+    case SET_TRACK_ORDER:
+      return { ...state, tracks: orderTracks(state.tracks, action[1]) };
     case SET_INSTRUMENT:
       return setInstrument(state, action[1]);
     case SET_TRACK_TEMPO:
@@ -213,6 +224,11 @@ export function reverseProjectAction(
       return [
         MOVE_TRACK,
         { fromIndex: action[1].toIndex, toIndex: action[1].fromIndex },
+      ];
+    case SET_TRACK_ORDER:
+      return [
+        SET_TRACK_ORDER,
+        { trackIds: state.tracks.map((track) => track.trackId) },
       ];
     case SET_TRACK_EFFECT: {
       const { trackId, effectId } = action[1];
@@ -436,6 +452,17 @@ function moveTrack(
   const [removed] = updatedTracks.splice(fromIndex, 1);
   updatedTracks.splice(toIndex, 0, removed);
   return reindex(updatedTracks);
+}
+
+function orderTracks(
+  tracks: Track[],
+  { trackIds }: SetTrackOrderPayload,
+): Track[] {
+  return reindex(
+    tracks.toSorted(
+      (a, b) => trackIds.indexOf(a.trackId) - trackIds.indexOf(b.trackId),
+    ),
+  );
 }
 
 function reindex(tracks: Track[]): Track[] {
