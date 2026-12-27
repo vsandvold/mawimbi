@@ -274,7 +274,6 @@ test('says what is sent before the first request, and sends no audio', async ({
   await expect(field(page)).toHaveCount(0);
   // Google and Identity are played by the development server.
   await inSheet(page, 'Sign in with Google').click();
-  await expect(page.getByText('You are signed in.')).toBeVisible();
   await expect(page).toHaveURL(PROJECT_URL);
   await inSheet(page, 'Add a bit of echo to the guitar').click();
   await expect(sheet(page)).toContainText('It has two tracks.');
@@ -360,7 +359,7 @@ test('asks to sign in again when that has ended, and keeps the text', async ({
 
   await expect(sheet(page)).toContainText('You are no longer signed in');
   await inSheet(page, 'Sign in with Google').click();
-  await expect(page.getByText('You are signed in.')).toBeVisible();
+  await expect(inSheet(page, 'Sign in with Google')).toHaveCount(0);
   await expect(field(page)).toHaveValue('Guitar down');
 });
 
@@ -397,7 +396,7 @@ test('an invitation is accepted by signing in, and can be signed out of', async 
   expect(new URL((await asked).url()).search).toBe(
     '?provider=google&invite_token=abc',
   );
-  await expect(page.getByText('You are signed in.')).toBeVisible();
+  await expect(page.getByText(/You are signed in/)).toBeVisible();
   await expect(page).toHaveURL('/');
 
   await page.goto('/settings');

@@ -9,8 +9,12 @@ const SignInMessage = ({ result }: { result: SignInResult | null }) => {
   const message = useMessage();
 
   useEffect(() => {
-    if (result === 'signedIn') {
-      message('You are signed in.', { type: 'success', key: KEY });
+    // After 'signedIn', the open sheet shows it.
+    if (result === 'invitationAccepted') {
+      message('You are signed in. Open a project to ask for a change.', {
+        type: 'success',
+        key: KEY,
+      });
     } else if (result === 'notInvited') {
       message(
         'This Google account has no invitation, so it cannot use the assistant. Everything else in Mawimbi works without one.',
@@ -20,6 +24,7 @@ const SignInMessage = ({ result }: { result: SignInResult | null }) => {
       message('The sign-in did not work. Try again.', {
         type: 'warning',
         key: KEY,
+        isLasting: true,
       });
     }
   }, [result, message]);

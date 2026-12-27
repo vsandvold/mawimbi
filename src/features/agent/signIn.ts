@@ -25,7 +25,8 @@ type SignInReturn = {
   draft?: string;
 };
 
-export type SignInResult = 'signedIn' | 'notInvited' | 'failed';
+export type SignInResult =
+  'signedIn' | 'invitationAccepted' | 'notInvited' | 'failed';
 
 // For browsers that refuse storage: the user then stays until a reload.
 let unstoredSession: Session | null = null;
@@ -103,7 +104,7 @@ export function takeSignInReturn(): SignInResult | null {
   returnedDraft = signInReturn.draft ?? null;
   if (params.has('access_token')) {
     saveSession(toSession(Object.fromEntries(params)));
-    return 'signedIn';
+    return returnedDraft === null ? 'invitationAccepted' : 'signedIn';
   }
   const description = params.get('error_description') ?? '';
   console.warn('[agent] Sign-in failed:', params.get('error'), description);

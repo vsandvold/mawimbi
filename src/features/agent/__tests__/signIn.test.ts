@@ -48,6 +48,14 @@ describe('signIn', () => {
       expect(takeReturnedDraft()).toBeNull();
     });
 
+    it('says so when that was for an invitation', () => {
+      sessionStorage.setItem(RETURN_KEY, '{"path":"/"}');
+      window.history.replaceState(null, '', `/#${TOKENS}`);
+
+      expect(takeSignInReturn()).toBe('invitationAccepted');
+      expect(takeReturnedDraft()).toBeNull();
+    });
+
     it('takes no sign-in from an address that somebody else made', () => {
       window.history.replaceState(null, '', `/#${TOKENS}`);
 

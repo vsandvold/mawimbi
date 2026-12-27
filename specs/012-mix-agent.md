@@ -64,7 +64,7 @@ The agent needs a server on the live site, Mawimbi's first. **The owner approved
 3. **One request, one undo.** Everything a request changed is reversed by one tap in the chat sheet. Undo never takes the user's own edits with it.
 4. **The user sees what changed,** as a list made by the app from the project itself, not from the agent's words.
 5. **It answers questions about the project:** tracks, volumes, effects, pitch, tempo.
-6. **Failures are plain.** No connection, wrong code, limit reached, or an answer that takes too long: one clear sentence, the user's text is kept, and everything else in Mawimbi works on.
+6. **Failures are plain.** No connection, no longer signed in, limit reached, or an answer that takes too long: one clear sentence, the user's text is kept, and everything else in Mawimbi works on.
 
 **Server**
 
@@ -105,7 +105,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 | Option | Who can use the agent | Who pays | Risk |
 | --- | --- | --- | --- |
-| **A. Function with sign-in** (chosen) | People the owner invites | Owner, up to the limit | Registration is left open by mistake. The live check looks for that |
+| **A. Function with sign-in** (chosen) | People the owner invites | Owner, up to the limit | Registration is left open by mistake. Then the function lets nobody in |
 | **A2. Function with access code** (first plan) | People the owner gives a code | Owner, up to the limit | A code is passed on |
 | **B. Function open to all** | Every visitor | Owner, up to the limit | Strangers use up the month's limit, and the agent stops for everyone |
 | **C. Own key in the app** | People with a Claude API account | Each user | The key lies in the browser's storage |
@@ -117,12 +117,14 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 - A Console workspace for Mawimbi alone, with a monthly limit of $10. This is the only one that a bug of ours cannot lift.
 - At most 20 requests a minute per visitor (Netlify's rate limit). A request without a sign-in is refused before Claude is called.
-- Registration is set to "Invite only" before the key is added in Netlify.
+- Registration is "Invite only". While it is open, the function refuses everybody, so a wrong setting stops the agent instead of opening it.
 - The function caps the size of a request (200 KB) and of an answer (8,000 tokens). The app stops after five calls for one request.
 
 **Other sites cannot use a visitor's sign-in:** the function refuses requests whose `Origin` is not its own.
 
-**Not verified yet:** that an invited person can accept by signing in with Google, without setting a password. Milestone 5 tries this first.
+**The app and the function speak to Identity themselves** (milestone 5), not through `@netlify/identity` as first planned. In the browser, that library keeps the sign-in in a cookie that ends with the browser session, signs out when a refresh fails without a connection, and cannot accept an invitation with Google. The function sends the token on to Identity, which checks its signature.
+
+**Accepting an invitation:** the link in the e-mail leads to Mawimbi, which goes on to Google with the invitation, so no password is needed. **Not verified yet** against the real Identity: the owner's first sign-in shows it.
 
 **What makes it Mawimbi's agent only:** the model, the instructions and the tool are set on the server. The browser sends messages and nothing else.
 

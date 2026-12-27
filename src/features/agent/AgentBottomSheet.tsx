@@ -80,8 +80,7 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
           <p className="agent-sheet__notice">
             What you write is sent to Claude, made by Anthropic, with the names
             and settings of your tracks. Your audio is never sent. Anthropic
-            keeps requests for 30 days. For now, only people with an invitation
-            can use this.
+            keeps requests for 30 days. You need an invitation.
           </p>
         )}
         {isSignedIn && !latest && (
