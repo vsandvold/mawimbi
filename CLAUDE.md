@@ -199,6 +199,9 @@ Tone schedules what lies ahead of the transport and joins in to what has begun t
 ### `transportTime` is not a clock
 The `transportTime` signal is written by the scrubber animation loop, which only runs while `playbackState === 'playing'` — it does not advance otherwise. At least four bugs came from trusting it outside playback (#130, #153, #211, #217). Code that needs the real position (recording elapsed time, workflows) must call `playback.getEngineTime()`; this is also why count-in always starts playback even with zero lead-in.
 
+### `transport.seconds` can read just below zero
+Tone adds up fractions, so at the beginning of the timeline, after a stop, it now and then reads -8.9e-16. A player refuses a start time below zero, and a take that began there was thrown away with only "Recording failed" to show for it. Take a position from `playback.getEngineTime()`, which never goes below zero, or clamp it as `RecordingService` does.
+
 ### React Compiler must stay disabled
 `babel-plugin-react-compiler` sits in devDependencies but is deliberately not wired into `vite.config.ts` — enabling it breaks `@preact/signals-react` reactivity (why: `kb/decisions.md`, 2026-02-22). Signal reactivity comes from `useSignals()` in bridge hooks instead; don't wire it in as a "modernization".
 
