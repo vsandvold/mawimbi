@@ -8,7 +8,8 @@
  * Pipeline:
  * 1. Resample mono audio to 22 050 Hz (Basic Pitch requirement)
  * 2. Run Basic Pitch model inference (TensorFlow.js)
- * 3. Decode frames + onsets into polyphonic note events
+ * 3. Decode frames + onsets into polyphonic note events, and once more, only
+ *    the sure ones
  * 4. Enrich notes with pitch bend data from contour output
  * 5. Convert frame-based timing to seconds
  */
@@ -17,8 +18,12 @@ import {
   BasicPitch,
   addPitchBendsToNoteEvents,
   noteFramesToTime,
-  outputToNotesPoly,
 } from '@spotify/basic-pitch';
+import {
+  decodeNotes,
+  type DecodedNote,
+  type DecodeOptions,
+} from './decodeNotes';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -34,7 +39,13 @@ export type MelodyNote = {
 };
 
 export type MelodyData = {
+  /** All that was found, doubtful ones included. The picture shows these. */
   notes: MelodyNote[];
+  /**
+   * Fewer and longer ones, for a part with one note at a time: vibrato and
+   * slides do not break them up. Absent in what was stored before spec 013.
+   */
+  strictNotes?: MelodyNote[];
   timeResolution: number;
 };
 
@@ -51,21 +62,20 @@ const FFT_HOP = 256;
 /** Time resolution of the model output in seconds. */
 const TIME_RESOLUTION = FFT_HOP / MODEL_SAMPLE_RATE;
 
-/** Minimum onset activation threshold for note detection. */
-const ONSET_THRESHOLD = 0.5;
+/** The model hears the sound in windows of 2 s, 1.64 s apart. */
+const WINDOW_STEP = 36164;
 
-/** Minimum frame activation threshold for note continuation. */
-const FRAME_THRESHOLD = 0.3;
+/** Silence that the library puts in front of the sound. */
+const SILENCE_BEFORE = 3840;
 
-/**
- * Minimum note length in model frames. At ~11.6 ms/frame, 5 frames ≈ 58 ms.
- * Comparable to the previous MELODIA MIN_NOTE_DURATION of 50 ms.
- */
-const MIN_NOTE_LENGTH_FRAMES = 5;
+/** TensorFlow.js joins at most this many windows at once on most devices. */
+const JOINED_AT_ONCE = 16;
 
-/** Frequency range for melody extraction. */
-const MIN_FREQUENCY = 55;
-const MAX_FREQUENCY = 1760;
+/** For the picture. At 11.6 ms per frame, 5 frames are 58 ms. */
+const ALL_NOTES: DecodeOptions = { onsetThreshold: 0.5, minFrames: 5 };
+
+/** Chosen by `npm run eval:notes`. */
+const STRICT_NOTES: DecodeOptions = { onsetThreshold: 0.7, minFrames: 9 };
 
 // ---------------------------------------------------------------------------
 // Resampling
@@ -96,6 +106,34 @@ export function resampleLinear(
   }
 
   return output;
+}
+
+// ---------------------------------------------------------------------------
+// Work around a failure in TensorFlow.js
+// ---------------------------------------------------------------------------
+
+/**
+ * Adds silence where TensorFlow.js would fail with "Failed to compile fragment
+ * shader": it joins the windows in groups, and cannot join a group of one.
+ * Without this, one in 16 lengths above 26 s gave no notes at all.
+ */
+function avoidSingleWindow(signal: Float32Array): Float32Array {
+  const windows = Math.ceil((signal.length + SILENCE_BEFORE) / WINDOW_STEP);
+  let possible = windows;
+  while (leavesOneAlone(possible)) possible++;
+  if (possible === windows) return signal;
+
+  const shortest = (possible - 1) * WINDOW_STEP - SILENCE_BEFORE + 1;
+  const longer = new Float32Array(shortest);
+  longer.set(signal);
+  return longer;
+}
+
+/** The groups are joined in the same way as the windows. */
+function leavesOneAlone(count: number): boolean {
+  if (count <= JOINED_AT_ONCE) return false;
+  if (count % JOINED_AT_ONCE === 1) return true;
+  return leavesOneAlone(Math.ceil(count / JOINED_AT_ONCE));
 }
 
 // ---------------------------------------------------------------------------
@@ -174,7 +212,7 @@ export async function extractMelody(
   const allContours: number[][] = [];
 
   await bp.evaluateModel(
-    resampled,
+    avoidSingleWindow(resampled),
     (frames, onsets, contours) => {
       allFrames.push(...frames);
       allOnsets.push(...onsets);
@@ -190,26 +228,26 @@ export async function extractMelody(
     `[melody] Basic Pitch inference complete: ${allFrames.length} frames`,
   );
 
-  // Decode model output into note events
-  const noteEvents = outputToNotesPoly(
-    allFrames,
-    allOnsets,
-    ONSET_THRESHOLD,
-    FRAME_THRESHOLD,
-    MIN_NOTE_LENGTH_FRAMES,
-    /* inferOnsets */ true,
-    MAX_FREQUENCY,
-    MIN_FREQUENCY,
+  const framesOfSound = Math.ceil(resampled.length / FFT_HOP);
+  const output = {
+    frames: allFrames.slice(0, framesOfSound),
+    onsets: allOnsets.slice(0, framesOfSound),
+  };
+  const notes = toMelodyNotes(
+    addPitchBendsToNoteEvents(allContours, decodeNotes(output, ALL_NOTES)),
+  );
+  const strictNotes = toMelodyNotes(decodeNotes(output, STRICT_NOTES));
+
+  console.log(
+    `[melody] Extracted ${notes.length} notes from ${allFrames.length} frames (${durationSeconds.toFixed(2)}s audio)`,
   );
 
-  // Enrich notes with pitch bend data from contour output
-  const withBends = addPitchBendsToNoteEvents(allContours, noteEvents);
+  return { notes, strictNotes, timeResolution: TIME_RESOLUTION };
+}
 
-  // Convert frame-based timing to seconds
-  const noteTimes = noteFramesToTime(withBends);
-
-  // Map to MelodyNote format
-  const notes: MelodyNote[] = noteTimes.map((n) => {
+/** Converts frames to seconds. */
+function toMelodyNotes(noteEvents: DecodedNote[]): MelodyNote[] {
+  return noteFramesToTime(noteEvents).map((n) => {
     const note: MelodyNote = {
       startTime: n.startTimeSeconds,
       endTime: n.startTimeSeconds + n.durationSeconds,
@@ -221,21 +259,7 @@ export async function extractMelody(
     }
     return note;
   });
-
-  console.log(
-    `[melody] Extracted ${notes.length} notes from ${allFrames.length} frames (${durationSeconds.toFixed(2)}s audio)`,
-  );
-
-  return { notes, timeResolution: TIME_RESOLUTION };
 }
 
 // Exported for testing
-export {
-  MODEL_SAMPLE_RATE,
-  ONSET_THRESHOLD,
-  FRAME_THRESHOLD,
-  MIN_NOTE_LENGTH_FRAMES,
-  MIN_FREQUENCY as MELODY_MIN_FREQUENCY,
-  MAX_FREQUENCY as MELODY_MAX_FREQUENCY,
-  TIME_RESOLUTION,
-};
+export { MODEL_SAMPLE_RATE, TIME_RESOLUTION };

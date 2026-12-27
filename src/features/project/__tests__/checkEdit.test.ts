@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NO_CORRECTIONS } from '../../notes/boundaries';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
 import { type Track } from '../../tracks/types';
 import { checkEdit } from '../checkEdit';
@@ -9,11 +10,13 @@ import {
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  SET_TRACK_BOUNDARIES,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_ORDER,
   SET_TRACK_PITCH,
+  SET_TRACK_UNIT,
   SET_TRACK_VOLUME,
   type EditCommand,
   type ProjectState,
@@ -59,6 +62,13 @@ const accepted: EditCommand[] = [
   [SET_TRACK_ECHO_SYNC, { trackId, subdivision: null }],
   // Turning it off needs no tempo.
   [SET_TRACK_ECHO_SYNC, { trackId: 'b', subdivision: null }],
+  [SET_TRACK_UNIT, { trackId, unit: 'chord' }],
+  [SET_TRACK_UNIT, { trackId, unit: null }],
+  [SET_TRACK_BOUNDARIES, { trackId, boundaries: NO_CORRECTIONS }],
+  [
+    SET_TRACK_BOUNDARIES,
+    { trackId, boundaries: { split: [0, 1.5], joined: [2] } },
+  ],
   [SET_TRACK_MUTE_SOLO, { trackId, mute: true, solo: true }],
   [MOVE_TRACK, { fromIndex: 0, toIndex: 1 }],
   [MOVE_TRACK, { fromIndex: 1, toIndex: 0 }],
@@ -85,6 +95,29 @@ const refused: unknown[] = [
   [SET_TRACK_ECHO_SYNC, { trackId, subdivision: 'half' }],
   [SET_TRACK_ECHO_SYNC, { trackId }],
   [SET_TRACK_ECHO_SYNC, { trackId: 'b', subdivision: 'quarter' }],
+  ...['bar', 1, undefined].map((unit) => [SET_TRACK_UNIT, { trackId, unit }]),
+  ...[
+    [-1],
+    [NaN],
+    ['1'],
+    [null],
+    [2, 1],
+    [1, 1],
+    Array.from({ length: 2001 }, (_, i) => i),
+    1,
+    undefined,
+  ].flatMap((times) => [
+    [
+      SET_TRACK_BOUNDARIES,
+      { trackId, boundaries: { split: times, joined: [] } },
+    ],
+    [
+      SET_TRACK_BOUNDARIES,
+      { trackId, boundaries: { split: [], joined: times } },
+    ],
+  ]),
+  [SET_TRACK_BOUNDARIES, { trackId }],
+  [SET_TRACK_BOUNDARIES, { trackId, boundaries: null }],
   [SET_TRACK_MUTE_SOLO, { trackId, mute: true }],
   [SET_TRACK_MUTE_SOLO, { trackId, mute: 1, solo: false }],
   ...outOfList.map((fromIndex) => [MOVE_TRACK, { fromIndex, toIndex: 0 }]),
@@ -100,6 +133,8 @@ const refused: unknown[] = [
   [SET_TRACK_EFFECT, { trackId: 'c', effectId, amount: 50 }],
   [SET_TRACK_ECHO_SYNC, { trackId: 'c', subdivision: null }],
   [SET_TRACK_MUTE_SOLO, { trackId: 'c', mute: true, solo: false }],
+  [SET_TRACK_UNIT, { trackId: 'c', unit: null }],
+  [SET_TRACK_BOUNDARIES, { trackId: 'c', boundaries: NO_CORRECTIONS }],
   [DELETE_TRACK, { trackId: 'c' }],
   [DELETE_TRACK, {}],
   // Not commands

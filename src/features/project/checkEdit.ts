@@ -1,3 +1,5 @@
+import { type Boundaries } from '../notes/boundaries';
+import { EVENT_UNITS } from '../notes/eventUnit';
 import { selectConfidentTempo } from '../rhythm/tempo';
 import { EFFECT_ORDER } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
@@ -6,11 +8,13 @@ import {
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  SET_TRACK_BOUNDARIES,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_ORDER,
   SET_TRACK_PITCH,
+  SET_TRACK_UNIT,
   SET_TRACK_VOLUME,
   type EditCommand,
   type ProjectState,
@@ -19,6 +23,8 @@ import {
 const MIN_AMOUNT = 0;
 const MAX_AMOUNT = 100;
 const MAX_TITLE_LENGTH = 100;
+/** Of each kind, for one track. More than anybody corrects by hand. */
+const MAX_CORRECTIONS = 2000;
 
 /**
  * Why `command` cannot be applied to `state`, or `null` if it can. Values are
@@ -60,6 +66,16 @@ export function checkEdit(
         checkTrack(state, command[1].trackId) ??
         checkBoolean('mute', command[1].mute) ??
         checkBoolean('solo', command[1].solo)
+      );
+    case SET_TRACK_UNIT:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        (command[1].unit === null ? null : checkUnit(command[1].unit))
+      );
+    case SET_TRACK_BOUNDARIES:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkBoundaries(command[1].boundaries)
       );
     case DELETE_TRACK:
       return checkTrack(state, command[1].trackId);
@@ -111,6 +127,28 @@ export function checkOneOf(
   return allowed.includes(value as string)
     ? null
     : `${name} must be one of: ${allowed.join(', ')}`;
+}
+
+export function checkUnit(value: unknown): string | null {
+  return checkOneOf('unit', value, EVENT_UNITS);
+}
+
+export function checkBoundaries(value: unknown): string | null {
+  if (!isObject(value)) return 'boundaries must be an object';
+  const { split, joined } = value as Partial<Boundaries>;
+  return checkTimes('split', split) ?? checkTimes('joined', joined);
+}
+
+/** In order and without repeats, so that equal corrections look equal. */
+function checkTimes(name: string, value: unknown): string | null {
+  if (!Array.isArray(value)) return `${name} must be a list of times`;
+  if (value.length > MAX_CORRECTIONS) {
+    return `${name} must have at most ${MAX_CORRECTIONS} times`;
+  }
+  const isAscending = value.every(
+    (time, i) => Number.isFinite(time) && time >= 0 && !(time <= value[i - 1]),
+  );
+  return isAscending ? null : `${name} must hold ascending times from 0`;
 }
 
 function checkEchoSync(

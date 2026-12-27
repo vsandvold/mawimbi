@@ -1,5 +1,5 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
-import { type MelodyNote } from '../transcription/MelodyExtractor';
+import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { type Track } from '../tracks/types';
 import { type TranscriptionSegment } from '../transcription/types';
@@ -36,11 +36,7 @@ export type StoredProject = {
   updatedAt: number;
 };
 
-export type MelodyStoreData = {
-  trackId: string;
-  notes: MelodyNote[];
-  timeResolution: number;
-};
+export type MelodyStoreData = MelodyData & { trackId: string };
 
 // Rhythm analysis output for one track (spec 008 milestone 2, #568). `ticks`
 // (the tracked beat grid) and `onsets` (every detected attack) are

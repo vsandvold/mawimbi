@@ -2,6 +2,12 @@ import { DEFAULT_EFFECT_AMOUNTS, type EffectId } from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type InstrumentLabel } from '../classification/instrumentLabels';
+import {
+  hasCorrections,
+  NO_CORRECTIONS,
+  type Boundaries,
+} from '../notes/boundaries';
+import { type EventUnit } from '../notes/eventUnit';
 import { type TrackTempo } from '../rhythm/tempo';
 import {
   DEFAULT_VOLUME,
@@ -92,6 +98,18 @@ type SetTrackPitchPayload = {
   semitones: number;
 };
 
+// `null` lets Mawimbi choose again.
+type SetTrackUnitPayload = {
+  trackId: TrackId;
+  unit: EventUnit | null;
+};
+
+// All corrections of the track, so that undo needs no reverse for each kind.
+type SetTrackBoundariesPayload = {
+  trackId: TrackId;
+  boundaries: Boundaries;
+};
+
 type SetTrackVolumePayload = {
   trackId: TrackId;
   volume: number;
@@ -119,6 +137,8 @@ export type EditCommand =
   | [typeof SET_TRACK_EFFECT, SetTrackEffectPayload]
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
   | [typeof SET_TRACK_PITCH, SetTrackPitchPayload]
+  | [typeof SET_TRACK_UNIT, SetTrackUnitPayload]
+  | [typeof SET_TRACK_BOUNDARIES, SetTrackBoundariesPayload]
   | [typeof SET_TRACK_VOLUME, SetTrackVolumePayload]
   | [typeof SET_TRACK_MUTE_SOLO, SetTrackMuteSoloPayload]
   | [typeof RENAME_PROJECT, RenameProjectPayload];
@@ -152,6 +172,8 @@ export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
 export const SET_TRACK_EFFECT = 'SET_TRACK_EFFECT';
 export const SET_TRACK_ECHO_SYNC = 'SET_TRACK_ECHO_SYNC';
 export const SET_TRACK_PITCH = 'SET_TRACK_PITCH';
+export const SET_TRACK_UNIT = 'SET_TRACK_UNIT';
+export const SET_TRACK_BOUNDARIES = 'SET_TRACK_BOUNDARIES';
 export const SET_TRACK_VOLUME = 'SET_TRACK_VOLUME';
 export const SET_TRACK_MUTE_SOLO = 'SET_TRACK_MUTE_SOLO';
 export const RENAME_PROJECT = 'RENAME_PROJECT';
@@ -193,6 +215,10 @@ export function projectReducer(
       return setTrackEchoSync(state, action[1]);
     case SET_TRACK_PITCH:
       return setTrackPitch(state, action[1]);
+    case SET_TRACK_UNIT:
+      return setTrackUnit(state, action[1]);
+    case SET_TRACK_BOUNDARIES:
+      return setTrackBoundaries(state, action[1]);
     case SET_TRACK_VOLUME:
       return setTrackVolume(state, action[1]);
     case SET_TRACK_MUTE_SOLO:
@@ -254,6 +280,21 @@ export function reverseProjectAction(
       return [
         SET_TRACK_PITCH,
         { trackId, semitones: track.pitchSemitones ?? ORIGINAL_PITCH },
+      ];
+    }
+    case SET_TRACK_UNIT: {
+      const { trackId } = action[1];
+      const track = state.tracks.find((t) => t.trackId === trackId);
+      if (!track) return null;
+      return [SET_TRACK_UNIT, { trackId, unit: track.unit ?? null }];
+    }
+    case SET_TRACK_BOUNDARIES: {
+      const { trackId } = action[1];
+      const track = state.tracks.find((t) => t.trackId === trackId);
+      if (!track) return null;
+      return [
+        SET_TRACK_BOUNDARIES,
+        { trackId, boundaries: track.boundaries ?? NO_CORRECTIONS },
       ];
     }
     case SET_TRACK_VOLUME: {
@@ -440,6 +481,31 @@ function setTrackPitch(
     ...state,
     tracks: state.tracks.map((track) =>
       track.trackId === trackId ? { ...track, pitchSemitones } : track,
+    ),
+  };
+}
+
+function setTrackUnit(
+  state: ProjectState,
+  { trackId, unit }: SetTrackUnitPayload,
+): ProjectState {
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId ? { ...track, unit: unit ?? undefined } : track,
+    ),
+  };
+}
+
+function setTrackBoundaries(
+  state: ProjectState,
+  { trackId, boundaries }: SetTrackBoundariesPayload,
+): ProjectState {
+  const corrections = hasCorrections(boundaries) ? boundaries : undefined;
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId ? { ...track, boundaries: corrections } : track,
     ),
   };
 }

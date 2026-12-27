@@ -17,6 +17,7 @@ npm run coverage         # Tests with coverage report
 npm run test:e2e         # Playwright e2e tests (e2e/)
 npm run test:e2e:update  # Playwright with --update-snapshots
 npm run eval:agent       # Mix agent against its 40 test requests (evals/agent/README.md)
+npm run eval:notes       # Found notes against notes that people wrote down (evals/notes/README.md)
 ```
 
 To run a single test file:
@@ -106,7 +107,8 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `analysis/` | What is measured in a track's sound: CQTAnalyser, percepts, AnalysisWorkerClient + worker (percepts, melody, rhythm), TrackAnalysisCache, useTrackAnalysis (restore or analyse, per track), AnalysisProcessor + magnitudeSource (live worklet), usePreviewOverlay (effect preview) |
 | `stringmode/` | String mode, the timeline's view (spec 010): StringTimeline, StringTrack (per-track analysis host), LiveTrack/LiveTake (recording), FlowStage + flowRenderer (WebGL2), flowParams (`STRING_MODE`, the look, set in this file only), perceptualFeatures, flowLine/voices/echoes, flowLines worker, frameStats |
 | `classification/` | InstrumentClassificationService, ModelCache, essentiaLoader, melSpectrogram, resample, worker |
-| `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), worker |
+| `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), decodeNotes (model output to notes), worker |
+| `notes/` | What one edits as one thing (spec 013): getEvents (the notes, chords or hits of a track with their phrases, worked out from melody and onsets, never stored), eventUnit, boundaries (the user's corrections, stored with the track), phrases |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
 | `agent/` | The mix agent (spec 012): AgentSession (conversation and loop), AgentChat (requests as the sheet shows them, outlives the sheet but not the project), AgentBottomSheet, AgentTransport and serverTransport (the way to `/api/agent`), signIn (Google through Netlify Identity, only for the agent), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed, taken from the project, never from the reply). Only the components and `useAgentChat` import React |
@@ -279,6 +281,9 @@ A `.then()`/`.catch()` callback of a long-running background operation still run
 
 ### A cached Transferable payload must be cloned before every `postMessage` transfer, or the cache corrupts itself after the first send
 `postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
+
+### Basic Pitch fails at certain lengths unless silence is added
+TensorFlow.js joins the model's windows 16 at a time, and a group of one gives a shader that does not compile. One in 16 lengths above 26 s therefore gave no notes at all, with only an error in the console (#677). `avoidSingleWindow` in `MelodyExtractor.ts` adds silence there. Give sound to the model through `extractMelody` only, and check a new version of the library at 574,785 samples of 22,050 Hz.
 
 ### A recording is copied for a worker only when the worker is free
 A copy is 85 MB for four minutes of stereo, and a worker holds every message that it has not come to yet. A project that opens with eight tracks asks for all of them at once. Both `AnalysisWorkerClient` and `InstrumentClassificationService` therefore make the copy inside a `JobQueue` (`src/shared/`), and what waits there holds only the `AudioBuffer`. The queue also keeps ONNX from being asked twice at once, which fails with "Session already started". `node scripts/measure-memory.mjs` (after a build) shows the difference.

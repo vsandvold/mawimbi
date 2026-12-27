@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { EVENT_UNITS } from '../../notes/eventUnit';
 import { EFFECT_ORDER } from '../../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../../tracks/echoSync';
 import ProjectHistory from '../ProjectHistory';
@@ -10,11 +11,13 @@ import {
   RENAME_PROJECT,
   SET_INSTRUMENT,
   SET_TRACK_ECHO_SYNC,
+  SET_TRACK_BOUNDARIES,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_ORDER,
   SET_TRACK_PITCH,
   SET_TRACK_TEMPO,
+  SET_TRACK_UNIT,
   SET_TRACK_VOLUME,
   type EditCommand,
   type ProjectState,
@@ -321,6 +324,34 @@ describe('ProjectHistory', () => {
       expect(result).toEqual({ ok: true, changed: false });
     });
 
+    it('bring back the notes as they were found', () => {
+      const history = createOpenedProject('a');
+      const before = JSON.stringify(history.getState());
+      const boundaries = { split: [1.5], joined: [2] };
+
+      history.edit([
+        [SET_TRACK_UNIT, { trackId: 'a', unit: 'chord' }],
+        [SET_TRACK_BOUNDARIES, { trackId: 'a', boundaries }],
+      ]);
+      expect(history.getState().tracks[0]).toMatchObject({
+        unit: 'chord',
+        boundaries,
+      });
+      history.undo();
+      expect(JSON.stringify(history.getState())).toBe(before);
+      history.redo();
+      expect(history.getState().tracks[0]).toMatchObject({
+        unit: 'chord',
+        boundaries,
+      });
+
+      const same = [
+        SET_TRACK_BOUNDARIES,
+        { trackId: 'a', boundaries: structuredClone(boundaries) },
+      ] satisfies EditCommand;
+      expect(history.edit([same])).toEqual({ ok: true, changed: false });
+    });
+
     it('put a deleted track back in its place', () => {
       const history = createOpenedProject('a', 'b', 'c');
       const before = history.getState();
@@ -441,7 +472,23 @@ function createRandom(seed: number): Random {
 
 function createRandomCommand(random: Random): EditCommand {
   const trackId = 'abcd'[random(4)];
-  switch (random(10)) {
+  switch (random(12)) {
+    case 11:
+      return [
+        SET_TRACK_UNIT,
+        { trackId, unit: [...EVENT_UNITS, null][random(4)] },
+      ];
+    case 10:
+      return [
+        SET_TRACK_BOUNDARIES,
+        {
+          trackId,
+          boundaries: {
+            split: [0.5, 1.5].slice(random(3)),
+            joined: [1, 2].slice(random(3)),
+          },
+        },
+      ];
     case 9:
       return [
         SET_TRACK_ORDER,
