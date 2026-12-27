@@ -22,32 +22,12 @@ import { getInstrumentDisplayName, getInstrumentIcon } from './instrumentIcons';
 import { useEditMode } from './useEditMode';
 import { useEffectControls } from './useEffectControls';
 import { usePitchControl } from './usePitchControl';
+import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
 
 // Five rows, which the drawer clips if they do not fit. Measured in
 // `e2e/effects-drawer.spec.ts`.
 const SMALL_SNAP_POINT_PX = 196;
-
-const EFFECT_LABELS: Record<EffectId, string> = {
-  crush: 'Crush',
-  space: 'Space',
-  echo: 'Echo',
-  tone: 'Tone',
-};
-
-// Note glyphs, not DSP vocabulary — the Chrome Music Lab / Learning Music
-// bar the spec calibrates its controls against (spec 007 Grounding). The
-// spelled-out `name` carries the same thing for the accessible title, since
-// a screen reader reading "♩." is not informative.
-const SUBDIVISION_LABELS: Record<
-  EchoSubdivision,
-  { glyph: string; name: string }
-> = {
-  quarter: { glyph: '♩', name: 'quarter notes' },
-  dottedEighth: { glyph: '♪.', name: 'dotted eighth notes' },
-  eighth: { glyph: '♪', name: 'eighth notes' },
-  eighthTriplet: { glyph: '♪³', name: 'eighth-note triplets' },
-};
 
 type EffectsBottomSheetProps = {
   isOpen: boolean;

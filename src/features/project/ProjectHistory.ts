@@ -26,10 +26,19 @@ export type EditResult =
 // 012, decision 5).
 type Step = { actions: ProjectAction[]; requestId?: string };
 
+/** Where the changes of one request stand (spec 012, decision 5). */
+export type RequestStatus = {
+  isUndone: boolean;
+  /** Undoing, or redoing, takes exactly this request. */
+  canUndo: boolean;
+  canRedo: boolean;
+};
+
 class ProjectHistory {
   private state: ProjectState;
   private past: Step[] = [];
   private future: Step[] = [];
+  private readonly undoneRequestIds = new Set<string>();
   private readonly listeners = new Set<() => void>();
 
   constructor(initialState: ProjectState) {
@@ -52,6 +61,12 @@ class ProjectHistory {
   get canRedo(): boolean {
     return this.future.length > 0;
   }
+
+  readonly getRequestStatus = (requestId: string): RequestStatus => ({
+    isUndone: this.undoneRequestIds.has(requestId),
+    canUndo: this.isLatestRequest(requestId),
+    canRedo: this.future.at(-1)?.requestId === requestId,
+  });
 
   // Applies all commands as one undo step, or none of them. They join the
   // latest step if that belongs to the same request.
@@ -91,9 +106,19 @@ class ProjectHistory {
     }
   };
 
-  readonly undo = (): void => this.moveStep(this.past, this.future);
+  readonly undo = (): void => {
+    const requestId = this.past.at(-1)?.requestId;
+    this.moveStep(this.past, this.future);
+    // A request that the user interrupted has another step further back.
+    const isUndone = !this.past.some((step) => step.requestId === requestId);
+    if (requestId && isUndone) this.undoneRequestIds.add(requestId);
+  };
 
-  readonly redo = (): void => this.moveStep(this.future, this.past);
+  readonly redo = (): void => {
+    const requestId = this.future.at(-1)?.requestId;
+    if (requestId) this.undoneRequestIds.delete(requestId);
+    this.moveStep(this.future, this.past);
+  };
 
   private isLatestRequest(requestId: string | undefined): boolean {
     return requestId !== undefined && this.past.at(-1)?.requestId === requestId;

@@ -14,6 +14,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "jsx": "react-jsx",
@@ -23,5 +24,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "evals", "vite.config.ts"]
+  "include": ["src", "evals", "server", "vite.config.ts"]
 }

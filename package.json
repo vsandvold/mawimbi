@@ -64,7 +64,7 @@
     "start": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "eslint src evals",
+    "lint": "eslint src evals server",
     "test": "vitest",
     "coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
@@ -86,7 +86,7 @@
     ]
   },
   "lint-staged": {
-    "{src,evals}/**/*.{ts,tsx}": [
+    "{src,evals,server}/**/*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write"
     ],
