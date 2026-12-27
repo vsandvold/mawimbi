@@ -6,6 +6,7 @@ import {
   type AnalysisResponse,
   type AnalysisResults,
 } from './analysis.worker';
+import JobQueue from '../../shared/JobQueue';
 import { analysePercepts } from './percepts';
 
 type PendingRequest = {
@@ -14,16 +15,23 @@ type PendingRequest = {
   reject: (error: Error) => void;
 };
 
-/** Sends audio to the analysis worker, and hands out its answers. */
+/**
+ * Sends audio to the analysis worker, and hands out its answers. The worker
+ * gets a copy of the recording, about 85 MB for four minutes, so a request
+ * waits here until the one before it is answered.
+ */
 class AnalysisWorkerClient {
   private worker: Worker | null = null;
   private nextId = 0;
   private pending = new Map<number, PendingRequest>();
+  // Finding notes takes longest, and the worker can answer others meanwhile.
+  private melodyQueue = new JobQueue();
+  private queue = new JobQueue();
 
   /** Falls back to the main thread: without percepts there is no picture. */
   async analysePercepts(audioBuffer: AudioBuffer): Promise<PerceptualFeatures> {
     try {
-      return await this.request('percepts', audioBuffer);
+      return await this.queue.run(() => this.request('percepts', audioBuffer));
     } catch (error) {
       console.warn('[percepts] Worker failed, using the main thread:', error);
       const { sampleRate, length } = audioBuffer;
@@ -32,11 +40,11 @@ class AnalysisWorkerClient {
   }
 
   extractMelody(audioBuffer: AudioBuffer): Promise<MelodyData> {
-    return this.request('melody', audioBuffer);
+    return this.melodyQueue.run(() => this.request('melody', audioBuffer));
   }
 
   extractRhythm(audioBuffer: AudioBuffer): Promise<RhythmData> {
-    return this.request('rhythm', audioBuffer);
+    return this.queue.run(() => this.request('rhythm', audioBuffer));
   }
 
   // Async, so that a browser that refuses to start the worker rejects, too.
