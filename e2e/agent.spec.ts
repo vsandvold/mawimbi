@@ -44,6 +44,8 @@ const ABSENT = 0.002;
 const ECHO_LEVEL = 0.004;
 const WINDOW_S = 0.05;
 const PITCH_TIMEOUT_MS = 30_000;
+/** Two files of half a minute are decoded again. */
+const RELOAD_TIMEOUT_MS = 20_000;
 
 const dry = { crush: 0, tone: 0, echo: 0, space: 0 };
 const plucks = Array.from({ length: FILE_S / BAR_S }, (): WavSegment[] => [
@@ -201,7 +203,7 @@ test('echo is heard while playing, and gone after one tap, also after a reload',
   // Saving waits a moment for more changes.
   await expect.poll(() => getStoredEcho(page)).toBe(0);
   await page.reload();
-  await expectTracks(page, 2);
+  await expectTracks(page, 2, { timeout: RELOAD_TIMEOUT_MS });
   expect(await withoutAnalysis()).toEqual(expected);
   await page.getByTitle('Play').click();
   await expectDryGuitar(page);
@@ -249,7 +251,7 @@ test('a new pitch is heard while playing, and gone after one tap, also after a r
 
   await page.waitForLoadState('networkidle');
   await page.reload();
-  await expectTracks(page, 2);
+  await expectTracks(page, 2, { timeout: RELOAD_TIMEOUT_MS });
   await page.getByTitle('Play').click();
   await expectVocalsAt(page, VOCALS_HZ, SHIFTED_VOCALS_HZ);
 });
@@ -281,7 +283,7 @@ test('says what is sent before the first request, and sends no audio', async ({
   expect(sent[0].body.length).toBeLessThan(2_000);
 
   await page.reload();
-  await expectTracks(page, 2);
+  await expectTracks(page, 2, { timeout: RELOAD_TIMEOUT_MS });
   await openSheet(page);
   await expect(field(page)).toBeVisible();
 });

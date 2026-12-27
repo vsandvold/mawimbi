@@ -362,6 +362,7 @@ export const useRestoreAudio = (
 ) => {
   const trackHook = useTrackService();
   const audioService = useAudioService();
+  const message = useMessage();
   const [isRestoring, setIsRestoring] = useState(true);
 
   useEffect(() => {
@@ -409,8 +410,15 @@ export const useRestoreAudio = (
               { trackId: track.trackId, volume: initialVolume },
             ]);
           }
-        } catch {
-          // Audio data corrupted or decode failed — skip this track
+        } catch (error) {
+          // Leaving the project fails it as well, which is no news.
+          if (cancelled) break;
+          // Its sound stays stored: another browser may know the format.
+          console.warn('[project] Could not decode a track', error);
+          message(`This browser cannot play ${track.fileName}.`, {
+            type: 'error',
+            key: `restore-${track.trackId}`,
+          });
         }
       }
 

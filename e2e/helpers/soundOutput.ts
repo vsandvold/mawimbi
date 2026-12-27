@@ -112,6 +112,10 @@ export type Recording = { samples: Float32Array; sampleRate: number };
 export async function recordOutput(
   page: Page,
 ): Promise<() => Promise<Recording>> {
+  // On a slow machine the output starts well after the press of Play.
+  await page.waitForFunction(() =>
+    window.__listeners?.some(({ mix }) => mix.context.state === 'running'),
+  );
   await page.evaluate(async () => {
     // Tone makes a context of its own at first, which never runs.
     const { mix } = window.__listeners!.find(

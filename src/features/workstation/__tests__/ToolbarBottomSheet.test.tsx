@@ -25,6 +25,8 @@ const defaultProps = {
   canRedo: false,
   exportMix: vi.fn(),
   canExport: true,
+  saveProjectFile: vi.fn(),
+  canSaveProjectFile: true,
   onRewind: vi.fn(),
   onToggleRecording: vi.fn(),
   sheetOffset: 0,
@@ -51,6 +53,24 @@ it('disables the chat, lyrics, mixer, and effects toggles while the recording li
 });
 
 const exportItem = () => screen.findByRole('menuitem', { name: 'Export mix' });
+const saveItem = () =>
+  screen.findByRole('menuitem', { name: 'Save project file' });
+
+it('saves a project file', async () => {
+  render(<ToolbarBottomSheet {...defaultProps} />);
+  await openOverflowMenu();
+  await userEvent.click(await saveItem());
+  expect(defaultProps.saveProjectFile).toHaveBeenCalledOnce();
+});
+
+it.each([{ canSaveProjectFile: false }, { isRecordingLocked: true }])(
+  'offers no project file with %o',
+  async (props) => {
+    render(<ToolbarBottomSheet {...defaultProps} {...props} />);
+    await openOverflowMenu();
+    expect(await saveItem()).toHaveAttribute('aria-disabled', 'true');
+  },
+);
 
 it('exports the mix', async () => {
   render(<ToolbarBottomSheet {...defaultProps} />);

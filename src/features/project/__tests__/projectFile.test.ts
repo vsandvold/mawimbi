@@ -1,0 +1,272 @@
+import { Blob as NodeBlob } from 'node:buffer';
+import {
+  BlobReader,
+  BlobWriter,
+  TextReader,
+  Uint8ArrayReader,
+  Uint8ArrayWriter,
+  ZipReader,
+  ZipWriter,
+} from '@zip.js/zip.js';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { type Track } from '../../tracks/types';
+import { openProjectFile, writeProjectFile } from '../projectFile';
+import { type ProjectState } from '../projectPageReducer';
+
+const UPLOADED = new Uint8Array(3000).map((_, i) => (i * 7) % 251);
+// Copied, because the encoder of jsdom makes arrays of another kind.
+const WAV = Uint8Array.from(new TextEncoder().encode('RIFF....WAVEfmt '));
+
+// `Required`, so that a new field of a track has to be added here, and then
+// survives a copy or fails the test.
+const FULL_TRACK: Required<Track> = {
+  trackId: 'guitar',
+  color: { r: 1, g: 2, b: 255 },
+  fileName: 'guitar.mp3',
+  index: 3,
+  instrument: 'guitar',
+  tempo: { bpm: 121.5, confidence: 2.5 },
+  startTime: 1.25,
+  effects: { crush: 1, tone: 20.5, echo: 30, space: 100 },
+  echoSync: 'dottedEighth',
+  pitchSemitones: -12,
+  volume: 63.5,
+  mute: true,
+  solo: true,
+};
+const PLAIN_TRACK: Track = {
+  trackId: 'take',
+  color: { r: 0, g: 0, b: 0 },
+  fileName: 'Recording',
+  index: 4,
+  startTime: 0,
+};
+const PROJECT: ProjectState = {
+  id: 'project',
+  title: 'Sommer/Høst 🎸',
+  nextColorId: 2,
+  nextIndex: 5,
+  tracks: [FULL_TRACK, PLAIN_TRACK],
+};
+
+const loadAudio = async (trackId: string) =>
+  (trackId === 'guitar' ? UPLOADED : WAV).slice().buffer;
+
+const save = async (project = PROJECT) =>
+  (await writeProjectFile(project, loadAudio)).file;
+
+const withoutIds = (tracks: Track[]) =>
+  tracks.map((track) => ({ ...track, trackId: undefined }));
+
+async function unzip(file: Blob): Promise<Map<string, Uint8Array>> {
+  const files = new Map<string, Uint8Array>();
+  for (const entry of await new ZipReader(new BlobReader(file)).getEntries()) {
+    if (entry.directory) continue;
+    expect(entry.compressionMethod).toBe(0);
+    files.set(entry.filename, await entry.getData(new Uint8ArrayWriter()));
+  }
+  return files;
+}
+
+async function zip(files: Map<string, Uint8Array>): Promise<Blob> {
+  const writer = new ZipWriter(new BlobWriter());
+  for (const [name, data] of files) {
+    await writer.add(name, new Uint8ArrayReader(data));
+  }
+  return writer.close();
+}
+
+type Content = Record<string, unknown> & { tracks: Record<string, unknown>[] };
+
+/** A project file in which `change` was made to `project.json`. */
+async function saveChanged(change: (content: Content) => void): Promise<Blob> {
+  const files = await unzip(await save());
+  const content = JSON.parse(
+    new TextDecoder().decode(files.get('project.json')),
+  );
+  change(content);
+  files.set('project.json', new TextEncoder().encode(JSON.stringify(content)));
+  return zip(files);
+}
+
+beforeEach(() => {
+  // The one of jsdom cannot be read as a stream.
+  vi.stubGlobal('Blob', NodeBlob);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+it('brings back every setting and the uploaded files, with new ids', async () => {
+  const { project, loadAudio: load } = await openProjectFile(await save());
+
+  expect(project).toMatchObject({
+    title: PROJECT.title,
+    nextColorId: 2,
+    nextIndex: 5,
+  });
+  expect(withoutIds(project.tracks)).toStrictEqual(withoutIds(PROJECT.tracks));
+  const [guitar, take] = project.tracks.map(({ trackId }) => trackId);
+  expect(new Set([project.id, guitar, take, 'project', 'guitar']).size).toBe(5);
+  expect(new Uint8Array(await load(guitar))).toEqual(UPLOADED);
+  expect(new Uint8Array(await load(take))).toEqual(WAV);
+});
+
+it('gives other ids each time that it is opened', async () => {
+  const file = await save();
+  const [a, b] = [await openProjectFile(file), await openProjectFile(file)];
+  expect(a.project.id).not.toBe(b.project.id);
+  expect(a.project.tracks[0].trackId).not.toBe(b.project.tracks[0].trackId);
+});
+
+it('holds the sound as ordinary files that need no Mawimbi', async () => {
+  const files = await unzip(await save());
+  expect([...files.keys()]).toEqual([
+    'audio/1 guitar.mp3',
+    'audio/2 Recording.wav',
+    'project.json',
+  ]);
+  expect(files.get('audio/1 guitar.mp3')).toEqual(UPLOADED);
+});
+
+it('takes file names that a folder could not', async () => {
+  const fileName = '../../a:b\\c?.mp3';
+  const tracks = [{ ...FULL_TRACK, fileName }];
+  const file = await save({ ...PROJECT, tracks });
+  expect([...(await unzip(file)).keys()][0]).not.toMatch(/\.\.|[\\:?]/);
+  const { project } = await openProjectFile(file);
+  expect(project.tracks[0].fileName).toBe(fileName);
+});
+
+it('leaves out a track without sound, and says which', async () => {
+  const { file, missing } = await writeProjectFile(PROJECT, async (id) =>
+    id === 'guitar' ? null : loadAudio(id),
+  );
+  expect(missing).toEqual(['guitar.mp3']);
+  const { project } = await openProjectFile(file);
+  expect(project.tracks.map(({ fileName }) => fileName)).toEqual(['Recording']);
+});
+
+it('does not write a file that it could not open', async () => {
+  await expect(save({ ...PROJECT, title: '' })).rejects.toThrow('title');
+});
+
+it('ignores fields that it does not know, and turns off effects that are missing', async () => {
+  const file = await saveChanged((content) => {
+    content.clips = [];
+    content.tracks[0].pan = 3;
+    content.tracks[0].effects = { echo: 30, phaser: 9 };
+  });
+  const { project } = await openProjectFile(file);
+  expect(project).not.toHaveProperty('clips');
+  expect(project.tracks[0]).not.toHaveProperty('pan');
+  expect(project.tracks[0].effects).toEqual({
+    crush: 0,
+    tone: 0,
+    echo: 30,
+    space: 0,
+  });
+});
+
+it.each<[string, (content: Content) => void]>([
+  ['version', (c) => (c.version = 0)],
+  ['version', (c) => (c.version = '1')],
+  ['title', (c) => (c.title = '  ')],
+  ['title', (c) => (c.title = 'x'.repeat(101))],
+  ['nextColorId', (c) => (c.nextColorId = -1)],
+  ['nextIndex', (c) => delete c.nextIndex],
+  ['tracks', (c) => Object.assign(c, { tracks: {} })],
+  ['track', (c) => Object.assign(c, { tracks: [null] })],
+  ['audio', (c) => (c.tracks[0].audio = 1)],
+  ['fileName', (c) => delete c.tracks[0].fileName],
+  ['index', (c) => (c.tracks[0].index = 0.5)],
+  ['startTime', (c) => (c.tracks[0].startTime = -1)],
+  ['startTime', (c) => (c.tracks[0].startTime = null)],
+  ['color', (c) => (c.tracks[0].color = { r: 0, g: 0, b: 256 })],
+  ['color', (c) => (c.tracks[0].color = 'red')],
+  ['volume', (c) => (c.tracks[0].volume = 101)],
+  ['mute', (c) => (c.tracks[0].mute = 'yes')],
+  ['solo', (c) => (c.tracks[0].solo = 1)],
+  ['semitones', (c) => (c.tracks[0].pitchSemitones = 13)],
+  ['instrument', (c) => (c.tracks[0].instrument = 'kazoo')],
+  ['echoSync', (c) => (c.tracks[0].echoSync = 'half')],
+  ['bpm', (c) => (c.tracks[0].tempo = { bpm: null, confidence: 1 })],
+  ['tempo', (c) => (c.tracks[0].tempo = 120)],
+  ['echo', (c) => (c.tracks[0].effects = { echo: -1 })],
+  ['effects', (c) => (c.tracks[0].effects = null)],
+])('refuses a wrong %s', async (name, change) => {
+  await expect(openProjectFile(await saveChanged(change))).rejects.toThrow(
+    new RegExp(`^This file is damaged: .*${name}`),
+  );
+});
+
+const DAMAGED = 'This file is damaged.';
+const FOREIGN = 'This is not a Mawimbi project file.';
+
+it.each<[string, () => Promise<Blob>, string]>([
+  [
+    'from a newer version',
+    // Not even the title has to be where it is today.
+    () =>
+      saveChanged((content) => {
+        content.version = 2;
+        delete content.title;
+      }),
+    'This file was made with a newer version of Mawimbi.',
+  ],
+  ['of another kind', async () => new Blob([UPLOADED]), FOREIGN],
+  ['that is empty', async () => new Blob([]), FOREIGN],
+  [
+    'from another program that uses ZIP',
+    () => zip(new Map([['word/document.xml', WAV]])),
+    FOREIGN,
+  ],
+  [
+    'with a project.json of something else',
+    () => zip(new Map([['project.json', new TextEncoder().encode('{}')]])),
+    FOREIGN,
+  ],
+  [
+    'with a project.json that is no JSON',
+    () => zip(new Map([['project.json', WAV]])),
+    'This file is damaged: project.json cannot be read.',
+  ],
+  [
+    'that was cut off',
+    async () => {
+      const file = await save();
+      return file.slice(0, file.size - 500);
+    },
+    DAMAGED,
+  ],
+  [
+    'without the sound of a track',
+    async () => {
+      const files = await unzip(await save());
+      files.delete('audio/1 guitar.mp3');
+      return zip(files);
+    },
+    'This file is incomplete: the sound of guitar.mp3 is missing.',
+  ],
+])('refuses a file %s', async (_, makeFile, reason) => {
+  await expect(openProjectFile(await makeFile())).rejects.toThrow(reason);
+});
+
+it('notices when the sound was changed', async () => {
+  const bytes = new Uint8Array(await (await save()).arrayBuffer());
+  const inTheSound = 1000;
+  bytes[inTheSound] ^= 1;
+  const { project, loadAudio: load } = await openProjectFile(new Blob([bytes]));
+  await expect(load(project.tracks[0].trackId)).rejects.toThrow(DAMAGED);
+});
+
+it('opens a file that was unpacked and packed again with compression', async () => {
+  const writer = new ZipWriter(new BlobWriter(), { level: 9 });
+  for (const [name, data] of await unzip(await save())) {
+    await writer.add(name, new Uint8ArrayReader(data));
+  }
+  await writer.add('notes.txt', new TextReader('mine'));
+  const { project, loadAudio: load } = await openProjectFile(
+    await writer.close(),
+  );
+  const [{ trackId }] = project.tracks;
+  expect(new Uint8Array(await load(trackId))).toEqual(UPLOADED);
+});

@@ -19,6 +19,7 @@ import MicrophoneService, {
 } from './MicrophoneService';
 import LatencyCompensation from './LatencyCompensation';
 import WorkletRecorder from './WorkletRecorder';
+import encodeWav from '../export/encodeWav';
 import {
   createMagnitudeSource,
   type MagnitudeSource,
@@ -354,7 +355,7 @@ class RecordingService {
         rawBuffer,
         compensation,
       );
-      const arrayBuffer = this.audioBufferToArrayBuffer(audioBuffer);
+      const arrayBuffer = this.encodeTake(audioBuffer);
 
       return { audioBuffer, arrayBuffer, startTime };
     }
@@ -374,9 +375,7 @@ class RecordingService {
     // Re-encode from the trimmed buffer when trimming occurred, otherwise
     // keep the original encoded bytes.
     const arrayBuffer =
-      audioBuffer !== rawBuffer
-        ? this.audioBufferToArrayBuffer(audioBuffer)
-        : rawArrayBuffer;
+      audioBuffer !== rawBuffer ? this.encodeTake(audioBuffer) : rawArrayBuffer;
 
     return { audioBuffer, arrayBuffer, startTime };
   }
@@ -420,22 +419,14 @@ class RecordingService {
     this._isCountingIn.value = false;
   }
 
-  // Converts an AudioBuffer to a raw ArrayBuffer containing interleaved
-  // Float32 PCM data. Used by the worklet path which produces AudioBuffer
-  // directly (no Blob encoding step).
-  private audioBufferToArrayBuffer(audioBuffer: AudioBuffer): ArrayBuffer {
-    const channels = audioBuffer.numberOfChannels;
-    const length = audioBuffer.length;
-    const interleaved = new Float32Array(length * channels);
-
-    for (let ch = 0; ch < channels; ch++) {
-      const channelData = audioBuffer.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        interleaved[i * channels + ch] = channelData[i];
-      }
-    }
-
-    return interleaved.buffer;
+  // What is stored has to be a file that decodeAudioData can read: bare samples
+  // are silent after the next reload.
+  private encodeTake(audioBuffer: AudioBuffer): ArrayBuffer {
+    const channels = Array.from(
+      { length: audioBuffer.numberOfChannels },
+      (_, channel) => audioBuffer.getChannelData(channel),
+    );
+    return encodeWav(channels, audioBuffer.sampleRate);
   }
 
   private getNativeContext(): AudioContext {
