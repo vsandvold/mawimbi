@@ -213,7 +213,15 @@ Chromium goes through every source that is still to come for each 3 ms of sound.
 
 ### What is scheduled too late begins late, but keeps its length
 
-A source with a start in the past begins as soon as it can, from its given offset. So the first clip came some milliseconds late and the later ones did not, which put them out of phase (measured). `TrackPlayer` moves the start of all clips instead when there is less than 10 ms of notice.
+A source with a start in the past begins as soon as it can, from its given offset. So the first clip came some milliseconds late and the later ones did not, which put them out of phase (measured). It happened because Tone tells of a start only when its timer runs next, after the page has drawn the press of play. So start the transport only with `startTransport`, which tells of it at once. If `TrackPlayer` is late all the same, it joins in where the transport is by then, so tracks and takes stay in step.
+
+### What pauses must stay connected for a moment
+
+A browser stops working on nodes that nothing plays into. A change of volume that was under way then stays where it was, for good: a track was 2 dB too loud after a pause right after the first play. `TrackPlayer` plays silence along until a second after it stops.
+
+### Set a gain's `value` as well, not only its first event
+
+`setValueAtTime(0, begin)` can take effect one sample after a source that starts at `begin`. Until then the gain is 1, so one sample came through at full level: a click, and only where the sound is not at zero there. `ClipPlayback.setLevels` sets both.
 
 ### A track has two sounds: the original and what is heard
 
@@ -328,6 +336,7 @@ A `.then()`/`.catch()` callback of a long-running background operation still run
 `postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
 
 ### A recording is copied for a worker only when the worker is free
+
 A copy is 85 MB for four minutes of stereo, and a worker holds every message that it has not come to yet. A project that opens with eight tracks asks for all of them at once. Both `AnalysisWorkerClient` and `InstrumentClassificationService` therefore make the copy inside a `JobQueue` (`src/shared/`), and what waits there holds only the `AudioBuffer`. The queue also keeps ONNX from being asked twice at once, which fails with "Session already started". `node scripts/measure-memory.mjs` (after a build) shows the difference.
 
 ### An audio worklet must be imported with `?worker&url`

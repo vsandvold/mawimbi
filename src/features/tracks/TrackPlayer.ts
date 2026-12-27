@@ -10,11 +10,13 @@ import {
   type ClipPlayback,
 } from './playClips';
 
-/**
- * What is to begin sooner than this may miss the next piece of sound that the
- * browser computes, and then its first clip would be late but not the others.
- */
-const MIN_NOTICE_SECONDS = 0.01;
+/** What a browser computes at a time. */
+const RENDER_QUANTUM_SAMPLES = 128;
+/** Doubled each time that it was not enough. */
+const FIRST_NOTICE_SECONDS = 0.01;
+/** Longer than any change of volume or of an effect takes. */
+const HOLD_SECONDS = 1;
+const MS_PER_SECOND = 1000;
 
 class TrackPlayer {
   readonly output = new Tone.Gain();
@@ -23,6 +25,10 @@ class TrackPlayer {
   private sound: AudioBuffer | null = null;
   private playback: ClipPlayback | null = null;
   private timer: number | null = null;
+  private playedFrom = 0;
+  private latestStart = -Infinity;
+  private hold: ConstantSourceNode | null = null;
+  private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private clips: Clip[]) {
     this.transport.on('start', this.handleStart);
@@ -45,6 +51,7 @@ class TrackPlayer {
     this.transport.off('stop', this.stop);
     this.transport.off('pause', this.stop);
     this.stop(this.context.now());
+    this.releaseOutput();
     this.output.dispose();
   }
 
@@ -61,14 +68,33 @@ class TrackPlayer {
   }
 
   private readonly handleStart = (time: number, position: number): void => {
+    // Known already, see `startTransport`, or outdated by a seek since.
+    if (time <= this.latestStart) return;
+    this.latestStart = time;
     this.stop(time);
-    // On a busy page this can come too late. Then all clips begin later alike.
-    const earliest = this.context.immediate() + MIN_NOTICE_SECONDS;
-    this.play(Math.max(time, earliest), position);
+    this.play(time, position);
+    // On a busy page this can come too late. The first clips are then late,
+    // but not those that follow, nor other tracks. So it joins in later, where
+    // the transport is by then.
+    let notice = FIRST_NOTICE_SECONDS;
+    while (this.isTooLate()) {
+      this.stop(0);
+      const when = this.context.immediate() + notice;
+      this.play(when, position + when - time);
+      notice *= 2;
+    }
   };
 
+  /** Also when the browser is at work on the moment that it begins. */
+  private isTooLate(): boolean {
+    const quantum = RENDER_QUANTUM_SAMPLES / this.context.sampleRate;
+    return this.context.immediate() + quantum >= this.playedFrom;
+  }
+
   private play(when: number, position: number): void {
+    this.playedFrom = when;
     if (!this.sound) return;
+    this.holdOutput();
     const playback = playClips(
       this.context,
       this.sound,
@@ -89,7 +115,33 @@ class TrackPlayer {
     this.playback = null;
     if (this.timer !== null) this.context.clearInterval(this.timer);
     this.timer = null;
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(
+      () => this.releaseOutput(),
+      HOLD_SECONDS * MS_PER_SECOND,
+    );
   };
+
+  /**
+   * Without anything connected, a browser no longer works on what follows. A
+   * change of volume that was under way would stay where it was for good, when
+   * a track pauses or between two clips. So silence is played along.
+   */
+  private holdOutput(): void {
+    clearTimeout(this.holdTimer);
+    if (this.hold) return;
+    this.hold = this.context.createConstantSource();
+    this.hold.offset.value = 0;
+    Tone.connect(this.hold, this.output);
+    this.hold.start();
+  }
+
+  private releaseOutput(): void {
+    clearTimeout(this.holdTimer);
+    this.hold?.stop();
+    this.hold?.disconnect();
+    this.hold = null;
+  }
 }
 
 export default TrackPlayer;

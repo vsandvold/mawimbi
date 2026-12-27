@@ -26,6 +26,8 @@ const TRACK = 'track-0';
 const EDGE_S = 0.01;
 /** The browser finds a sample by a time, which can be off by a rounding. */
 const EXACT = 1e-6;
+/** A fade may be half a sample off. */
+const FADE_EXACT = 0.002;
 
 const db = (ratio: number) => 20 * Math.log10(ratio);
 
@@ -118,6 +120,14 @@ for (const sampleRate of [44100, 48000]) {
           recording.subarray(source + skip),
         );
         expect(difference, `piece ${i}`).toBeLessThan(EXACT);
+        // Also the first sample, which a gain that comes late lets through.
+        const faded = recording
+          .slice(source, source + skip)
+          .map((sample, j) => (sample * j) / edge);
+        expect(
+          getLargestDifference(played.subarray(from, from + skip), faded),
+          `fade of piece ${i}`,
+        ).toBeLessThan(FADE_EXACT);
         const afterwards = played.subarray(
           to + (isLast ? 0 : edge),
           to + toSamples(GAP_S) - 1,

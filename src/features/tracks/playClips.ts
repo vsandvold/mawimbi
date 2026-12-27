@@ -186,6 +186,9 @@ export class ClipPlayback {
     turningPoints: number[],
   ): void {
     let last = getLevel(begin);
+    // The one below can take effect a sample after the source has begun, which
+    // would let that one through at full level: a click.
+    gain.gain.value = last;
     gain.gain.setValueAtTime(last, this.toTime(begin));
     for (const position of turningPoints) {
       const level = getLevel(position);
