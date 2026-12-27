@@ -68,3 +68,13 @@ it('has fallback to default target key', () => {
 
   expect(mockCallback).toHaveBeenCalledTimes(1);
 });
+
+it.each(['input', 'textarea'])('leaves keys to a text %s', (tag) => {
+  renderHook(() => useKeypress(mockCallback, defaultOptions));
+  const field = document.body.appendChild(document.createElement(tag));
+
+  fireEvent.keyUp(field, { key: ' ' });
+
+  expect(mockCallback).not.toHaveBeenCalled();
+  field.remove();
+});

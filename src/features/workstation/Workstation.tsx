@@ -15,6 +15,8 @@ import CountIn from './CountIn';
 import Dropzone from '../../shared/dropzone/Dropzone';
 import { useFileDropzone } from '../../shared/dropzone/useFileDropzone';
 import EmptyTimeline from './EmptyTimeline';
+import AgentBottomSheet from '../agent/AgentBottomSheet';
+import { useCancelAgentRequest } from '../agent/useAgentChat';
 import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
@@ -37,7 +39,8 @@ import {
 // Loaded with the first track, so an empty project does not wait for it.
 const StringTimeline = lazy(() => import('../stringmode/StringTimeline'));
 
-type ActiveSheet = 'mixer' | 'lyrics' | 'effects' | 'recording' | null;
+type ActiveSheet =
+  'mixer' | 'lyrics' | 'effects' | 'recording' | 'agent' | null;
 
 // Toolbar dock default height: compact header (20px) + one row (48px)
 const TOOLBAR_DOCK_HEIGHT = 68;
@@ -63,6 +66,7 @@ const Workstation = (props: WorkstationProps) => {
   const recording = useRecordingService();
   const trackService = useTrackService();
   const editMode = useEditMode();
+  const cancelAgentRequest = useCancelAgentRequest();
   const { pixelsPerSecond } = useWorkstation();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -118,6 +122,7 @@ const Workstation = (props: WorkstationProps) => {
     setActiveSheet((prev) => (prev === 'mixer' ? null : 'mixer'));
   const toggleEffects = () =>
     setActiveSheet((prev) => (prev === 'effects' ? null : 'effects'));
+  const openAgent = () => setActiveSheet('agent');
   // The toolbar mic button only opens/closes the recording drawer (spec 005
   // Decision 5) — arming lives inside the drawer's own control
   // (handleToggleRecord below). Disabled by FloatingToolbar while the
@@ -136,6 +141,7 @@ const Workstation = (props: WorkstationProps) => {
       // needed to close effects before arming (spec 005 Decision 5
       // structuralizes spec 004's "edit mode and armed-recording never
       // overlap" invariant).
+      cancelAgentRequest();
       recording.arm();
       setIsCountingIn(true);
     }
@@ -170,6 +176,10 @@ const Workstation = (props: WorkstationProps) => {
 
   const handleRecordingOpenChange = useCallback((open: boolean) => {
     setActiveSheet(open ? 'recording' : null);
+  }, []);
+
+  const handleAgentOpenChange = useCallback((open: boolean) => {
+    setActiveSheet(open ? 'agent' : null);
   }, []);
 
   // Centralizes edit-mode enter/exit so every path that leaves the effects
@@ -311,6 +321,7 @@ const Workstation = (props: WorkstationProps) => {
         onToggleMixer={toggleMixer}
         onToggleLyrics={toggleLyrics}
         onToggleEffects={toggleEffects}
+        onOpenAgent={openAgent}
         uploadFile={uploadFile}
         isFullscreen={isFullscreen}
         toggleFullscreen={toggleFullscreen}
@@ -344,6 +355,11 @@ const Workstation = (props: WorkstationProps) => {
         onHeightChange={handleContentSheetHeightChange}
         onSeekTo={handleLyricsSeekTo}
         tracks={tracks}
+      />
+      <AgentBottomSheet
+        isOpen={activeSheet === 'agent'}
+        onOpenChange={handleAgentOpenChange}
+        onHeightChange={handleContentSheetHeightChange}
       />
       <RecordingBottomSheet
         isOpen={isRecordingOpen}

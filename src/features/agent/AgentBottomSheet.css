@@ -1,0 +1,162 @@
+.agent-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.agent-sheet__content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px;
+}
+
+.agent-sheet__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* The close button may reach further than it looks. */
+  padding: 0 4px 0 16px;
+}
+
+.agent-sheet__request {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+.agent-sheet__close {
+  flex-shrink: 0;
+  color: var(--foreground-muted);
+}
+
+.agent-sheet__notice {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.agent-sheet__examples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-sheet__example {
+  width: 100%;
+  min-height: 40px;
+  height: auto;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.agent-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-answer__text {
+  font-size: 15px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+
+.agent-answer__note,
+.agent-changes__note {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+}
+
+.agent-changes {
+  display: flex;
+  /* Undo stays in view when a long list of changes does not. */
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.agent-changes__list {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.agent-changes__undone {
+  opacity: 0.6;
+}
+
+.agent-changes__change {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.agent-changes__color {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.agent-changes__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-changes__values {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-changes__undo {
+  flex-shrink: 0;
+  height: 44px;
+  font-weight: 600;
+}
+
+.agent-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+
+.agent-form__field {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background-color: var(--muted);
+  color: var(--foreground);
+  /* iOS zooms in on fields with smaller text. */
+  font-size: 16px;
+}
+
+.agent-form__field::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+.agent-form__send {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}

@@ -1,5 +1,6 @@
 import {
   Ellipsis,
+  MessageCircle,
   PenLine,
   Redo,
   SlidersHorizontal,
@@ -40,6 +41,7 @@ type ToolbarBottomSheetProps = {
   onToggleMixer: () => void;
   onToggleLyrics: () => void;
   onToggleEffects: () => void;
+  onOpenAgent: () => void;
   uploadFile: (file: File) => void;
   isFullscreen: boolean;
   toggleFullscreen: (state?: boolean) => void;
@@ -68,6 +70,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     onToggleMixer,
     onToggleLyrics,
     onToggleEffects,
+    onOpenAgent,
     uploadFile,
     isFullscreen,
     toggleFullscreen,
@@ -148,6 +151,16 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
           style={{ height: contentHeight }}
         >
           <div className="toolbar-sheet__row">
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              className="button"
+              title="Ask for a change"
+              onClick={onOpenAgent}
+              disabled={isEmpty || isRecordingLocked}
+            >
+              <MessageCircle />
+            </Button>
             <Button
               variant="ghost"
               size="icon-lg"

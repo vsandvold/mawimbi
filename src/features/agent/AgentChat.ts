@@ -63,7 +63,13 @@ class AgentChat {
 
   readonly setAccessCode = (code: string): void => {
     setAccessCode(code);
-    this.update({ hasAccessCode: getAccessCode() !== '' });
+    this.update({
+      hasAccessCode: getAccessCode() !== '',
+      // What it says is no longer true of the new code.
+      exchanges: this.state.exchanges.filter(
+        ({ failure }) => failure !== 'wrongCode',
+      ),
+    });
   };
 
   /** Without a text, what is in the field is sent. */
