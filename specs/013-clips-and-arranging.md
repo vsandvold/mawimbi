@@ -10,8 +10,9 @@ Phase 3 of the roadmap (`ROADMAP.md`), reworked on the owner's request of 2026-1
 
 - **One selection, four widths:** note, phrase, section, track. The same buttons work at each. "Track" is where today's effects are.
 - **Cuts respect the material.** They land on beginnings of notes and on beats, never blindly inside a note.
-- **Editing happens at the beam** (owner, 2026-12-27). String mode stays as it is. One stops the song or steps from note to note, and the note at the beam is the one that is edited.
-- **The song strip stays on top** while editing. It shows where one is, and frames the phrase or section that is selected. Another track comes into focus with a swipe or a button.
+- **Editing happens at the beam** (owner, 2026-12-27). **String mode stays the only view, and there is no editing mode.** One stops the song or steps from note to note, and the note at the beam is the one that is edited.
+- **The song strip on top** shows where one is, and frames the phrase or section that is selected.
+- **Right of the beam is where one changes tracks,** by swiping up or down, or with the arrows there.
 - **Nothing is ever lost.** The recording itself does not change.
 
 Finding notes works well in some material and poorly in other (see Measured). The plan promises only what was measured, and makes a wrong note boundary as easy to correct as a note is to edit.
@@ -25,8 +26,8 @@ Finding notes works well in some material and poorly in other (see Measured). Th
 | Until now | From this phase on |
 | --- | --- |
 | Single notes inside a recording are not edited; a track is handled as a whole (`ROADMAP.md`, `kb/product.md`) | The note is the unit of editing. A note *within a chord* still is not: the chord is one unit |
-| The strip with the whole song shows only while scrubbing (spec 010, owner, 2026-12-26) | It also stays on top while editing (owner, 2026-12-27) |
-| The edited track is raised by lowering the others by 12 dB (spec 004) | An edit is heard in the real mix. "Alone" is a button |
+| The strip with the whole song shows only while scrubbing (spec 010, owner, 2026-12-26) | It also shows while the edit sheet is open (owner, 2026-12-27) |
+| The edited track is raised by lowering the others by 12 dB, and is changed with a swipe anywhere (spec 004) | Focus changes nothing one hears. "Alone" is a button. The swipe is right of the beam |
 | Effects belong to a track | Unchanged for whole tracks. For less than a track it is an option (decision 9) |
 
 **Why the effects drawer did not carry this idea** (read from the code of spec 004): focus is only a change of opacity, from 0.5 to 0.9. The swipe acts on release, so nothing follows the finger and nobody sees where a track goes. The mix heard while editing is not the real one. And String mode shows less than a second, too little to see what an effect does.
@@ -98,7 +99,7 @@ The stricter settings were chosen on the same recordings, so real results will b
 - **N3. No edit leaves half a note behind** or clicks, as long as the boundary is right.
 - **N4. A wrong boundary is corrected in two taps:** split a note or join two. The correction is kept.
 - **N5. Pitch and length of a note** can be changed.
-- **N6. Tracks come into focus one after the other** by a swipe that follows the finger, in the strip and at the beam alike, and by a visible button.
+- **N6. Tracks come into focus one after the other** by a swipe up or down to the right of the beam, which follows the finger, and by visible arrows there. It works at any time except while recording, with or without a sheet open.
 - **N7. Effects on whole tracks work as today.**
 - **N8. Notes are found at least as well as measured above** in the third and fourth columns, on the recordings that may be committed.
 
@@ -146,7 +147,7 @@ The stricter settings were chosen on the same recordings, so real results will b
 - **Volume changes over time.** A fade belongs to the beginning or end of a clip and is no longer than the clip.
 - **Bars and time signatures.** The app finds beats, not where a bar begins. When the user says "bar", the agent counts four beats and says so.
 - **Finding the chorus by itself,** from sound or lyrics (open question 3).
-- **A new timeline in place of String mode.** The time view exists only while the user arranges.
+- **An editing mode, or any second view.** String mode is played, scrubbed and zoomed as before. The only things added to its picture are the bright selected note, and the arrows and dots right of the beam.
 - **Named parts** such as "Verse 1".
 
 ## Design
@@ -222,7 +223,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 > **Decision:** The beats of the leading track (`selectBeatTrack`) go through its clips and so move with them. Where it is silent, they go on at the last interval. A cut goes to the beginning of the note nearest to the beat, if one is within a quarter of a beat, and to the beat otherwise. Moves go in half beats. What is moved keeps its place within the beat: what sat a little ahead of a beat sits as much ahead of the new one.
 > **Rationale:** People do not play to a fixed grid, and a grid from one BPM number would drift away from the recording within a verse. Keeping the place within the beat works for a guitar whose own beat nobody knows.
-> **Dissent:** _Adversary_: moving the drums moves the grid they snap to. While a clip is being moved, the grid is therefore made without it. _Product_: when the beat is half a beat off (`kb/domain.md`), every cut is too. So snapping is a switch in the panel, "On the beat".
+> **Dissent:** _Adversary_: moving the drums moves the grid they snap to. While a clip is being moved, the grid is therefore made without it. _Product_: when the beat is half a beat off (`kb/domain.md`), every cut is too. So snapping is a switch in the sheet, "On the beat".
 
 - **Cuts land 10 ms ahead of the note or beat.** The crossfade is then over when the attack comes, and beats that are found up to 3 ms late do not cut into it. Both ends shift alike, so lengths stay.
 - **Without a known beat,** edges snap to the playhead and to edges of other clips.
@@ -235,22 +236,25 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 One frame of the picture is 25 ms, so an edge can be drawn that much off. The sound is exact.
 
-### 6. The beam, the strip and the panel
+### 6. The beam, the strip and the edit sheet
 
-> **Decision:** One edits in String mode itself, at the beam (prototype C, chosen by the owner on 2026-12-27). An "Edit" button opens the panel and keeps the song strip on top. No new view of time is built.
+> **Decision:** One edits in String mode itself, at the beam (prototype C, chosen by the owner on 2026-12-27). The tools are in a bottom sheet like the mixer's, opened from the toolbar. The picture above it does not change. String mode is the main view throughout, and nothing is entered or left (owner, 2026-12-27).
 > **Rationale:** The beam already holds what was just heard, and that is the thing one wants to change. There is nothing new to learn.
 > **Dissent:** _Product_: under a second is visible, so a phrase, a section or a chorus cannot be seen at the beam. The strip has to carry that, which makes it more than decoration. If arranging a whole song turns out to be hard this way, the large track of prototype A is the known alternative (human QA).
 
-- **Reaching a note:** pause, scrub or tap ‹ and ›. After scrubbing, the nearest note of the focused track comes to rest at the beam, just after its beginning. It is drawn bright, with its name and number in the panel.
-- **While playing,** the notes strike as always. Pausing selects the note that was just heard.
+- **The selected note is the one at the beam,** always: of the track in focus, the last one that began. Pausing, scrubbing and playing therefore select by themselves, and the picture never moves on its own to do it. With the sheet open and the song paused, that note is drawn bright, and the sheet says its name and number.
+- **Stepping:** ‹ and › in the sheet go to the note before or after.
 - **Reaching further:** Note, Phrase, Section, Track and Song are steps in one row. ‹ and › then go by phrase or section. "Song" means all tracks at once.
 - **The strip frames the selection,** and shows the playhead. Its frame gets wider and narrower by one phrase, or by one beat, with buttons. On a phone, one point on the strip is about half a second of a three-minute song, too coarse to pick notes with a finger. So the strip shows, and the beam selects.
 - **Playing a selection** shows it bright as it passes the beam.
-- **Swiping up or down changes the track.** The next one brightens at the beam and in the strip as far as the finger has moved, while the other dims. Let go early, and it goes back. The buttons ▲ and ▼ do the same.
+- **Right of the beam is the place to change tracks** (owner, 2026-12-27). It is a quarter of the width, about 90 px on a phone, and holds no sound yet to be heard. Swiping up or down there brings the next track to light as far as the finger has moved, while the other dims. Let go early, and it goes back.
+- **Visible there, without a gesture:** a faint arrow at the top and at the bottom, 44 px each, and between them a dot for each track in its hue, the one in focus larger. They announce no notes, so the rule for this area holds.
+- **Left of the beam, nothing changes.** A sideways drag scrubs, wherever it begins. A swipe up or down there does nothing, so scrubbing can never change the track by accident. Today's track swipe of the effects sheet moves to the new place.
+- **One focus everywhere.** The mixer, the effects sheet and the edit sheet all act on the track in focus, and focus alone changes nothing one hears.
 - **After each edit the place is played again,** from two beats before, in the mix or alone.
 - **A removed note** is a dashed outline at the beam when one steps to it, with "Restore".
-- **A tap never seeks.** Undo is in the panel, because an open sheet hides the toolbar. It is unavailable while recording.
-- **The selection stays when the panel closes,** so that one can ask the agent about "this note".
+- **A tap never seeks.** Undo is in the sheet, because an open sheet hides the toolbar. It is unavailable while recording.
+- **The selection stays when the sheet closes,** so that one can ask the agent about "this note".
 
 **The prototypes that were not chosen:** A, the focused track large below the strip (largest notes, but a second kind of picture), and B, all tracks in one picture (any note can be tapped, but they are small and overlap).
 
@@ -274,7 +278,7 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 
 ### 9. Effects: whole tracks as today, less than a track as an option
 
-"Track" is the widest step of the selection. There the panel shows the effects of today, with the same settings, sound and storage. **This is part of the plan.**
+"Track" is the widest step of the selection. There the sheet shows the effects of today, with the same settings, sound and storage. **This is part of the plan.**
 
 **Effects on a note, a phrase or a section** can be tried with Echo in the prototype. They are the owner's choice and not part of the plan until then:
 
@@ -295,7 +299,7 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 
 | Goal | Verification | Level | Artifact |
 | --- | --- | --- | --- |
-| N1, N2, N6 | At 360 × 640: step to the third note, remove it, restore it; scrub near a note and let go, and it is selected; pause, and the last note heard is; widen to phrase, section, track, and the strip frames exactly that; swipe half way and let go, swipe fully, and the same with the buttons. Controls at least 44 px | e2e | `e2e/edit-notes.spec.ts` |
+| N1, N2, N6 | At 360 × 640: step to the third note, remove it, restore it; scrub and let go, and the last note that began is selected, without the picture moving; pause, and the last note heard is; widen to phrase, section, track, and the strip frames exactly that; right of the beam, swipe half way and let go, swipe fully, and the same with the arrows, with the sheet open and closed; the same swipe left of the beam changes nothing. Controls at least 44 px | e2e | `e2e/edit-notes.spec.ts` |
 | N3 | A melody of tones that touch: after removing one, its frequency is 50 dB down, its neighbours are unchanged beyond the fades, and no click. Moved, softer and louder likewise | e2e | same file |
 | N3 | A held note across a cut rings on and is gone after one beat; a note that begins in the range goes along whole | unit + e2e | `operations.test.ts`, `e2e/edit-notes.spec.ts` |
 | N4 | Split, join, undo, reload: the boundaries are kept, and go through the project file | unit + e2e | `events.test.ts`, `e2e/edit-notes.spec.ts` |
@@ -312,7 +316,7 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 | 8 | Click file, 8 beats repeated three times: every interval in the export is 500 ms (±10), and each attack has its full level. The same with a synthetic drum groove | e2e | `e2e/arrange-beat.spec.ts` |
 | 8 | A clip 30 ms ahead of its beat is still 30 ms ahead after a move; the grid goes on where the drums are cut out; without a beat, nothing snaps to one | unit | `src/features/arrange/__tests__/songBeats.test.ts` |
 | 9 | Every operation by buttons alone on a 360 × 640 screen; a tap does not seek | e2e | `e2e/edit-song.spec.ts` |
-| 9 | Opening and closing the panel leaves String mode's picture as it was; the ribbons never slide | e2e | same file |
+| 9 | Opening and closing the edit sheet, while playing and while paused, changes neither time, sound, zoom nor ribbons, apart from the bright note | e2e | same file |
 | 10, 11 | The 65 requests of the appendix and of spec 012, three runs each, at least 90 % overall and among the held-out ones. The scripted models still reach 100 % and only the "no change" requests | evaluation + unit | `npm run eval:agent`, `evals/agent/__tests__/` |
 | 10 | Each edit becomes the right clips; refusals come with a reason; one request over several tracks is one undo step | unit | `editTool.test.ts` |
 | 10 | Scripted server: "repeat this part" with a selection is heard and undone with one tap; the request holds the selection and no sound | e2e | `e2e/agent.spec.ts` |
@@ -322,9 +326,9 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 | 15 | Eight stereo tracks of four minutes, first opening: the highest value is under half of what the same script gives before the change | script, by hand | `scripts/measure-memory.mjs` |
 | 15 | The worker client holds copies for one request at a time; a failed one does not stop the rest | unit | `AnalysisWorkerClient.test.ts` |
 | 16 | The whole suite | unit + e2e | `npm test`, `npm run test:e2e:list` |
-| Phase | One recording with verse and chorus becomes verse, chorus, verse, chorus: once by the panel's buttons, once through the scripted agent. Export, reload, export: the same | e2e | `e2e/arranging.spec.ts` |
+| Phase | One recording with verse and chorus becomes verse, chorus, verse, chorus: once by the sheet's buttons, once through the scripted agent. Export, reload, export: the same | e2e | `e2e/arranging.spec.ts` |
 
-**Human QA** (one checklist issue, on a phone): single notes removed, moved and shifted in real recordings, singing above all; joins in real music; whether held notes that ring on fit; whether snapping lands where one would clap; whether the panel is easy to handle; whether phrases and parts of a song can be found with only the strip to see them; whether it bothers that the ribbon ends before the echo does; arranging one real song by asking.
+**Human QA** (one checklist issue, on a phone): single notes removed, moved and shifted in real recordings, singing above all; joins in real music; whether held notes that ring on fit; whether snapping lands where one would clap; whether the edit sheet is easy to handle; whether phrases and parts of a song can be found with only the strip to see them; whether it bothers that the ribbon ends before the echo does; arranging one real song by asking.
 
 **Profiling:** #647, extended by a project with many clips. Close it if eight tracks of four minutes open, play and export without the page reloading.
 
@@ -338,7 +342,7 @@ Each is one pull request. The prototypes are done, and the owner chose C.
 2. **Finding notes** (N4, N8): the evaluation first, then settings by material, lower bass, phrases, corrections as data. Independent.
 3. **Clips that sound right** (goals 1 to 3, 5, 12 to 14): fixtures and helpers, `duration` and `clips` with volume, the command, `playClips` live and in the export, project file version 2. No button yet.
 4. **Everything follows** (goal 4): picture, notes, beats, lyrics, length. Needs 3.
-5. **Edit notes** (N1 to N4, N6, N7): the panel, stepping at the beam and the strip with its frame, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.**
+5. **Edit notes** (N1 to N4, N6, N7): the edit sheet, stepping at the beam, changing tracks right of it, and the strip with its frame, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.**
 6. **Pitch and length of a note** (N5). Needs 5.
 7. **Arrange the song** (goals 6 to 9): repeat, whole-song edits, fades, snapping. Needs 5.
 8. **The agent edits notes and arranges** (goals 10 and 11): the new requests first, then the tool. Needs 6 and 7.
