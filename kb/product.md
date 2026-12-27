@@ -15,7 +15,7 @@ Facts about what Mawimbi is for and the rules that shape feature decisions. Cite
 
 ## Business rules
 
-- **Local-first, no accounts.** Projects persist to IndexedDB in the browser; there is no backend. Deployed as a static site on Netlify (https://mawimbi.netlify.app/). Any feature requiring a server needs explicit product sign-off first.
+- **Local-first, no accounts.** Projects persist to IndexedDB in the browser; there is no backend. Deployed as a static site on Netlify (https://mawimbi.netlify.app/). Any feature requiring a server needs explicit product sign-off first. **One is approved** (owner, 2026-12-27): a Netlify function for the mix agent, behind an access code, limited to $10 a month (spec 012, decision 1). Everything else must keep working without it.
 - **"Saved" means saved** (spec 011, goal 9). An upload or recording reports success only once its audio is stored. If it cannot be, the track stays usable for the session and a lasting warning says so.
 - **A browser may delete local projects,** Safari after seven days of use without a visit. The app asks the browser to keep them after the first stored upload or recording, never on page load, and the home page says what it answered. Only a copy outside the browser is safe, which is why the project file comes in roadmap phase 2 (owner, 2026-12-26).
 - **Mobile is a first-class target.** Bottom sheets, dynamic-viewport (`dvh`) work, touch gestures, and on-device QA issues (e.g. #467) all assume phone use. Desktop-only interactions (hover, fine pointer) must have a mobile equivalent — see PR #458, where a hover-gated control had to move into the mobile overflow menu.
