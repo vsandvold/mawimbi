@@ -59,6 +59,12 @@
   overflow-wrap: anywhere;
 }
 
+.agent-sheet__sign-in {
+  flex-shrink: 0;
+  height: 44px;
+  margin: 8px 12px 12px;
+}
+
 .agent-answer {
   display: flex;
   flex-direction: column;

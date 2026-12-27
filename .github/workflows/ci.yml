@@ -37,6 +37,9 @@ jobs:
       - name: Worklets
         run: node scripts/check-worklets.mjs
 
+      - name: Agent server stays out of the build
+        run: node scripts/check-agent-build.mjs
+
   e2e:
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56.x couldn't install
     # Chromium on. Now on 1.63 — unpin once 26.04 support is verified (kb/environment.md).

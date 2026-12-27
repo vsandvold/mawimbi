@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-27 — The agent's sign-in speaks to Netlify Identity directly, and fails closed
+
+**Decision:** `signIn.ts` (browser) and `server/identity.ts` (function) call Identity's own addresses. The function asks Identity about the token and about its settings with every request, and lets nobody in while registration is open.
+**Why not `@netlify/identity` 2.0.1** (its source, read 2026-12-27): it signs out when the session cookie `nf_jwt` is gone, so once per browser session, and when a refresh fails for lack of a connection. It also cannot accept an invitation with Google. `gotrue-js` can, but signs out without a connection too.
+**Why ask for the settings each time:** Identity is open to everybody by default, and nothing would show that. A wrong setting now stops the agent, which someone notices.
+**Why a header and not a cookie:** other sites cannot make a browser send it.
+**Source:** `specs/012-mix-agent.md`, decision 1; issue #654.
+
 ## 2026-12-26 — Export renders the project again through the parts that playback uses
 
 **Decision:** `renderMix` builds all audible tracks in one offline context, with the effect builder and volume calculation of playback, and `encodeWav` makes a 16-bit stereo WAV of it. What is audible comes from the project, not from the live channels, because the open effects drawer changes those.

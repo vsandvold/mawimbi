@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getAccessCode, setAccessCode } from '../accessCode';
 import AgentChat from '../AgentChat';
 import AgentError from '../AgentError';
 import { type AgentAnswer, type AgentTransport } from '../AgentTransport';
+import { isSignedIn, takeSignInReturn } from '../signIn';
+import { storeSession } from './storeSession';
 import { createProject } from './testProject';
 
 const say = (text: string) =>
@@ -32,7 +33,7 @@ function setUp(...script: (AgentAnswer | Error)[]) {
 }
 
 describe('AgentChat', () => {
-  beforeEach(() => setAccessCode('code'));
+  beforeEach(() => storeSession());
 
   it('shows the request while it is carried out, and then the reply', async () => {
     const { chat, project } = setUp(callTool(GUITAR_DOWN), say('Quieter.'));
@@ -96,17 +97,34 @@ describe('AgentChat', () => {
     expect(chat.getState().exchanges[0].changes).toHaveLength(1);
   });
 
-  it('asks for the access code again if it was wrong', async () => {
-    const { chat } = setUp(new AgentError('wrongCode'));
+  it('asks to sign in again when the server says so, and keeps the text', async () => {
+    const { chat } = setUp(new AgentError('signedOut'));
 
     await chat.send('Guitar down');
 
-    expect(chat.getState().hasAccessCode).toBe(false);
-    expect(getAccessCode()).toBe('');
+    expect(chat.getState()).toMatchObject({
+      isSignedIn: false,
+      draft: 'Guitar down',
+    });
+    expect(isSignedIn()).toBe(false);
+  });
 
-    chat.setAccessCode(' other ');
-    expect(chat.getState().hasAccessCode).toBe(true);
-    expect(getAccessCode()).toBe('other');
+  it('has the text again after signing in, once', () => {
+    sessionStorage.setItem(
+      'mawimbi-sign-in-return',
+      '{"path":"/","draft":"Guitar down"}',
+    );
+    window.location.hash = '#access_token=a&refresh_token=b&expires_in=3600';
+    takeSignInReturn();
+
+    const { chat } = setUp();
+
+    expect(chat.isAfterSignIn).toBe(true);
+    expect(chat.getState()).toMatchObject({
+      isSignedIn: true,
+      draft: 'Guitar down',
+    });
+    expect(setUp().chat.isAfterSignIn).toBe(false);
   });
 
   it('sends nothing without a text, and one request at a time', async () => {
