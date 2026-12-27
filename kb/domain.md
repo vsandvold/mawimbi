@@ -24,6 +24,9 @@ All inference runs in Web Workers (melody: Spotify Basic Pitch; lyrics: Whisper;
 - **Preprocessing trims silence, doesn't window:** leading/trailing silence is trimmed (10 ms RMS windows) and the full signal fed — fixed-window "loudest segment" extraction was tried and dropped twice (#261, #275→#277). Audio shorter than one EffNet patch (~2.07 s at 16 kHz) returns `unknown` without loading any model (#275).
 - **Whisper word timestamps require the `_timestamped` export.** Word timing comes from cross-attention decoder outputs that standard ONNX exports omit (runtime error: "Model outputs must contain cross attentions"). The app uses `onnx-community/whisper-base_timestamped`; any model-size upgrade must pick a `_timestamped` variant (#345). Client-side whisper-base (~142 MB) is the size/quality point that preserves the no-backend rule (#319).
 
+- **How well notes are found depends on the material** (28 annotated recordings, 2026-12-27; F-score, table in `specs/013-clips-and-arranging.md`): solos 0.84 and bass 0.72 when read as one line with stricter thresholds, chords 0.78, vocals 0.62, where two people agree at 0.76. For beginnings alone, essentia's onsets are best for bass (0.89) and drums (0.97). `MelodyExtractor` drops everything below 55 Hz, which is 9 to 64 % of the notes in the bass lines tested. Ends are found much worse than beginnings.
+- **Notes in a melody touch, and beats fall inside them.** Most notes are still loud when the next begins, and about 40 % of beats lie within a note. An edit therefore ends a note where the next begins, and does not cut on the beat alone.
+
 ## Timing and mixing
 
 - **`Tone.Transport` is the single timeline clock.** All track playback, the playhead, and recording alignment derive from it; never introduce a second clock.

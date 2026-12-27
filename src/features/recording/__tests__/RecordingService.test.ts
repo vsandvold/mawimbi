@@ -354,6 +354,21 @@ describe('RecordingService', () => {
       expect(Buffer.from(arrayBuffer).equals(Buffer.from(wav))).toBe(true);
     });
 
+    it('starts at zero when Tone reads a hair below it', async () => {
+      const transport = Tone.getTransport();
+      // As measured in the browser. No player accepts it as a start time.
+      transport.seconds = -8.881784197001252e-16;
+      service = new RecordingService(transport, Tone.context);
+      const rawBuffer = createMockBuffer(44100);
+      vi.mocked(Tone.context.decodeAudioData).mockResolvedValueOnce(rawBuffer);
+
+      await service.startOverdubRecording();
+
+      const result = await service.stopOverdubRecording();
+
+      expect(result.startTime).toBe(0);
+    });
+
     it('preserves the original startTime from when recording began', async () => {
       const transport = Tone.getTransport();
       transport.seconds = 5.0;

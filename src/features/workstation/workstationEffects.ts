@@ -365,7 +365,8 @@ export const useMicrophone = (isRecording: boolean) => {
             key: 'microphone',
           });
         }
-      } catch {
+      } catch (error) {
+        console.warn('[recording] The take could not be kept', error);
         recording.stopRecording();
         playback.pause();
         message('Recording failed', { type: 'error', key: 'microphone' });

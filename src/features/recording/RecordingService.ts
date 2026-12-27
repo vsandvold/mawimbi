@@ -301,8 +301,10 @@ class RecordingService {
       await this.microphone.open();
     }
 
-    // Capture transport position before starting
-    this.recordingStartTime = this.transport.seconds;
+    // Capture transport position before starting. Tone adds up fractions, so
+    // after a stop it can read just below zero, and no player starts there:
+    // the take would be lost.
+    this.recordingStartTime = Math.max(0, this.transport.seconds);
 
     if (this.workletRecorder && this.nativeAudioContext) {
       // Connect microphone to worklet via a native MediaStreamSourceNode.
