@@ -53,6 +53,8 @@ const defaultProps = {
   canRedo: false,
   exportMix: vi.fn(),
   canExport: true,
+  saveProjectFile: vi.fn(),
+  canSaveProjectFile: true,
 };
 
 const defaultTrack = mockTrack();

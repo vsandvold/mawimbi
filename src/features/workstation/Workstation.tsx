@@ -56,6 +56,8 @@ type WorkstationProps = {
   canRedo: boolean;
   exportMix: () => void;
   canExport: boolean;
+  saveProjectFile: () => void;
+  canSaveProjectFile: boolean;
 };
 
 const Workstation = (props: WorkstationProps) => {
@@ -87,6 +89,8 @@ const Workstation = (props: WorkstationProps) => {
     canRedo,
     exportMix,
     canExport,
+    saveProjectFile,
+    canSaveProjectFile,
   } = props;
   const hasTracks = tracks.length > 0;
   const isMixerOpen = activeSheet === 'mixer';
@@ -322,6 +326,8 @@ const Workstation = (props: WorkstationProps) => {
         canRedo={canRedo}
         exportMix={exportMix}
         canExport={canExport}
+        saveProjectFile={saveProjectFile}
+        canSaveProjectFile={canSaveProjectFile}
         onRewind={handleRewind}
         onToggleRecording={toggleRecordingSheet}
         sheetOffset={bottomSheetHeight}

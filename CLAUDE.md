@@ -110,9 +110,9 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
 | `agent/` | The mix agent (spec 012), so far without a screen or a server: AgentSession (conversation and loop), AgentTransport (the way to the model), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed). None of it imports React or Tone directly |
-| `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB) |
+| `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB), projectFile + projectFileContent (the `.mawimbi` file), useSaveProjectFile |
 | `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
-| `home/` | HomePage, ProjectList, StorageUsage |
+| `home/` | HomePage, ProjectList, StorageUsage, useOpenProjectFile |
 | `settings/` | SettingsPage |
 
 When adding a feature, create a new directory under `features/` and co-locate everything. Cross-feature imports use relative paths (`../../playback/PlaybackService`).
@@ -244,6 +244,12 @@ A control behind an "hidden" overlay class that only sets `pointer-events: none`
 
 ### A track's IndexedDB stores are one list (`TRACK_DATA_STORES`), not several hand-maintained ones
 `ProjectStorageService.ts`'s `deleteProject`, `deleteTrackData` (one track, most commonly undoing an upload) and `restoreTrackData` (redoing it) all work from one `TRACK_DATA_STORES` array. Before mawimbi#540 single-track deletion had its own list, which had already drifted: every deleted track orphaned a melody row. **When adding a persisted per-track store, add it to `TRACK_DATA_STORES`**, never a standalone delete at one call site.
+
+### Whatever is added to a track must also be read from a project file
+`parseTrack` (`projectFileContent.ts`) returns only the fields that it knows, so a new field of `Track` is saved in a project file but lost on opening until it is added there. `FULL_TRACK` in `projectFile.test.ts` is typed `Required<Track>` to make the compiler ask for it. The field must be optional: files saved by any earlier version have to open, and `e2e/fixtures/project-v1.mawimbi` and its test may only be added to. What an older Mawimbi could not play correctly without knowing it needs a new format version instead.
+
+### An IndexedDB transaction ends while it waits for anything else
+As soon as it has no request pending, the browser commits it. Reading a file or decoding between two writes therefore breaks "all or nothing". `addProject` keeps its transaction busy with small reads until the sound of the next track is there. That is what lets it hold one track in memory at a time and still leave nothing behind when storage is full.
 
 ### Undoing an upload deletes the track's rows, so redo must write them back
 The rows of a removed track are deleted at once. Redo brings the track back from memory, so it looks and sounds right, but without its rows it is empty and silent after the next reload: data loss that nothing reports. `deleteTrackData` therefore returns what it deleted, and `useStoredTrackData` (`projectPageEffects.ts`) holds it for the session and writes it back when the track returns. Its jobs run one after the other, because a quick undo and redo would otherwise overtake each other. Test persistence by reloading, not by looking at the page after redo.

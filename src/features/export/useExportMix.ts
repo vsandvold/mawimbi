@@ -59,7 +59,8 @@ export const useExportMix = (getState: () => ProjectState) => {
       if (isClosedRef.current) return;
 
       const fileName = toFileName(title, WAV_EXTENSION);
-      saveFile(encodeWav(mix.channels, mix.sampleRate), WAV_TYPE, fileName);
+      const wav = encodeWav(mix.channels, mix.sampleRate);
+      saveFile(new Blob([wav], { type: WAV_TYPE }), fileName);
       message(describeResult(fileName, mix.reductionDb), {
         type: 'success',
         key: MESSAGE_KEY,

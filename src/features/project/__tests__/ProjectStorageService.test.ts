@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import { mockTrack } from '../../../testUtils';
 import {
+  addProject,
   saveProject,
   loadProject,
   listProjects,
@@ -92,6 +94,49 @@ beforeEach(() => {
 });
 
 describe('ProjectStorageService', () => {
+  describe('adding a project with its sound', () => {
+    const tracks = ['a', 'b'].map((trackId) => mockTrack({ trackId }));
+    const project = createProject({ tracks });
+    // Longer than an unused transaction stays open.
+    const loadSlowly = async (trackId: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return new TextEncoder().encode(trackId).buffer;
+    };
+
+    it('stores all of it, one track after the other', async () => {
+      let loading = 0;
+      await addProject(project, async (trackId) => {
+        expect(++loading).toBe(1);
+        const data = await loadSlowly(trackId);
+        loading--;
+        return data;
+      });
+      expect(await loadProject(project.id)).toEqual(project);
+      for (const { trackId } of tracks) {
+        const data = await loadAudioData(trackId);
+        expect(new TextDecoder().decode(data!)).toBe(trackId);
+      }
+    });
+
+    it('stores nothing when a sound cannot be read', async () => {
+      const failure = new Error('damaged');
+      const adding = addProject(project, async (trackId) => {
+        if (trackId === 'b') throw failure;
+        return loadSlowly(trackId);
+      });
+      await expect(adding).rejects.toBe(failure);
+      expect(await listProjects()).toEqual([]);
+      expect(await loadAudioData('a')).toBeNull();
+    });
+
+    it('leaves a project alone that has the same id', async () => {
+      await saveProject(createProject({ title: 'Mine' }));
+      await expect(addProject(project, loadSlowly)).rejects.toThrow();
+      expect((await loadProject(project.id))?.title).toBe('Mine');
+      expect(await loadAudioData('a')).toBeNull();
+    });
+  });
+
   describe('project CRUD', () => {
     it('saves and loads a project', async () => {
       const project = createProject();

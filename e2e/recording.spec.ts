@@ -1,5 +1,7 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
 import { expectTracks, readStage, waitForRibbons } from './helpers/stringMode';
+import { installFakeMicStream } from './helpers/fakeMicStream';
+import { getOutputLevel, listenToOutput } from './helpers/soundOutput';
 import {
   installAudioContextSpy,
   ensureAudioContextRunning,
@@ -163,5 +165,29 @@ test.describe('Recording with existing tracks', () => {
 
     await page.getByTitle('Play').click();
     await expect(page.getByTitle('Pause')).toBeVisible();
+  });
+});
+
+test.describe('A recording after a reload', () => {
+  const VOICE_HZ = 440;
+  const AUDIBLE = 0.01;
+
+  test('still has its sound', async ({ page }) => {
+    await installFakeMicStream(page, VOICE_HZ);
+    await listenToOutput(page);
+    await installAudioContextSpy(page);
+    await page.goto('/project/test-id');
+    await ensureAudioContextRunning(page);
+    await recordAudio(page, { durationMs: 1500 });
+    await expect(page.getByText('Recording stopped')).toBeVisible();
+
+    await page.reload();
+    await ensureAudioContextRunning(page);
+    await waitForRibbons(page);
+    await page.getByTitle('Play').click();
+
+    await expect
+      .poll(() => getOutputLevel(page, VOICE_HZ), { timeout: 10_000 })
+      .toBeGreaterThan(AUDIBLE);
   });
 });

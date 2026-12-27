@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { FileInput, Plus } from 'lucide-react';
 import {
   deleteProject,
   getStorageEstimate,
@@ -15,6 +15,7 @@ import ProjectList from './ProjectList';
 import StorageSafety from './StorageSafety';
 import StorageUsage from './StorageUsage';
 import SettingsButton from './SettingsButton';
+import { useOpenProjectFile } from './useOpenProjectFile';
 import './HomePage.css';
 
 export type StorageInfo = {
@@ -31,6 +32,8 @@ const HomePage = () => {
   });
   const [isKept, setIsKept] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const { openFile, isOpening } = useOpenProjectFile();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadData();
@@ -72,6 +75,15 @@ const HomePage = () => {
     navigate(`/project/${id}`);
   }
 
+  const chooseFile = () => fileInputRef.current?.click();
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) openFile(file);
+    // So that the same file can be chosen again
+    e.target.value = '';
+  }
+
   if (isLoading) {
     return (
       <PageLayout>
@@ -100,6 +112,22 @@ const HomePage = () => {
                 >
                   <Plus size={20} />
                 </Button>
+                {/* No `accept`: iOS greys out endings it does not know. */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={chooseFile}
+                  disabled={isOpening}
+                  aria-label="Open project file"
+                >
+                  <FileInput size={18} />
+                </Button>
                 <SettingsButton />
               </div>
             </div>
@@ -113,7 +141,11 @@ const HomePage = () => {
                   onDelete={handleDelete}
                 />
               ) : (
-                <EmptyProjectList onCreate={handleCreate} />
+                <EmptyProjectList
+                  onCreate={handleCreate}
+                  onOpenFile={chooseFile}
+                  isOpening={isOpening}
+                />
               )}
               {hasProjects && (
                 <div className="home__storage">
