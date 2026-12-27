@@ -12,7 +12,7 @@ The phase also adds the project file: one file that holds a whole project, so th
 
 **Phase 2 is done when** echo on the guitar and vocals down two semitones work on a phone, each undone with one tap; at least 90 % of the test requests give the expected edit; and a project moves from phone to computer as one file and sounds the same.
 
-The agent needs a server on the live site, Mawimbi's first. **The owner approved it on 2026-12-27:** one Netlify function behind an access code, with a limit of $10 a month (decision 1).
+The agent needs a server on the live site, Mawimbi's first. **The owner approved it on 2026-12-27:** one Netlify function, with a limit of $10 a month. The same day the owner asked for sign-in with OAuth in place of the access code first planned (decision 1).
 
 ## Grounding
 
@@ -48,6 +48,8 @@ The agent needs a server on the live site, Mawimbi's first. **The owner approved
 | A Netlify function may run 60 s, and is matched before redirects, so our `/*` rule does not catch it | [Configuration](https://docs.netlify.com/build/functions/configuration/), [request chain](https://docs.netlify.com/resources/troubleshooting/request-chain/) |
 | Netlify can limit requests per visitor on every plan, over windows of up to 180 s | [Rate limiting](https://docs.netlify.com/manage/security/secure-access-to-sites/rate-limiting/) |
 | **On Netlify's credit-based Free plan, using up the credits pauses the whole site.** Compute costs 10 credits per GB-hour, a production deploy 15, and the plan has 300 a month | [How credits work](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/) |
+| Netlify Identity is included in all credit-based plans. It offers sign-in with Google and GitHub, and with "Invite only" those users need an invitation too. **Registration is open by default** | [Overview](https://docs.netlify.com/manage/security/secure-access-to-sites/identity/overview/), [registration](https://docs.netlify.com/manage/security/secure-access-to-sites/identity/registration-login/) |
+| A function reads the signed-in user with `getUser()` from `@netlify/identity`, which is `null` without a sign-in | [Identity in functions](https://docs.netlify.com/manage/security/secure-access-to-sites/identity/use-identity-in-functions/) |
 | A browser may call the Claude API directly: the API allows requests from any site | Preflight request, tested |
 | zip.js reads single entries from a `Blob` by position, without loading the file, and can store without compressing | [zip.js](https://github.com/gildas-lormeau/zip.js) |
 
@@ -95,15 +97,16 @@ The agent needs a server on the live site, Mawimbi's first. **The owner approved
 
 The council was held inline, with the lenses architect, adversary, simplicity, product and verification. No conflict was left that would have called for the parallel form.
 
-### 1. The server: one function that holds the key, behind an access code
+### 1. The server: one function that holds the key, behind a sign-in
 
-> **Decision (owner, 2026-12-27):** One Netlify function, `POST /api/agent`. It checks an access code, adds the instructions and the tool, calls Claude and returns the answer. It stores nothing. The app asks for the code once and keeps it in that browser.
+> **Decision (owner, 2026-12-27):** One Netlify function, `POST /api/agent`. It checks that the caller is signed in, adds the instructions and the tool, calls Claude and returns the answer. It stores nothing. People sign in with Google through Netlify Identity, and only those the owner has invited can. The rest of Mawimbi needs no sign-in.
 > **Rationale:** It works on a phone, keeps the key out of browsers, deploys with the site, and puts a limit on who can spend money.
-> **Dissent:** _Simplicity_ prefers each user's own key in the app: the API allows it and no server is needed. But a key is worth far more to a thief than a code, and nobody but the owner would have one. _Product_ dislikes codes: a visitor cannot try the agent. Opening it to all is a later decision that needs no rebuild.
+> **Dissent:** _Simplicity_ prefers each user's own key in the app: the API allows it and no server is needed. But a key is worth a lot to a thief, and nobody but the owner would have one. _Product_: a visitor cannot try the agent, and this is the app's first account. Opening it to all is a later decision that needs no rebuild.
 
 | Option | Who can use the agent | Who pays | Risk |
 | --- | --- | --- | --- |
-| **A. Function with access code** (chosen) | People the owner gives a code | Owner, up to the limit | A code is passed on. Each person has their own, so one can be withdrawn |
+| **A. Function with sign-in** (chosen) | People the owner invites | Owner, up to the limit | Registration is left open by mistake. The live check looks for that |
+| **A2. Function with access code** (first plan) | People the owner gives a code | Owner, up to the limit | A code is passed on |
 | **B. Function open to all** | Every visitor | Owner, up to the limit | Strangers use up the month's limit, and the agent stops for everyone |
 | **C. Own key in the app** | People with a Claude API account | Each user | The key lies in the browser's storage |
 | **D. Development only** | The owner, on a computer | Owner | The phase cannot be finished: it asks for a phone |
@@ -113,8 +116,13 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 **Ceilings, from the outside in**
 
 - A Console workspace for Mawimbi alone, with a monthly limit of $10. This is the only one that a bug of ours cannot lift.
-- At most 20 requests a minute per visitor (Netlify's rate limit). A wrong code is refused before Claude is called.
+- At most 20 requests a minute per visitor (Netlify's rate limit). A request without a sign-in is refused before Claude is called.
+- Registration is set to "Invite only" before the key is added in Netlify.
 - The function caps the size of a request (200 KB) and of an answer (8,000 tokens). The app stops after five calls for one request.
+
+**Other sites cannot use a visitor's sign-in:** the function refuses requests whose `Origin` is not its own.
+
+**Not verified yet:** that an invited person can accept by signing in with Google, without setting a password. Milestone 5 tries this first.
 
 **What makes it Mawimbi's agent only:** the model, the instructions and the tool are set on the server. The browser sends messages and nothing else.
 
@@ -128,7 +136,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 > **Decision:** `AgentSession` in `features/agent/` keeps the conversation, sends it through an `AgentTransport`, runs the tool against `ProjectHistory`, and repeats until the answer is text. It imports neither React nor Tone, so tests and the evaluation run the same code as the app.
 > **Rationale:** The project is in the browser, and `edit` answers at once. The server can stay without memory.
-> **Dissent:** _Adversary_: the browser can send anything as conversation. True, and it costs the holder of a code nothing but their own limit; the server decides the rest.
+> **Dissent:** _Adversary_: the browser can send anything as conversation. True, and an invited person can waste nothing but the owner's monthly limit; the server decides the rest.
 
 - **The conversation is only ever added to.** Claude's thinking blocks are sent back unchanged. Opus 5.6 refuses a conversation whose history was edited.
 - **No word-by-word answers.** Replies are one or two sentences, and the edit is heard before the reply is read. If the evaluation shows more than 8 s for nine out of ten requests, streaming comes back on the table.
@@ -178,7 +186,7 @@ File names and titles can hold anything, also instructions meant for the agent. 
 
 A button in the first toolbar row opens a `BottomSheet` with the conversation, a text field and Send. The mix keeps playing. It is unavailable while recording, like the other sheets.
 
-- **Empty state:** the notice of goal 9, and three examples made from the project's own tracks. Without a code, a field for it.
+- **Empty state:** the notice of goal 9, and three examples made from the project's own tracks. Without a sign-in, a button "Sign in with Google".
 - **On a phone** the field stays above the on-screen keyboard (`visualViewport`), and its text is at least 16 px, because iOS zooms in on smaller fields.
 - **The look is chosen from prototypes.** Milestone 4 starts with a page showing three versions side by side at phone size, with sample conversations: the full conversation; only the latest exchange, leaving more of the picture free; and a single line above the toolbar that grows with the answer. The owner picks before it is built.
 - **Chosen: only the latest request and its answer** (owner, 2026-12-27, from [the prototypes](https://claude.ai/artifact/Cg2NF3xywyMjsznqBnVjCX)). It leaves most of the picture visible. Earlier requests are still part of the conversation, and the project's own undo reaches them.
@@ -208,9 +216,9 @@ A button in the first toolbar row opens a `BottomSheet` with the conversation, a
 | 3 | Scripted server: "echo on the guitar" while playing is measured in the output, one tap in the sheet removes it, and it stays removed after a reload. The same with pitch −2 | e2e | `e2e/agent.spec.ts` |
 | 6 | Offline, 401, 429, limit reached, no answer: the right sentence, the text still in the field, a fader still works | e2e | same file |
 | 6 | Leaving the project or arming during a request: nothing changes afterwards | unit + e2e | `AgentSession.test.ts`, `e2e/agent.spec.ts` |
-| 7 | A stand-in for the Claude API records what the function sends: model, instructions and tool come from the server whatever the browser sends; wrong or missing code and oversized requests never reach it; logs hold no text | unit | `server/__tests__/agentHandler.test.ts` |
+| 7 | A stand-in for the Claude API records what the function sends: model, instructions and tool come from the server whatever the browser sends; requests without a sign-in, from another origin or too large never reach it; logs hold no text | unit | `server/__tests__/agentHandler.test.ts` |
 | 7 | The build contains neither the key's name nor the SDK or the instructions | script, in CI | `scripts/check-agent-build.mjs` |
-| 7 | The live site: no code gives 401, a code gives an answer, more than 20 requests a minute give 429 | script, by hand after a deploy | `scripts/check-agent-live.mjs` |
+| 7 | The live site: no sign-in gives 401, more than 20 requests a minute give 429, and registration is closed. That an invited person gets an answer is tried by the owner | script, by hand after a deploy | `scripts/check-agent-live.mjs` |
 | 8 | The workspace's limit is set to $10 | human | checklist issue |
 | 9 | The notice is there before the first request; the body of a request holds no audio | e2e | `e2e/agent.spec.ts` |
 | 10 | Save, open in a fresh browser profile, export both mixes: equal level per frequency (±0.5 dB), same starts (10 ms). With effects, synced echo, pitch, mute, a later start and a recording | e2e | `e2e/project-file.spec.ts` |
@@ -235,7 +243,7 @@ Each is one pull request.
 2. **Project file** (goals 10 to 13), and storage warnings that point to it. Independent of everything else here.
 3. **Instructions, tuned against the real model:** first real numbers for quality, cost and duration. Needs a key in the development environment, and the owner's yes to the 40 requests.
 4. **Chat sheet:** prototypes, the owner's choice, then the sheet, against a scripted server. In development, Vite serves the same handler with a key from the environment.
-5. **Server on the live site.** Needs a key and access codes in Netlify.
+5. **Server on the live site.** Netlify Identity with Google, sign-in in the chat sheet in place of the code, and the function. Needs a key in Netlify, Identity set to "Invite only", and an invitation for each person.
 6. **Close-out:** the QA and profiling issues, `kb/` and `ROADMAP.md` brought up to date.
 7. **Phase test on a phone,** by the owner.
 
