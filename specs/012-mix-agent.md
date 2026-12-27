@@ -1,8 +1,8 @@
 # 012 — Mix agent: ask for a change, and keep a copy of the project
 
-**Status:** Draft
+**Status:** Issues filed
 **Date:** 2026-12-26
-**Issues:** (filled by /spec-to-issues)
+**Issues:** #649 (tracking); milestones #650, #651, #652, #653, #654, #655, #656
 
 ## Summary
 
@@ -12,7 +12,7 @@ The phase also adds the project file: one file that holds a whole project, so th
 
 **Phase 2 is done when** echo on the guitar and vocals down two semitones work on a phone, each undone with one tap; at least 90 % of the test requests give the expected edit; and a project moves from phone to computer as one file and sounds the same.
 
-**Waiting for the owner:** the agent needs a server on the live site, Mawimbi's first. Decision 1 describes the recommended form, and the owner has not approved it yet. Milestones 1 to 4 do not need it.
+The agent needs a server on the live site, Mawimbi's first. **The owner approved it on 2026-12-27:** one Netlify function behind an access code, with a limit of $10 a month (decision 1).
 
 ## Grounding
 
@@ -23,7 +23,7 @@ The phase also adds the project file: one file that holds a whole project, so th
 - `kb/verification.md`: a fallback hides a broken main path; mock the shape of the real API; after undo and redo, reload; test a full storage with the browser's own quota.
 - `CLAUDE.md`: the volume slider's scale; `decodeAudioData` empties its buffer; controls behind an open sheet stay reachable from the keyboard.
 
-**Spec 011 and its pull requests** (read from their branches on 2026-12-26; #641, #643 and #644 were not merged)
+**Spec 011 and its pull requests** (#641, #643 and #644, all merged)
 
 - `ProjectHistory.edit(commands)` checks against the project as it is now, applies all or nothing as one undo step, and answers at once with a reason if it refuses (#641). `checkEdit` assumes nothing about its input.
 - Spec 011 left two things to this phase: joining several calls to `edit` into one undo step (its decision 2), and a way to order tracks that is hard for a model to get wrong (its decision 1, dissent).
@@ -97,13 +97,13 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 ### 1. The server: one function that holds the key, behind an access code
 
-> **Decision (recommended, needs the owner's approval):** One Netlify function, `POST /api/agent`. It checks an access code, adds the instructions and the tool, calls Claude and returns the answer. It stores nothing. The app asks for the code once and keeps it in that browser.
+> **Decision (owner, 2026-12-27):** One Netlify function, `POST /api/agent`. It checks an access code, adds the instructions and the tool, calls Claude and returns the answer. It stores nothing. The app asks for the code once and keeps it in that browser.
 > **Rationale:** It works on a phone, keeps the key out of browsers, deploys with the site, and puts a limit on who can spend money.
 > **Dissent:** _Simplicity_ prefers each user's own key in the app: the API allows it and no server is needed. But a key is worth far more to a thief than a code, and nobody but the owner would have one. _Product_ dislikes codes: a visitor cannot try the agent. Opening it to all is a later decision that needs no rebuild.
 
 | Option | Who can use the agent | Who pays | Risk |
 | --- | --- | --- | --- |
-| **A. Function with access code** (recommended) | People the owner gives a code | Owner, up to the limit | A code is passed on. Each person has their own, so one can be withdrawn |
+| **A. Function with access code** (chosen) | People the owner gives a code | Owner, up to the limit | A code is passed on. Each person has their own, so one can be withdrawn |
 | **B. Function open to all** | Every visitor | Owner, up to the limit | Strangers use up the month's limit, and the agent stops for everyone |
 | **C. Own key in the app** | People with a Claude API account | Each user | The key lies in the browser's storage |
 | **D. Development only** | The owner, on a computer | Owner | The phase cannot be finished: it asks for a phone |
@@ -122,7 +122,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 **Rejected:** Netlify's own AI service, which bills Claude to the same credits that keep the site online; and Claude Managed Agents, because the edits happen in the browser, where the project is, so the hosted workspace would stay unused and a server for the key would still be needed.
 
-If the owner picks C, the function goes and Settings gets a key field; `AgentTransport` is the only part of the app that changes. With D, milestones 5 and 7 wait.
+`AgentTransport` is the only part of the app that knows about the server, so opening the agent to all, or adding option C, changes little else.
 
 ### 2. The loop runs in the browser
 
@@ -234,20 +234,19 @@ Each is one pull request.
 2. **Project file** (goals 10 to 13), and storage warnings that point to it. Independent of everything else here.
 3. **Instructions, tuned against the real model:** first real numbers for quality, cost and duration. Needs a key in the development environment, and the owner's yes to the 40 requests.
 4. **Chat sheet:** prototypes, the owner's choice, then the sheet, against a scripted server. In development, Vite serves the same handler with a key from the environment.
-5. **Server on the live site.** Needs the owner's approval of decision 1.
-6. **Close-out:** the QA and profiling issues, `kb/` and `ROADMAP.md` brought up to date. `kb/product.md` records the exception to "no server".
+5. **Server on the live site.** Needs a key and access codes in Netlify.
+6. **Close-out:** the QA and profiling issues, `kb/` and `ROADMAP.md` brought up to date.
 7. **Phase test on a phone,** by the owner.
 
-Milestones 1 and 2 can start as soon as phase 1 is merged, side by side.
+Milestones 1 and 2 can start now, side by side.
 
 **What the owner needs to do for milestones 3 and 5:** create a workspace for Mawimbi in the [Claude Console](https://platform.claude.com/), set its monthly limit to $10, and add one key to the development environment and one to Netlify. API use is billed separately from a Claude plan, but Max, Ultra and Team plans include monthly API credits.
 
 ## Open questions
 
-1. **Which form of server, if any?** Decision 1. Asked on 2026-12-26.
-2. **Which Netlify plan is the site on?** On the credit-based Free plan the agent shares its credits with the site and its deploys (15 each). The owner can see it in Netlify's billing page.
-3. **Is a cheaper model good enough?** The evaluation in milestone 3.
-4. **Should lyrics and notes be available to the agent?** Only if requests such as "mute the guitar while I sing" show up. They need volume changes over time (phase 4) in any case.
+1. **Which Netlify plan is the site on?** On the credit-based Free plan the agent shares its credits with the site and its deploys (15 each). The owner can see it in Netlify's billing page.
+2. **Is a cheaper model good enough?** The evaluation in milestone 3.
+3. **Should lyrics and notes be available to the agent?** Only if requests such as "mute the guitar while I sing" show up. They need volume changes over time (phase 4) in any case.
 
 ## Appendix: the 40 test requests
 
