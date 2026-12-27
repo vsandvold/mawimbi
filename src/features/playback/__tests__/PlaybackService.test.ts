@@ -48,6 +48,8 @@ describe('PlaybackService', () => {
       service.play();
 
       expect(Tone.getTransport().start).toHaveBeenCalledTimes(1);
+      // At once, so that no work of the page comes in between.
+      expect(Tone.getTransport().emit).toHaveBeenCalledWith('start', 0.05, 0);
     });
 
     it('is a no-op when already playing', () => {

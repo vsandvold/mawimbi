@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { EVENT_UNITS } from '../../notes/eventUnit';
 import { EFFECT_ORDER } from '../../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../../tracks/echoSync';
+import { type Clip } from '../../tracks/clips';
 import ProjectHistory from '../ProjectHistory';
 import {
   ADD_TRACK,
@@ -14,6 +15,7 @@ import {
   SET_TRACK_BOUNDARIES,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
+  SET_TRACK_CLIPS,
   SET_TRACK_ORDER,
   SET_TRACK_PITCH,
   SET_TRACK_TEMPO,
@@ -24,13 +26,19 @@ import {
 } from '../projectPageReducer';
 
 const START_VOLUME = 40;
+const DURATION = 60;
 
 function createHistory(...trackIds: string[]) {
   const history = new ProjectHistory(createInitialState('project'));
   for (const trackId of trackIds) {
     history.dispatch([
       ADD_TRACK,
-      { trackId, fileName: `${trackId}.wav`, volume: START_VOLUME },
+      {
+        trackId,
+        fileName: `${trackId}.wav`,
+        duration: DURATION,
+        volume: START_VOLUME,
+      },
     ]);
   }
   return history;
@@ -470,9 +478,19 @@ function createRandom(seed: number): Random {
   };
 }
 
+function createRandomClips(random: Random): Clip[] {
+  return Array.from({ length: random(4) }, (_, i) => ({
+    id: `${i}`,
+    start: i * 7 + random(700) / 100,
+    offset: random(5000) / 100,
+    length: 1 + random(900) / 100,
+    ...(random(2) === 0 && { gainDb: random(30) - 24, fadeIn: 0.5 }),
+  }));
+}
+
 function createRandomCommand(random: Random): EditCommand {
   const trackId = 'abcd'[random(4)];
-  switch (random(12)) {
+  switch (random(14)) {
     case 11:
       return [
         SET_TRACK_UNIT,
@@ -520,6 +538,12 @@ function createRandomCommand(random: Random): EditCommand {
       ];
     case 7:
       return [SET_TRACK_PITCH, { trackId, semitones: random(25) - 12 }];
+    case 12:
+    case 13:
+      return [
+        SET_TRACK_CLIPS,
+        { trackId, clips: random(4) === 0 ? null : createRandomClips(random) },
+      ];
     case 6:
       // Seldom, or nothing is left to edit
       return random(6) === 0

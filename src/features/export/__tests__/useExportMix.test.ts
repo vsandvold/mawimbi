@@ -31,6 +31,7 @@ vi.mock('../../audio/useAudioService', () => ({
 }));
 
 const sound = {} as AudioBuffer;
+const clip = { id: 'a', start: 1, offset: 2, length: 3 };
 const mix: Mix = {
   channels: [new Float32Array(1), new Float32Array(1)],
   sampleRate: 44100,
@@ -65,7 +66,7 @@ it('renders the audible tracks as they are set, and saves the file', async () =>
     [
       expect.objectContaining({
         audioBuffer: sound,
-        startTime: 2,
+        clips: [expect.objectContaining({ start: 2, offset: 0 })],
         volumeDb: 3 + STEREO_GAIN_DB,
         echoSync: null,
       }),
@@ -122,7 +123,17 @@ it('takes along what is edited while it waits for a pitch', async () => {
   const { result } = mount();
   await act(() => result.current.exportMix());
   expect(trackService.whenPitchReady).toHaveBeenCalledTimes(2);
-  expect(vi.mocked(renderMix).mock.calls[0][0][0].startTime).toBe(5);
+  expect(vi.mocked(renderMix).mock.calls[0][0][0].clips[0].start).toBe(5);
+});
+
+it('takes the clips of a track, and leaves out one that has none left', async () => {
+  setTracks({ clips: [clip] }, { clips: [] });
+  const { result } = mount();
+  await act(() => result.current.exportMix());
+  expect(renderMix).toHaveBeenCalledExactlyOnceWith(
+    [expect.objectContaining({ clips: [clip] })],
+    44100,
+  );
 });
 
 it('says so when no sound could be loaded', async () => {

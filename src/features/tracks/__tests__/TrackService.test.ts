@@ -1,6 +1,8 @@
-import { vi } from 'vitest';
+import { vi, type MockInstance } from 'vitest';
 import * as Tone from 'tone';
 import { STEREO_GAIN_DB } from '../channelVolume';
+import MixerService from '../MixerService';
+import TrackPlayer from '../TrackPlayer';
 import TrackService, { EDIT_FOCUS_DIM_DB } from '../TrackService';
 
 function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
@@ -127,12 +129,12 @@ describe('TrackService', () => {
     // the next project.
     it('silences and forgets every track', async () => {
       const { trackId } = await service.createTrack(new ArrayBuffer(8));
-      const player = vi.mocked(Tone.Player).mock.results.at(-1)!.value;
+      const disposePlayer = vi.spyOn(TrackPlayer.prototype, 'dispose');
       const channel = vi.mocked(Tone.Channel).mock.results.at(-1)!.value;
 
       service.reset();
 
-      expect(player.dispose).toHaveBeenCalled();
+      expect(disposePlayer).toHaveBeenCalled();
       expect(channel.dispose).toHaveBeenCalled();
       expect(service.retrieveChannel(trackId)).toBeUndefined();
       expect(service.retrieveAudioBuffer(trackId)).toBeUndefined();
@@ -832,15 +834,31 @@ describe('TrackService', () => {
     });
   });
 
+  it('plays the clips it is given, also after undoing a deletion', async () => {
+    const clip = { id: 'a', start: 0, offset: 0, length: 1 };
+    const { trackId, duration } = await service.createTrack(new ArrayBuffer(8));
+    expect(duration).toBe(100 / 44100);
+    const setClips = vi.spyOn(TrackPlayer.prototype, 'setClips');
+    service.setClips(trackId, [clip]);
+    expect(setClips).toHaveBeenCalledExactlyOnceWith([clip]);
+
+    const createChannel = vi.spyOn(MixerService.prototype, 'createChannel');
+    service.deleteChannel(trackId);
+    service.recreateChannel(trackId, undefined, [clip]);
+    expect(createChannel.mock.calls[0][2]).toEqual([clip]);
+  });
+
   describe('pitch', () => {
     const shifted = mockAudioBuffer({ duration: 1 });
     const getSound = (trackId: string) =>
       service.signals.pitch(trackId)?.value.sound;
-    const lastPlayed = () => vi.mocked(Tone.Player).mock.calls.at(-1)?.[0];
+    const lastPlayed = () => setSound.mock.calls.at(-1)?.[0];
+    let setSound: MockInstance<TrackPlayer['setSound']>;
 
     beforeEach(() => {
       vi.useFakeTimers();
       renderPitch.mockResolvedValue(shifted);
+      setSound = vi.spyOn(TrackPlayer.prototype, 'setSound');
     });
     afterEach(() => vi.useRealTimers());
 
@@ -866,7 +884,7 @@ describe('TrackService', () => {
       await service.restoreTrack('a', new ArrayBuffer(8), 2, {
         pitchSemitones: -2,
       });
-      expect(Tone.Player).not.toHaveBeenCalled();
+      expect(setSound).not.toHaveBeenCalled();
 
       await vi.runAllTimersAsync();
 
@@ -897,7 +915,7 @@ describe('TrackService', () => {
       });
       leave();
       await vi.runAllTimersAsync();
-      expect(Tone.Player).not.toHaveBeenCalled();
+      expect(setSound).not.toHaveBeenCalled();
       expect(getSound('a')).toBeUndefined();
     });
 

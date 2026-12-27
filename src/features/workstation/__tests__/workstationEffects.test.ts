@@ -89,6 +89,7 @@ describe('useMicrophone', () => {
     vi.spyOn(trackService, 'createRecordedTrack').mockReturnValue({
       trackId: 'recorded-track-1',
       initialVolume: 80,
+      duration: 5,
     });
   });
 
@@ -124,6 +125,7 @@ describe('useMicrophone', () => {
         trackId: 'recorded-track-1',
         fileName: 'Recording',
         startTime: 0,
+        duration: 5,
         volume: 80,
       },
     ]);

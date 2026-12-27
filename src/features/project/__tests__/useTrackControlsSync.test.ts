@@ -40,6 +40,26 @@ describe('useTrackControlsSync', () => {
     expect(setPitch).toHaveBeenLastCalledWith('track-1', 0);
   });
 
+  it('passes changed clips on, also when undo takes them away', () => {
+    const setClips = vi.spyOn(trackService, 'setClips');
+    trackService.createSignals('track-1');
+    const clips = [{ id: 'a', start: 3, offset: 1, length: 1 }];
+    const { rerender } = renderHook(
+      ({ tracks }) => useTrackControlsSync(tracks),
+      { initialProps: { tracks: [createTrack({ duration: 9 })] } },
+    );
+    expect(setClips).not.toHaveBeenCalled();
+
+    rerender({ tracks: [createTrack({ duration: 9, clips })] });
+    expect(setClips).toHaveBeenLastCalledWith('track-1', clips);
+    rerender({ tracks: [createTrack({ duration: 9, clips, volume: 5 })] });
+    expect(setClips).toHaveBeenCalledOnce();
+    rerender({ tracks: [createTrack({ duration: 9 })] });
+    expect(setClips).toHaveBeenLastCalledWith('track-1', [
+      expect.objectContaining({ start: 0, offset: 0, length: 9 }),
+    ]);
+  });
+
   describe('effects', () => {
     it('pushes a persisted effect amount into the live signal when it changes (undo/redo)', () => {
       trackService.createSignals('track-1', 100, {

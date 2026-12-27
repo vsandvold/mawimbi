@@ -404,6 +404,60 @@ test('a file of version 1 opens and sounds as it did', async ({ page }) => {
   expect(levelAt(mix, LATE_HZ, 1.25)).toBeLessThan(ABSENT);
 });
 
+/** As above: files with clips have version 2 (spec 013, goal 13). */
+test('a file of version 2 opens and sounds as it did', async ({ page }) => {
+  await openProjectFile(page, path.join(FIXTURES_DIR, 'project-v2.mawimbi'));
+  await expectTracks(page, 4);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings.title).toBe('Version 2');
+  expect(tracks).toMatchObject([
+    {
+      fileName: 'guitar.wav',
+      duration: 2,
+      clips: [
+        { id: 'chorus', start: 0, offset: 1.2, length: 0.5 },
+        {
+          id: 'verse',
+          start: 1,
+          offset: 0.1,
+          length: 0.8,
+          fadeIn: 0.4,
+          fadeOut: 0.2,
+          gainDb: -6,
+        },
+        { id: 'end', start: 1.7, offset: 1.5, length: 0.5, gainDb: 3 },
+      ],
+    },
+    {
+      fileName: 'vocals.wav',
+      pitchSemitones: -2,
+      clips: [{ id: 'late', start: 0.5, offset: 0.5, length: 0.4 }],
+    },
+    { fileName: 'removed.wav', clips: [] },
+    { fileName: 'uncut.wav', startTime: 2.5 },
+  ]);
+  expect(tracks[3].clips).toBeUndefined();
+
+  const mix = await exportMix(page);
+  const recorded: [name: string, hz: number, from: number, level: number][] = [
+    ['chorus', 660, 0.1, 0.1143],
+    ['fade of the verse', 440, 1.05, 0.0209],
+    ['verse', 440, 1.45, 0.0725],
+    ['end', 660, 1.95, 0.2219],
+    ['echo of the end', 660, 2.25, 0.0854],
+    ['vocals', SHIFTED_VOCALS_HZ, 0.6, 0.0855],
+    ['uncut', 880, 2.6, 0.1381],
+  ];
+  for (const [name, hz, from, level] of recorded) {
+    const dbOff = 20 * Math.log10(levelAt(mix, hz, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+  expect(levelAt(mix, SHIFTED_VOCALS_HZ, 0.2)).toBeLessThan(ABSENT);
+  expect(levelAt(mix, SHIFTED_VOCALS_HZ, 1.1)).toBeLessThan(ABSENT);
+  expect(levelAt(mix, MUTED_HZ, 0.5)).toBeLessThan(ABSENT);
+});
+
 async function deleteFromList(page: Page, project: Locator) {
   await project.getByLabel('Delete project').click();
   const dialog = page.getByRole('alertdialog');

@@ -2,6 +2,7 @@ import { type InstrumentLabel } from '../classification/instrumentLabels';
 import { type Boundaries } from '../notes/boundaries';
 import { type EventUnit } from '../notes/eventUnit';
 import { type TrackTempo } from '../rhythm/tempo';
+import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSubdivision } from './echoSync';
 
@@ -28,6 +29,13 @@ export type Track = {
   // in the `rhythms` store. Absent until analysis lands, or if it failed.
   tempo?: TrackTempo;
   startTime: number;
+  // Length of the recording in seconds. Tracks saved before it was kept get it
+  // when their sound is loaded.
+  duration?: number;
+  // What is played of the recording, in the order of `start`. Absent for the
+  // whole recording at `startTime`; read it with `getClips`. An empty list is
+  // a silent track.
+  clips?: Clip[];
   effects?: EffectAmounts;
   // Committed Echo subdivision (spec 007 Goal 5, #560). The *subdivision* is
   // what persists, not a delay time: the seconds are derived from whatever

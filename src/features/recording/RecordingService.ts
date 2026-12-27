@@ -21,14 +21,17 @@ import LatencyCompensation from './LatencyCompensation';
 import WorkletRecorder from './WorkletRecorder';
 import encodeWav from '../export/encodeWav';
 import {
+  startTransport,
+  type StartableTransport,
+} from '../playback/startTransport';
+import {
   createMagnitudeSource,
   type MagnitudeSource,
 } from '../analysis/magnitudeSource';
 
 export type RecordingState = 'idle' | 'armed' | 'recording';
 
-type Transport = {
-  start: () => void;
+type Transport = StartableTransport & {
   stop: () => void;
   pause: () => void;
   seconds: number;
@@ -314,12 +317,12 @@ class RecordingService {
         this.nativeAudioContext.createMediaStreamSource(stream);
       this.nativeSourceNode.connect(this.workletRecorder.input);
       this.workletRecorder.start();
-      this.transport.start();
+      startTransport(this.transport);
     } else {
       this.microphone.connect(this.recorder);
       // Start recorder first (has startup delay), then Transport
       await this.recorder.start();
-      this.transport.start();
+      startTransport(this.transport);
     }
   }
 

@@ -7,11 +7,11 @@
 // with the audio engine.
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-react';
+import { startTransport, type StartableTransport } from './startTransport';
 
 export type PlaybackState = 'stopped' | 'playing' | 'paused';
 
-type Transport = {
-  start: () => void;
+type Transport = StartableTransport & {
   stop: () => void;
   pause: () => void;
   seconds: number;
@@ -125,7 +125,7 @@ class PlaybackService {
     // correct position.  Calling transport.start() again would restart
     // the clock and shift the recording alignment.
     if (this.transport.state !== 'started') {
-      this.transport.start();
+      startTransport(this.transport);
     }
   }
 

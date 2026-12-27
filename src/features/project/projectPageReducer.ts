@@ -1,3 +1,4 @@
+import { type Clip } from '../tracks/clips';
 import { DEFAULT_EFFECT_AMOUNTS, type EffectId } from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
@@ -30,6 +31,8 @@ type AddTrackPayload = {
   trackId: TrackId;
   fileName?: string;
   startTime?: number;
+  /** Without it, the track could not be cut. */
+  duration: number;
   // The level that loudness normalization gave it. Without it, undoing the
   // first volume change would have nothing to go back to.
   volume: number;
@@ -77,6 +80,20 @@ type SetTrackTempoPayload = {
 type SetInitialVolumePayload = {
   trackId: TrackId;
   volume: number;
+};
+
+// For tracks saved before `ADD_TRACK` carried a duration. Clips refer to the
+// one that is there, so it stays.
+type SetTrackDurationPayload = {
+  trackId: TrackId;
+  duration: number;
+};
+
+// The whole list, so that undo is exact whatever was done to it. `null` stands
+// for the recording as it is.
+type SetTrackClipsPayload = {
+  trackId: TrackId;
+  clips: Clip[] | null;
 };
 
 type SetTrackEffectPayload = {
@@ -137,6 +154,7 @@ export type EditCommand =
   | [typeof SET_TRACK_EFFECT, SetTrackEffectPayload]
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
   | [typeof SET_TRACK_PITCH, SetTrackPitchPayload]
+  | [typeof SET_TRACK_CLIPS, SetTrackClipsPayload]
   | [typeof SET_TRACK_UNIT, SetTrackUnitPayload]
   | [typeof SET_TRACK_BOUNDARIES, SetTrackBoundariesPayload]
   | [typeof SET_TRACK_VOLUME, SetTrackVolumePayload]
@@ -148,7 +166,8 @@ export type ReportedAction =
   | [typeof ADD_TRACK, AddTrackPayload]
   | [typeof SET_INSTRUMENT, SetInstrumentPayload]
   | [typeof SET_TRACK_TEMPO, SetTrackTempoPayload]
-  | [typeof SET_INITIAL_VOLUME, SetInitialVolumePayload];
+  | [typeof SET_INITIAL_VOLUME, SetInitialVolumePayload]
+  | [typeof SET_TRACK_DURATION, SetTrackDurationPayload];
 
 export type ProjectAction =
   EditCommand | ReportedAction | [typeof RESTORE_TRACK, RestoreTrackPayload];
@@ -169,6 +188,8 @@ export const SET_TRACK_ORDER = 'SET_TRACK_ORDER';
 export const SET_INSTRUMENT = 'SET_INSTRUMENT';
 export const SET_TRACK_TEMPO = 'SET_TRACK_TEMPO';
 export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
+export const SET_TRACK_DURATION = 'SET_TRACK_DURATION';
+export const SET_TRACK_CLIPS = 'SET_TRACK_CLIPS';
 export const SET_TRACK_EFFECT = 'SET_TRACK_EFFECT';
 export const SET_TRACK_ECHO_SYNC = 'SET_TRACK_ECHO_SYNC';
 export const SET_TRACK_PITCH = 'SET_TRACK_PITCH';
@@ -209,6 +230,10 @@ export function projectReducer(
       return setTrackTempo(state, action[1]);
     case SET_INITIAL_VOLUME:
       return setInitialVolume(state, action[1]);
+    case SET_TRACK_DURATION:
+      return setTrackDuration(state, action[1]);
+    case SET_TRACK_CLIPS:
+      return setTrackClips(state, action[1]);
     case SET_TRACK_EFFECT:
       return setTrackEffect(state, action[1]);
     case SET_TRACK_ECHO_SYNC:
@@ -281,6 +306,12 @@ export function reverseProjectAction(
         SET_TRACK_PITCH,
         { trackId, semitones: track.pitchSemitones ?? ORIGINAL_PITCH },
       ];
+    }
+    case SET_TRACK_CLIPS: {
+      const { trackId } = action[1];
+      const track = state.tracks.find((t) => t.trackId === trackId);
+      if (!track) return null;
+      return [SET_TRACK_CLIPS, { trackId, clips: track.clips ?? null }];
     }
     case SET_TRACK_UNIT: {
       const { trackId } = action[1];
@@ -361,7 +392,7 @@ function deleteTrack(
 function createTrack(
   index: number,
   colorIdx: number,
-  { trackId, fileName, startTime, volume }: AddTrackPayload,
+  { trackId, fileName, startTime, duration, volume }: AddTrackPayload,
 ): Track {
   return {
     color: COLOR_PALETTE[colorIdx],
@@ -369,6 +400,7 @@ function createTrack(
     trackId,
     index,
     startTime: startTime ?? 0,
+    duration,
     volume,
     mute: false,
     solo: false,
@@ -409,6 +441,34 @@ function setInitialVolume(
     tracks: state.tracks.map((track) =>
       track.trackId === trackId && track.volume === undefined
         ? { ...track, volume }
+        : track,
+    ),
+  };
+}
+
+function setTrackDuration(
+  state: ProjectState,
+  { trackId, duration }: SetTrackDurationPayload,
+): ProjectState {
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId && track.duration === undefined
+        ? { ...track, duration }
+        : track,
+    ),
+  };
+}
+
+function setTrackClips(
+  state: ProjectState,
+  { trackId, clips }: SetTrackClipsPayload,
+): ProjectState {
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId
+        ? { ...track, clips: clips ?? undefined }
         : track,
     ),
   };

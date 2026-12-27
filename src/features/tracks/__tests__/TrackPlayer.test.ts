@@ -1,94 +1,144 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import * as Tone from 'tone';
+import { type Clip } from '../clips';
+import { playClips } from '../playClips';
 import TrackPlayer from '../TrackPlayer';
 
-// How it sounds is measured in `e2e/track-pitch.spec.ts`.
+// How it sounds is measured in `e2e/clips.spec.ts` and `e2e/track-pitch.spec.ts`.
 
+vi.mock('../playClips', () => ({
+  playClips: vi.fn(() => ({
+    schedule: vi.fn(),
+    exchange: vi.fn(),
+    stop: vi.fn(),
+  })),
+  SCHEDULE_INTERVAL_SECONDS: 1,
+}));
+
+const NOW = 0.05;
 const sound = {} as AudioBuffer;
-const players = () =>
-  vi.mocked(Tone.Player).mock.results.map(({ value }) => value);
+const clips: Clip[] = [{ id: 'a', start: 5, offset: 0, length: 1 }];
+const transport = Tone.getTransport();
+const context = Tone.getContext();
 
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => {
-  vi.useRealTimers();
-  setTransport('stopped');
-});
+const playbacks = () =>
+  vi.mocked(playClips).mock.results.map(({ value }) => vi.mocked(value));
 
-// `position` is what sounds now. The transport is one lookahead further.
-function setTransport(state: string, position = 0) {
-  const transport = Tone.getTransport();
-  vi.mocked(transport.getSecondsAtTime).mockReturnValue(position);
-  Object.assign(transport, {
-    state,
-    seconds: position + Tone.getContext().lookAhead,
-  });
+function emit(event: string, ...args: unknown[]) {
+  for (const [name, listener] of vi.mocked(transport.on).mock.calls) {
+    if (name === event) listener(...args);
+  }
 }
 
-it('is silent without a sound', () => {
-  new TrackPlayer(0, 0);
-  expect(Tone.Player).not.toHaveBeenCalled();
+beforeEach(() => {
+  Object.assign(transport, { state: 'stopped' });
+  vi.mocked(context.immediate).mockReturnValue(0);
 });
 
-it('exchanges the sound at once when nothing plays', () => {
-  const player = new TrackPlayer(5, 0.1);
+it('plays from where the transport starts, until it stops', () => {
+  const player = new TrackPlayer(clips);
   player.setSound(sound);
-  player.setSound(sound);
-  const [first, second] = players();
-  expect(first.dispose).toHaveBeenCalled();
-  expect(second.start).toHaveBeenCalledWith(5, 0.1);
+  expect(playClips).not.toHaveBeenCalled();
+
+  emit('start', 0.1, 3);
+  expect(playClips).toHaveBeenCalledExactlyOnceWith(
+    context,
+    sound,
+    clips,
+    player.output,
+    3,
+    0.1,
+  );
+  emit('pause', 0.7);
+  expect(playbacks()[0].stop).toHaveBeenCalledWith(0.7);
+  expect(context.clearInterval).toHaveBeenCalled();
 });
 
-it('lets the old sound go on until the new one has begun', () => {
-  const player = new TrackPlayer(0, 0);
-  player.setSound(sound);
-  setTransport('started', 1);
-  player.setSound(sound);
-  const [first, second] = players();
-  expect(second.start).toHaveBeenCalled();
-  expect(first.volume.rampTo).toHaveBeenCalled();
-  vi.advanceTimersByTime(Tone.getContext().lookAhead * 1000);
-  expect(first.dispose).not.toHaveBeenCalled();
-  vi.runAllTimers();
-  expect(first.dispose).toHaveBeenCalledOnce();
-  expect(second.dispose).not.toHaveBeenCalled();
+it('starts once when it is told of a start twice', () => {
+  new TrackPlayer(clips).setSound(sound);
+  emit('start', 0.1, 3);
+  emit('start', 0.1, 3);
+  expect(playClips).toHaveBeenCalledOnce();
 });
 
-// Tone starts what lies ahead and joins in to what has begun to sound. What
-// starts between the two would stay silent until the next press of play.
-it('waits while the track is just about to begin', () => {
-  const player = new TrackPlayer(1, 0);
-  setTransport('started', 0.98);
+it('is silent until it has a sound, and then joins in', () => {
+  const player = new TrackPlayer(clips);
+  Object.assign(transport, { state: 'started' });
+  vi.mocked(transport.getSecondsAtTime).mockReturnValue(7);
+  emit('start', 0.1, 0);
+  expect(playClips).not.toHaveBeenCalled();
   player.setSound(sound);
-  vi.advanceTimersByTime(10);
-  expect(Tone.Player).not.toHaveBeenCalled();
-  setTransport('started', 1.01);
-  vi.runAllTimers();
-  expect(Tone.Player).toHaveBeenCalledOnce();
+  expect(vi.mocked(playClips).mock.calls[0].slice(4)).toEqual([7, NOW]);
 });
 
-it('does not come back to a sound that was replaced or is gone', () => {
-  const player = new TrackPlayer(1, 0);
-  setTransport('started', 0.98);
+// A track that arrives between a press of play and the news of it would
+// otherwise play twice.
+it('does not play twice when the start is told of late', () => {
+  const player = new TrackPlayer(clips);
+  Object.assign(transport, { state: 'started' });
   player.setSound(sound);
-  const newer = {} as AudioBuffer;
-  player.setSound(newer);
-  setTransport('started', 1.01);
-  vi.runAllTimers();
-  expect(Tone.Player).toHaveBeenCalledExactlyOnceWith(newer);
+  emit('start', 0.1, 0);
+  expect(playClips).toHaveBeenCalledTimes(2);
+  expect(playbacks()[0].stop).toHaveBeenCalledWith(0.1);
+});
 
-  setTransport('started', 0.98);
+it('joins in where the transport is when the page was too busy', () => {
+  new TrackPlayer(clips).setSound(sound);
+  vi.mocked(context.immediate).mockReturnValue(0.3);
+  emit('start', 0.1, 2);
+  expect(playbacks()[0].stop).toHaveBeenCalledWith(0);
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4)).toEqual([2.21, 0.31]);
+});
+
+it('joins in later still when that was not enough', () => {
+  new TrackPlayer(clips).setSound(sound);
+  vi.mocked(context.immediate)
+    .mockReturnValue(0.5)
+    .mockReturnValueOnce(0.3)
+    .mockReturnValueOnce(0.3);
+  emit('start', 0.1, 2);
+  expect(playClips).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4)).toEqual([
+    expect.closeTo(2.42),
+    0.52,
+  ]);
+});
+
+it('exchanges sound and clips while it plays', () => {
+  const player = new TrackPlayer(clips);
   player.setSound(sound);
+  emit('start', 0.1, 0);
+  const [{ exchange }] = playbacks();
+  player.setClips([]);
+  expect(exchange).toHaveBeenLastCalledWith(sound, [], NOW);
+  const other = {} as AudioBuffer;
+  player.setSound(other);
+  expect(exchange).toHaveBeenLastCalledWith(other, [], NOW);
+  expect(playClips).toHaveBeenCalledOnce();
+});
+
+// Volumes froze in the middle of a change (e2e/editing-foundation.spec.ts).
+it('keeps its output at work for a while after it stops', () => {
+  vi.useFakeTimers();
+  const player = new TrackPlayer(clips);
+  player.setSound(sound);
+  emit('start', 0.1, 0);
+  const hold = vi.mocked(context.createConstantSource).mock.results[0].value;
+  emit('pause', 0.7);
+  vi.advanceTimersByTime(900);
+  expect(hold.disconnect).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(200);
+  expect(hold.disconnect).toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
+it('leaves the transport when it goes', () => {
+  const player = new TrackPlayer(clips);
+  player.setSound(sound);
+  emit('start', 0.1, 0);
   player.dispose();
-  vi.runAllTimers();
-  expect(Tone.Player).toHaveBeenCalledOnce();
-});
-
-it('takes every player off the transport when it goes', () => {
-  const player = new TrackPlayer(0, 0);
-  player.setSound(sound);
-  setTransport('started', 1);
-  player.setSound(sound);
-  player.dispose();
-  vi.runAllTimers();
-  for (const { dispose } of players()) expect(dispose).toHaveBeenCalledOnce();
+  expect(playbacks()[0].stop).toHaveBeenCalled();
+  expect(vi.mocked(transport.off).mock.calls).toEqual(
+    vi.mocked(transport.on).mock.calls,
+  );
 });

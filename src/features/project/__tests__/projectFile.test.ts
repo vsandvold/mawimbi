@@ -9,6 +9,7 @@ import {
   ZipWriter,
 } from '@zip.js/zip.js';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { type Clip } from '../../tracks/clips';
 import { type Track } from '../../tracks/types';
 import { openProjectFile, writeProjectFile } from '../projectFile';
 import { type ProjectState } from '../projectPageReducer';
@@ -27,6 +28,19 @@ const FULL_TRACK: Required<Track> = {
   instrument: 'guitar',
   tempo: { bpm: 121.5, confidence: 2.5 },
   startTime: 1.25,
+  duration: 60,
+  clips: [
+    { id: 'verse', start: 1.25, offset: 0, length: 20 },
+    {
+      id: 'chorus',
+      start: 30.123456789,
+      offset: 25.5,
+      length: 10,
+      fadeIn: 0.5,
+      fadeOut: 10,
+      gainDb: -3,
+    } satisfies Required<Clip>,
+  ],
   effects: { crush: 1, tone: 20.5, echo: 30, space: 100 },
   echoSync: 'dottedEighth',
   pitchSemitones: -12,
@@ -110,6 +124,17 @@ it('brings back every setting and the uploaded files, with new ids', async () =>
   expect(new Set([project.id, guitar, take, 'project', 'guitar']).size).toBe(5);
   expect(new Uint8Array(await load(guitar))).toEqual(UPLOADED);
   expect(new Uint8Array(await load(take))).toEqual(WAV);
+});
+
+it('needs a newer Mawimbi only when there are clips', async () => {
+  const versionOf = async (tracks: Track[]) => {
+    const files = await unzip(await save({ ...PROJECT, tracks }));
+    const content = new TextDecoder().decode(files.get('project.json'));
+    return JSON.parse(content).version;
+  };
+  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(2);
+  expect(await versionOf([{ ...FULL_TRACK, clips: [] }])).toBe(2);
+  expect(await versionOf([{ ...FULL_TRACK, clips: undefined }])).toBe(1);
 });
 
 it('gives other ids each time that it is opened', async () => {
@@ -213,7 +238,7 @@ it.each<[string, () => Promise<Blob>, string]>([
     // Not even the title has to be where it is today.
     () =>
       saveChanged((content) => {
-        content.version = 2;
+        content.version = 3;
         delete content.title;
       }),
     'This file was made with a newer version of Mawimbi.',

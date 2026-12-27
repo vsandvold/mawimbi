@@ -134,6 +134,10 @@ vi.mock('tone', () => {
     pause: vi.fn(),
     seconds: 0,
     getSecondsAtTime: vi.fn().mockReturnValue(0),
+    now: vi.fn().mockReturnValue(0.05),
+    emit: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
     state: 'stopped',
   };
   const contextMock = {
@@ -141,9 +145,19 @@ vi.mock('tone', () => {
     decodeAudioData: vi.fn().mockResolvedValue({}),
     lookAhead: 0.05,
     immediate: vi.fn().mockReturnValue(0),
+    now: vi.fn().mockReturnValue(0.05),
+    setInterval: vi.fn().mockReturnValue(1),
+    clearInterval: vi.fn(),
     sampleRate: 44100,
     destination: {},
     addAudioWorkletModule: vi.fn().mockResolvedValue(undefined),
+    createConstantSource: vi.fn().mockImplementation(() => ({
+      offset: { value: 1 },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    })),
     createAudioWorkletNode: vi.fn().mockReturnValue({
       port: { postMessage: vi.fn(), onmessage: null },
       connect: vi.fn(),
@@ -217,6 +231,7 @@ vi.mock('tone', () => {
     Player: vi.fn().mockImplementation(makeNode),
     Channel: vi.fn().mockImplementation(makeNode),
     Recorder: vi.fn().mockImplementation(makeRecorderNode),
+    connect: vi.fn(),
     BitCrusher: vi.fn().mockImplementation(makeBitCrusherNode),
     Reverb: vi.fn().mockImplementation(makeReverbNode),
     FeedbackDelay: vi.fn().mockImplementation(makeFeedbackDelayNode),

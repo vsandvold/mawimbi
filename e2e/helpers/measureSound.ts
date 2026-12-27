@@ -10,6 +10,9 @@ const TUNING_SEARCH_CENTS = 150;
 const SILENT_LEVEL = 0.001;
 const REFINE_STEPS = 20;
 
+const TRACE_WINDOW_S = 0.02;
+const TRACE_STEP_S = 0.01;
+
 const ENVELOPE_WINDOW_S = 0.001;
 /** An onset is where the sound first reaches this share of its loudest peak. */
 const ONSET_THRESHOLD = 0.3;
@@ -124,6 +127,34 @@ export function getPeak(samples: Float32Array): number {
 export function getRms(samples: Float32Array): number {
   const sum = samples.reduce((total, sample) => total + sample * sample, 0);
   return Math.sqrt(sum / samples.length);
+}
+
+export type TracePoint = { time: number; frequencyHz: number; level: number };
+
+/**
+ * Which of the tones is the loudest over time, and how loud it is. The tones
+ * have to be 200 Hz or more apart, or the window cannot tell them from each
+ * other.
+ */
+export function traceTones(
+  samples: Float32Array,
+  sampleRate: number,
+  frequenciesHz: number[],
+): TracePoint[] {
+  const points: TracePoint[] = [];
+  const seconds = samples.length / sampleRate;
+  for (let time = 0; time + TRACE_WINDOW_S <= seconds; time += TRACE_STEP_S) {
+    const window = cut(samples, sampleRate, time, time + TRACE_WINDOW_S);
+    const [loudest] = frequenciesHz
+      .map((frequencyHz) => ({
+        time,
+        frequencyHz,
+        level: getLevelAt(window, sampleRate, frequencyHz),
+      }))
+      .sort((a, b) => b.level - a.level);
+    points.push(loudest);
+  }
+  return points;
 }
 
 /** The part between two times in seconds. */

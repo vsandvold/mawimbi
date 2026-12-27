@@ -335,11 +335,8 @@ export const useMicrophone = (isRecording: boolean) => {
         // Left while the take was being read: it would land in the project
         // opened next.
         if (isClosedRef.current) return;
-        const { trackId, initialVolume } = trackHook.createRecordedTrack(
-          audioBuffer,
-          arrayBuffer,
-          startTime,
-        );
+        const { trackId, initialVolume, duration } =
+          trackHook.createRecordedTrack(audioBuffer, arrayBuffer, startTime);
         const storing = storeTrackAudio({
           trackId,
           name: RECORDING_FILE_NAME,
@@ -353,6 +350,7 @@ export const useMicrophone = (isRecording: boolean) => {
             trackId,
             fileName: RECORDING_FILE_NAME,
             startTime,
+            duration,
             volume: initialVolume,
           },
         ]);

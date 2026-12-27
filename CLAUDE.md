@@ -103,7 +103,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `audio/` | AudioService (singleton bootstrap), AudioStartup, useAudioService context |
 | `playback/` | PlaybackService (state machine), usePlaybackService |
 | `recording/` | RecordingService, useRecordingService, MicrophoneService, WorkletRecorder, RecordingProcessor, LatencyCompensation |
-| `tracks/` | TrackService, useTrackService, MixerService, TrackPlayer (exchanges a track's sound while it plays), TrackPitch + renderPitch (pitch shift), EffectsChain, echoSync, renderTrackOffline, focusSignals, LoudnessNormalizer, Track types |
+| `tracks/` | TrackService, useTrackService, MixerService, clips (what a track plays of its recording), clipSegments + playClips (how it sounds, live and exported), TrackPlayer (plays clips on the transport, exchanges them and the sound while they play), TrackPitch + renderPitch (pitch shift), EffectsChain, echoSync, renderTrackOffline, focusSignals, LoudnessNormalizer, Track types |
 | `analysis/` | What is measured in a track's sound: CQTAnalyser, percepts, AnalysisWorkerClient + worker (percepts, melody, rhythm), TrackAnalysisCache, useTrackAnalysis (restore or analyse, per track), AnalysisProcessor + magnitudeSource (live worklet), usePreviewOverlay (effect preview) |
 | `stringmode/` | String mode, the timeline's view (spec 010): StringTimeline, StringTrack (per-track analysis host), LiveTrack/LiveTake (recording), FlowStage + flowRenderer (WebGL2), flowParams (`STRING_MODE`, the look, set in this file only), perceptualFeatures, flowLine/voices/echoes, flowLines worker, frameStats |
 | `classification/` | InstrumentClassificationService, ModelCache, essentiaLoader, melSpectrogram, resample, worker |
@@ -112,7 +112,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
 | `agent/` | The mix agent (spec 012): AgentSession (conversation and loop), AgentChat (requests as the sheet shows them, outlives the sheet but not the project), AgentBottomSheet, AgentTransport and serverTransport (the way to `/api/agent`), signIn (Google through Netlify Identity, only for the agent), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed, taken from the project, never from the reply). Only the components and `useAgentChat` import React |
-| `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB), projectFile + projectFileContent (the `.mawimbi` file), useSaveProjectFile |
+| `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB), checkClips, projectFile + projectFileContent (the `.mawimbi` file), useSaveProjectFile |
 | `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording; the agent's is in `agent/`), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
 | `home/` | HomePage, ProjectList, StorageUsage, useOpenProjectFile |
 | `settings/` | SettingsPage |
@@ -192,8 +192,25 @@ Low-latency mic capture needs echo cancellation/noise suppression/AGC off, mono,
 ### `Tone.BitCrusher`'s constructor options type omits `wet`, though the node has one
 Its two overloads are `(bits?: number)` and `(options?: Partial<BitCrusherWorkletOptions>)` — and `BitCrusherWorkletOptions` descends from `ToneAudioWorkletOptions`, *not* from `EffectOptions`, so `wet` is missing from the type even though `BitCrusher extends Effect` and the runtime constructor accepts it (`Effect`'s constructor reads `options.wet`). Passing `{ bits, wet, context }` is a `tsc` error, not a runtime one. Set it on the param instead — `crusher.wet.value = wet` — rather than casting the options object; both `EffectsChain.ensureNode` and `renderTrackOffline`'s `buildEffectsChain` do this (#558). Worth checking the declared option type before assuming any worklet-backed Tone effect takes the full `Effect` option set.
 
-### A synced `Tone.Player` made while its beginning is about to sound stays silent
-Tone schedules what lies ahead of the transport and joins in to what has begun to sound. Between the two lies the lookahead of 50 ms, and a player started with `.sync().start(time)` in that window does neither, without an error, until the next press of play. It showed as a shifted track that was silent after a reload when its render finished just as play was pressed (#634). `TrackPlayer.setSound` waits the window out. Give a track its sound through it, never with a player of your own.
+### A track is a list of clips, and only `getClips(track)` says what plays when
+
+A clip is a piece of the recording at a place in the song (spec 013). Without `Track.clips`, the track is its whole recording at `startTime`. Do not read `startTime` to place sound. `playClips` plays the clips, live (`TrackPlayer`) and in the export (`renderMix`), so anything about how clips sound belongs there and nowhere else. A new field of a clip goes into `Clip`, `checkClips` and `pickClip`. If an older Mawimbi would play it wrongly, the project file needs a new version.
+
+### Never start all sources of a track at once
+
+Chromium goes through every source that is still to come for each 3 ms of sound. 2,000 of them let the sound fall to less than half speed, and an export of 1,000 took 20 times as long. `ClipPlayback.schedule` therefore starts only the next 4 seconds. Live, `TrackPlayer` calls it once a second on Tone's timer. In the export, the context is suspended once per second. That is why `renderMix` hands Tone a native `OfflineAudioContext`: Tone's own has no `suspend`.
+
+### What is scheduled too late begins late, but keeps its length
+
+A source with a start in the past begins as soon as it can, from its given offset. So the first clip came some milliseconds late and the later ones did not, which put them out of phase (measured). It happened because Tone tells of a start only when its timer runs next, after the page has drawn the press of play. So start the transport only with `startTransport`, which tells of it at once. If `TrackPlayer` is late all the same, it joins in where the transport is by then, so tracks and takes stay in step.
+
+### What pauses must stay connected for a moment
+
+A browser stops working on nodes that nothing plays into. A change of volume that was under way then stays where it was, for good: a track was 2 dB too loud after a pause right after the first play. `TrackPlayer` plays silence along until a second after it stops.
+
+### Set a gain's `value` as well, not only its first event
+
+`setValueAtTime(0, begin)` can take effect one sample after a source that starts at `begin`. Until then the gain is 1, so one sample came through at full level: a click, and only where the sound is not at zero there. `ClipPlayback.setLevels` sets both.
 
 ### A track has two sounds: the original and what is heard
 `retrieveAudioBuffer` returns the original, which melody, rhythm, instrument, lyrics, gain and the fader are made from. `getPitchState(trackId).sound` is what plays now, and is `null` while a track that was loaded shifted is rendered. What shows or exports the sound has to use the second.
@@ -256,7 +273,8 @@ A control behind an "hidden" overlay class that only sets `pointer-events: none`
 `ProjectStorageService.ts`'s `deleteProject`, `deleteTrackData` (one track, most commonly undoing an upload) and `restoreTrackData` (redoing it) all work from one `TRACK_DATA_STORES` array. Before mawimbi#540 single-track deletion had its own list, which had already drifted: every deleted track orphaned a melody row. **When adding a persisted per-track store, add it to `TRACK_DATA_STORES`**, never a standalone delete at one call site.
 
 ### Whatever is added to a track must also be read from a project file
-`parseTrack` (`projectFileContent.ts`) returns only the fields that it knows, so a new field of `Track` is saved in a project file but lost on opening until it is added there. `FULL_TRACK` in `projectFile.test.ts` is typed `Required<Track>` to make the compiler ask for it. The field must be optional: files saved by any earlier version have to open, and `e2e/fixtures/project-v1.mawimbi` and its test may only be added to. What an older Mawimbi could not play correctly without knowing it needs a new format version instead.
+
+`parseTrack` (`projectFileContent.ts`) returns only the fields that it knows, so a new field of `Track` is saved in a project file but lost on opening until it is added there. `FULL_TRACK` in `projectFile.test.ts` is typed `Required<Track>` to make the compiler ask for it. The field must be optional: files saved by any earlier version have to open, and `e2e/fixtures/project-v1.mawimbi`, `project-v2.mawimbi` and their tests may only be added to. What an older Mawimbi could not play correctly without knowing it needs a new format version instead.
 
 ### An IndexedDB transaction ends while it waits for anything else
 As soon as it has no request pending, the browser commits it. Reading a file or decoding between two writes therefore breaks "all or nothing". `addProject` keeps its transaction busy with small reads until the sound of the next track is there. That is what lets it hold one track in memory at a time and still leave nothing behind when storage is full.

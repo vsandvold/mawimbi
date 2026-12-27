@@ -8,6 +8,7 @@ import {
   RENAME_PROJECT,
   RESTORE_TRACK,
   SET_INITIAL_VOLUME,
+  SET_TRACK_DURATION,
   SET_INSTRUMENT,
   SET_TRACK_TEMPO,
   SET_TRACK_ECHO_SYNC,
@@ -98,7 +99,7 @@ describe('projectReducer', () => {
     it('makes a complete record, with the volume it starts at', () => {
       const result = projectReducer(createState([track1]), [
         ADD_TRACK,
-        { trackId: 'new', fileName: 'new.wav', volume: 40 },
+        { trackId: 'new', fileName: 'new.wav', duration: 9, volume: 40 },
       ]);
 
       expect(result.tracks[1]).toEqual({
@@ -107,6 +108,7 @@ describe('projectReducer', () => {
         color: COLOR_PALETTE[0],
         index: 1,
         startTime: 0,
+        duration: 9,
         volume: 40,
         mute: false,
         solo: false,
@@ -134,6 +136,19 @@ describe('projectReducer', () => {
     });
   });
 
+  it('SET_TRACK_DURATION keeps the one that clips refer to', () => {
+    const state = createState([
+      { ...track1, duration: undefined },
+      { ...track2, duration: 7 },
+    ]);
+    const result = [track1, track2].reduce(
+      (current, { trackId }) =>
+        projectReducer(current, [SET_TRACK_DURATION, { trackId, duration: 9 }]),
+      state,
+    );
+    expect(result.tracks.map(({ duration }) => duration)).toEqual([9, 7]);
+  });
+
   describe('SET_INITIAL_VOLUME', () => {
     it('fills in a missing volume but never replaces one', () => {
       const state = createState([track1, { ...track2, volume: 0 }]);
@@ -157,7 +172,7 @@ describe('reverseProjectAction', () => {
     const state = createState([track1]);
     const action: ProjectAction = [
       ADD_TRACK,
-      { trackId: 'track-1', fileName: 'drums.wav', volume: 100 },
+      { trackId: 'track-1', fileName: 'drums.wav', duration: 9, volume: 100 },
     ];
 
     const reverse = reverseProjectAction(state, action);

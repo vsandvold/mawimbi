@@ -1,6 +1,7 @@
 import { type Boundaries } from '../notes/boundaries';
 import { EVENT_UNITS } from '../notes/eventUnit';
 import { selectConfidentTempo } from '../rhythm/tempo';
+import { checkClips } from './checkClips';
 import { EFFECT_ORDER } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
@@ -8,6 +9,7 @@ import {
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  SET_TRACK_CLIPS,
   SET_TRACK_BOUNDARIES,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
@@ -60,6 +62,11 @@ export function checkEdit(
       return (
         checkTrack(state, command[1].trackId) ??
         checkEchoSync(state, command[1])
+      );
+    case SET_TRACK_CLIPS:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkTrackClips(state, command[1])
       );
     case SET_TRACK_MUTE_SOLO:
       return (
@@ -161,6 +168,15 @@ function checkEchoSync(
     return 'The tempo of this track is not known';
   }
   return checkOneOf('subdivision', subdivision, ECHO_SUBDIVISIONS);
+}
+
+function checkTrackClips(
+  state: ProjectState,
+  { trackId, clips }: { trackId: string; clips: unknown },
+): string | null {
+  if (clips === null) return null;
+  const track = state.tracks.find((t) => t.trackId === trackId);
+  return checkClips(clips, track?.duration);
 }
 
 export function checkBoolean(name: string, value: unknown): string | null {

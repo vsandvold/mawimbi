@@ -3,6 +3,10 @@
 // A file that was saved once must open in every later version. So version 1
 // may only grow by fields that can be missing. Anything else needs a new
 // version, and code that still reads this one.
+//
+// Version 2 has clips (spec 013, decision 8). A Mawimbi from before them would
+// play the whole recording without noticing, so it must not open such a file.
+// A project without clips is still written as version 1.
 
 import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import {
@@ -10,8 +14,10 @@ import {
   EFFECT_ORDER,
   type EffectAmounts,
 } from '../tracks/EffectsChain';
+import { type Clip } from '../tracks/clips';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { type Track } from '../tracks/types';
+import { checkClips } from './checkClips';
 import {
   checkAmount,
   checkBoolean,
@@ -25,7 +31,8 @@ import {
 import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 
 const FORMAT = 'mawimbi-project';
-const VERSION = 1;
+const VERSION_WITHOUT_CLIPS = 1;
+const VERSION = 2;
 const MAX_COLOR = 255;
 
 /** The ids are left out, because opening gives new ones. */
@@ -42,7 +49,9 @@ export type FileProject = Omit<ProjectState, 'id' | 'tracks'> & {
 export class ProjectFileError extends Error {}
 
 export function formatContent(project: FileProject): string {
-  const content = { format: FORMAT, version: VERSION, ...project };
+  const hasClips = project.tracks.some(({ clips }) => clips !== undefined);
+  const version = hasClips ? VERSION : VERSION_WITHOUT_CLIPS;
+  const content = { format: FORMAT, version, ...project };
   return JSON.stringify(content, null, 2);
 }
 
@@ -77,11 +86,14 @@ export function parseContent(text: string): FileProject {
 function parseTrack(track: unknown): FileTrack {
   if (!isObject(track)) throw damaged('a track must be an object');
   const { volume, mute, solo, pitchSemitones, instrument, echoSync } = track;
+  const { duration, clips } = track;
   refuse(
     checkText('audio', track.audio) ??
       checkText('fileName', track.fileName) ??
       checkCount('index', track.index) ??
       checkPositive('startTime', track.startTime) ??
+      ifGiven(duration, (value) => checkPositive('duration', value)) ??
+      ifGiven(clips, (value) => checkClips(value, duration)) ??
       checkColor(track.color) ??
       ifGiven(volume, (value) => checkAmount('volume', value)) ??
       ifGiven(mute, (value) => checkBoolean('mute', value)) ??
@@ -105,6 +117,8 @@ function parseTrack(track: unknown): FileTrack {
     fileName: known.fileName,
     index: known.index,
     startTime: known.startTime,
+    duration: known.duration,
+    clips: known.clips?.map(pickClip),
     color: { r: color.r, g: color.g, b: color.b },
     volume: known.volume,
     mute: known.mute,
@@ -119,6 +133,19 @@ function parseTrack(track: unknown): FileTrack {
     echoSync: known.echoSync,
     tempo: tempo && { bpm: tempo.bpm, confidence: tempo.confidence },
     effects: effects && pickEffects(effects),
+  });
+}
+
+function pickClip(clip: Clip): Clip {
+  const { id, start, offset, length, fadeIn, fadeOut, gainDb } = clip;
+  return withoutUndefined({
+    id,
+    start,
+    offset,
+    length,
+    fadeIn,
+    fadeOut,
+    gainDb,
   });
 }
 
