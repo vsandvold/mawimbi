@@ -9,6 +9,7 @@ import {
   useSpacebarPlaybackToggle,
   useMicrophone,
   useTempoSync,
+  useTotalTime,
 } from '../workstationEffects';
 import {
   askToKeepStorage,
@@ -70,6 +71,41 @@ describe('useSpacebarPlaybackToggle', () => {
     fireEvent.keyUp(window, { key: ' ', code: 'Space' });
 
     expect(playbackService.isPlaying).toBe(false);
+  });
+});
+
+describe('useTotalTime', () => {
+  const LONG = [mockTrack({ trackId: 'long' })];
+  const SHORT = [mockTrack({ trackId: 'short' })];
+
+  const shortenAt = (time: number) => {
+    vi.spyOn(trackService, 'getTotalTime').mockImplementation((tracks) =>
+      tracks === LONG ? 10 : 4,
+    );
+    const { rerender } = renderHook(({ tracks }) => useTotalTime(tracks), {
+      initialProps: { tracks: LONG },
+    });
+    playbackService.seekTo(time);
+    rerender({ tracks: SHORT });
+  };
+
+  it('takes a playhead beyond the new end back to it', () => {
+    shortenAt(7);
+    expect(playbackService.totalTime).toBe(4);
+    expect(playbackService.getEngineTime()).toBe(4);
+    expect(playbackService.transportTime).toBe(4);
+  });
+
+  it('leaves the playhead where it is inside of the song', () => {
+    shortenAt(3);
+    expect(playbackService.getEngineTime()).toBe(3);
+  });
+
+  it('leaves the playhead of a take alone', () => {
+    recordingService.arm();
+    recordingService.startRecording();
+    shortenAt(7);
+    expect(playbackService.getEngineTime()).toBe(7);
   });
 });
 

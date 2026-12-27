@@ -1,6 +1,15 @@
+import { type Clip } from '../../tracks/clips';
 import { type PerceptualFeatures } from '../perceptualFeatures';
 
 const HOP = 0.025;
+
+/** Of a track that nobody has cut. */
+export const WHOLE: Clip = {
+  id: 'recording',
+  start: 0,
+  offset: 0,
+  length: Infinity,
+};
 
 /** One pitch, held at one loudness from the first frame to the last. */
 export function heldTone(

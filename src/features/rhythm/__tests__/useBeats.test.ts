@@ -51,3 +51,12 @@ it('keeps its array until the beats change', () => {
   rerender({ tracks: [{ ...track, mute: true }] });
   expect(result.current).toEqual([]);
 });
+
+it('follows the clips of its track', () => {
+  service.trackAnalysis.setRhythm('drums', rhythm);
+  const clips = [{ id: 'a', start: 2, offset: 4.9, length: 1 }];
+  const { result } = renderHook(() => useBeats([{ ...track, clips }]));
+  expect(result.current).toHaveLength(2);
+  expect(result.current[0]).toBeCloseTo(2.1, 2);
+  expect(result.current[1]).toBeCloseTo(2.6, 2);
+});

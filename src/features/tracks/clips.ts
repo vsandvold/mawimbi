@@ -25,6 +25,10 @@ export const MAX_CLIP_GAIN_DB = 9;
 
 const WHOLE_RECORDING_ID = 'recording';
 
+export function getClipEnd({ start, length }: Clip): number {
+  return start + length;
+}
+
 /**
  * The clips of a track. One that was never cut has a single one, its whole
  * recording. Nothing but this should read `startTime` to place sound. Until

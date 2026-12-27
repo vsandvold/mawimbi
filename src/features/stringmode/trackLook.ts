@@ -11,7 +11,11 @@ const HUE_CIRCLE = 360;
  * The dimming of edit mode does not. That already shows as opacity.
  */
 export function faderGain(volume: number, normalizationGainDb: number): number {
-  const db = sliderToDb(volume) + normalizationGainDb;
+  return loudnessFactor(sliderToDb(volume) + normalizationGainDb);
+}
+
+/** By how much `db` makes a sound louder to the ear. */
+export function loudnessFactor(db: number): number {
   return 2 ** (db / DB_PER_DOUBLING);
 }
 

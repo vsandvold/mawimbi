@@ -15,7 +15,7 @@ import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { type TrackPersistedControls } from './TrackService';
-import { type TrackId } from './types';
+import { type Track, type TrackId } from './types';
 
 export function useTrackService() {
   useSignals();
@@ -88,8 +88,7 @@ export function useTrackService() {
       service.retrieveNormalizationGainDb(trackId),
     retrieveInitialVolume: (trackId: string) =>
       service.retrieveInitialVolume(trackId),
-    retrieveStartTime: (trackId: string) => service.retrieveStartTime(trackId),
-    getTotalTime: () => service.getTotalTime(),
+    getTotalTime: (tracks: Track[]) => service.getTotalTime(tracks),
 
     // --- Audio engine ---
 

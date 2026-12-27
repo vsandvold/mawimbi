@@ -5,7 +5,6 @@ import { RESTING_LINES, type TrackLines } from './trackLines';
 /** How a track is shown. Changes with the mixer, never with playback. */
 export type SceneTrack = {
   hue: number;
-  startTime: number;
   gain: number;
   opacity: number;
   lane: number;
@@ -68,12 +67,13 @@ export class FlowScene {
 
 function toLayers(
   { gain, ...track }: SceneTrack,
-  { parts, laneLow, laneHigh }: TrackLines,
+  { parts, startTime, laneLow, laneHigh }: TrackLines,
 ): FlowLayer[] {
   return parts.map(({ line, kind, share }) => ({
     ...track,
     line,
     kind,
+    startTime,
     gain: gain * share,
     laneLow,
     laneHigh,

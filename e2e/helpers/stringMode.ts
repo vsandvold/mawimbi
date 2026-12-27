@@ -283,11 +283,13 @@ export function centreOf(profile: number[]): number {
 }
 
 const PERCEPTS_STORE = 'percepts';
+const PROJECTS_STORE = 'projects';
 
 /**
  * Replaces what the analysis heard and restores the project from it, so the
- * sound takes the same way to the screen as any stored one. The page must not
- * have been opened with a project that is still being analysed.
+ * sound takes the same way to the screen as any stored one. The recording then
+ * counts as long as that, because only what is played of it is drawn. The page
+ * must not have been opened with a project that is still being analysed.
  */
 export async function restoreWithPercepts(
   page: Page,
@@ -303,7 +305,7 @@ export async function restoreWithPercepts(
     .poll(() => hasStoredPercepts(page, trackId), { timeout: STAGE_TIMEOUT_MS })
     .toBe(true);
   await page.evaluate(
-    ([id, store, entries]) =>
+    ([id, store, projectsStore, entries, duration]) =>
       new Promise<void>((resolve, reject) => {
         const features = Object.fromEntries(
           entries.map(({ key, value, base64 }) => {
@@ -316,7 +318,18 @@ export async function restoreWithPercepts(
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
-          const tx = db.transaction(store, 'readwrite');
+          const tx = db.transaction([store, projectsStore], 'readwrite');
+          const projects = tx.objectStore(projectsStore).openCursor();
+          projects.onsuccess = () => {
+            const cursor = projects.result;
+            if (!cursor) return;
+            const tracks = cursor.value.tracks.map(
+              (track: { trackId: string }) =>
+                track.trackId === id ? { ...track, duration } : track,
+            );
+            cursor.update({ ...cursor.value, tracks });
+            cursor.continue();
+          };
           const rows = tx.objectStore(store);
           const row = rows.get(id);
           row.onsuccess = () => rows.put({ ...row.result, features });
@@ -330,7 +343,9 @@ export async function restoreWithPercepts(
     [
       trackId,
       PERCEPTS_STORE,
+      PROJECTS_STORE,
       fields as { key: string; value?: number; base64?: string }[],
+      percepts.count * percepts.hop,
     ] as const,
   );
   await page.reload();

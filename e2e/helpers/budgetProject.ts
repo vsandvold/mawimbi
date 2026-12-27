@@ -79,6 +79,8 @@ async function writeProject(options: {
     fileName: `part ${index}.wav`,
     index,
     startTime: 0,
+    // Only what is played of a recording is drawn.
+    duration: analysedSeconds,
     // One of INSTRUMENT_LABELS, or every track would be classified again.
     instrument: 'guitar' as const,
   }));

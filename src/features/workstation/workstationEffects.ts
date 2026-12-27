@@ -189,9 +189,18 @@ export const useToggleMonitoring = () => {
 
 export const useTotalTime = (tracks: Track[]) => {
   const playback = usePlaybackService();
+  const recording = useRecordingService();
   const trackHook = useTrackService();
   useEffect(() => {
-    playback.setTotalTime(trackHook.getTotalTime());
+    const before = playback.totalTime;
+    const totalTime = trackHook.getTotalTime(tracks);
+    playback.setTotalTime(totalTime);
+    // A take may go on beyond the end, but an edit must not leave the playhead
+    // there, where nothing is heard or shown.
+    const isShorter = totalTime < before && !recording.isTransportLocked;
+    if (isShorter && playback.getEngineTime() > totalTime) {
+      playback.seekTo(totalTime);
+    }
     // Hook objects reference stable service singletons via getters
   }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
 };

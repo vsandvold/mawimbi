@@ -1,16 +1,20 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { arrangeTimes } from '../arrange/arrangeTimes';
 import { useAudioService } from '../audio/useAudioService';
 import { type Track } from '../tracks/types';
+import { useClips } from '../tracks/useClips';
 import { findBeats } from './findBeats';
 import { selectBeatTrack } from './selectBeatTrack';
 
 const NO_BEATS: readonly number[] = [];
 const noop = () => {};
 
-/** The beats of the project, in seconds. The same array until they change. */
+/** The beats of the song, in seconds. The same array until they change. */
 export function useBeats(tracks: Track[]): readonly number[] {
   const { trackAnalysis } = useAudioService();
-  const { trackId, startTime = 0 } = selectBeatTrack(tracks) ?? {};
+  const track = selectBeatTrack(tracks);
+  const trackId = track?.trackId;
+  const clips = useClips(track);
 
   const subscribe = useCallback(
     (onChange: () => void) =>
@@ -22,8 +26,7 @@ export function useBeats(tracks: Track[]): readonly number[] {
   );
 
   return useMemo(
-    () =>
-      rhythm ? findBeats(rhythm).map((beat) => beat + startTime) : NO_BEATS,
-    [rhythm, startTime],
+    () => (rhythm ? arrangeTimes(findBeats(rhythm), clips) : NO_BEATS),
+    [rhythm, clips],
   );
 }
