@@ -1,8 +1,8 @@
 # 013 — Editing by note, and arranging
 
-**Status:** Draft
+**Status:** Issues filed (approved by the owner, 2026-12-27)
 **Date:** 2026-12-27
-**Issues:** (filled by /spec-to-issues, after the owner's approval)
+**Issues:** tracking #666; milestones #180 (PR #665, memory), #667, #668, #669, #670, #671, #672, #673, #674; phone test #675
 
 ## Summary
 
@@ -28,7 +28,7 @@ Finding notes works well in some material and poorly in other (see Measured). Th
 | Single notes inside a recording are not edited; a track is handled as a whole (`ROADMAP.md`, `kb/product.md`) | The note is the unit of editing. A note *within a chord* still is not: the chord is one unit |
 | The strip with the whole song shows only while scrubbing (spec 010, owner, 2026-12-26) | It also shows while the edit sheet is open (owner, 2026-12-27) |
 | The edited track is raised by lowering the others by 12 dB, and is changed with a swipe anywhere (spec 004) | Focus changes nothing one hears. "Alone" is a button. The swipe is right of the beam |
-| Effects belong to a track | Unchanged for whole tracks. For less than a track it is an option (decision 9) |
+| Effects belong to a track | Unchanged for whole tracks. For less than a track they can follow later (decision 9) |
 
 **Why the effects drawer did not carry this idea** (read from the code of spec 004): focus is only a change of opacity, from 0.5 to 0.9. The swipe acts on release, so nothing follows the finger and nobody sees where a track goes. The mix heard while editing is not the real one. And String mode shows less than a second, too little to see what an effect does.
 
@@ -142,7 +142,7 @@ The stricter settings were chosen on the same recordings, so real results will b
 - **Takes, punch-in, an audio library, a clip on another track.** Phase 4. All clips of a track come from its one recording.
 - **Time stretch,** so a part from a faster song does not fit itself to a slower one. Phase 4.
 - **Single notes within a chord,** and single drums that sound together. The measurements speak against promising it. Better separation is a later project.
-- **Timbre of a single note,** unless the owner chooses the option in decision 9.
+- **Timbre of a single note,** and effects on less than a track (decision 9).
 - **Writing new notes.** Only what was recorded is edited.
 - **Volume changes over time.** A fade belongs to the beginning or end of a clip and is no longer than the clip.
 - **Bars and time signatures.** The app finds beats, not where a bar begins. When the user says "bar", the agent counts four beats and says so.
@@ -280,14 +280,14 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 
 "Track" is the widest step of the selection. There the sheet shows the effects of today, with the same settings, sound and storage. **This is part of the plan.**
 
-**Effects on a note, a phrase or a section** can be tried with Echo in the prototype. They are the owner's choice and not part of the plan until then:
+**Effects on a note, a phrase or a section** can be tried with Echo in the prototype. The owner approved the plan without them (2026-12-27), so they are not part of this phase and can follow later:
 
 | | What it takes | Cost |
 | --- | --- | --- |
 | **Echo and reverb** | One further echo and reverb per track, and for each piece how much of it is sent there. They ring on past the piece by nature | One more milestone, about the size of milestone 6. Computing power grows per track that uses it, not per note |
 | **Effects that change the sound itself** (distortion and the like), and brightness as a first step to timbre | A chain of its own for each different setting on a track | One more milestone, and a limit on how many settings a track may have. Unmeasured on phones |
 
-> **Recommendation:** Echo and reverb on less than a track after milestone 8, if the prototype convinces. The rest later.
+> **Recommendation:** Echo and reverb first, after milestone 8. The rest later.
 
 ### 10. Memory
 
