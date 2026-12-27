@@ -109,6 +109,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `classification/` | InstrumentClassificationService, ModelCache, essentiaLoader, melSpectrogram, resample, worker |
 | `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), decodeNotes (model output to notes), worker |
 | `notes/` | What one edits as one thing (spec 013): getEvents (the notes, chords or hits of a track with their phrases, worked out from melody and onsets, never stored), eventUnit, boundaries (the user's corrections, stored with the track), phrases |
+| `arrange/` | What is known about a recording, laid out by the clips of its track (spec 013, decision 5): arrangePercepts (the picture, in the line worker), arrangeTimes (beats, notes, lyrics) |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
 | `agent/` | The mix agent (spec 012): AgentSession (conversation and loop), AgentChat (requests as the sheet shows them, outlives the sheet but not the project), AgentBottomSheet, AgentTransport and serverTransport (the way to `/api/agent`), signIn (Google through Netlify Identity, only for the agent), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed, taken from the project, never from the reply). Only the components and `useAgentChat` import React |
@@ -195,6 +196,10 @@ Its two overloads are `(bits?: number)` and `(options?: Partial<BitCrusherWorkle
 ### A track is a list of clips, and only `getClips(track)` says what plays when
 
 A clip is a piece of the recording at a place in the song (spec 013). Without `Track.clips`, the track is its whole recording at `startTime`. Do not read `startTime` to place sound. `playClips` plays the clips, live (`TrackPlayer`) and in the export (`renderMix`), so anything about how clips sound belongs there and nowhere else. A new field of a clip goes into `Clip`, `checkClips` and `pickClip`. If an older Mawimbi would play it wrongly, the project file needs a new version.
+
+### What the analysis finds is in seconds of the recording, not of the song
+
+Percepts, notes, onsets, beats and lyrics are stored for the whole recording and never change with an edit. Before they reach the screen, or a seek, they have to go through `features/arrange/` with the clips (`useClips(track)`, which keeps its array until they change). One moment of a recording can be heard twice or not at all, so adding an offset is not enough. Test data has to fit together as well: percepts that are longer than the track's `duration` are cut off there.
 
 ### Never start all sources of a track at once
 

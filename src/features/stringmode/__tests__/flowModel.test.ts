@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { atZoom, reducedMotion, STRING_MODE } from '../flowParams';
 import { buildEchoLines, heldPitches } from '../echoes';
-import { CH, CHANNELS, DEFAULT_LINE_OPTIONS, type FlowLine } from '../flowLine';
+import { CH, CHANNELS, type FlowLine } from '../flowLine';
+import { type PerceptualFeatures } from '../perceptualFeatures';
+import { buildTrackLines } from '../trackLines';
 import {
-  buildVoiceLines,
   isChordal,
+  type NoteLike,
   notePitchAt,
   voiceGain,
   withoutOvertones,
   transposeNotes,
 } from '../voices';
+import { WHOLE } from './featureFixtures';
 
 /** A take with the given [pitch or null, frames] stretches, all audible. */
 function lineOf(stretches: [number | null, number][]): FlowLine {
@@ -107,6 +110,11 @@ const note = (
   confidence = 0.8,
   pitchBends?: number[],
 ) => ({ midiNote, startTime, endTime, confidence, pitchBends });
+/** The ribbons of a pitched track that nobody has cut. */
+const drawRibbons = (features: PerceptualFeatures, notes: NoteLike[]) =>
+  buildTrackLines({ features, notes, clips: [WHOLE], percussive: false }, 5)
+    .parts.filter(({ kind }) => kind === 1)
+    .map(({ line }) => line);
 const pitchesAt = (lines: FlowLine[], frame: number) =>
   lines.map((line) => line.data[frame * CHANNELS + CH.pitch]);
 
@@ -119,11 +127,9 @@ describe('voices', () => {
   });
 
   it('gives the top note of a chord the main ribbon', () => {
-    const lines = buildVoiceLines(
+    const lines = drawRibbons(
       held(48),
       [60, 67, 64].map((midi) => note(midi)),
-      5,
-      DEFAULT_LINE_OPTIONS,
     );
     expect(pitchesAt(lines, 20).map(Math.round)).toEqual([67, 64, 60]);
     expect(voiceGain(0)).toBeGreaterThan(voiceGain(1));
@@ -139,12 +145,10 @@ describe('voices', () => {
       { length: count },
       (_, i) => 69 + 0.4 * Math.sin(2 * Math.PI * 5.4 * i * 0.025),
     );
-    const lines = buildVoiceLines(
-      held(sung, count),
-      [note(69, 0, 1), note(69, 1.01, 2)],
-      5,
-      DEFAULT_LINE_OPTIONS,
-    );
+    const lines = drawRibbons(held(sung, count), [
+      note(69, 0, 1),
+      note(69, 1.01, 2),
+    ]);
     expect(lines).toHaveLength(1);
     const middle = Array.from({ length: 40 }, (_, i) =>
       Math.abs(pitchesAt(lines, 20 + i)[0] - 69),
@@ -157,7 +161,7 @@ describe('voices', () => {
   });
 
   it('still draws a single line where the transcription missed a note', () => {
-    const lines = buildVoiceLines(held(31), [], 5, DEFAULT_LINE_OPTIONS);
+    const lines = drawRibbons(held(31), []);
     expect(pitchesAt(lines, 40)).toEqual([31]);
   });
 
@@ -172,20 +176,13 @@ describe('voices', () => {
       note(67, 1, 2),
     ];
     expect(isChordal(notes)).toBe(false);
-    expect(
-      buildVoiceLines(held(60), notes, 5, DEFAULT_LINE_OPTIONS),
-    ).toHaveLength(1);
+    expect(drawRibbons(held(60), notes)).toHaveLength(1);
   });
 
   it('does not take an overtone for the top voice', () => {
     const chord = [note(55), note(60), note(64)];
     const ghosts = [note(72, 0, 2, 0.36), note(79, 0, 2, 0.34)];
-    const lines = buildVoiceLines(
-      held(48),
-      [...chord, ...ghosts],
-      5,
-      DEFAULT_LINE_OPTIONS,
-    );
+    const lines = drawRibbons(held(48), [...chord, ...ghosts]);
     expect(pitchesAt(lines, 40).map(Math.round)).toEqual([64, 60, 55]);
     // A real octave is about as sure as the note below it, and stays.
     expect(withoutOvertones([note(60), note(72, 0, 2, 0.7)])).toHaveLength(2);

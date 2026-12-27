@@ -4,7 +4,6 @@ import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type TrackColor } from '../tracks/types';
 import { AXIS_HIGH_MIDI, AXIS_LOW_MIDI } from './flowLine';
-import { type SceneTrack } from './FlowScene';
 import { LiveTake } from './LiveTake';
 import { trackHue } from './trackLook';
 import { type FlowEngine } from './useFlowEngine';
@@ -37,7 +36,7 @@ const LiveTrack = ({
 
   // A recording has no normalization yet, so it is drawn as it is played.
   const look = { hue: trackHue(color), gain: 1, opacity, lane, laneCount };
-  const lookRef = useRef<Omit<SceneTrack, 'startTime'>>(look);
+  const lookRef = useRef(look);
   lookRef.current = look;
 
   useEffect(() => {
@@ -72,12 +71,10 @@ const LiveTrack = ({
         engineTime: playback.getEngineTime(),
         drawnTime: playback.getHeardTime(),
       });
-      scene.setTrack(LIVE_TRACK_ID, {
-        ...lookRef.current,
-        startTime: take.startTime,
-      });
+      scene.setTrack(LIVE_TRACK_ID, lookRef.current);
       scene.setLines(LIVE_TRACK_ID, {
         parts: [{ line: take.line, kind: RIBBON, share: 1 }],
+        startTime: take.startTime,
         laneLow: AXIS_LOW_MIDI,
         laneHigh: AXIS_HIGH_MIDI,
       });
@@ -94,12 +91,8 @@ const LiveTrack = ({
   }, [scene, lines, updates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
-    scene.setTrack(LIVE_TRACK_ID, {
-      ...lookRef.current,
-      startTime: playback.transportTime,
-    });
-    // Hook objects reference stable service singletons via getters
-  }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+    scene.setTrack(LIVE_TRACK_ID, lookRef.current);
+  }, [scene]);
 
   return null;
 };

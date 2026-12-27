@@ -1,6 +1,9 @@
 // From what one track sounds like to the lines that draw it (spec 010,
 // decision 5): which lines, in which order, and how strong each one is.
 
+import { arrangePercepts } from '../arrange/arrangePercepts';
+import { arrangeNotes } from '../arrange/arrangeTimes';
+import { type Clip } from '../tracks/clips';
 import { buildEchoLines } from './echoes';
 import {
   AXIS_HIGH_MIDI,
@@ -16,12 +19,14 @@ import {
 import { STRING_MODE } from './flowParams';
 import { type FlowLayer } from './flowRenderer';
 import { isPercussive, type PerceptualFeatures } from './perceptualFeatures';
-import { buildVoiceLines, isChordal, type NoteLike, voiceGain } from './voices';
+import { buildChordLines, isChordal, type NoteLike, voiceGain } from './voices';
 
+/** The whole recording, and what is played of it. */
 export type TrackSound = {
   features: PerceptualFeatures;
   /** Empty while the transcription is still running. */
   notes: readonly NoteLike[];
+  clips: readonly Clip[];
   /** From the instrument label. Without one, the sound itself decides. */
   percussive?: boolean;
   /** Seconds that a live effect preview replaces, until it is committed. */
@@ -42,6 +47,8 @@ export type LinePart = {
 
 export type TrackLines = {
   parts: LinePart[];
+  /** Where the lines begin in the song, in seconds. */
+  startTime: number;
   laneLow: number;
   laneHigh: number;
 };
@@ -59,27 +66,43 @@ const FULL_AXIS = { laneLow: AXIS_LOW_MIDI, laneHigh: AXIS_HIGH_MIDI };
 /** A plain wire at rest: a track that is there, but not analysed yet. */
 export const RESTING_LINES: TrackLines = {
   parts: [{ line: restingLine(), kind: RIBBON, share: 1 }],
+  startTime: 0,
   ...FULL_AXIS,
 };
 
+/**
+ * What kind of lines a track has, and where its lane is, is decided by the
+ * whole recording. An edit must not change how the rest of the track looks.
+ */
 export function buildTrackLines(
   sound: TrackSound,
   projectPeak: number,
 ): TrackLines {
-  const features = sound.preview
+  const recording = sound.preview
     ? patchFeatures(sound.features, sound.preview)
     : sound.features;
+  const { features, startTime } = arrangePercepts(recording, sound.clips);
+  if (features.count === 0) return RESTING_LINES;
   const percussive = sound.percussive ?? isPercussive(sound.features);
   const options = { ...DEFAULT_LINE_OPTIONS, percussive: percussive ? 1 : 0 };
 
   if (percussive) {
     const line = buildFlowLine(features, projectPeak, options);
     const haze = buildHazeLine(features, line, 1);
-    return { parts: [{ line: haze, kind: HAZE, share: 1 }], ...FULL_AXIS };
+    const parts: LinePart[] = [{ line: haze, kind: HAZE, share: 1 }];
+    return { parts, startTime, ...FULL_AXIS };
   }
 
-  const voices = buildVoiceLines(features, sound.notes, projectPeak, options);
-  const parts: LinePart[] = isChordal(sound.notes)
+  const isChord = isChordal(sound.notes);
+  const notes = arrangeNotes(sound.notes, sound.clips).map((note) => ({
+    ...note,
+    startTime: note.startTime - startTime,
+    endTime: note.endTime - startTime,
+  }));
+  const voices = isChord
+    ? buildChordLines(features, notes, projectPeak, options)
+    : [buildFlowLine(features, projectPeak, options)];
+  const parts: LinePart[] = isChord
     ? []
     : [{ line: buildHazeLine(features, voices[0]), kind: HAZE, share: 1 }];
   voices.forEach((line, i) => {
@@ -89,7 +112,7 @@ export function buildTrackLines(
     }
     parts.push({ line, kind: RIBBON, share });
   });
-  return { parts, ...laneRange(features) };
+  return { parts, startTime, ...laneRange(recording) };
 }
 
 /**

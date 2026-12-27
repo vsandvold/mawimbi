@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-27 — The picture is made from arranged percepts, not from arranged lines
+
+**Decision:** The line worker lays out the percepts of a recording by the clips and builds the lines from the result (`trackLines.ts`). An edit sends it only the clips.
+**Why not cut the finished lines,** which would be less work: a line leans towards the next note, settles in a pause and leaves echoes of past pitches. Cut afterwards, it would lean towards notes that are gone.
+**What does not follow the edit:** whether a track is drawn as chords, as percussion or as one line, its lane, and the loudest moment that all tracks are drawn against. They come from the whole recording. Otherwise the rest of a track, or all the others, would change their look when a note is removed.
+**Where two pieces sound together, the louder one is drawn.** Their notes are all there.
+**A word is shown where its middle is heard,** so a cut through it neither doubles nor loses it.
+**Cost:** for ten minutes in 2,000 pieces with 2,000 notes, about 80 ms more per edit in the worker (Node, on a busy machine), on top of about 250 ms for the lines themselves.
+**Left for #672:** beats that go on where their track is cut out. Until then there is no beat in such a gap, and a count-in there counts at the distance of the beats around it.
+**Source:** `specs/013-clips-and-arranging.md`, decision 5; issue #669.
+
 ## 2026-12-27 — Clips are scheduled a few seconds ahead, by the same code live and in the export
 
 **Decision:** `playClips` takes over from `Tone.Player` in `TrackPlayer` and `renderMix`. It starts clips from the one recording in memory, 4 seconds ahead, and is called again once a second. An edit compares the old and the new pieces and crossfades only what differs.

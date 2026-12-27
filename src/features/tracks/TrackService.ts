@@ -19,13 +19,13 @@ import {
   type EffectAmounts,
   type EffectId,
 } from './EffectsChain';
-import { getClips, type Clip } from './clips';
+import { getClipEnd, getClips, type Clip } from './clips';
 import { type EchoSync } from './echoSync';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
 import { ORIGINAL_PITCH } from './pitch';
 import TrackPitch, { type PitchState } from './TrackPitch';
-import { DEFAULT_VOLUME, type TrackId } from './types';
+import { DEFAULT_VOLUME, type Track, type TrackId } from './types';
 
 export type TrackSignals = {
   volume: Signal<number>;
@@ -341,15 +341,16 @@ class TrackService {
     return this.audioSourceRepository.get(trackId)?.initialVolume;
   }
 
-  retrieveStartTime(trackId: string): number | undefined {
-    return this.audioSourceRepository.get(trackId)?.startTime;
-  }
-
-  getTotalTime(): number {
-    return this.audioSourceRepository
-      .getAll()
-      .map((source) => source.startTime + source.audioBuffer.duration)
-      .reduce((prev, curr) => (prev >= curr ? prev : curr), 0);
+  /** When the last clip ends. A track whose sound is missing has none. */
+  getTotalTime(tracks: Track[]): number {
+    return tracks
+      .flatMap((track) => {
+        const sound = this.retrieveAudioBuffer(track.trackId);
+        if (!sound) return [];
+        const { duration = sound.duration } = track;
+        return getClips({ ...track, duration });
+      })
+      .reduce((end, clip) => Math.max(end, getClipEnd(clip)), 0);
   }
 
   // --- Mixer delegates ---
@@ -550,10 +551,6 @@ class AudioSourceRepository {
 
   get(id: string): AudioSource | undefined {
     return this.audioSources.find((source) => source.id === id);
-  }
-
-  getAll(): AudioSource[] {
-    return this.audioSources;
   }
 
   clear(): void {

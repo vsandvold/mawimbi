@@ -514,6 +514,44 @@ it('seeks with track startTime offset on word click', () => {
   expect(mockSeekTo).toHaveBeenCalledWith(5.1);
 });
 
+it('follows the clips: what is cut is gone, a tap goes to where it is heard', () => {
+  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
+  mockGetTranscriptionState.mockReturnValue('done');
+  mockGetTranscription.mockReturnValue({
+    trackId: 'track-1',
+    language: 'en',
+    segments: [
+      {
+        text: 'Hello world',
+        start: 0,
+        end: 2,
+        words: [
+          { text: 'Hello', start: 0, end: 1 },
+          { text: 'world', start: 1, end: 2 },
+        ],
+      },
+    ],
+  });
+  const clips = [{ id: 'a', start: 5, offset: 1, length: 1 }];
+  const { getByText, queryByText, rerender } = render(
+    <LyricsBottomSheet
+      {...defaultProps}
+      tracks={[mockTrack({ trackId: 'track-1', duration: 2, clips })]}
+    />,
+  );
+  expect(queryByText('Hello')).toBeNull();
+  fireEvent.click(getByText('world'));
+  expect(mockSeekTo).toHaveBeenCalledWith(5);
+
+  rerender(
+    <LyricsBottomSheet
+      {...defaultProps}
+      tracks={[mockTrack({ trackId: 'track-1', duration: 2, clips: [] })]}
+    />,
+  );
+  expect(getByText('All words are cut out')).toBeInTheDocument();
+});
+
 // --- Active word highlighting ---
 
 it('highlights the active word during playback', () => {

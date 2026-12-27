@@ -139,21 +139,14 @@ function strikesTogether(notes: readonly NoteLike[]): boolean {
   return all > 0 && together / all >= CHORDAL_SHARE;
 }
 
-/**
- * The ribbons of one pitched track, main voice first. Without notes, or while
- * they are still being transcribed, it is one line from the sieve.
- */
-export function buildVoiceLines(
+/** The ribbons of a part that plays chords, main voice first. At least one. */
+export function buildChordLines(
   features: PerceptualFeatures,
   transcribed: readonly NoteLike[],
   projectPeak: number,
   options: LineOptions,
 ): FlowLine[] {
   const notes = withoutOvertones(joinSplits(transcribed));
-  if (!strikesTogether(notes)) {
-    return [buildFlowLine(features, projectPeak, options)];
-  }
-
   const { hop, count } = features;
   const sounding: number[][] = Array.from({ length: count }, () => []);
   for (const note of notes) {
@@ -165,7 +158,7 @@ export function buildVoiceLines(
   const pitches = Array.from({ length: MAX_VOICES }, () =>
     new Float32Array(count).fill(Number.NaN),
   );
-  let used = 0;
+  let used = 1;
   sounding.forEach((active, i) => {
     active.sort((a, b) => b - a);
     const voices = Math.min(MAX_VOICES, active.length);

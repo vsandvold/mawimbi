@@ -181,6 +181,8 @@ test.describe('String mode: recording', () => {
       .toBe(false);
     await passFrames(page, 5);
     expect(await readTracks(page)).toHaveLength(2);
+    // Where it is, is known with its lines.
+    await waitForRibbons(page, 2);
     const [, take] = await readTracks(page);
     expect(take.startTime).toBeGreaterThan(from - 0.3);
     expect(take.startTime).toBeLessThanOrEqual(startedBy);

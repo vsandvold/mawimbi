@@ -3,7 +3,7 @@ import { FlowLineBuilder } from '../flowLineBuilder';
 import { CH, CHANNELS } from '../flowLine';
 import { type PerceptualFeatures } from '../perceptualFeatures';
 import { buildTrackLines, patchFeatures, RESTING_LINES } from '../trackLines';
-import { heldTone } from './featureFixtures';
+import { heldTone, WHOLE } from './featureFixtures';
 
 const PEAK = 1;
 const chord = [60, 64, 67].map((midiNote) => ({
@@ -17,7 +17,7 @@ const kinds = ({ parts }: ReturnType<typeof buildTrackLines>) =>
 describe('buildTrackLines', () => {
   it('draws one line as haze, echoes and ribbon, in that order', () => {
     const lines = buildTrackLines(
-      { features: heldTone(80, 60), notes: [] },
+      { features: heldTone(80, 60), notes: [], clips: [WHOLE] },
       PEAK,
     );
     expect(kinds(lines)).toEqual([0, 2, 2, 2, 1]);
@@ -25,7 +25,7 @@ describe('buildTrackLines', () => {
 
   it('draws a chord as one ribbon per voice, the lower ones fainter', () => {
     const lines = buildTrackLines(
-      { features: heldTone(80, 60), notes: chord },
+      { features: heldTone(80, 60), notes: chord, clips: [WHOLE] },
       PEAK,
     );
     expect(kinds(lines).filter((kind) => kind === 1).length).toBeGreaterThan(1);
@@ -37,7 +37,12 @@ describe('buildTrackLines', () => {
 
   it('draws percussion as haze alone, whatever the transcription heard', () => {
     const lines = buildTrackLines(
-      { features: heldTone(80, 60), notes: chord, percussive: true },
+      {
+        features: heldTone(80, 60),
+        notes: chord,
+        clips: [WHOLE],
+        percussive: true,
+      },
       PEAK,
     );
     expect(kinds(lines)).toEqual([0]);
@@ -45,7 +50,7 @@ describe('buildTrackLines', () => {
 
   it('gives a narrow part a lane of at least fourteen semitones', () => {
     const { laneLow, laneHigh } = buildTrackLines(
-      { features: heldTone(80, 60), notes: [] },
+      { features: heldTone(80, 60), notes: [], clips: [WHOLE] },
       PEAK,
     );
     expect(laneLow).toBeCloseTo(53);
@@ -56,7 +61,7 @@ describe('buildTrackLines', () => {
     const features = heldTone(200, 60);
     const preview = { features: heldTone(40, 72), startSeconds: 2 };
     const { parts } = buildTrackLines(
-      { features, notes: [], percussive: false, preview },
+      { features, notes: [], clips: [WHOLE], percussive: false, preview },
       PEAK,
     );
     const ribbon = parts.at(-1)!.line;
@@ -64,6 +69,80 @@ describe('buildTrackLines', () => {
     expect(pitchAt(40)).toBeCloseTo(60, 1);
     expect(pitchAt(100)).toBeCloseTo(72, 1);
     expect(pitchAt(180)).toBeCloseTo(60, 1);
+  });
+
+  describe('of a track that was cut', () => {
+    const clip = (start: number, offset: number, length: number) => ({
+      id: `${start}`,
+      start,
+      offset,
+      length,
+    });
+    const recording = {
+      ...heldTone(200, 60),
+      pitch: new Float32Array(200).fill(60).fill(72, 100),
+    };
+    const read = (
+      { parts, startTime }: ReturnType<typeof buildTrackLines>,
+      time: number,
+      channel: number,
+    ) => {
+      const { line } = parts.at(-1)!;
+      const frame = Math.round((time - startTime) / line.hop) - 1;
+      return line.data[frame * CHANNELS + channel];
+    };
+
+    it('draws every piece where it is played', () => {
+      const lines = buildTrackLines(
+        {
+          features: recording,
+          notes: [],
+          clips: [clip(4, 3, 1), clip(6, 0, 1)],
+        },
+        PEAK,
+      );
+      expect(lines.startTime).toBeCloseTo(4);
+      expect(read(lines, 4.5, CH.pitch)).toBeCloseTo(72, 1);
+      expect(read(lines, 5.5, CH.loudness)).toBe(0);
+      expect(read(lines, 6.5, CH.pitch)).toBeCloseTo(60, 1);
+      expect(read(lines, 6.5, CH.loudness)).toBe(1);
+    });
+
+    it('previews an effect wherever the previewed seconds are played', () => {
+      const lines = buildTrackLines(
+        {
+          features: recording,
+          notes: [],
+          clips: [clip(1, 0, 2), clip(4, 0, 2)],
+          preview: { features: heldTone(40, 65), startSeconds: 0.5 },
+        },
+        PEAK,
+      );
+      expect(read(lines, 2, CH.pitch)).toBeCloseTo(65, 1);
+      expect(read(lines, 5, CH.pitch)).toBeCloseTo(65, 1);
+    });
+
+    it('still draws a chord part as one when a single note is left', () => {
+      const melody = { startTime: 3, endTime: 4, midiNote: 72 };
+      const sound = { features: recording, notes: [...chord, melody] };
+      const whole = buildTrackLines({ ...sound, clips: [WHOLE] }, PEAK);
+      const rest = buildTrackLines({ ...sound, clips: [clip(0, 3, 1)] }, PEAK);
+      expect(kinds(whole)).not.toContain(0);
+      expect(kinds(rest)).not.toContain(0);
+      expect(read(rest, 0.5, CH.pitch)).toBeCloseTo(72, 1);
+    });
+
+    it('keeps its lane', () => {
+      const lines = (clips: ReturnType<typeof clip>[]) =>
+        buildTrackLines({ features: recording, notes: [], clips }, PEAK);
+      const { laneLow, laneHigh } = lines([WHOLE]);
+      expect(lines([clip(0, 3, 1)])).toMatchObject({ laneLow, laneHigh });
+    });
+
+    it('rests when nothing is left of it', () => {
+      const sound = { features: recording, notes: [], clips: [] };
+      expect(buildTrackLines(sound, PEAK)).toBe(RESTING_LINES);
+    });
   });
 
   it('rests silently at one pitch until there is something to show', () => {
@@ -87,7 +166,11 @@ describe('patchFeatures', () => {
 });
 
 describe('FlowLineBuilder', () => {
-  const sound = (features: PerceptualFeatures) => ({ features, notes: [] });
+  const sound = (features: PerceptualFeatures) => ({
+    features,
+    notes: [],
+    clips: [WHOLE],
+  });
   const ids = (built: ReturnType<FlowLineBuilder['apply']>) =>
     built.lines.map(([trackId]) => trackId);
 

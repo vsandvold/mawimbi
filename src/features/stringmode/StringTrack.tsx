@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useTrackVolume } from '../../shared/hooks/useTrackVolume';
 import { usePreviewOverlay } from '../analysis/usePreviewOverlay';
 import { useTrackAnalysis } from '../analysis/useTrackAnalysis';
+import { findMostHeard } from '../arrange/arrangeTimes';
 import { isPercussionLabel } from '../classification/instrumentLabels';
 import { type PreviewWindowRequest } from '../workstation/effectsPreview';
+import { type Clip } from '../tracks/clips';
 import { resolveEchoSync } from '../tracks/echoSync';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
+import { useClips } from '../tracks/useClips';
 import { useTrackService } from '../tracks/useTrackService';
 import { type FlowEngine } from './useFlowEngine';
 import { faderGain, trackHue } from './trackLook';
@@ -37,7 +40,7 @@ const StringTrack = ({
   const { scene, lines, windows } = engine;
   const trackHook = useTrackService();
   const audioBuffer = trackHook.retrieveAudioBuffer(trackId);
-  const startTime = trackHook.retrieveStartTime(trackId) ?? 0;
+  const clips = useClips(track);
   const sound = trackHook.getPitchState(trackId)?.sound;
   const { volume } = useTrackVolume(trackId);
   const gain = faderGain(
@@ -60,8 +63,8 @@ const StringTrack = ({
 
   useLayoutEffect(() => {
     const hue = trackHue(color);
-    scene.setTrack(trackId, { hue, startTime, gain, opacity, lane, laneCount });
-  }, [scene, trackId, color, startTime, gain, opacity, lane, laneCount]);
+    scene.setTrack(trackId, { hue, gain, opacity, lane, laneCount });
+  }, [scene, trackId, color, gain, opacity, lane, laneCount]);
 
   const features = analysis?.percepts;
   const originalNotes = analysis?.melody?.notes ?? NO_NOTES;
@@ -73,15 +76,15 @@ const StringTrack = ({
   const percussive = instrument ? isPercussionLabel(instrument) : undefined;
   useEffect(() => {
     if (!features) return;
-    lines.setSound(trackId, { features, notes, percussive, preview });
-  }, [lines, trackId, features, notes, percussive, preview]);
+    lines.setSound(trackId, { features, notes, clips, percussive, preview });
+  }, [lines, trackId, features, notes, clips, percussive, preview]);
 
   useEffect(() => {
-    windows.set(trackId, createWindowReporter(startTime, reportVisibleWindow));
+    windows.set(trackId, createWindowReporter(clips, reportVisibleWindow));
     return () => {
       windows.delete(trackId);
     };
-  }, [windows, trackId, startTime, reportVisibleWindow]);
+  }, [windows, trackId, clips, reportVisibleWindow]);
 
   useLayoutEffect(
     () => () => {
@@ -94,17 +97,23 @@ const StringTrack = ({
   return <div hidden className="string-mode__track" data-track-id={trackId} />;
 };
 
-/** Reports in the track's own time. Runs per frame, so it reuses its object. */
+/**
+ * Reports which part of the recording is on the screen. Runs per frame, so it
+ * reuses its object.
+ */
 function createWindowReporter(
-  startTime: number,
+  clips: readonly Clip[],
   report: (request: PreviewWindowRequest) => void,
 ): FlowEngine['windows'] extends Map<TrackId, infer Reporter>
   ? Reporter
   : never {
   const request = { startSeconds: 0, endSeconds: 0 };
   return (start, end) => {
-    request.startSeconds = start - startTime;
-    request.endSeconds = end - startTime;
+    // Of several pieces, only the one that is seen most can be previewed.
+    const clip = findMostHeard(clips, start, end);
+    const toRecording = clip ? clip.offset - clip.start : 0;
+    request.startSeconds = clip ? start + toRecording : 0;
+    request.endSeconds = clip ? end + toRecording : 0;
     report(request);
   };
 }

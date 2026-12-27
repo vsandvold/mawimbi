@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { FlowScene, type SceneTrack } from '../FlowScene';
 import { buildTrackLines, RESTING_LINES } from '../trackLines';
-import { heldTone } from './featureFixtures';
+import { heldTone, WHOLE } from './featureFixtures';
 
 const track = (change: Partial<SceneTrack> = {}): SceneTrack => ({
   hue: 30,
-  startTime: 0,
   gain: 1,
   opacity: 0.9,
   lane: 0,
   laneCount: 1,
   ...change,
 });
-const lines = buildTrackLines({ features: heldTone(80, 60), notes: [] }, 1);
+const lines = buildTrackLines(
+  { features: heldTone(80, 60), notes: [], clips: [WHOLE] },
+  1,
+);
 
 describe('FlowScene', () => {
   it('shows a resting wire until the lines arrive', () => {
@@ -23,6 +25,13 @@ describe('FlowScene', () => {
 
     scene.setLines('a', lines);
     expect(scene.layers).toHaveLength(lines.parts.length);
+  });
+
+  it('begins where its lines do, so that both change at once', () => {
+    const scene = new FlowScene();
+    scene.setTrack('a', track());
+    scene.setLines('a', { ...lines, startTime: 3 });
+    expect(scene.layers[0].startTime).toBe(3);
   });
 
   it('gives a part its share of the gain and all of the opacity', () => {

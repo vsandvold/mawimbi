@@ -142,7 +142,7 @@ test.describe('String mode: performance budget', () => {
     // Restoring the analysis, building the lines, uploading them.
     const { longestMs, totalMs } = await stopScriptProfile(
       cdp,
-      /\/src\/features\/(stringmode|spectrogram)\//,
+      /\/src\/features\/(stringmode|arrange)\//,
     );
 
     report(

@@ -2,7 +2,7 @@
 // the recording simply runs on, and with a short fade at every other edge.
 
 import * as Tone from 'tone';
-import { type Clip } from './clips';
+import { getClipEnd, type Clip } from './clips';
 
 /** Short enough not to be heard as a fade, long enough not to click. */
 export const EDGE_FADE_SECONDS = 0.01;
@@ -49,10 +49,10 @@ function joinClips(clips: Clip[], sampleRate: number): Clip[] {
   // Clips may overlap, so the one that is continued need not be the last.
   let open: Clip[] = [];
   for (const clip of clips) {
-    open = open.filter((other) => getEnd(other) > clip.start - tolerance);
+    open = open.filter((other) => getClipEnd(other) > clip.start - tolerance);
     const before = open.find((other) => runsOn(other, clip, tolerance));
     if (before) {
-      before.length = getEnd(clip) - before.start;
+      before.length = getClipEnd(clip) - before.start;
       before.fadeOut = clip.fadeOut;
     } else {
       const copy = { ...clip };
@@ -66,16 +66,12 @@ function joinClips(clips: Clip[], sampleRate: number): Clip[] {
 function runsOn(before: Clip, clip: Clip, tolerance: number): boolean {
   const shift = clip.start - clip.offset - (before.start - before.offset);
   return (
-    Math.abs(clip.start - getEnd(before)) < tolerance &&
+    Math.abs(clip.start - getClipEnd(before)) < tolerance &&
     Math.abs(shift) < tolerance &&
     (clip.gainDb ?? 0) === (before.gainDb ?? 0) &&
     !before.fadeOut &&
     !clip.fadeIn
   );
-}
-
-function getEnd({ start, length }: Clip): number {
-  return start + length;
 }
 
 function toSegment(
@@ -89,7 +85,7 @@ function toSegment(
   const offset = toSamples(clip.offset);
   const available = recordingLength - offset;
   // From the rounded end, so that it is where the next clip begins.
-  const wanted = toSamples(getEnd(clip)) - start;
+  const wanted = toSamples(getClipEnd(clip)) - start;
   const isAtEnd = wanted >= available - END_TOLERANCE_SAMPLES;
   const length = isAtEnd ? available : wanted;
   const segment = {

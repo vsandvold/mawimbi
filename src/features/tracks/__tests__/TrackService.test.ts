@@ -1,9 +1,11 @@
 import { vi, type MockInstance } from 'vitest';
 import * as Tone from 'tone';
+import { mockTrack } from '../../../testUtils';
 import { STEREO_GAIN_DB } from '../channelVolume';
 import MixerService from '../MixerService';
 import TrackPlayer from '../TrackPlayer';
 import TrackService, { EDIT_FOCUS_DIM_DB } from '../TrackService';
+import { type Track } from '../types';
 
 function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
   const channelData = new Float32Array(100).fill(0.2);
@@ -138,7 +140,6 @@ describe('TrackService', () => {
       expect(channel.dispose).toHaveBeenCalled();
       expect(service.retrieveChannel(trackId)).toBeUndefined();
       expect(service.retrieveAudioBuffer(trackId)).toBeUndefined();
-      expect(service.getTotalTime()).toBe(0);
     });
 
     it('does not add an upload that was still being read', async () => {
@@ -148,7 +149,6 @@ describe('TrackService', () => {
 
       await expect(upload).rejects.toThrow();
       expect(Array.from(service.signalKeys())).toEqual([]);
-      expect(service.getTotalTime()).toBe(0);
     });
 
     it('does not add a stored track that was still being read', async () => {
@@ -158,7 +158,7 @@ describe('TrackService', () => {
 
       await expect(restored).rejects.toThrow();
       expect(service.retrieveChannel('track-1')).toBeUndefined();
-      expect(service.getTotalTime()).toBe(0);
+      expect(service.retrieveAudioBuffer('track-1')).toBeUndefined();
     });
   });
 
@@ -466,19 +466,10 @@ describe('TrackService', () => {
       );
     });
 
-    it('stores start time of zero for uploaded tracks', async () => {
-      const arrayBuffer = new ArrayBuffer(16);
-
-      const { trackId } = await service.createTrack(arrayBuffer);
-
-      expect(service.retrieveStartTime(trackId)).toBe(0);
-    });
-
     it('returns undefined for unknown track IDs', () => {
       expect(service.retrieveBlobUrl('nonexistent')).toBeUndefined();
       expect(service.retrieveAudioBuffer('nonexistent')).toBeUndefined();
       expect(service.retrieveInitialVolume('nonexistent')).toBeUndefined();
-      expect(service.retrieveStartTime('nonexistent')).toBeUndefined();
     });
 
     it('returns initial volume of 100 for a buffer at target RMS', async () => {
@@ -510,26 +501,47 @@ describe('TrackService', () => {
   });
 
   describe('getTotalTime', () => {
-    it('returns 0 when no tracks exist', () => {
-      expect(service.getTotalTime()).toBe(0);
+    const DURATION = 5;
+    const addTrack = async (change: Partial<Track> = {}): Promise<Track> => {
+      vi.mocked(Tone.context.decodeAudioData).mockResolvedValueOnce(
+        mockAudioBuffer({ duration: DURATION }),
+      );
+      const { trackId } = await service.createTrack(new ArrayBuffer(16));
+      return mockTrack({ trackId, duration: DURATION, ...change });
+    };
+
+    it('is 0 without tracks', () => {
+      expect(service.getTotalTime([])).toBe(0);
     });
 
-    it('returns the duration of the longest track', async () => {
-      vi.mocked(Tone.context.decodeAudioData)
-        .mockResolvedValueOnce(mockAudioBuffer({ duration: 5.0 }))
-        .mockResolvedValueOnce(mockAudioBuffer({ duration: 10.0 }))
-        .mockResolvedValueOnce(mockAudioBuffer({ duration: 3.0 }));
+    it('is where the last track ends', async () => {
+      const tracks = [await addTrack({ startTime: 8 }), await addTrack()];
+      expect(service.getTotalTime(tracks)).toBe(13);
+    });
 
-      await service.createTrack(new ArrayBuffer(16));
-      await service.createTrack(new ArrayBuffer(16));
-      await service.createTrack(new ArrayBuffer(16));
+    it('follows the clips, not the recording', async () => {
+      const clips = [
+        { id: 'a', start: 2, offset: 0, length: 4 },
+        { id: 'b', start: 3, offset: 1, length: 1 },
+      ];
+      expect(service.getTotalTime([await addTrack({ clips })])).toBe(6);
+      expect(service.getTotalTime([await addTrack({ clips: [] })])).toBe(0);
+    });
 
-      expect(service.getTotalTime()).toBe(10.0);
+    it('takes the length of the sound for a track that does not know it', async () => {
+      const track = await addTrack({ duration: undefined, startTime: 1 });
+      expect(service.getTotalTime([track])).toBe(6);
+    });
+
+    it('counts neither deleted tracks nor those without a sound', async () => {
+      await addTrack();
+      expect(service.getTotalTime([])).toBe(0);
+      expect(service.getTotalTime([mockTrack({ duration: 9 })])).toBe(0);
     });
   });
 
   describe('createRecordedTrack', () => {
-    it('creates a track with the given start time', () => {
+    it('creates a track', () => {
       const audioBuffer = mockAudioBuffer({ duration: 5.0 });
 
       const { trackId, initialVolume } = service.createRecordedTrack(
@@ -540,7 +552,6 @@ describe('TrackService', () => {
 
       expect(trackId).toBeDefined();
       expect(typeof initialVolume).toBe('number');
-      expect(service.retrieveStartTime(trackId)).toBe(3.0);
     });
 
     it('creates signals for the recorded track', () => {
@@ -553,15 +564,6 @@ describe('TrackService', () => {
       );
 
       expect(service.getSignals(trackId)).toBeDefined();
-    });
-
-    it('includes recorded track in total time calculation', () => {
-      const audioBuffer = mockAudioBuffer({ duration: 5.0 });
-
-      service.createRecordedTrack(audioBuffer, new ArrayBuffer(16), 8.0);
-
-      // Total = startTime (8) + duration (5) = 13
-      expect(service.getTotalTime()).toBe(13.0);
     });
   });
 
@@ -603,25 +605,6 @@ describe('TrackService', () => {
       const blobUrl = service.retrieveBlobUrl('restored-id');
       expect(blobUrl).toBeDefined();
       expect(blobUrl).toContain('blob:');
-    });
-
-    it('preserves the start time for restored tracks', async () => {
-      const arrayBuffer = new ArrayBuffer(16);
-
-      await service.restoreTrack('restored-id', arrayBuffer, 3.5);
-
-      expect(service.retrieveStartTime('restored-id')).toBe(3.5);
-    });
-
-    it('includes restored track in total time calculation', async () => {
-      vi.mocked(Tone.context.decodeAudioData).mockResolvedValueOnce(
-        mockAudioBuffer({ duration: 5.0 }),
-      );
-
-      await service.restoreTrack('restored-id', new ArrayBuffer(16), 2.0);
-
-      // Total = startTime (2) + duration (5) = 7
-      expect(service.getTotalTime()).toBe(7.0);
     });
 
     it('restores persisted effect amounts into the new signals (spec 004 M5)', async () => {

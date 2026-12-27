@@ -15,7 +15,17 @@ import {
   listenToOutput,
   recordOutput,
 } from './helpers/soundOutput';
-import { expectTracks } from './helpers/stringMode';
+import {
+  beamX,
+  centreOf,
+  DEFAULT_ZOOM,
+  expectNotEmpty,
+  expectTracks,
+  pictureAt,
+  readStage,
+  rowProfile,
+  waitForRibbons,
+} from './helpers/stringMode';
 import { catchWavDownload, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
 
@@ -253,18 +263,18 @@ test.describe('in a project', () => {
       )
     ).wav;
 
-  async function recordFrom(page: Page, position: number, until: number) {
-    // Starts the context, which is what gives the recorder a clock. Where
-    // there is no sound, or it would ring on into the recording.
-    await seekTo(page, CLIPS_END_S + 1);
+  async function recordFrom(page: Page, position: number) {
+    // Starts the context, which is what gives the recorder a clock. Without a
+    // sound, or it would ring on into the recording.
+    await setClips(page, [clip(60, 0, 1)]);
     await play(page);
     await page.getByTitle('Pause').click();
+    await setClips(page, CLIPS);
     await seekTo(page, position);
     const stop = await recordOutput(page);
     await play(page);
-    await expect
-      .poll(() => getEngineTime(page), { timeout: TIMEOUT_MS })
-      .toBeGreaterThan(until + 0.2);
+    // It stops at the end by itself.
+    await expect(page.getByTitle('Play')).toBeVisible({ timeout: TIMEOUT_MS });
     return stop();
   }
 
@@ -294,7 +304,7 @@ test.describe('in a project', () => {
         test.setTimeout(60_000);
         await open(page, RECORDING, { ...track, clips: CLIPS });
         const wav = await exportMix(page);
-        const played = await recordFrom(page, position, CLIPS_END_S);
+        const played = await recordFrom(page, position);
 
         const { sampleRate } = wav;
         expect(played.sampleRate).toBe(sampleRate);
@@ -372,6 +382,120 @@ test.describe('in a project', () => {
     }, TRACK);
     const echoing = await exportMix(page);
     expect(getLevel(echoing, CLIPS_END_S + 0.1, 2000)).toBeGreaterThan(AUDIBLE);
+  });
+
+  /** The length of the song, which is how far one can scroll. */
+  const getSongSeconds = (page: Page) =>
+    page
+      .locator('.scrubber__phantom')
+      .evaluate(
+        (el, zoom) => (el.scrollWidth - el.clientWidth) / zoom,
+        DEFAULT_ZOOM,
+      );
+
+  /** Removes the second tone, and moves the last one four seconds back. */
+  const EDITED = [clip(0, 0, 2), clip(4, 4, 2), clip(10, 6, 2)];
+  const EDITED_END_S = 12;
+
+  test('the picture shows a piece where it is heard', async ({ page }) => {
+    test.setTimeout(60_000);
+    await open(page, RECORDING);
+    await waitForRibbons(page);
+    await waitForBackgroundAnalysis(page, TRACK);
+    // The beam is brightest where it strikes the ribbon.
+    const strikeAt = async (time: number) => {
+      const picture = await pictureAt(page, time);
+      const beam = beamX(picture);
+      const profile = rowProfile(picture, beam - 1, beam + 1);
+      return { height: centreOf(profile), light: Math.max(...profile) };
+    };
+    expectNotEmpty(await pictureAt(page, 1));
+    const [first, second, third, last] = [
+      await strikeAt(1),
+      await strikeAt(3),
+      await strikeAt(5),
+      await strikeAt(7),
+    ];
+    expect(first.height - second.height).toBeGreaterThan(10);
+    expect(third.height - last.height).toBeGreaterThan(4);
+
+    const readFrames = async () => (await readStage(page)).layers[0].frames;
+    const uncut = await readFrames();
+    await setClips(page, EDITED);
+    await expect.poll(readFrames).toBeGreaterThan(uncut);
+    const TOLERANCE_PX = 2;
+    for (const [time, before] of [
+      [1, first],
+      [5, third],
+      [11, last],
+    ] as const) {
+      const { height, light } = await strikeAt(time);
+      expect(Math.abs(height - before.height)).toBeLessThan(TOLERANCE_PX);
+      expect(light / before.light).toBeGreaterThan(0.9);
+    }
+    // One that was removed, and where the last one was before.
+    for (const time of [3, 7]) {
+      expect((await strikeAt(time)).light).toBeLessThan(second.light / 2);
+    }
+
+    await page.getByTitle('Undo').click();
+    await expect.poll(readFrames).toBe(uncut);
+    expect((await strikeAt(3)).height).toBeCloseTo(second.height, 0);
+  });
+
+  test('the song ends with its last piece, and takes the playhead along', async ({
+    page,
+  }) => {
+    await open(page, RECORDING);
+    await expect.poll(() => getSongSeconds(page)).toBeCloseTo(SECONDS, 1);
+    await setClips(page, EDITED);
+    await expect.poll(() => getSongSeconds(page)).toBeCloseTo(EDITED_END_S, 1);
+
+    await pictureAt(page, 11);
+    await setClips(page, EDITED.slice(0, 1));
+    await expect.poll(() => getSongSeconds(page)).toBeCloseTo(2, 1);
+    expect(await getEngineTime(page)).toBeCloseTo(2, 2);
+    await expect
+      .poll(async () => (await readStage(page)).time)
+      .toBeCloseTo(2, 2);
+
+    // Also while it plays.
+    await setClips(page, EDITED);
+    await seekTo(page, 5);
+    await play(page);
+    await expect.poll(() => getEngineTime(page)).toBeGreaterThan(5.3);
+    await setClips(page, EDITED.slice(0, 1));
+    await expect(page.getByTitle('Play')).toBeVisible();
+    expect(await getEngineTime(page)).toBeLessThan(2.2);
+  });
+
+  test('the lyrics follow, and a tap goes to where a word is heard', async ({
+    page,
+  }) => {
+    await open(page, RECORDING, { instrument: 'vocals', clips: EDITED });
+    await page.evaluate(async (trackId) => {
+      const modulePath = '/src/features/project/ProjectStorageService.ts';
+      const storage: typeof import('../src/features/project/ProjectStorageService') =
+        await import(/* @vite-ignore */ modulePath);
+      const words = ['one', 'two', 'three', 'four'].map((text, i) => ({
+        text,
+        start: i * 2 + 0.5,
+        end: i * 2 + 1.5,
+      }));
+      await storage.saveTranscription({
+        trackId,
+        language: 'en',
+        segments: [{ text: 'one two three four', start: 0, end: 8, words }],
+      });
+    }, TRACK);
+    await page.getByTitle('Show lyrics').click();
+    const words = page.locator('.lyrics-bottom-sheet__word');
+    await expect(words).toHaveText([/one/, /three/, /four/]);
+    await words.last().click();
+    expect(await getEngineTime(page)).toBeCloseTo(10.5, 2);
+    await expect(page.locator('.lyrics-bottom-sheet__word--active')).toHaveText(
+      /four/,
+    );
   });
 
   const LONG_TONE: WavSegment[] = [

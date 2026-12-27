@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { arrangeLyrics } from '../arrange/arrangeTimes';
 import { useClassificationService } from '../classification/useClassificationService';
 import { resolveInstrument } from '../classification/resolveInstrument';
 import { usePlaybackService } from '../playback/usePlaybackService';
+import { useClips } from '../tracks/useClips';
 import { useTrackService } from '../tracks/useTrackService';
 import { useTranscriptionService } from '../transcription/useTranscriptionService';
 import { type Track, type TrackId } from '../tracks/types';
@@ -132,7 +134,11 @@ const TrackTranscription = ({
     onTranscribe(track.trackId);
   }, [onTranscribe, track.trackId]);
 
-  const trackStartTime = track.startTime;
+  const clips = useClips(track);
+  const lines = useMemo(
+    () => segments && arrangeLyrics(segments, clips, track.duration),
+    [segments, clips, track.duration],
+  );
 
   return (
     <li className="lyrics-bottom-sheet__item">
@@ -148,10 +154,10 @@ const TrackTranscription = ({
       </div>
       <TrackContent
         state={state}
-        segments={segments}
+        hasSpeech={segments !== undefined && segments.length > 0}
+        lines={lines}
         downloadProgress={downloadProgress}
         transportTime={transportTime}
-        trackStartTime={trackStartTime}
         trackColor={track.color}
         onSeekTo={onSeekTo}
       />
@@ -201,20 +207,22 @@ const TrackAction = ({ state, onClick }: TrackActionProps) => {
 
 type TrackContentProps = {
   state: TranscriptionState;
-  segments: TranscriptionSegment[] | undefined;
+  /** In the recording, whether or not it is still played. */
+  hasSpeech: boolean;
+  /** What is sung, in seconds of the song. */
+  lines: TranscriptionSegment[] | undefined;
   downloadProgress: number | null;
   transportTime: number;
-  trackStartTime: number;
   trackColor: TrackColor;
   onSeekTo: (time: number) => void;
 };
 
 const TrackContent = ({
   state,
-  segments,
+  hasSpeech,
+  lines,
   downloadProgress,
   transportTime,
-  trackStartTime,
   trackColor,
   onSeekTo,
 }: TrackContentProps) => {
@@ -246,21 +254,21 @@ const TrackContent = ({
     );
   }
 
-  if (state === 'done' && segments) {
-    if (segments.length === 0) {
+  if (state === 'done' && lines) {
+    if (lines.length === 0) {
       return (
-        <p className="lyrics-bottom-sheet__no-speech">No speech detected</p>
+        <p className="lyrics-bottom-sheet__no-speech">
+          {hasSpeech ? 'All words are cut out' : 'No speech detected'}
+        </p>
       );
     }
-    const relativeTime = transportTime - trackStartTime;
     return (
       <div className="lyrics-bottom-sheet__segments">
-        {segments.map((segment, index) => (
+        {lines.map((segment, index) => (
           <SegmentPhrases
             key={index}
             segment={segment}
-            relativeTime={relativeTime}
-            trackStartTime={trackStartTime}
+            transportTime={transportTime}
             trackColor={trackColor}
             onSeekTo={onSeekTo}
           />
@@ -304,10 +312,10 @@ function groupWordsIntoPhrases(
   return phrases;
 }
 
-function wordClassName(word: TranscriptionWord, relativeTime: number): string {
+function wordClassName(word: TranscriptionWord, transportTime: number): string {
   const base = 'lyrics-bottom-sheet__word';
-  const isActive = relativeTime >= word.start && relativeTime < word.end;
-  const isPlayed = relativeTime > word.start;
+  const isActive = transportTime >= word.start && transportTime < word.end;
+  const isPlayed = transportTime > word.start;
 
   if (isActive) return `${base} ${base}--active`;
   if (isPlayed) return `${base} ${base}--played`;
@@ -316,16 +324,14 @@ function wordClassName(word: TranscriptionWord, relativeTime: number): string {
 
 type SegmentPhrasesProps = {
   segment: TranscriptionSegment;
-  relativeTime: number;
-  trackStartTime: number;
+  transportTime: number;
   trackColor: TrackColor;
   onSeekTo: (time: number) => void;
 };
 
 const SegmentPhrases = ({
   segment,
-  relativeTime,
-  trackStartTime,
+  transportTime,
   trackColor,
   onSeekTo,
 }: SegmentPhrasesProps) => {
@@ -339,7 +345,7 @@ const SegmentPhrases = ({
         block: 'center',
       });
     }
-  }, [relativeTime]);
+  }, [transportTime]);
 
   // Fall back to full text when word-level timestamps are unavailable
   if (segment.words.length === 0) {
@@ -354,7 +360,7 @@ const SegmentPhrases = ({
         <p key={phraseIndex} className="lyrics-bottom-sheet__phrase">
           {phrase.map((word, wordIndex) => {
             const isActive =
-              relativeTime >= word.start && relativeTime < word.end;
+              transportTime >= word.start && transportTime < word.end;
             const style = isActive
               ? {
                   color: `rgb(${trackColor.r},${trackColor.g},${trackColor.b})`,
@@ -365,9 +371,9 @@ const SegmentPhrases = ({
                 key={wordIndex}
                 ref={isActive ? activeWordRef : undefined}
                 role="button"
-                className={wordClassName(word, relativeTime)}
+                className={wordClassName(word, transportTime)}
                 style={style}
-                onClick={() => onSeekTo(trackStartTime + word.start)}
+                onClick={() => onSeekTo(word.start)}
               >
                 {wordIndex > 0 ? ' ' : ''}
                 {word.text}
