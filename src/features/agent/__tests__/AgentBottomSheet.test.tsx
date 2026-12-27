@@ -2,12 +2,13 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAccessCode } from '../accessCode';
 import AgentBottomSheet from '../AgentBottomSheet';
 import AgentChat from '../AgentChat';
 import AgentError from '../AgentError';
 import { type AgentAnswer } from '../AgentTransport';
 import { AgentChatContext } from '../useAgentChat';
+import { signOut } from '../signIn';
+import { storeSession } from './storeSession';
 import { createProject } from './testProject';
 
 let pitchStatus = 'ready';
@@ -61,29 +62,24 @@ async function ask(text: string) {
 
 describe('AgentBottomSheet', () => {
   beforeEach(() => {
-    setAccessCode('code');
+    storeSession();
     pitchStatus = 'ready';
   });
 
-  it('says what is sent, and asks for the code, before anything else', async () => {
-    setAccessCode('');
+  it('says what is sent, and asks to sign in, before anything else', async () => {
+    signOut();
     setUp();
 
     expect(screen.getByText(/Your audio is never sent/)).toBeInTheDocument();
     expect(screen.queryByText(/bit of echo/)).toBeNull();
-
-    await userEvent.type(
-      screen.getByRole('textbox', { name: 'Access code' }),
-      'anna{Enter}',
-    );
-
-    expect(field()).toBeInTheDocument();
-    expect(button('Add a bit of echo to “guitar.wav”')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(button('Sign in with Google')).toBeInTheDocument();
   });
 
   it('sends an example', async () => {
     const { send } = setUp(say('Which one?'));
 
+    expect(field()).toBeInTheDocument();
     await userEvent.click(button('Add a bit of echo to “guitar.wav”'));
 
     expect(JSON.stringify(send.mock.calls)).toContain('bit of echo');
@@ -150,17 +146,12 @@ describe('AgentBottomSheet', () => {
     expect(field()).toHaveValue('Guitar down');
   });
 
-  it('asks for the code again after a wrong one, and keeps the text', async () => {
-    setUp(new AgentError('wrongCode'));
+  it('asks to sign in again when the server says so', async () => {
+    setUp(new AgentError('signedOut'));
 
     await ask('Guitar down');
 
-    expect(screen.getByText(/code does not work/)).toBeInTheDocument();
-    await userEvent.type(
-      screen.getByRole('textbox', { name: 'Access code' }),
-      'other{Enter}',
-    );
-    expect(field()).toHaveValue('Guitar down');
-    expect(screen.queryByText(/code does not work/)).toBeNull();
+    expect(screen.getByText(/no longer signed in/)).toBeInTheDocument();
+    expect(button('Sign in with Google')).toBeInTheDocument();
   });
 });

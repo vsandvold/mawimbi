@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import AgentError from '../AgentError';
 import { createServerTransport } from '../serverTransport';
 
 const ANSWER = { content: [], stop_reason: 'end_turn', usage: {} };
@@ -9,13 +10,13 @@ const respond = (body: string, status = 200) =>
     vi.fn(async () => new Response(body, { status })),
   );
 
-const send = (signal = new AbortController().signal) =>
-  createServerTransport(() => 'kode ø').send([], signal);
+const send = (getToken = async () => 'token') =>
+  createServerTransport(getToken).send([], new AbortController().signal);
 
 describe('createServerTransport', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('sends the messages with the access code', async () => {
+  it('sends the messages with the sign-in', async () => {
     respond(JSON.stringify(ANSWER));
 
     await expect(send()).resolves.toEqual(ANSWER);
@@ -23,11 +24,11 @@ describe('createServerTransport', () => {
     const [path, init] = vi.mocked(fetch).mock.calls[0];
     expect(path).toBe('/api/agent');
     expect(init!.body).toBe('{"messages":[]}');
-    expect(init!.headers).toMatchObject({ 'x-access-code': 'kode%20%C3%B8' });
+    expect(init!.headers).toMatchObject({ authorization: 'Bearer token' });
   });
 
   it.each([
-    [401, '{"error":"wrong_code"}', 'wrongCode'],
+    [401, '{"error":"not_signed_in"}', 'signedOut'],
     [429, '{"error":"too_many_requests"}', 'tooManyRequests'],
     [429, 'Netlify says no', 'tooManyRequests'],
     [502, '{"error":"limit_reached"}', 'limitReached'],
@@ -47,6 +48,17 @@ describe('createServerTransport', () => {
     await expect(send()).rejects.toMatchObject({ reason: 'offline' });
   });
 
+  it('sends nothing once the user is signed out', async () => {
+    respond(JSON.stringify(ANSWER));
+
+    const answer = send(async () => {
+      throw new AgentError('signedOut');
+    });
+
+    await expect(answer).rejects.toMatchObject({ reason: 'signedOut' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('gives up when no answer comes', async () => {
     const timeout = new AbortController();
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
@@ -61,6 +73,7 @@ describe('createServerTransport', () => {
     );
 
     const answer = send();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     timeout.abort();
 
     await expect(answer).rejects.toMatchObject({ reason: 'timeout' });

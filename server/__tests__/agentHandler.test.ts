@@ -67,16 +67,16 @@ beforeEach(() => {
 
 async function send(
   body: unknown,
-  code = 'anna-1',
-  accessCodes = 'anna-1, øl',
+  isAllowed: () => Promise<boolean> = async () => true,
+  headers: Record<string, string> = { origin: 'http://localhost' },
 ) {
   const response = await handleAgentRequest(
     new Request('http://localhost/api/agent', {
       method: 'POST',
-      headers: { 'x-access-code': encodeURIComponent(code) },
+      headers,
       body: JSON.stringify(body),
     }),
-    { apiKey: 'the-key', accessCodes, baseURL },
+    { apiKey: 'the-key', isAllowed, baseURL },
   );
   return { status: response.status, body: await response.json() };
 }
@@ -113,19 +113,33 @@ describe('handleAgentRequest', () => {
     expect(max_tokens).toBe(8_000);
   });
 
-  it('knows every code in the list, with any characters', async () => {
-    expect((await send({ messages: MESSAGES }, 'øl')).status).toBe(200);
+  it('refuses a request without a sign-in, without calling Claude', async () => {
+    const answer = await send({ messages: MESSAGES }, async () => false);
+
+    expect(answer).toEqual({ status: 401, body: { error: 'not_signed_in' } });
+    expect(received).toEqual([]);
+  });
+
+  it('lets nobody in when the sign-in cannot be checked', async () => {
+    const answer = await send({ messages: MESSAGES }, async () => {
+      throw new Error('Registration is open');
+    });
+
+    expect(answer).toEqual({ status: 503, body: { error: 'failed' } });
+    expect(received).toEqual([]);
+    expect(logged.join()).toContain('Registration is open');
   });
 
   it.each([
-    ['a wrong code', 'anna-2', 'anna-1'],
-    ['no code', '', 'anna-1'],
-    ['no code when none is set up', '', ''],
-    ['no code when the list has a gap', '', 'anna-1,,'],
-  ])('refuses %s without calling Claude', async (_name, code, codes) => {
-    const answer = await send({ messages: MESSAGES }, code, codes);
+    ['another site', { origin: 'https://evil.example' }],
+    ['no site at all', {}],
+  ])('refuses a request from %s before it checks the user', async (_, from) => {
+    const isAllowed = vi.fn(async () => true);
 
-    expect(answer).toEqual({ status: 401, body: { error: 'wrong_code' } });
+    const answer = await send({ messages: MESSAGES }, isAllowed, from);
+
+    expect(answer.status).toBe(403);
+    expect(isAllowed).not.toHaveBeenCalled();
     expect(received).toEqual([]);
   });
 

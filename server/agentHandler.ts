@@ -2,12 +2,8 @@
 // decision 1). The browser sends messages and nothing else. Model, instructions
 // and tool are set here, so that this runs Mawimbi's agent and not any other.
 
-import { createHash, timingSafeEqual } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
-import {
-  ACCESS_CODE_HEADER,
-  type AgentServerError,
-} from '../src/features/agent/agentProtocol';
+import { type AgentServerError } from '../src/features/agent/agentProtocol';
 import { type AgentAnswer } from '../src/features/agent/AgentTransport';
 import { EDIT_TOOL_DEFINITION } from '../src/features/agent/editToolDefinition';
 import { AGENT_INSTRUCTIONS } from './agentInstructions';
@@ -22,19 +18,23 @@ const CLAUDE_API = 'https://api.anthropic.com';
 
 export type AgentHandlerOptions = {
   apiKey: string | undefined;
-  /** One per person, separated by commas */
-  accessCodes: string | undefined;
+  /** Whether the sender may use the agent. Rejects if that is not known. */
+  isAllowed: (request: Request) => Promise<boolean>;
   /** For tests: a stand-in for the Claude API */
   baseURL?: string;
 };
 
 export async function handleAgentRequest(
   request: Request,
-  { apiKey, accessCodes, baseURL = CLAUDE_API }: AgentHandlerOptions,
+  { apiKey, isAllowed, baseURL = CLAUDE_API }: AgentHandlerOptions,
 ): Promise<Response> {
   if (request.method !== 'POST') return refuse(405, 'failed');
-  if (!isKnownCode(request.headers.get(ACCESS_CODE_HEADER), accessCodes)) {
-    return refuse(401, 'wrong_code');
+  if (!isFromThisSite(request)) return refuse(403, 'failed');
+  try {
+    if (!(await isAllowed(request))) return refuse(401, 'not_signed_in');
+  } catch (error) {
+    console.error('[agent] Could not check the sign-in:', error);
+    return refuse(503, 'failed');
   }
   if (!apiKey) {
     console.error('[agent] There is no API key');
@@ -87,21 +87,9 @@ function refuse(status: number, error: AgentServerError): Response {
   return Response.json({ error }, { status });
 }
 
-function isKnownCode(sent: string | null, accessCodes = ''): boolean {
-  const codes = accessCodes
-    .split(',')
-    .map((code) => code.trim())
-    .filter(Boolean);
-  const sentHash = hash(sent ?? '');
-  // Every code is compared, so that the time says nothing about them.
-  const matches = codes.filter((code) =>
-    timingSafeEqual(hash(encodeURIComponent(code)), sentHash),
-  );
-  return matches.length > 0;
-}
-
-function hash(text: string): Buffer {
-  return createHash('sha256').update(text).digest();
+/** Another site must not spend the user's sign-in. Browsers always say. */
+function isFromThisSite(request: Request): boolean {
+  return request.headers.get('origin') === new URL(request.url).origin;
 }
 
 async function readMessages(

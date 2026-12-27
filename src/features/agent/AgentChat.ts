@@ -1,15 +1,21 @@
 // AgentChat — what the chat shows of the open project: the requests so far, the
-// text being written, and whether there is an access code. It outlives the
+// text being written, and whether the user is signed in. It outlives the
 // sheet, so that closing the sheet neither stops a request nor loses a text.
 
 import { v4 as uuid } from 'uuid';
 import type ProjectHistory from '../project/ProjectHistory';
-import { getAccessCode, setAccessCode } from './accessCode';
 import AgentError, { type AgentErrorReason } from './AgentError';
 import AgentSession, { type AgentOutcome } from './AgentSession';
 import { type AgentTransport } from './AgentTransport';
 import { type ProjectChange } from './projectChanges';
 import { createServerTransport } from './serverTransport';
+import {
+  getAccessToken,
+  isSignedIn,
+  signIn,
+  signOut,
+  takeReturnedDraft,
+} from './signIn';
 
 /** Why there is no reply. */
 export type AgentFailure =
@@ -30,24 +36,29 @@ export type AgentChatState = {
   exchanges: Exchange[];
   draft: string;
   isBusy: boolean;
-  hasAccessCode: boolean;
+  isSignedIn: boolean;
 };
 
 class AgentChat {
+  /** The user has just come back from signing in, and wants to go on. */
+  readonly isAfterSignIn: boolean;
   private readonly session: AgentSession;
   private readonly listeners = new Set<() => void>();
   private state: AgentChatState = {
     exchanges: [],
     draft: '',
     isBusy: false,
-    hasAccessCode: getAccessCode() !== '',
+    isSignedIn: isSignedIn(),
   };
 
   constructor(
     history: ProjectHistory,
-    transport: AgentTransport = createServerTransport(getAccessCode),
+    transport: AgentTransport = createServerTransport(getAccessToken),
   ) {
     this.session = new AgentSession(history, transport);
+    const draft = takeReturnedDraft();
+    this.isAfterSignIn = draft !== null;
+    if (draft) this.state = { ...this.state, draft };
   }
 
   // Arrow functions, because React gets them on their own.
@@ -61,16 +72,7 @@ class AgentChat {
 
   readonly setDraft = (draft: string): void => this.update({ draft });
 
-  readonly setAccessCode = (code: string): void => {
-    setAccessCode(code);
-    this.update({
-      hasAccessCode: getAccessCode() !== '',
-      // What it says is no longer true of the new code.
-      exchanges: this.state.exchanges.filter(
-        ({ failure }) => failure !== 'wrongCode',
-      ),
-    });
-  };
+  readonly signIn = (): void => signIn(this.state.draft);
 
   /** Without a text, what is in the field is sent. */
   readonly send = async (text = this.state.draft): Promise<void> => {
@@ -115,12 +117,12 @@ class AgentChat {
     // Sending a half-done request again would do its first half twice.
     const isWorthKeeping = failure !== null && changes.length === 0;
     const { draft, exchanges } = this.state;
-    if (failure === 'wrongCode') setAccessCode('');
+    if (failure === 'signedOut') signOut();
     this.update({
       exchanges: exchanges.with(-1, finished),
       draft: isWorthKeeping && draft === '' ? exchange.text : draft,
       isBusy: false,
-      hasAccessCode: getAccessCode() !== '',
+      isSignedIn: isSignedIn(),
     });
   }
 

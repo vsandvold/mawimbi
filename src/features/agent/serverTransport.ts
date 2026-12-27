@@ -1,9 +1,5 @@
 import AgentError, { type AgentErrorReason } from './AgentError';
-import {
-  ACCESS_CODE_HEADER,
-  AGENT_PATH,
-  type AgentServerError,
-} from './agentProtocol';
+import { AGENT_PATH, type AgentServerError } from './agentProtocol';
 import { type AgentAnswer, type AgentTransport } from './AgentTransport';
 
 // As long as the server itself may take.
@@ -11,7 +7,7 @@ const TIMEOUT_MS = 60_000;
 
 const REASONS = new Map<unknown, AgentErrorReason>(
   Object.entries({
-    wrong_code: 'wrongCode',
+    not_signed_in: 'signedOut',
     too_many_requests: 'tooManyRequests',
     limit_reached: 'limitReached',
     failed: 'failed',
@@ -22,21 +18,22 @@ const TOO_MANY_REQUESTS_STATUS = 429;
 
 /** Mawimbi's own server, which holds the key and calls the model. */
 export function createServerTransport(
-  getAccessCode: () => string,
+  getAccessToken: (signal: AbortSignal) => Promise<string>,
 ): AgentTransport {
   return {
     async send(messages, signal) {
       const timeout = AbortSignal.timeout(TIMEOUT_MS);
+      const stop = AbortSignal.any([signal, timeout]);
       try {
+        const token = await getAccessToken(stop);
         const response = await fetch(AGENT_PATH, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            // Headers hold no other characters, and `fetch` throws on them.
-            [ACCESS_CODE_HEADER]: encodeURIComponent(getAccessCode()),
+            authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ messages }),
-          signal: AbortSignal.any([signal, timeout]),
+          signal: stop,
         });
         return await readAnswer(response);
       } catch (error) {

@@ -18,6 +18,7 @@ vi.mock('../Mixer');
 vi.mock('../../agent/AgentBottomSheet', () => ({ default: () => null }));
 vi.mock('../../agent/useAgentChat', () => ({
   useCancelAgentRequest: () => vi.fn(),
+  useIsAfterSignIn: () => false,
 }));
 vi.mock('../BottomSheet', () => ({
   default: ({ title }: { title: string }) => (

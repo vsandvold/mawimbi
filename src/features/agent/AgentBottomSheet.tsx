@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useKeyboardInset } from '../../shared/hooks/useKeyboardInset';
 import { Button } from '../../shared/ui/button';
 import BottomSheet from '../workstation/BottomSheet';
@@ -43,21 +43,15 @@ const AgentBottomSheet = (props: AgentBottomSheetProps) => {
 
 const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
   const chat = useAgentChat();
-  const [code, setCode] = useState('');
-  const { exchanges, project, hasAccessCode, isBusy } = chat;
+  const { exchanges, project, isSignedIn, isBusy } = chat;
   const latest = exchanges.at(-1);
-
-  const submitCode = () => {
-    chat.setAccessCode(code);
-    setCode('');
-  };
 
   return (
     <section className="agent-sheet" aria-label="Ask for a change">
       <div className="agent-sheet__header">
         <p className="agent-sheet__request">
           {latest?.text ??
-            (hasAccessCode
+            (isSignedIn
               ? 'Try one of these, or write your own'
               : 'Ask for a change, in your own words')}
         </p>
@@ -82,14 +76,15 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
             onRedo={chat.redo}
           />
         )}
-        {!hasAccessCode && !latest && (
+        {!isSignedIn && !latest && (
           <p className="agent-sheet__notice">
             What you write is sent to Claude, made by Anthropic, with the names
             and settings of your tracks. Your audio is never sent. Anthropic
-            keeps requests for 30 days. Enter your access code to start.
+            keeps requests for 30 days. For now, only people with an invitation
+            can use this.
           </p>
         )}
-        {hasAccessCode && !latest && (
+        {isSignedIn && !latest && (
           <ul className="agent-sheet__examples">
             {createExamples(project.tracks).map((example) => (
               <li key={example}>
@@ -105,7 +100,7 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
           </ul>
         )}
       </div>
-      {hasAccessCode ? (
+      {isSignedIn ? (
         <AgentForm
           label="Ask for a change"
           value={chat.draft}
@@ -114,13 +109,9 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
           isDisabled={isBusy}
         />
       ) : (
-        <AgentForm
-          label="Access code"
-          value={code}
-          onChange={setCode}
-          onSubmit={submitCode}
-          isDisabled={false}
-        />
+        <Button className="agent-sheet__sign-in" onClick={chat.signIn}>
+          Sign in with Google
+        </Button>
       )}
     </section>
   );

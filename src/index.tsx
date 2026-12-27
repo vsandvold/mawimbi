@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { BrowserSupportProvider } from './browserSupport';
 import App from './App';
+import SignInMessage from './features/agent/SignInMessage';
+import { takeSignInReturn } from './features/agent/signIn';
 import AudioStartup from './features/audio/AudioStartup';
 import { Toaster } from './shared/ui/sonner';
 import { ThemeProvider } from './shared/hooks/useTheme';
@@ -10,6 +12,9 @@ import './index.css';
 
 // Intercept console methods before any logging occurs
 LogService.install();
+
+// Before the router reads the address, which this changes.
+const signInResult = takeSignInReturn();
 
 // The routes are in App. Only this kind of router can hold back a navigation
 // (LeaveRecordingDialog).
@@ -24,6 +29,7 @@ root.render(
         <RouterProvider router={router} />
       </BrowserSupportProvider>
       <Toaster />
+      <SignInMessage result={signInResult} />
     </ThemeProvider>
   </>,
 );

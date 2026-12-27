@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { isSignedIn, signOut } from '../agent/signIn';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { Button } from '../../shared/ui/button';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
@@ -77,6 +79,12 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: React.ReactNode }[] =
 const SettingsPage = () => {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const [canSignOut, setCanSignOut] = useState(isSignedIn);
+
+  const handleSignOut = () => {
+    signOut();
+    setCanSignOut(false);
+  };
 
   return (
     <PageLayout>
@@ -125,6 +133,18 @@ const SettingsPage = () => {
                 </div>
               </div>
             </div>
+            {canSignOut && (
+              <div className="settings__section">
+                <div className="settings__item">
+                  <span className="settings__item-label">
+                    Assistant, signed in with Google
+                  </span>
+                  <Button variant="secondary" onClick={handleSignOut}>
+                    Sign out
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </PageContent>

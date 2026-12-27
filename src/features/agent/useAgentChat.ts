@@ -28,6 +28,10 @@ export function useCancelAgentRequest(): () => void {
   return useAgentChatContext().chat.cancel;
 }
 
+export function useIsAfterSignIn(): boolean {
+  return useAgentChatContext().chat.isAfterSignIn;
+}
+
 export function useAgentChat() {
   const { chat, history } = useAgentChatContext();
   const chatState = useSyncExternalStore(chat.subscribe, chat.getState);
@@ -37,7 +41,7 @@ export function useAgentChat() {
     project,
     send: chat.send,
     setDraft: chat.setDraft,
-    setAccessCode: chat.setAccessCode,
+    signIn: chat.signIn,
     // Every undo changes the project, so this is never stale.
     getRequestStatus: history.getRequestStatus,
     undo: history.undo,
