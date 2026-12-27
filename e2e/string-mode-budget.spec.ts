@@ -47,14 +47,16 @@ test.describe('String mode: performance budget', () => {
     page,
   }) => {
     await openProject(page, LONG_ENOUGH);
+    // Drawn for real there are some 30 frames, and one hiccup of the machine
+    // decides the 95th percentile.
+    await skipDrawing(page);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
     await play(page, PAGE_S - 5);
     await startFrameProbe(page);
-    // Drawn for real, so a slow machine needs most of the song for them.
     await expect
       .poll(() => countProbedFrames(page), { timeout: 60_000 })
-      .toBeGreaterThan(30);
+      .toBeGreaterThan(200);
     await expect
       .poll(async () => (await readStage(page)).time, { timeout: 60_000 })
       .toBeGreaterThan(PAGE_S + 1);

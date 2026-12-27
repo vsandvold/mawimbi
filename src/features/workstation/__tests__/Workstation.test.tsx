@@ -15,6 +15,10 @@ vi.mock('../EmptyTimeline', () => ({
   default: () => <div data-testid="empty-timeline"></div>,
 }));
 vi.mock('../Mixer');
+vi.mock('../../agent/AgentBottomSheet', () => ({ default: () => null }));
+vi.mock('../../agent/useAgentChat', () => ({
+  useCancelAgentRequest: () => vi.fn(),
+}));
 vi.mock('../BottomSheet', () => ({
   default: ({ title }: { title: string }) => (
     <div data-testid="bottom-sheet">{title}</div>

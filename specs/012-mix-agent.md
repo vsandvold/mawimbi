@@ -90,7 +90,7 @@ The agent needs a server on the live site, Mawimbi's first. **The owner approved
 - **Listening.** The agent knows names, instruments, settings and tempo, not the sound. It cannot judge a mix, and says so when asked.
 - **Automatic mixing** without a request.
 - **Accounts, or chats kept after the project is closed.**
-- **Voice input.** Phone keyboards have dictation.
+- **Voice input** in these milestones. Phone keyboards have dictation. Hold to talk follows once the typed chat works (owner, 2026-12-27, #659).
 - **Merging two projects, or syncing.** The project file is a copy.
 
 ## Design
@@ -189,6 +189,7 @@ A button in the first toolbar row opens a `BottomSheet` with the conversation, a
 - **Empty state:** the notice of goal 9, and three examples made from the project's own tracks. Without a sign-in, a button "Sign in with Google".
 - **On a phone** the field stays above the on-screen keyboard (`visualViewport`), and its text is at least 16 px, because iOS zooms in on smaller fields.
 - **The look is chosen from prototypes.** Milestone 4 starts with a page showing three versions side by side at phone size, with sample conversations: the full conversation; only the latest exchange, leaving more of the picture free; and a single line above the toolbar that grows with the answer. The owner picks before it is built.
+- **Chosen: only the latest request and its answer** (owner, 2026-12-27, from [the prototypes](https://claude.ai/artifact/Cg2NF3xywyMjsznqBnVjCX)). It leaves most of the picture visible. Earlier requests are still part of the conversation, and the project's own undo reaches them.
 
 ### 7. The project file
 

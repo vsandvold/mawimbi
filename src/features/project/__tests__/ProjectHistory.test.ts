@@ -130,6 +130,55 @@ describe('ProjectHistory', () => {
       expect(history.canRedo).toBe(true);
     });
 
+    it('tells where the changes of a request stand', () => {
+      const history = createOpenedProject('a', 'b');
+      const status = () => history.getRequestStatus('request');
+      history.edit([setVolume('a', 80)], 'request');
+      expect(status()).toEqual({
+        isUndone: false,
+        canUndo: true,
+        canRedo: false,
+      });
+
+      history.undo();
+      expect(status()).toEqual({
+        isUndone: true,
+        canUndo: false,
+        canRedo: true,
+      });
+
+      history.redo();
+      history.edit([setVolume('b', 10)]);
+      expect(status()).toEqual({
+        isUndone: false,
+        canUndo: false,
+        canRedo: false,
+      });
+
+      history.undo();
+      history.undo();
+      history.edit([setVolume('b', 20)]);
+      expect(status()).toEqual({
+        isUndone: true,
+        canUndo: false,
+        canRedo: false,
+      });
+    });
+
+    it('does not call an interrupted request undone before all of it is', () => {
+      const history = createOpenedProject('a', 'b');
+      history.edit([setVolume('a', 80)], 'request');
+      history.edit([setVolume('b', 10)]);
+      history.edit([setVolume('a', 60)], 'request');
+
+      history.undo();
+      expect(history.getRequestStatus('request').isUndone).toBe(false);
+
+      history.undo();
+      history.undo();
+      expect(history.getRequestStatus('request').isUndone).toBe(true);
+    });
+
     it('drops what could be redone', () => {
       const history = createOpenedProject('a');
       history.edit([setVolume('a', 80)]);

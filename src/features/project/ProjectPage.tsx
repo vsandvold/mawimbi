@@ -5,6 +5,7 @@ import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import LogOverlay from '../../shared/log/LogOverlay';
 import FrameStatsLine from '../stringmode/FrameStatsLine';
 import { getAudibleTracks } from '../export/audibleTracks';
+import { AgentChatContext, useCreateAgentChat } from '../agent/useAgentChat';
 import { useExportMix } from '../export/useExportMix';
 import Workstation from '../workstation/Workstation';
 import './ProjectPage.css';
@@ -65,6 +66,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
     history.getState,
   );
   useProjectBridge(history, exportMix);
+  const agentChat = useCreateAgentChat(history);
 
   const toggleLogOverlay = useCallback(
     () => setIsLogOverlayOpen((prev) => !prev),
@@ -82,36 +84,38 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   return (
     <ProjectDispatch.Provider value={history.dispatch}>
       <ProjectEdit.Provider value={history.edit}>
-        <Fullscreen handle={fullScreenHandle}>
-          <PageLayout>
-            <PageContent>
-              <Workstation
-                recordingColor={recordingColor}
-                tracks={state.tracks}
-                uploadFile={uploadFile}
-                isFullscreen={fullScreenHandle.active}
-                toggleFullscreen={toggleFullscreen}
-                isLogOverlayOpen={isLogOverlayOpen}
-                toggleLogOverlay={toggleLogOverlay}
-                undo={history.undo}
-                redo={history.redo}
-                canUndo={canUndo}
-                canRedo={canRedo}
-                exportMix={exportMix}
-                canExport={canExport}
-                saveProjectFile={saveProjectFile}
-                canSaveProjectFile={canSaveProjectFile}
-              />
-            </PageContent>
-          </PageLayout>
-          <FloatingBackButton />
-          <LeaveRecordingDialog />
-          <LogOverlay
-            isOpen={isLogOverlayOpen}
-            onClose={toggleLogOverlay}
-            status={<FrameStatsLine />}
-          />
-        </Fullscreen>
+        <AgentChatContext.Provider value={agentChat}>
+          <Fullscreen handle={fullScreenHandle}>
+            <PageLayout>
+              <PageContent>
+                <Workstation
+                  recordingColor={recordingColor}
+                  tracks={state.tracks}
+                  uploadFile={uploadFile}
+                  isFullscreen={fullScreenHandle.active}
+                  toggleFullscreen={toggleFullscreen}
+                  isLogOverlayOpen={isLogOverlayOpen}
+                  toggleLogOverlay={toggleLogOverlay}
+                  undo={history.undo}
+                  redo={history.redo}
+                  canUndo={canUndo}
+                  canRedo={canRedo}
+                  exportMix={exportMix}
+                  canExport={canExport}
+                  saveProjectFile={saveProjectFile}
+                  canSaveProjectFile={canSaveProjectFile}
+                />
+              </PageContent>
+            </PageLayout>
+            <FloatingBackButton />
+            <LeaveRecordingDialog />
+            <LogOverlay
+              isOpen={isLogOverlayOpen}
+              onClose={toggleLogOverlay}
+              status={<FrameStatsLine />}
+            />
+          </Fullscreen>
+        </AgentChatContext.Provider>
       </ProjectEdit.Provider>
     </ProjectDispatch.Provider>
   );

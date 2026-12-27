@@ -109,11 +109,13 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), worker |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
-| `agent/` | The mix agent (spec 012), so far without a screen or a server: AgentSession (conversation and loop), AgentTransport (the way to the model), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed). None of it imports React or Tone directly |
+| `agent/` | The mix agent (spec 012): AgentSession (conversation and loop), AgentChat (requests as the sheet shows them, outlives the sheet but not the project), AgentBottomSheet, AgentTransport and serverTransport (the way to `/api/agent`), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed, taken from the project, never from the reply). Only the components and `useAgentChat` import React |
 | `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB), projectFile + projectFileContent (the `.mawimbi` file), useSaveProjectFile |
-| `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
+| `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording; the agent's is in `agent/`), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
 | `home/` | HomePage, ProjectList, StorageUsage, useOpenProjectFile |
 | `settings/` | SettingsPage |
+
+`server/` holds what runs outside the browser: `agentHandler.ts` (a web-standard request handler that holds the key, checks the access code and calls Claude) and `agentInstructions.ts`. In development Vite serves it (`agentDevServer.ts`). It needs `ANTHROPIC_API_KEY` and `AGENT_ACCESS_CODES` (separated by commas) in the environment or `.env.local`. Tests use a scripted answer and need neither.
 
 When adding a feature, create a new directory under `features/` and co-locate everything. Cross-feature imports use relative paths (`../../playback/PlaybackService`).
 
@@ -214,6 +216,9 @@ IndexedDB writes fail when storage is full, and an unawaited one fails silently 
 
 ### CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).
+
+### Global shortcuts must leave text fields alone
+`useKeypress` listens on the document, so without its check for `input` and `textarea`, a space typed in the agent's field started playback. Any new listener for keys on the document needs the same check.
 
 ### Two single-class modifiers on the same element don't "compose" — the later-declared one wins
 When JS applies two modifier classes of equal specificity to one element (e.g. a "muted" and an "in the background" class, both setting `opacity`), CSS doesn't merge or prioritize by "logical" intent — whichever rule is declared later in the stylesheet wins outright for that property, regardless of which class name reads as more specific in the component. A combined selector (`.a.b { ... }`) has strictly higher specificity than either alone and wins independent of declaration order — use it whenever two modifier classes can legitimately land on the same element and one must dominate. Caught in code review before shipping (spec 004 milestone 2, #490).

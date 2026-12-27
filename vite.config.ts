@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import svgr from 'vite-plugin-svgr';
+import { agentDevServer } from './server/agentDevServer.ts';
 
 /**
  * The shaders are text to the minifier, so their comments would be downloaded
@@ -25,7 +26,13 @@ function stripShaderComments(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), react(), svgr(), stripShaderComments()],
+  plugins: [
+    tailwindcss(),
+    react(),
+    svgr(),
+    stripShaderComments(),
+    agentDevServer(),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

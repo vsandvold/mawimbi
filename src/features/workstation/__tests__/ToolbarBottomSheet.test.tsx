@@ -13,6 +13,7 @@ const defaultProps = {
   onToggleMixer: vi.fn(),
   onToggleLyrics: vi.fn(),
   onToggleEffects: vi.fn(),
+  onOpenAgent: vi.fn(),
   uploadFile: vi.fn(),
   isFullscreen: false,
   toggleFullscreen: vi.fn(),
@@ -42,9 +43,10 @@ it('offers the logs and nothing to tune', async () => {
   expect(screen.queryByText(/tuning/i)).toBeNull();
 });
 
-it('disables the lyrics, mixer, and effects toggles while the recording lifecycle is locked', () => {
+it('disables the chat, lyrics, mixer, and effects toggles while the recording lifecycle is locked', () => {
   render(<ToolbarBottomSheet {...defaultProps} isRecordingLocked={true} />);
 
+  expect(screen.getByTitle('Ask for a change')).toBeDisabled();
   expect(screen.getByTitle('Show lyrics')).toBeDisabled();
   expect(screen.getByTitle('Show mixer')).toBeDisabled();
   expect(screen.getByTitle('Show effects')).toBeDisabled();

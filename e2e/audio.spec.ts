@@ -215,7 +215,7 @@ test.describe('Visual regression - audio states', () => {
 
   test('toolbar playing and mixer screenshots', async ({ page }) => {
     await page.goto('/project/test-id');
-    await uploadAudioFile(page, SHORT_AUDIO);
+    await uploadAudioFile(page, LONG_AUDIO);
 
     await expectTracks(page);
 

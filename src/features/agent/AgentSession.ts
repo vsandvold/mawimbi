@@ -57,7 +57,8 @@ class AgentSession {
     return this.abortController !== null;
   }
 
-  async request(text: string): Promise<AgentOutcome> {
+  /** `requestId` also names the undo step of what the request changes. */
+  async request(text: string, requestId = uuid()): Promise<AgentOutcome> {
     if (this.isBusy) throw new Error('A request is already under way');
     const abortController = new AbortController();
     this.abortController = abortController;
@@ -70,7 +71,11 @@ class AgentSession {
     }
 
     try {
-      const outcome = await this.carryOut(text, abortController.signal);
+      const outcome = await this.carryOut(
+        text,
+        requestId,
+        abortController.signal,
+      );
       return { ...outcome, isNewConversation };
     } finally {
       this.abortController = null;
@@ -85,8 +90,7 @@ class AgentSession {
   // Only an answered request becomes part of the conversation. What was there
   // is never changed, since the model refuses its own earlier thinking if
   // anything before it is different.
-  private async carryOut(text: string, signal: AbortSignal) {
-    const requestId = uuid();
+  private async carryOut(text: string, requestId: string, signal: AbortSignal) {
     const messages = [...this.conversation, this.createRequest(text)];
     let changes: ProjectChange[] = [];
 
