@@ -248,6 +248,30 @@ describe('InstrumentClassificationService', () => {
       expect(service.getClassification('track-2')?.label).toBe('drums');
       expect(service.classifications.size).toBe(2);
     });
+
+    // More than one at a time also fails: "Session already started".
+    it('sends a recording only when the worker is free for it', async () => {
+      const results = ['a', 'b'].map((id) =>
+        service.classify(id, createAudioBuffer()),
+      );
+      expect(mockWorker.postMessage).toHaveBeenCalledTimes(1);
+      expect(service.getClassificationState('b')).toBe('classifying');
+
+      simulateWorkerResult('piano', 0.9, 0);
+      await vi.waitFor(() =>
+        expect(mockWorker.postMessage).toHaveBeenCalledTimes(2),
+      );
+      simulateWorkerResult('drums', 0.9, 1);
+      expect(await Promise.all(results)).toEqual(['keyboard', 'drums']);
+    });
+
+    it('does not copy a recording that has to wait', () => {
+      const [first, second] = [createAudioBuffer(), createAudioBuffer()];
+      const copy = vi.spyOn(second.getChannelData(0), 'slice');
+      void service.classify('a', first);
+      void service.classify('b', second);
+      expect(copy).not.toHaveBeenCalled();
+    });
   });
 
   describe('download progress', () => {
