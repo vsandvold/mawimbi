@@ -1,6 +1,6 @@
 export type AgentErrorReason =
   | 'offline'
-  | 'wrongCode'
+  | 'signedOut'
   | 'tooManyRequests'
   | 'limitReached'
   | 'timeout'

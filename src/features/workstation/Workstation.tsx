@@ -16,7 +16,7 @@ import Dropzone from '../../shared/dropzone/Dropzone';
 import { useFileDropzone } from '../../shared/dropzone/useFileDropzone';
 import EmptyTimeline from './EmptyTimeline';
 import AgentBottomSheet from '../agent/AgentBottomSheet';
-import { useCancelAgentRequest } from '../agent/useAgentChat';
+import { useCancelAgentRequest, useIsAfterSignIn } from '../agent/useAgentChat';
 import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
@@ -70,7 +70,10 @@ const Workstation = (props: WorkstationProps) => {
   const editMode = useEditMode();
   const cancelAgentRequest = useCancelAgentRequest();
   const { pixelsPerSecond } = useWorkstation();
-  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const isAfterSignIn = useIsAfterSignIn();
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(
+    isAfterSignIn ? 'agent' : null,
+  );
   const [isRecording, setIsRecording] = useState(false);
   const [isCountingIn, setIsCountingIn] = useState(false);
   // The toolbar dock always overlaps the timeline from the bottom.

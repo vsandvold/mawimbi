@@ -54,7 +54,7 @@ const plucks = Array.from({ length: FILE_S / BAR_S }, (): WavSegment[] => [
 ]).flat();
 
 type Edit = Record<string, unknown>;
-type Sent = { code: string | undefined; body: string };
+type Sent = { authorization: string | undefined; body: string };
 
 /** Asks for `edits` once per request, and then replies. */
 async function scriptServer(page: Page, edits: Edit[], reply: string) {
@@ -62,7 +62,7 @@ async function scriptServer(page: Page, edits: Edit[], reply: string) {
   await page.route('**/api/agent', async (route) => {
     const request = route.request();
     const body = request.postData()!;
-    sent.push({ code: request.headers()['x-access-code'], body });
+    sent.push({ authorization: request.headers().authorization, body });
     const last = JSON.parse(body).messages.at(-1).content[0];
     const isAnswered = last.type === 'tool_result' || edits.length === 0;
     await route.fulfill({
@@ -84,11 +84,18 @@ async function scriptServer(page: Page, edits: Edit[], reply: string) {
   return sent;
 }
 
-async function openProject(page: Page, { withCode = true } = {}) {
+async function openProject(page: Page, { isSignedIn = true } = {}) {
   await listenToOutput(page);
-  if (withCode) {
+  if (isSignedIn) {
     await page.addInitScript(() =>
-      localStorage.setItem('mawimbi-agent-access-code', 'anna-1'),
+      localStorage.setItem(
+        'mawimbi-agent-session',
+        JSON.stringify({
+          accessToken: 'token',
+          refreshToken: 'refresh',
+          expiresAt: Date.now() + 3_600_000,
+        }),
+      ),
     );
   }
   await seedProject(page, {
@@ -260,19 +267,19 @@ test('says what is sent before the first request, and sends no audio', async ({
   page,
 }) => {
   const sent = await scriptServer(page, [], 'It has two tracks.');
-  await openProject(page, { withCode: false });
+  await openProject(page, { isSignedIn: false });
   await openSheet(page);
 
   await expect(sheet(page)).toContainText('Your audio is never sent');
   await expect(field(page)).toHaveCount(0);
-  const code = page.getByRole('textbox', { name: 'Access code' });
-  await code.fill('anna-1');
-  await code.press('Enter');
+  // Google and Identity are played by the development server.
+  await inSheet(page, 'Sign in with Google').click();
+  await expect(page).toHaveURL(PROJECT_URL);
   await inSheet(page, 'Add a bit of echo to the guitar').click();
   await expect(sheet(page)).toContainText('It has two tracks.');
 
   expect(sent).toHaveLength(1);
-  expect(sent[0].code).toBe('anna-1');
+  expect(sent[0].authorization).toBe('Bearer development');
   const { messages } = JSON.parse(sent[0].body);
   expect(messages).toHaveLength(1);
   // Text and nothing else, and far too short for a sound.
@@ -342,17 +349,62 @@ for (const [name, answer, sentence] of FAILURES) {
   });
 }
 
-test('asks again after a wrong code, and keeps the text', async ({ page }) => {
+test('asks to sign in again when that has ended, and keeps the text', async ({
+  page,
+}) => {
   await openProject(page);
-  await page.route('**/api/agent', respond(401, 'wrong_code'));
+  await page.route('**/api/agent', respond(401, 'not_signed_in'));
   await openSheet(page);
   await ask(page, 'Guitar down');
 
-  await expect(sheet(page)).toContainText('That access code does not work');
-  const code = page.getByRole('textbox', { name: 'Access code' });
-  await code.fill('anna-2');
-  await code.press('Enter');
+  await expect(sheet(page)).toContainText('You are no longer signed in');
+  await inSheet(page, 'Sign in with Google').click();
+  await expect(inSheet(page, 'Sign in with Google')).toHaveCount(0);
   await expect(field(page)).toHaveValue('Guitar down');
+});
+
+test('says so when the account has no invitation, and the rest works', async ({
+  page,
+}) => {
+  await openProject(page, { isSignedIn: false });
+  await page.route('**/.netlify/identity/authorize*', (route) =>
+    route.fulfill({
+      status: 302,
+      headers: {
+        location:
+          '/#error=access_denied&error_description=Signups+not+allowed+for+this+instance',
+      },
+    }),
+  );
+  await openSheet(page);
+  await inSheet(page, 'Sign in with Google').click();
+
+  await expect(page.getByText(/has no invitation/)).toBeVisible();
+  await expect(page).toHaveURL(PROJECT_URL);
+  await expect(inSheet(page, 'Sign in with Google')).toBeVisible();
+  await inSheet(page, 'Close').click();
+  await page.getByTitle('Play').click();
+  await expect(page.getByTitle('Pause')).toBeVisible();
+});
+
+test('an invitation is accepted by signing in, and can be signed out of', async ({
+  page,
+}) => {
+  const asked = page.waitForRequest('**/.netlify/identity/authorize*');
+  await page.goto('/#invite_token=abc');
+
+  expect(new URL((await asked).url()).search).toBe(
+    '?provider=google&invite_token=abc',
+  );
+  await expect(page.getByText(/You are signed in/)).toBeVisible();
+  await expect(page).toHaveURL('/');
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+  await openProject(page, { isSignedIn: false });
+  await openSheet(page);
+  await expect(inSheet(page, 'Sign in with Google')).toBeVisible();
 });
 
 test('gives up when no answer comes, and keeps the text', async ({ page }) => {
