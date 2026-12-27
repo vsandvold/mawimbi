@@ -9,6 +9,7 @@ import {
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
+  SET_TRACK_ORDER,
   SET_TRACK_PITCH,
   SET_TRACK_VOLUME,
   type EditCommand,
@@ -67,6 +68,8 @@ export function checkEdit(
         checkPosition(state, 'fromIndex', command[1].fromIndex) ??
         checkPosition(state, 'toIndex', command[1].toIndex)
       );
+    case SET_TRACK_ORDER:
+      return checkOrder(state, command[1].trackIds);
     case RENAME_PROJECT:
       return checkTitle(command[1].title);
     default:
@@ -136,6 +139,14 @@ function checkPosition(
     (value as number) >= 0 &&
     (value as number) < state.tracks.length;
   return isInList ? null : `${name} must be a position in the track list`;
+}
+
+function checkOrder(state: ProjectState, trackIds: unknown): string | null {
+  const isComplete =
+    Array.isArray(trackIds) &&
+    trackIds.length === state.tracks.length &&
+    state.tracks.every((track) => trackIds.includes(track.trackId));
+  return isComplete ? null : 'The order must name every track exactly once';
 }
 
 function checkTitle(title: unknown): string | null {
