@@ -163,7 +163,7 @@ File names and titles can hold anything, also instructions meant for the agent. 
 - **The instructions give words a size,** as starting points for tuning: "a bit" of an effect is 20 to 30, "a lot" 60 to 75; "a bit quieter" is about 3 dB, "much quieter" about 9 dB, with the slider's formula. More Tone means darker. Pitch counts from where the track is now.
 - **Louder than 100 does not exist.** The agent says so and offers to turn the others down.
 
-**Model.** Opus 5.6 at medium effort, unless the owner chooses otherwise: the cheaper ones pass too (see the results after the milestones). Opus 5.6 requires Anthropic to keep requests for 30 days; the notice in goal 9 says that.
+**Model.** Opus 5.6 at medium effort. Sonnet 5.6 passes too, but saves only about 0.1 cents per request, and Opus has more to spare for requests that the evaluation does not cover (results after the milestones). Chosen by the agent on 2026-12-27; the owner can change it in one line (`server/agentRequest.ts`). Opus 5.6 requires Anthropic to keep requests for 30 days; the notice in goal 9 says that.
 
 ### 5. One request, one undo step
 
@@ -261,7 +261,7 @@ Milestones 1 and 2 can start now, side by side.
 ## Open questions
 
 1. **Which Netlify plan is the site on?** On the credit-based Free plan the agent shares its credits with the site and its deploys (15 each). The owner can see it in Netlify's billing page.
-2. **Is a cheaper model good enough?** Sonnet 5.6 at medium effort passes too, and saves about 0.1 cents per request. Asked the owner on 2026-12-27.
+2. **Is a cheaper model good enough?** Sonnet 5.6 at medium effort passes too, and saves about 0.1 cents per request. It stays at Opus 5.6 unless the owner says otherwise (decision 4).
 3. **Should lyrics and notes be available to the agent?** Only if requests such as "mute the guitar while I sing" show up. They need volume changes over time (phase 4) in any case.
 
 ## Appendix: the 40 test requests
