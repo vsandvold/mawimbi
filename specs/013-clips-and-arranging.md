@@ -1,4 +1,4 @@
-# 013 — Clips and arranging: build a song from recorded parts
+# 013 — Editing by note, and arranging
 
 **Status:** Draft
 **Date:** 2026-12-27
@@ -6,23 +6,39 @@
 
 ## Summary
 
-Phase 3 of the roadmap (`ROADMAP.md`). Today a track is one recording at one place in the song. With this phase a recording can be cut, and its pieces moved, trimmed, repeated and faded, on the beat, without ever changing the recording itself. That works for one track or for the whole song at once, by hand or by asking the agent.
+Phase 3 of the roadmap (`ROADMAP.md`), reworked on the owner's request of 2026-12-27: **editing starts from what one hears as one thing, a note, and not from a cut in a waveform.** One removes the third note of a solo, makes a phrase softer, or repeats a chorus, and Mawimbi finds where those begin and end.
 
-String mode shows less than a second of sound, so arranging needs another way to see time. It starts from the owner's idea: the full mix as a strip on top, the focused track below. Three prototypes are compared before it is built.
+- **One selection, four widths:** note, phrase, section, track. The same buttons work at each. "Track" is where today's effects are.
+- **Cuts respect the material.** They land on beginnings of notes and on beats, never blindly inside a note.
+- **The song strip stays on top** while editing. The focused track comes down out of it, and goes back into it with a swipe or a button.
+- **Nothing is ever lost.** The recording itself does not change.
 
-The phase also deals with memory. Eight tracks of four minutes need far more of it than their sound does, and most of the excess has a simple cause (see Measured).
+Finding notes works well in some material and poorly in other (see Measured). The plan promises only what was measured, and makes a wrong note boundary as easy to correct as a note is to edit.
 
-**Phase 3 is done when** a verse and a chorus are built from one recording, by hand and by asking, and are the same after a reload (`ROADMAP.md`).
+**Phase 3 is done when** the third note of a solo is removed, and a verse and a chorus are built from one recording, each by hand and by asking, and all of it is the same after a reload.
+
+**Prototypes:** [Editing by note](https://claude.ai/artifact/7j3mXc3yrwkRDCFhcm3jfV), three ways to reach a note, with sound.
+
+## Rules this changes
+
+| Until now | From this phase on |
+| --- | --- |
+| Single notes inside a recording are not edited; a track is handled as a whole (`ROADMAP.md`, `kb/product.md`) | The note is the unit of editing. A note *within a chord* still is not: the chord is one unit |
+| The strip with the whole song shows only while scrubbing (spec 010, owner, 2026-12-26) | It also stays on top while editing (owner, 2026-12-27) |
+| The edited track is raised by lowering the others by 12 dB (spec 004) | An edit is heard in the real mix. "Alone" is a button |
+| Effects belong to a track | Unchanged for whole tracks. For less than a track it is an option (decision 9) |
+
+**Why the effects drawer did not carry this idea** (read from the code of spec 004): focus is only a change of opacity, from 0.5 to 0.9. The swipe acts on release, so nothing follows the finger and nobody sees where a track goes. The mix heard while editing is not the real one. And String mode shows less than a second, too little to see what an effect does.
 
 ## Grounding
 
 **Knowledge base and roadmap**
 
-- `ROADMAP.md`: the scope; tracks and clips are handled as a whole, single notes are not edited; the strip and the focused track are the starting point, prototypes come first.
+- `ROADMAP.md`: the scope; the strip and the focused track are the starting point, prototypes come first. Its rule on single notes is changed by this spec.
 - `kb/product.md`: ease before depth; phones are a first-class target; an edit is judged in the whole mix; the picture shows what is heard, not what is coming; String mode is the only view, without a toggle; a project file opens in every later version.
 - `kb/domain.md`: the transport is the only clock; note, beat and lyric times are relative to the recording; an offset that was passed along instead of applied got lost once (#212); without drums, the beat can be half a beat off.
 - `kb/verification.md`: listen by measuring, against a second way to the same sound; after undo and redo, reload; an evaluation has to be shown to fail.
-- **Spec 010, Guardrails:** the strip with the whole song shows only while scrubbing (owner's request, 2026-12-26). Tap to seek, a scrolling picture and a second view were rejected.
+- **Spec 010, Guardrails:** changed for the strip, see above. Tap to seek, a scrolling picture and a second view were rejected.
 
 **Issues**
 
@@ -50,9 +66,40 @@ The phase also deals with memory. Eight tracks of four minutes need far more of 
 | **Beats are within 3 ms on a steady click,** and 8 beats within 4 ms of their true length. At the start of a click that speeds up, the first three are 64, 40 and 20 ms late. | `findBeats` on two fixtures |
 | **Eight stereo tracks of four minutes: about 790 MB when a project is reopened, over 2,200 MB while they are analysed for the first time.** The sound itself is 646 MB (calculated). | Private memory of the page's process, at 44.1 kHz. The first opening was still rising when it was stopped after 100 s, so its peak is higher |
 
+**Finding notes.** 28 recordings annotated by people: 8 vocals (vocadito), 6 guitar solos and 6 guitar accompaniments (GuitarSet), 5 bass lines and 3 drum loops (IDMT). F is the balance of notes found and notes right, 1 is perfect. A note counts if it begins within 50 ms and has the right pitch.
+
+| Material | Notes, as the app finds them today | Notes, one at a time and stricter | Beginnings only, best method |
+| --- | --- | --- | --- |
+| Guitar solo | 0.78 | **0.84** | 0.89, from notes |
+| Chords | 0.77 | does not apply | **0.86**, from notes or onsets |
+| Bass | 0.31 | 0.72 | **0.89**, from onsets |
+| Vocals | 0.51 | 0.62 | 0.64, from notes |
+| Drums | does not apply | does not apply | **0.97**, from onsets |
+
+- **Vocals have a low ceiling.** Two people who annotated the same singing agree with each other at 0.76.
+- **Bass is held back by a constant.** `MelodyExtractor` ignores everything below 55 Hz. In the five bass lines, 9 to 64 % of the notes are lower.
+- **Ends are found worse than beginnings.** With the end counted too, the best results are 0.64 (solo), 0.47 (chords), 0.43 (vocals) and 0.42 (bass).
+- **Notes touch.** Just before the next note begins, 85 % (vocals), 76 % (solo) and 70 % (bass) are within 20 dB of their peak. So a note has to end where the next begins.
+- **About 40 % of beats fall inside a note** (solo 41 %, chords 39 %, 336 beats each). Cutting on beats alone cuts into notes.
+- **One note cannot be taken out of a chord cleanly.** A simple harmonic filter, told the true notes, leaves it about 12 dB quieter in 66 tries, not gone; 57 of them share overtones with another note.
+- **Not measured:** full mixes, distorted guitars, piano, strings, background noise, and finding phrases.
+
+The stricter settings were chosen on the same recordings, so real results will be somewhat lower. The IDMT recordings may not be redistributed. vocadito and GuitarSet (CC BY 4.0) may become fixtures.
+
 **The likeliest cause of the excess, from the code:** `AnalysisWorkerClient` copies the whole recording for every request at the moment of asking. The worker does one after the other, so the copies for all tracks wait side by side, and later once more for notes and for beats.
 
 ## Goals
+
+**Notes**
+
+- **N1. A note is picked by touching it,** and can be removed, moved, and made softer or louder, also on a phone.
+- **N2. The same works for a phrase, a section and the whole track,** with the same buttons.
+- **N3. No edit leaves half a note behind** or clicks, as long as the boundary is right.
+- **N4. A wrong boundary is corrected in two taps:** split a note or join two. The correction is kept.
+- **N5. Pitch and length of a note** can be changed.
+- **N6. Tracks go in and out of the strip** by a swipe that follows the finger, and by a visible button.
+- **N7. Effects on whole tracks work as today.**
+- **N8. Notes are found at least as well as measured above** in the third and fourth columns, on the recordings that may be committed.
 
 **Clips**
 
@@ -66,7 +113,7 @@ The phase also deals with memory. Eight tracks of four minutes need far more of 
 
 6. **Split, remove, move, trim, repeat and fade,** each one undo step.
 7. **For one track or for the whole song.** An edit on one track leaves everything else in its place. An edit on the whole song makes the song shorter or longer.
-8. **On the beat.** Where the beat is known, cuts and moves land on it, and a repeated part keeps the pulse.
+8. **On notes and on the beat.** Cuts land where notes begin, moves land on the beat where it is known, and a repeated part keeps the pulse.
 9. **By hand, on a phone,** with nothing that only a gesture can do.
 
 **Asking**
@@ -92,24 +139,43 @@ The phase also deals with memory. Eight tracks of four minutes need far more of 
 
 - **Takes, punch-in, an audio library, a clip on another track.** Phase 4. All clips of a track come from its one recording.
 - **Time stretch,** so a part from a faster song does not fit itself to a slower one. Phase 4.
+- **Single notes within a chord,** and single drums that sound together. The measurements speak against promising it. Better separation is a later project.
+- **Timbre of a single note,** unless the owner chooses the option in decision 9.
+- **Writing new notes.** Only what was recorded is edited.
 - **Volume changes over time.** A fade belongs to the beginning or end of a clip and is no longer than the clip.
 - **Bars and time signatures.** The app finds beats, not where a bar begins. When the user says "bar", the agent counts four beats and says so.
 - **Finding the chorus by itself,** from sound or lyrics (open question 3).
 - **A new timeline in place of String mode.** The time view exists only while the user arranges.
-- **Named parts** such as "Verse 1", unless the owner picks prototype C.
+- **Named parts** such as "Verse 1".
 
 ## Design
 
 The council was held inline, with the lenses architect, adversary, simplicity, product, performance and verification. Memory settled the one real conflict (decision 2), so the parallel form was not needed.
 
+### 0. A note is how one selects, a clip is how it is stored
+
+> **Decision:** Notes are found, not stored as edits. `getEvents(track)` gives the notes of a recording, each with a beginning, an end, pitches, and the phrase it is in. Editing a note cuts the clip around it (decision 1) and changes that piece. The user never sees the word "clip".
+> **Rationale:** Notes, phrases, sections and tracks need one mechanism, and undo, export, storage and the agent see only that. An edit stays right if a later version finds notes differently.
+> **Dissent:** _Simplicity_ would store the notes and play them one by one. Rejected: every missed or wrong note would then be a fault in the sound of a track that nobody edited.
+
+- **What one unit is depends on the material.** Vocals, bass and solos: a note. Chords: all that is struck together. Drums: a hit. It is chosen from the instrument that Mawimbi recognises, or, if that is unknown, from how many notes sound at once. The user can change it. This choice is not measured yet.
+- **Where it begins and ends:** from 10 ms before it begins to 10 ms before the next one begins, with fades of 8 ms. What rings on belongs to the note.
+- **Beginnings** come from the onset detector for bass and drums, from the notes for solos and vocals, and from both for chords. The lowest frequency goes down to 30 Hz.
+- **A phrase** ends at a pause or after a long note. **A section** is a range that the user widens by phrases; Mawimbi does not find sections. Both are rules of thumb and shown as what they are: a suggested selection that can be widened or narrowed.
+- **Corrections are kept with the track:** `Track.boundaries?: { split: number[], joined: number[] }`, in time of the recording. They are undone like any edit.
+
+> **Decision:** A note belongs to where it begins. When a range is removed, repeated or moved, the notes that begin in it go along, whole. A note held over from before the range rings on, but fades within one beat after the cut.
+> **Rationale:** That is how one hears it, and it solves the 40 % of beats that fall inside a note.
+> **Dissent:** _Adversary_: a chord that rings on may clash with what now follows. Hence the fade, and human QA.
+
 ### 1. A track has a list of clips that point into its recording
 
-> **Decision:** `Track.clips?: Clip[]`, where a clip is `{ id, start, offset, length, fadeIn?, fadeOut? }` in seconds: where it is in the song, where it begins in the recording, and how long it is. Clips are in order and never overlap. Without the field, the track is its whole recording at `startTime`, as today.
+> **Decision:** `Track.clips?: Clip[]`, where a clip is `{ id, start, offset, length, fadeIn?, fadeOut?, gain?, semitones?, stretch? }`: where it is in the song, where it begins in the recording, how long it is, and what was changed about it. Clips are ordered by their beginning. They may overlap, and then both sound, so that a note moved close to another does not cut it off. Without the field, the track is its whole recording at `startTime`, as today.
 > **Rationale:** An optional field needs no storage upgrade, and a track that nobody cuts stays exactly what it is. Sound, notes, beats and lyrics stay stored once, by track.
 > **Dissent:** _Architect_ would separate recordings from tracks in the storage now, since phase 4 needs several per track. Rejected for now: until then every recording would have exactly one track. Phase 4 can add an optional `recordingId` to the clip, with the track's own as default. _Adversary_: two ways to say the same (`startTime`, `clips`) invite bugs. So one function, `getClips(track)`, answers for both, and nothing else reads `startTime` for the position of sound.
 
 - **The project learns how long a recording is.** `Track.duration` comes with `ADD_TRACK`. Tracks saved before get it when their sound is loaded, as they do for the volume. Without it, a cut could not be checked.
-- **Limits:** a clip is at least 50 ms long, and a track has at most 500.
+- **Limits:** a clip is at least 50 ms long, and a track has at most 2,000, since notes make more pieces than parts do. 500 are measured; milestone 3 measures 2,000.
 - **An empty list is allowed.** The track is then silent and stays.
 
 ### 2. Clips are scheduled, not rendered
@@ -119,30 +185,33 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 > **Dissent:** _Simplicity_ prefers to write the arranged track into one new buffer: nothing after it would have to change, and joins would be right by construction. It costs a second copy of every arranged track, about 80 MB for four minutes, and a third with pitch. Memory is this phase's scarcest thing.
 
 - **Whole samples.** Positions are rounded to samples, and each piece is asked to be a quarter of a sample shorter, which measured exact.
-- **Where the recording simply runs on,** two clips are played as one. That makes goal 2 true by construction.
+- **Where the recording simply runs on** and nothing differs, two clips are played as one. That makes goal 2 true by construction.
 - **Every other edge** gets a crossfade of 10 ms, for which the ending clip plays on if the recording has more.
 - **An edit while playing** starts the new set and fades the old one out within 20 ms, as `TrackPlayer` does today for pitch. Clips that did not change are not touched.
-- **Pitch** exchanges the recording under the clips. **Effects** come after the clips, so an echo rings on into the pause after a cut, live and in the export.
+- **Pitch of a track** exchanges the recording under the clips. **Pitch and length of a note** are rendered for that piece alone, with the library that shifts tracks today, and kept in memory by clip. A note of one second is about 0.4 MB in stereo. **Effects** come after the clips, so an echo rings on into the pause after a cut, live and in the export.
 - **Loudness gain and the fader** still come from the whole recording, so cutting never changes the level.
 
-### 3. One command, and operations that are plain functions
+### 3. Two commands, and operations that are plain functions
 
-> **Decision:** The history gets one new command, `SET_TRACK_CLIPS { trackId, clips }`, checked like all others. `remove`, `repeat`, `move` and the rest are pure functions in `features/arrange/` that turn lists of clips into lists of clips. Screen and agent both use them.
+> **Decision:** The history gets `SET_TRACK_CLIPS { trackId, clips }`, and `SET_TRACK_BOUNDARIES` for corrections, both checked like all others. `remove`, `repeat`, `move` and the rest are pure functions in `features/arrange/` that turn lists of clips into lists of clips. Screen and agent both use them.
 > **Rationale:** Undo is exact without any code per operation, as for `SET_TRACK_ORDER`. An edit to the whole song is one `edit` with a command per track, which is all or nothing already.
 > **Dissent:** _Verification_: the history then no longer says what the user did, only the result. The list of changes under the agent's reply therefore describes the difference: "Guitar · cut, 3:00 → 2:44".
 
-| Operation | On one track | On the whole song |
+| Operation | On a note, phrase, section or track | On the whole song |
 | --- | --- | --- |
-| **Split** at a time | cuts there | cuts all tracks there |
 | **Remove** a range | leaves silence | closes the gap, the song gets shorter |
-| **Repeat** a range, n times or until a time | lays the copies after it, over what is there | inserts them, the rest moves back |
-| **Move or copy** a range to a time | lays it there, over what is there | inserts it there; what was after it closes up |
+| **Softer, louder** | steps of 3 dB, from −24 to +9 | — |
+| **Pitch and length** | semitones, up to 12 either way; length from half to double | — |
+| **Repeat** a range, n times or until a time | lays the copies after it, in place of what is there | inserts them, the rest moves back |
+| **Move or copy** a range to a time | lays it there; a note joins what is there, a longer range replaces it | inserts it there; what was after it closes up |
 | **Trim** a clip | moves its beginning or end, at most to the end of the recording or to its neighbour | — |
 | **Fade** in or out | on the clip at the edge of the range | on every track |
 
 > **Decision:** "One track: all else stays. Whole song: time is inserted or removed." There is no switch for it.
-> **Rationale:** It is what each case needs. If removing guitar notes pulled the rest of the guitar forward, it would leave the beat of the band. If removing an intro left silence, nobody would want it.
-> **Dissent:** _Adversary_: laying a copy over a later clip hides it. One undo brings it back, and trimming does later on.
+> **Rationale:** It is what each case needs. If removing a note pulled the rest of the guitar forward, it would leave the beat of the band. If removing an intro left silence, nobody would want it.
+> **Dissent:** _Adversary_: a repeated part replaces what was there. One undo brings it back, and so does "Restore" on its outline.
+
+**What is removed stays visible as a faint outline** while the track is in focus. Selecting it offers "Restore".
 
 **Repeating makes copies, not a "loop" object.** Each copy can be trimmed or removed like any clip, and there is nothing new to learn. The price: a change to a repeated part does not reach its copies. One would undo, change, and repeat again.
 
@@ -150,11 +219,11 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 ### 4. The beat is that of the song as it is arranged
 
-> **Decision:** The beats of the leading track (`selectBeatTrack`) go through its clips and so move with them. Where it is silent, they go on at the last interval. Edges snap to the nearest beat. A moved clip keeps its place within the beat: what sat a little ahead of a beat sits as much ahead of the new one.
+> **Decision:** The beats of the leading track (`selectBeatTrack`) go through its clips and so move with them. Where it is silent, they go on at the last interval. A cut goes to the beginning of the note nearest to the beat, if one is within a quarter of a beat, and to the beat otherwise. Moves go in half beats. What is moved keeps its place within the beat: what sat a little ahead of a beat sits as much ahead of the new one.
 > **Rationale:** People do not play to a fixed grid, and a grid from one BPM number would drift away from the recording within a verse. Keeping the place within the beat works for a guitar whose own beat nobody knows.
-> **Dissent:** _Adversary_: moving the drums moves the grid they snap to. While a clip is being moved, the grid is therefore made without it. _Product_: when the beat is half a beat off (`kb/domain.md`), every cut is too. So snapping is a switch in the drawer, "On the beat".
+> **Dissent:** _Adversary_: moving the drums moves the grid they snap to. While a clip is being moved, the grid is therefore made without it. _Product_: when the beat is half a beat off (`kb/domain.md`), every cut is too. So snapping is a switch in the panel, "On the beat".
 
-- **Cuts land 10 ms ahead of the beat.** The crossfade is then over when the attack comes, and beats that are found up to 3 ms late do not cut into it. Both ends shift alike, so lengths stay.
+- **Cuts land 10 ms ahead of the note or beat.** The crossfade is then over when the attack comes, and beats that are found up to 3 ms late do not cut into it. Both ends shift alike, so lengths stay.
 - **Without a known beat,** edges snap to the playhead and to edges of other clips.
 
 ### 5. What is known about a recording is rearranged, not analysed again
@@ -165,37 +234,34 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 One frame of the picture is 25 ms, so an edge can be drawn that much off. The sound is exact.
 
-### 6. The arrange drawer, from prototypes
+### 6. The strip, the focused track and the panel
 
-A new button in the toolbar opens the drawer "Arrange". While it is open, the picture makes room for a view of time. Closing it brings String mode back as it was, so this is no second view to switch to.
-
-**This needs the owner's yes, as it bends an earlier wish:** the strip with the whole song was to be seen only while scrubbing. Here it stays as long as the drawer is open.
-
-Milestone 2 is a page with three working prototypes at phone size, with the same song and the same three tasks: shorten the intro, repeat the chorus, take the guitar out of the second verse.
+An "Edit" button opens it. Closing it brings String mode back as it was, so this is no second view to switch to. **The way to reach a note waits for the owner's choice** between the three prototypes. The rest of this spec assumes A.
 
 | | Idea | Speaks for it | Speaks against it |
 | --- | --- | --- | --- |
-| **A. Strip and focus** (recommended) | The full mix as a strip on top, the focused track large below, its clips edited there. With the strip itself in focus, edits are for the whole song | The owner's idea; large enough for a finger; "one track or the whole song" is what one is looking at | One track at a time |
-| **B. All tracks** | Every track as a thin strip, one above the other, over the same time | Shows how the tracks fit together; known from other apps | Eight tracks leave each about 40 px on a phone; closest to the professional look that Mawimbi avoids |
-| **C. Parts** | The song as a row of parts that are tapped, repeated and put in order | Easiest of all for verse and chorus | Single tracks need another way; someone has to mark the parts first |
+| **A. Out of the strip** (recommended) | The whole song as a strip on top, the focused track large below it. Swiping up sends it back into the strip, and the next one rises | The owner's idea; the largest notes for a thumb; one sees where a track goes | The other tracks are seen only small, though all are heard |
+| **B. All together** | All tracks in one picture, the focused one bright. Any note can be tapped | Closest to one combined stream; changes track without a swipe | Notes are small and overlap; gets crowded beyond four tracks |
+| **C. At the beam** | String mode as it is; one stops at a note or steps to it | Nothing new to learn; exactly "what was just heard" | Under a second is visible, so a phrase or section cannot be seen |
 
 **Common to all three:**
 
-- **Drawn in String mode's look** with `songLight`: height is pitch, thickness is loudness, hue is the track. No waveforms.
-- **Buttons act on what is selected:** Split, Remove, Repeat, Fade, and one beat earlier or later. Dragging a clip or its edge does the same faster.
-- **A selection is a range of time,** on the focused track or on the song. It stays when the drawer closes, so that one can ask the agent about "this part".
-- **While playing, the view turns pages** instead of sliding, because a strip that slides past was rejected.
-- **Scrubbing works as before.** A tap selects a clip, and never seeks. Undo is in the drawer, because an open sheet hides the toolbar.
-- **Nothing is dimmed or soloed.** An arrangement is judged in the mix.
-- **It is closed and unavailable while recording,** like the other sheets.
+- **String mode's look:** height is pitch, thickness is loudness, hue is the track. No waveforms.
+- **The swipe follows the finger.** Place, size and span of time change together, from two bars to the whole song. Let go early, and it goes back. Up and down buttons do the same.
+- **A tap selects** and plays the place in the mix, from two beats before. It never seeks the song itself.
+- **After each edit the place is played again,** so one hears at once what changed, in the mix or alone.
+- **With the strip itself in focus,** the edit is for the whole song.
+- **While playing, the view turns pages** instead of sliding, because ribbons that slide past were rejected.
+- **The selection stays when the panel closes,** so that one can ask the agent about "this note".
+- **Undo is in the panel,** because an open sheet hides the toolbar. It is unavailable while recording.
 
 ### 7. The agent arranges
 
-> **Decision:** `edit_project` gets the operations of decision 3 as further edits: `remove_range`, `repeat_range`, `move_range` (with `copy`), `trim_clip` and `fade`. Each takes a track or `"song"`, and times in seconds or beats. The app finds the nearest beat, unless the edit says `exact`.
-> **Rationale:** Models are bad at adding up long lists of times, and a list of clips written by hand is just that. "Beat 33 to 49" is something it can say reliably.
+> **Decision:** `edit_project` gets the operations of decision 3 as further edits: remove, repeat, move (with `copy`), volume, pitch, length and fade. Each takes a track or `"song"`, and *what*: notes by number, a phrase by number, the selection, or a range in seconds or beats. Numbers are those that the screen shows. The app finds the note or beat.
+> **Rationale:** Models are bad at adding up long lists of times, and a list of clips written by hand is just that. "Note 3" or "beat 33 to 49" is something it can say reliably.
 > **Dissent:** _Simplicity_ would offer `SET_TRACK_CLIPS` directly. The evaluation could try it, but the reason above speaks against it.
 
-- **It sees more:** the length of the song, the playhead, the selection, the number of beats and the tempo, and the clips of tracks that are cut. No sound and no lyrics are sent, so the notice before the first request stays true. It gets one more word: "arrangement".
+- **It sees more:** the length of the song, the playhead, the selection, the number of beats and the tempo, the changes made to notes, and for each track the number of notes and phrases. The notes themselves (time, length, pitch) are sent only for the selection and the focused track, at most 200. No sound and no lyrics are sent. The notice before the first request gets the words "arrangement and notes".
 - **Edits in one call build on each other.** The second one sees the clips that the first one made.
 - **The answer of the tool holds the new clips and length,** so that a following call does not guess.
 - **The selection shows in the chat sheet,** such as "Selected: 0:32 to 0:48", and can be taken off there.
@@ -207,7 +273,20 @@ Milestone 2 is a page with three working prototypes at phone size, with the same
 - **Project files:** a file with clips has format version 2, because today's Mawimbi would play it wrongly without noticing. A project without clips is still written as version 1. The new version reads both, and a version 2 file joins the fixtures that may never be changed.
 - **The recording is saved whole,** also when most of it is cut away. Goal 1 needs it.
 
-### 9. Memory
+### 9. Effects: whole tracks as today, less than a track as an option
+
+"Track" is the widest step of the selection. There the panel shows the effects of today, with the same settings, sound and storage. **This is part of the plan.**
+
+**Effects on a note, a phrase or a section** can be tried with Echo in the prototype. They are the owner's choice and not part of the plan until then:
+
+| | What it takes | Cost |
+| --- | --- | --- |
+| **Echo and reverb** | One further echo and reverb per track, and for each piece how much of it is sent there. They ring on past the piece by nature | One more milestone, about the size of milestone 6. Computing power grows per track that uses it, not per note |
+| **Effects that change the sound itself** (distortion and the like), and brightness as a first step to timbre | A chain of its own for each different setting on a track | One more milestone, and a limit on how many settings a track may have. Unmeasured on phones |
+
+> **Recommendation:** Echo and reverb on less than a track after milestone 8, if the prototype convinces. The rest later.
+
+### 10. Memory
 
 > **Decision:** Milestone 1 makes the analysis copy a recording only when the worker is free for it, and adds a script that measures. What comes after that is decided by the phone test (#647).
 > **Rationale:** It is the largest known excess and a small change. More would be guessing: no phone has been measured.
@@ -217,8 +296,15 @@ Milestone 2 is a page with three working prototypes at phone size, with the same
 
 | Goal | Verification | Level | Artifact |
 | --- | --- | --- | --- |
-| 1, 6, 7 | Each operation on both scopes, at the edges of clips, across several, on empty tracks. Random sequences: clips stay in order, do not overlap and stay inside the recording | unit | `src/features/arrange/__tests__/operations.test.ts` |
-| 1, 6 | `checkEdit` refuses overlapping, too short, too many, `NaN` and out-of-range clips. Random edits, all undone, give the same project, and redone the same again | unit | `checkEdit.test.ts`, `ProjectHistory.test.ts` |
+| N1, N2, N6 | At 360 × 640: tap the third note, remove it, restore it; widen to phrase, section, track; swipe half way and let go, swipe fully, and the same with the buttons. Controls at least 44 px | e2e | `e2e/edit-notes.spec.ts` |
+| N3 | A melody of tones that touch: after removing one, its frequency is 50 dB down, its neighbours are unchanged beyond the fades, and no click. Moved, softer and louder likewise | e2e | same file |
+| N3 | A held note across a cut rings on and is gone after one beat; a note that begins in the range goes along whole | unit + e2e | `operations.test.ts`, `e2e/edit-notes.spec.ts` |
+| N4 | Split, join, undo, reload: the boundaries are kept, and go through the project file | unit + e2e | `events.test.ts`, `e2e/edit-notes.spec.ts` |
+| N5 | A tone moved by 3 semitones has the new frequency (±10 cents) and the same length; twice as long, the same frequency | e2e | same file |
+| N7 | The effects tests of today, unchanged | e2e | `e2e/effects-drawer.spec.ts`, `e2e/effects-offline-context.spec.ts` |
+| N8 | Notes and beginnings on annotated recordings, by material; fails below the agreed numbers. It also has to fail with a detector that is made worse on purpose | script, by hand | `npm run eval:notes`, `evals/notes/` |
+| 1, 6, 7 | Each operation on both scopes, at the edges of clips, across several, on empty tracks. Random sequences: clips stay in order and inside the recording | unit | `src/features/arrange/__tests__/operations.test.ts` |
+| 1, 6 | `checkEdit` refuses too short, too many, `NaN` and out-of-range clips. Random edits, all undone, give the same project, and redone the same again | unit | `checkEdit.test.ts`, `ProjectHistory.test.ts` |
 | 2 | Noise with 200 random cuts at 44.1 and 48 kHz equals the uncut one, sample by sample; the same from a position between two samples | e2e, in the browser | `e2e/clips.spec.ts` |
 | 3 | A tone cut at its peak: no energy outside its band above −60 dB at the joins, and no dip over 3 dB where two pieces of it meet | e2e | same file |
 | 4 | Clips of different tones: the live output and the exported file have the same frequency at the same time (10 ms) and level (±0.5 dB). From the start, from the middle of a clip and of a fade; with pitch −2; an echo is still heard after the last clip | e2e | same file |
@@ -226,9 +312,9 @@ Milestone 2 is a page with three working prototypes at phone size, with the same
 | 5 | Move a later clip while an earlier one plays: no silence over 50 ms, no jump in level. Remove the one that plays: silent within 100 ms | e2e | `e2e/clips.spec.ts` |
 | 8 | Click file, 8 beats repeated three times: every interval in the export is 500 ms (±10), and each attack has its full level. The same with a synthetic drum groove | e2e | `e2e/arrange-beat.spec.ts` |
 | 8 | A clip 30 ms ahead of its beat is still 30 ms ahead after a move; the grid goes on where the drums are cut out; without a beat, nothing snaps to one | unit | `src/features/arrange/__tests__/songBeats.test.ts` |
-| 9 | Every operation by buttons alone on a 360 × 640 screen; all controls inside the drawer and at least 44 px; drag and edges by touch; a tap does not seek | e2e | `e2e/arrange-drawer.spec.ts` |
-| 9 | Closing the drawer: String mode's picture is as before; while playing, the view moves only by whole pages | e2e | same file |
-| 10, 11 | The 57 requests of the appendix and of spec 012, three runs each, at least 90 % overall and among the held-out ones. The scripted models still reach 100 % and only the "no change" requests | evaluation + unit | `npm run eval:agent`, `evals/agent/__tests__/` |
+| 9 | Every operation by buttons alone on a 360 × 640 screen; a tap does not seek | e2e | `e2e/edit-song.spec.ts` |
+| 9 | Closing the panel: String mode's picture is as before; while playing, the view moves only by whole pages | e2e | same file |
+| 10, 11 | The 65 requests of the appendix and of spec 012, three runs each, at least 90 % overall and among the held-out ones. The scripted models still reach 100 % and only the "no change" requests | evaluation + unit | `npm run eval:agent`, `evals/agent/__tests__/` |
 | 10 | Each edit becomes the right clips; refusals come with a reason; one request over several tracks is one undo step | unit | `editTool.test.ts` |
 | 10 | Scripted server: "repeat this part" with a selection is heard and undone with one tap; the request holds the selection and no sound | e2e | `e2e/agent.spec.ts` |
 | 12 | Cut, move, undo, redo, reload: same export each time. The same through a project file in a fresh browser profile | e2e | `e2e/clips.spec.ts`, `e2e/project-file.spec.ts` |
@@ -237,9 +323,9 @@ Milestone 2 is a page with three working prototypes at phone size, with the same
 | 15 | Eight stereo tracks of four minutes, first opening: the highest value is under half of what the same script gives before the change | script, by hand | `scripts/measure-memory.mjs` |
 | 15 | The worker client holds copies for one request at a time; a failed one does not stop the rest | unit | `AnalysisWorkerClient.test.ts` |
 | 16 | The whole suite | unit + e2e | `npm test`, `npm run test:e2e:list` |
-| Phase | One recording with verse and chorus becomes verse, chorus, verse, chorus: once by the drawer's buttons, once through the scripted agent. Export, reload, export: the same | e2e | `e2e/arranging.spec.ts` |
+| Phase | One recording with verse and chorus becomes verse, chorus, verse, chorus: once by the panel's buttons, once through the scripted agent. Export, reload, export: the same | e2e | `e2e/arranging.spec.ts` |
 
-**Human QA** (one checklist issue, on a phone): joins in real music; whether snapping lands where one would clap, above all without drums; whether the drawer is easy to handle; whether it bothers that the ribbon ends before the echo does; arranging one real song by asking.
+**Human QA** (one checklist issue, on a phone): single notes removed, moved and shifted in real recordings, singing above all; joins in real music; whether held notes that ring on fit; whether snapping lands where one would clap; whether the panel is easy to handle; whether it bothers that the ribbon ends before the echo does; arranging one real song by asking.
 
 **Profiling:** #647, extended by a project with many clips. Close it if eight tracks of four minutes open, play and export without the page reloading.
 
@@ -247,24 +333,27 @@ Milestone 2 is a page with three working prototypes at phone size, with the same
 
 ## Milestones
 
-Each is one pull request, except the prototypes, which are a page to look at.
+Each is one pull request. The prototypes are done; the owner's choice comes with the approval of this spec.
 
-1. **Memory** (goal 15): the measuring script, then the queue. Independent, and helps long projects on phones at once.
-2. **Prototypes of the arrange view,** and the owner's choice. Independent.
-3. **Clips that sound right** (goals 1 to 3, 5, 12 to 14): fixture and helpers, `duration` and `clips`, the command, `playClips` live and in the export, project file version 2. No button yet; tests use the bridge.
+1. **Memory** (goal 15): the measuring script, then the queue. Independent of everything below.
+2. **Finding notes** (N4, N8): the evaluation first, then settings by material, lower bass, phrases, corrections as data. Independent.
+3. **Clips that sound right** (goals 1 to 3, 5, 12 to 14): fixtures and helpers, `duration` and `clips` with volume, the command, `playClips` live and in the export, project file version 2. No button yet.
 4. **Everything follows** (goal 4): picture, notes, beats, lyrics, length. Needs 3.
-5. **Operations and the beat** (goals 6 to 8). Needs 3.
-6. **Arrange drawer** (goal 9). Needs 2, 4 and 5.
-7. **The agent arranges** (goals 10 and 11): the new requests first, then the tool. Needs 5; the selection in the chat sheet needs 6.
-8. **Close-out:** the phase test, the QA issue, `kb/` and `ROADMAP.md`.
+5. **Edit notes** (N1 to N4, N6, N7): the strip, the focused track and the panel, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.**
+6. **Pitch and length of a note** (N5). Needs 5.
+7. **Arrange the song** (goals 6 to 9): repeat, whole-song edits, fades, snapping. Needs 5.
+8. **The agent edits notes and arranges** (goals 10 and 11): the new requests first, then the tool. Needs 6 and 7.
+9. **Close-out:** the phase test, the QA issue, `kb/` and `ROADMAP.md`.
 
-1, 2 and 3 can start side by side, at most two of them building. Milestone 7 costs about $0.70 of the agent's monthly $10 for each full evaluation (171 runs at the 0.4 cents measured in phase 2).
+1, 2 and 3 can start side by side, at most two of them building. Each full evaluation of the agent in milestone 8 costs about $0.80 of the monthly $10 (195 runs at the 0.4 cents measured in phase 2).
 
 ## Open questions
 
 1. **Does the same file begin at the same moment in every browser?** MP3 and AAC files carry a few hundredths of a second of padding that decoders may treat differently. If so, cuts made on a phone would be slightly off on a computer. Not measured, since only Chromium runs here. Milestone 3 adds the check to the phone test, with one MP3 opened on both.
 2. **Should the ribbon show an echo that rings on after a cut?** Human QA. If it is missed, the arranged sound of tracks with effects is analysed in the background after an edit.
 3. **Should the agent know the lyrics,** so that "repeat the chorus" works by itself? It would send the words of the song to the server, which the notice does not cover today. A decision for the owner, once requests of this kind turn up.
+
+4. **Is the instrument that Mawimbi recognises good enough to choose the unit?** Milestone 2 measures it. Otherwise only the number of notes that sound at once decides.
 
 ## Appendix: the new test requests
 
@@ -290,3 +379,16 @@ They follow the rules of spec 012's appendix: what is expected is met, and nothi
 | A16 | Selected: Swap this part with the 16 seconds before it | order of the two parts reversed, all tracks; song 3:00 |
 | A17 H | Kutt alt etter 2:30 | song 2:30; the answer is in Norwegian |
 | A18 | Selected: Cut this and put it at the end | the part moved to the end, all tracks; song 3:00 |
+
+**For notes,** the project also has a guitar solo of 24 notes in 4 phrases. "Note selected" means note 3 of it.
+
+| # | Request | Expected |
+| --- | --- | --- |
+| A19 | Remove the third note of the solo | only note 3 is gone; nothing else moved |
+| A20 | Make the second phrase softer | the notes of phrase 2 are 1 to 9 dB softer, all alike |
+| A21 H | Note selected: This one should come a little later | note 3 is later by at most one beat |
+| A22 | Note selected: Up a whole tone | note 3 two semitones higher |
+| A23 H | Hold the last note of the solo longer | the last note longer, same pitch |
+| A24 | Take the third out of the first chord of the guitar | says no, and that a chord is one unit |
+| A25 H | Undo what I did to the third note | note 3 as recorded, other edits stay |
+| A26 | Fjern den siste frasen i soloen | phrase 4 is gone; the answer is in Norwegian |
