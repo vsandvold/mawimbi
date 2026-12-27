@@ -86,6 +86,18 @@ Finding notes works well in some material and poorly in other (see Measured). Th
 - **One note cannot be taken out of a chord cleanly.** A simple harmonic filter, told the true notes, leaves it about 12 dB quieter in 66 tries, not gone; 57 of them share overtones with another note.
 - **Not measured:** full mixes, distorted guitars, piano, strings, background noise, and finding phrases.
 
+**Milestone 2 (2026-12-27)** checked this on 77 recordings more, with `npm run eval:notes`. The limits that tell doubtful notes from sure ones were set with all of them in view. F for notes and beginnings:
+
+| Material | The 28 above | 77 new ones |
+| --- | --- | --- |
+| Guitar solo | 0.84 / 0.90 | 0.91 / 0.93 (12) |
+| Chords | – / 0.87 | – / 0.86 (12) |
+| Bass | 0.72 / 0.89 | 0.72 / 0.83 (12) |
+| Vocals | 0.63 / 0.68 | 0.56 / 0.64 (32) |
+| Drums | – / 0.97 | – / 0.97 (9) |
+
+**Phrases** are not measured, since nobody annotated them. By the rule of thumb they are 2 to 3 seconds long in the middle, 6 to 10 notes. A drum loop is almost always a single phrase, because it has no pauses.
+
 The stricter settings were chosen on the same recordings, so real results will be somewhat lower. The IDMT recordings may not be redistributed. vocadito and GuitarSet (CC BY 4.0) may become fixtures.
 
 **The likeliest cause of the excess, from the code:** `AnalysisWorkerClient` copies the whole recording for every request at the moment of asking. The worker does one after the other, so the copies for all tracks wait side by side, and later once more for notes and for beats.
@@ -160,9 +172,9 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 > **Rationale:** Notes, phrases, sections and tracks need one mechanism, and undo, export, storage and the agent see only that. An edit stays right if a later version finds notes differently.
 > **Dissent:** _Simplicity_ would store the notes and play them one by one. Rejected: every missed or wrong note would then be a fault in the sound of a track that nobody edited.
 
-- **What one unit is depends on the material.** Vocals, bass and solos: a note. Chords: all that is struck together. Drums: a hit. It is chosen from the instrument that Mawimbi recognises, or, if that is unknown, from how many notes sound at once. The user can change it. This choice is not measured yet.
+- **What one unit is depends on the material.** Vocals, bass and solos: a note. Chords: all that is struck together. Drums: a hit. It is chosen from how the track sounds, not from the recognised instrument (open question 4). The user can change it (`SET_TRACK_UNIT`).
 - **Where it begins and ends:** from 10 ms before it begins to 10 ms before the next one begins, with fades of 8 ms. What rings on belongs to the note.
-- **Beginnings** come from the onset detector for bass and drums, from the notes for solos and vocals, and from both for chords. The lowest frequency goes down to 30 Hz.
+- **Beginnings** come from the onset detector for bass and drums, from the notes for solos, vocals and chords. The lowest frequency goes down to 30 Hz.
 - **A phrase** ends at a pause or after a long note. **A section** is a range that the user widens by phrases; Mawimbi does not find sections. Both are rules of thumb and shown as what they are: a suggested selection that can be widened or narrowed.
 - **Corrections are kept with the track:** `Track.boundaries?: { split: number[], joined: number[] }`, in time of the recording. They are undone like any edit.
 
@@ -356,7 +368,7 @@ Each is one pull request. The prototypes are done, and the owner chose C.
 2. **Should the ribbon show an echo that rings on after a cut?** Human QA. If it is missed, the arranged sound of tracks with effects is analysed in the background after an edit.
 3. **Should the agent know the lyrics,** so that "repeat the chorus" works by itself? It would send the words of the song to the server, which the notice does not cover today. A decision for the owner, once requests of this kind turn up.
 
-4. **Is the instrument that Mawimbi recognises good enough to choose the unit?** Milestone 2 measures it. Otherwise only the number of notes that sound at once decides.
+4. **Is the instrument that Mawimbi recognises good enough to choose the unit?** Answered in milestone 2: no. On 105 recordings it names 9 of 17 bass lines, 5 of 12 drum loops and 35 of 40 voices, and it cannot tell a solo from chords on the same guitar. The sound itself gets all 105 right: hits have hardly any sure note for each onset, and in chords most of the time is filled by notes struck together. The limits were read off the same recordings, but lie in wide gaps. The instrument only helps to tell a bass from a low voice.
 
 ## Appendix: the new test requests
 

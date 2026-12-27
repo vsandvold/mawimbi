@@ -1,4 +1,6 @@
 import { type InstrumentLabel } from '../classification/instrumentLabels';
+import { type Boundaries } from '../notes/boundaries';
+import { type EventUnit } from '../notes/eventUnit';
 import { type TrackTempo } from '../rhythm/tempo';
 import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';
@@ -44,6 +46,11 @@ export type Track = {
   // Absent at the original pitch. The shifted audio is not stored but rendered
   // again on loading (spec 011, decision 3).
   pitchSemitones?: number;
+  // What one event of the track is, if the user has said so (spec 013,
+  // decision 0). Absent, Mawimbi chooses.
+  unit?: EventUnit;
+  // The user's corrections of where events begin. Absent without any.
+  boundaries?: Boundaries;
   volume?: number;
   mute?: boolean;
   solo?: boolean;

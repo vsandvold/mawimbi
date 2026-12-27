@@ -10,7 +10,7 @@
 import { type RhythmData } from './RhythmAnalyser';
 
 /** How much earlier than the attack an onset is reported, in seconds. */
-const ONSET_LEAD_S = 0.013;
+export const ONSET_LEAD_S = 0.013;
 /** An onset this close to a tick is the attack that the tick stands for. */
 const SAME_EVENT_S = 0.06;
 /** A pulse is still felt for this many beats after the last attack. */

@@ -46,9 +46,7 @@ export type WorkerLogMessage = {
 };
 
 export type WorkerMessage =
-  | TranscribeResponse
-  | DownloadProgressMessage
-  | WorkerLogMessage;
+  TranscribeResponse | DownloadProgressMessage | WorkerLogMessage;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Pipeline = any;

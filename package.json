@@ -72,6 +72,7 @@
     "test:e2e:list": "playwright test --reporter=list",
     "test:e2e:update": "playwright test --update-snapshots",
     "eval:agent": "vitest run --config evals/agent/vitest.config.ts",
+    "eval:notes": "vitest run --config evals/notes/vitest.config.ts",
     "prepare": "husky"
   },
   "browserslist": {
