@@ -70,10 +70,7 @@ const recordings: Record<string, { material: Material; notes: WrittenNote[] }> =
   {};
 
 mkdirSync(FOLDER, { recursive: true });
-await getVocals();
-await getGuitars();
-await getBass();
-await getDrums();
+await Promise.all([getVocals(), getGuitars(), getBass(), getDrums()]);
 writeFileSync(
   path.join(FOLDER, 'notes.json'),
   JSON.stringify(recordings, null, 1),
@@ -126,8 +123,10 @@ async function getGuitars() {
           time + duration,
           value,
         ]);
-      await sound.save(`${name}_mic.wav`, name);
-      recordings[name] = { material, notes };
+      // Vite does not find files with a # in their name.
+      const saveAs = name.replace('#', 's');
+      await sound.save(`${name}_mic.wav`, saveAs);
+      recordings[saveAs] = { material, notes };
     }
   }
 }
