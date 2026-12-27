@@ -229,7 +229,7 @@ describe('useAutoSave', () => {
 
 describe('useAutoSave, when the project cannot be stored', () => {
   const FULL =
-    'Your changes are not saved. Storage is full. Export your mix or delete a project.';
+    'Your changes are not saved. Storage is full. Delete another project, or save a project file from the "More" menu.';
   const change = (title: string) => ({ state: createProjectState({ title }) });
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -268,7 +268,7 @@ describe('useAutoSave, when the project cannot be stored', () => {
     rerender(change('E'));
     await settle();
     expect(mockMessage).toHaveBeenLastCalledWith(
-      'Your changes are not saved. Storing failed.',
+      'Your changes are not saved. Storing failed. To be safe, save a project file from the "More" menu.',
       options,
     );
   });
@@ -399,6 +399,27 @@ describe('useRestoreAudio', () => {
     });
 
     expect(mockHydrate).not.toHaveBeenCalled();
+  });
+
+  it('names a track that this browser cannot decode, and loads the others', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRestoreTrack.mockRejectedValueOnce(new Error('unknown format'));
+    const tracks = [
+      createTrack({ trackId: 'track-1', fileName: 'rare.opus' }),
+      createTrack({ trackId: 'track-2' }),
+    ];
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    await saveAudioData('track-2', new ArrayBuffer(16));
+
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
+
+    await waitFor(() => expect(result.current).toBe(false));
+    expect(mockMessage).toHaveBeenCalledExactlyOnceWith(
+      'This browser cannot play rare.opus.',
+      expect.objectContaining({ type: 'error' }),
+    );
+    expect(mockRestoreTrack).toHaveBeenCalledTimes(2);
+    expect(await loadAudioData('track-1')).not.toBeNull();
   });
 
   it('uses startTime from track metadata', async () => {
@@ -679,7 +700,7 @@ describe('useStoredTrackData', () => {
     rerender({ tracks });
     await waitFor(() =>
       expect(mockMessage).toHaveBeenCalledExactlyOnceWith(
-        'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
+        'drums.wav is not saved. Storage is full. Delete another project, or save a project file from the "More" menu.',
         expect.objectContaining({ type: 'warning', isLasting: true }),
       ),
     );
@@ -803,11 +824,11 @@ describe('useUploadFile', () => {
   it.each([
     {
       error: new DOMException('', 'QuotaExceededError'),
-      text: 'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
+      text: 'drums.wav is not saved. Storage is full. Delete another project, or save a project file from the "More" menu.',
     },
     {
       error: new Error('disk broken'),
-      text: 'drums.wav is not saved. Storing failed.',
+      text: 'drums.wav is not saved. Storing failed. To be safe, save a project file from the "More" menu.',
     },
   ])('keeps the track and warns: "$text"', async ({ error, text }) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});

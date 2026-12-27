@@ -73,8 +73,7 @@ it('renders the audible tracks as they are set, and saves the file', async () =>
     44100,
   );
   expect(saveFile).toHaveBeenCalledExactlyOnceWith(
-    expect.any(ArrayBuffer),
-    'audio/wav',
+    expect.objectContaining({ type: 'audio/wav' }),
     'Song.wav',
   );
   expect(message.mock.calls.map(([, { type }]) => type)).toEqual([

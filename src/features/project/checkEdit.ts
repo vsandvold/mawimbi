@@ -80,7 +80,7 @@ function checkTrack(state: ProjectState, trackId: unknown): string | null {
     : `There is no track ${String(trackId)}`;
 }
 
-function checkAmount(name: string, value: unknown): string | null {
+export function checkAmount(name: string, value: unknown): string | null {
   const isInRange =
     Number.isFinite(value) &&
     (value as number) >= MIN_AMOUNT &&
@@ -90,7 +90,7 @@ function checkAmount(name: string, value: unknown): string | null {
     : `${name} must be a number from ${MIN_AMOUNT} to ${MAX_AMOUNT}`;
 }
 
-function checkSemitones(value: unknown): string | null {
+export function checkSemitones(value: unknown): string | null {
   const isInRange =
     Number.isInteger(value) &&
     (value as number) >= MIN_SEMITONES &&
@@ -100,7 +100,7 @@ function checkSemitones(value: unknown): string | null {
     : `semitones must be a whole number from ${MIN_SEMITONES} to ${MAX_SEMITONES}`;
 }
 
-function checkOneOf(
+export function checkOneOf(
   name: string,
   value: unknown,
   allowed: readonly string[],
@@ -122,7 +122,7 @@ function checkEchoSync(
   return checkOneOf('subdivision', subdivision, ECHO_SUBDIVISIONS);
 }
 
-function checkBoolean(name: string, value: unknown): string | null {
+export function checkBoolean(name: string, value: unknown): string | null {
   return typeof value === 'boolean' ? null : `${name} must be true or false`;
 }
 
@@ -138,7 +138,7 @@ function checkPosition(
   return isInList ? null : `${name} must be a position in the track list`;
 }
 
-function checkTitle(title: unknown): string | null {
+export function checkTitle(title: unknown): string | null {
   if (typeof title !== 'string' || title.trim() === '') {
     return 'title must not be empty';
   }
@@ -147,6 +147,6 @@ function checkTitle(title: unknown): string | null {
     : null;
 }
 
-function isObject(value: unknown): boolean {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }

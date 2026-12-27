@@ -1,0 +1,413 @@
+import { execFileSync } from 'child_process';
+import { readFileSync } from 'fs';
+import path from 'path';
+import {
+  CLICK_120BPM_AUDIO,
+  expect,
+  FIXTURES_DIR,
+  makeWavFixture,
+  test,
+  uploadAudioFile,
+  type WavSegment,
+} from './fixtures';
+import { waitForBackgroundAnalysis } from './helpers/mawimbiBridge';
+import { cut, getLevelAt, getOnsetTimes, getRms } from './helpers/measureSound';
+import {
+  chooseProjectFile,
+  openFreshPage,
+  openProjectFile,
+  readStores,
+  saveProjectFile,
+} from './helpers/projectFile';
+import {
+  ensureAudioContextRunning,
+  installAudioContextSpy,
+  recordAudio,
+} from './helpers/recording';
+import { seedProject } from './helpers/seedProject';
+import { getOutputLevel, listenToOutput } from './helpers/soundOutput';
+import { expectTracks } from './helpers/stringMode';
+import { catchWavDownload, type WavFile } from './helpers/wavFile';
+import type { Page } from '@playwright/test';
+
+/** A project as one file (spec 012, goals 10 to 13). */
+
+test.use({
+  launchOptions: {
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+      '--enable-unsafe-swiftshader',
+    ],
+  },
+  permissions: ['microphone'],
+});
+
+const PROJECT = { id: 'original', title: 'Summer: take 2/3' };
+const GUITAR_HZ = 440;
+const VOCALS_HZ = 1000;
+const SHIFTED_VOCALS_HZ = VOCALS_HZ * 2 ** (-2 / 12);
+const MUTED_HZ = 1500;
+const LATE_HZ = 660;
+const LATE_START_S = 2.5;
+
+const MAX_DB_OFF = 0.5;
+const MAX_START_OFF_S = 0.01;
+const AUDIBLE = 0.01;
+const ABSENT = 0.002;
+const LEVEL_WINDOW_S = 0.2;
+/** At 120 BPM, 9 seconds have 18. Their echoes come on top. */
+const MIN_CLICKS = 20;
+
+const dry = { crush: 0, tone: 0, echo: 0, space: 0 };
+const tone = (frequencyHz: number, seconds: number): WavSegment[] => [
+  { kind: 'tone', seconds, frequencyHz },
+];
+const plucks = (frequencyHz: number): WavSegment[] => [
+  { kind: 'tone', seconds: 0.3, frequencyHz },
+  { kind: 'silence', seconds: 3 },
+  { kind: 'tone', seconds: 0.3, frequencyHz },
+];
+
+const exportMix = async (page: Page) =>
+  (
+    await catchWavDownload(page, () =>
+      page.evaluate(() => window.__mawimbi!.project!.exportMix()),
+    )
+  ).wav;
+
+/** What the user set and what the app found out, without the ids. */
+const getProject = (page: Page) =>
+  page.evaluate(() => {
+    const { id, tracks, ...settings } = window.__mawimbi!.project!.getState();
+    return {
+      id,
+      ids: tracks.map(({ trackId }) => trackId),
+      settings,
+      tracks: tracks.map((track) => ({ ...track, trackId: undefined })),
+    };
+  });
+
+const levelAt = ({ channels, sampleRate }: WavFile, hz: number, from: number) =>
+  getLevelAt(
+    cut(channels[0], sampleRate, from, from + LEVEL_WINDOW_S),
+    sampleRate,
+    hz,
+  );
+
+const errors = (page: Page) =>
+  page.locator('[data-sonner-toast][data-type="error"]');
+
+test('a project sounds the same in a browser that has never seen it', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  await installAudioContextSpy(page);
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [
+      {
+        file: makeWavFixture(plucks(GUITAR_HZ)),
+        volume: 80,
+        effects: { ...dry, crush: 20, tone: 40, echo: 50 },
+        instrument: 'guitar',
+      },
+      {
+        file: makeWavFixture(tone(VOCALS_HZ, 6)),
+        volume: 70,
+        pitchSemitones: -2,
+      },
+      { file: makeWavFixture(tone(MUTED_HZ, 6)), mute: true },
+      {
+        file: makeWavFixture(plucks(LATE_HZ)),
+        volume: 85,
+        startTime: LATE_START_S,
+      },
+      {
+        file: CLICK_120BPM_AUDIO,
+        volume: 60,
+        effects: { ...dry, echo: 60 },
+        echoSync: 'dottedEighth',
+      },
+    ],
+  });
+  await page.goto(`/project/${PROJECT.id}`);
+  await expectTracks(page, 5);
+  await ensureAudioContextRunning(page);
+  await recordAudio(page, { expectedTrackCount: 6 });
+  await expect(page.getByText('Recording stopped')).toBeVisible();
+  await page.getByTitle('Hide recording').click();
+  // The echo follows the tempo that is found.
+  await waitForBackgroundAnalysis(page, 'track-4');
+  const before = await getProject(page);
+  expect(before.tracks[4].tempo!.confidence).toBeGreaterThan(1.1);
+
+  const original = await exportMix(page);
+  const file = await saveProjectFile(page);
+  await expect(page.getByText('Saved Summer take 2 3.mawimbi')).toBeVisible();
+
+  const other = await openFreshPage(browser);
+  await openProjectFile(other, file);
+  await expectTracks(other, 6);
+  const after = await getProject(other);
+  const copy = await exportMix(other);
+
+  expect(after.settings).toEqual(before.settings);
+  // Instrument and tempo may be found out again at any time.
+  const settingsOf = ({ tracks }: typeof before) =>
+    tracks.map((track) => ({
+      ...track,
+      tempo: undefined,
+      instrument: undefined,
+    }));
+  expect(settingsOf(after)).toEqual(settingsOf(before));
+  expect(after.id).not.toBe(before.id);
+  expect(after.ids.filter((id) => before.ids.includes(id))).toEqual([]);
+
+  const places: [name: string, hz: number, from: number][] = [
+    ['guitar', GUITAR_HZ, 0.05],
+    ['echo of the guitar', GUITAR_HZ, 0.55],
+    ['shifted vocals', SHIFTED_VOCALS_HZ, 1.5],
+    ['late track', LATE_HZ, LATE_START_S + 0.05],
+  ];
+  for (const [name, hz, from] of places) {
+    const level = levelAt(original, hz, from);
+    expect(level, name).toBeGreaterThan(AUDIBLE);
+    const dbOff = 20 * Math.log10(levelAt(copy, hz, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+  for (const wav of [original, copy]) {
+    expect(levelAt(wav, MUTED_HZ, 1.5)).toBeLessThan(ABSENT);
+  }
+
+  // From here on, only the clicks and their echoes are left.
+  const [clicks, copiedClicks] = [original, copy].map(
+    ({ channels, sampleRate }) => cut(channels[0], sampleRate, 7, 16),
+  );
+  const clicksDbOff = 20 * Math.log10(getRms(copiedClicks) / getRms(clicks));
+  expect(Math.abs(clicksDbOff)).toBeLessThan(MAX_DB_OFF);
+  const starts = getOnsetTimes(clicks, original.sampleRate);
+  const copiedStarts = getOnsetTimes(copiedClicks, copy.sampleRate);
+  expect(starts.length).toBeGreaterThan(MIN_CLICKS);
+  expect(copiedStarts).toHaveLength(starts.length);
+  starts.forEach((start, i) =>
+    expect(Math.abs(copiedStarts[i] - start)).toBeLessThan(MAX_START_OFF_S),
+  );
+  await other.context().close();
+});
+
+test('any ZIP program gets the uploaded files out', async ({ page }) => {
+  const upload = makeWavFixture(tone(GUITAR_HZ, 1));
+  await page.goto('/project/zip');
+  await uploadAudioFile(page, upload);
+  await expectTracks(page, 1);
+  const file = await saveProjectFile(page);
+
+  const unzipped = execFileSync('unzip', ['-p', file, 'audio/*'], {
+    maxBuffer: 10_000_000,
+  });
+  expect(unzipped.equals(readFileSync(upload))).toBe(true);
+});
+
+test('a track that did not fit into the storage is in the file', async ({
+  page,
+  baseURL,
+  browser,
+}) => {
+  await setQuota(page, baseURL!, 150_000);
+  await page.goto('/project/full');
+  await uploadAudioFile(page, makeWavFixture(tone(GUITAR_HZ, 5)));
+  await expect(
+    page.getByText('or save a project file from the "More" menu.'),
+  ).toBeVisible();
+  expect((await readStores(page)).audio).toEqual([]);
+  const original = await exportMix(page);
+  const file = await saveProjectFile(page);
+
+  const other = await openFreshPage(browser);
+  await openProjectFile(other, file);
+  await expectTracks(other, 1);
+  const copy = await exportMix(other);
+  const level = levelAt(original, GUITAR_HZ, 2);
+  expect(level).toBeGreaterThan(AUDIBLE);
+  const dbOff = 20 * Math.log10(levelAt(copy, GUITAR_HZ, 2) / level);
+  expect(Math.abs(dbOff)).toBeLessThan(MAX_DB_OFF);
+  await other.context().close();
+});
+
+test('opened twice, it makes projects that do not depend on each other', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await listenToOutput(page);
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [{ file: makeWavFixture(tone(GUITAR_HZ, 20)) }],
+  });
+  await page.goto(`/project/${PROJECT.id}`);
+  await expectTracks(page, 1);
+  const file = await saveProjectFile(page);
+  await openProjectFile(page, file);
+  await openProjectFile(page, file);
+  await page.goto('/');
+  const projects = page.locator('.home__project-item');
+  await expect(projects).toHaveCount(3);
+
+  // The original is the oldest and so the last.
+  await projects.last().getByLabel('Delete project').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(projects).toHaveCount(2);
+  await projects.first().getByLabel('Delete project').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(projects).toHaveCount(1);
+
+  await projects.first().click();
+  await expectTracks(page, 1);
+  await page.getByTitle('Play').click();
+  await expect
+    .poll(() => getOutputLevel(page, GUITAR_HZ), { timeout: 10_000 })
+    .toBeGreaterThan(AUDIBLE);
+});
+
+test.describe('A file that cannot be opened changes nothing', () => {
+  const AUDIO_SECONDS = 5;
+  const NAME = 'broken.mawimbi';
+
+  const asFile = (buffer: Buffer) => ({
+    name: NAME,
+    mimeType: '',
+    buffer,
+  });
+
+  /** A project file of two tracks, saved in this browser. */
+  async function saveOriginal(page: Page): Promise<Buffer> {
+    const file = makeWavFixture(tone(GUITAR_HZ, AUDIO_SECONDS));
+    await seedProject(page, { ...PROJECT, tracks: [{ file }, { file }] });
+    await page.goto(`/project/${PROJECT.id}`);
+    await expectTracks(page, 2);
+    return readFileSync(await saveProjectFile(page));
+  }
+
+  for (const [name, breakFile, reason] of [
+    [
+      'the sound of the last track is damaged',
+      (file: Buffer) => {
+        // Past the first track, which is read and written before it.
+        const inTheSecond = Math.round(file.length * 0.75);
+        file[inTheSecond] ^= 1;
+        return file;
+      },
+      'This file is damaged.',
+    ],
+    [
+      'it was cut off',
+      (file: Buffer) => file.subarray(0, file.length / 2),
+      'This file is damaged.',
+    ],
+    [
+      'it is something else',
+      () => readFileSync(CLICK_120BPM_AUDIO),
+      'This is not a Mawimbi project file.',
+    ],
+  ] as const) {
+    test(`when ${name}`, async ({ page }) => {
+      const file = await saveOriginal(page);
+      const before = await readStores(page);
+      expect(before.audio).toHaveLength(2);
+
+      await chooseProjectFile(page, asFile(breakFile(file)));
+      await expect(errors(page)).toContainText(
+        `Could not open ${NAME}. ${reason}`,
+      );
+      expect(await readStores(page)).toEqual(before);
+      await expect(page).toHaveURL(/\/$/);
+    });
+  }
+
+  test('when it is too big for the storage', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const file = await saveOriginal(page);
+    const other = await openFreshPage(browser);
+    // Enough for one of the two tracks.
+    await setQuota(other, baseURL!, file.length * 0.75);
+
+    await chooseProjectFile(other, asFile(file));
+    await expect(errors(other)).toContainText(
+      'There is not enough storage. Delete a project and try again.',
+    );
+    expect(await readStores(other)).toEqual({ titles: [], audio: [] });
+    await other.context().close();
+  });
+});
+
+/**
+ * Files that people have saved must open in every later version (spec 012,
+ * goal 13). Do not change this file or this test. Only add to them.
+ */
+test('a file of version 1 opens and sounds as it did', async ({ page }) => {
+  await openProjectFile(page, path.join(FIXTURES_DIR, 'project-v1.mawimbi'));
+  await expectTracks(page, 4);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings).toEqual({
+    title: 'Version 1',
+    nextColorId: 4,
+    nextIndex: 4,
+  });
+  expect(tracks).toMatchObject([
+    {
+      fileName: 'guitar.wav',
+      color: { r: 77, g: 238, b: 234 },
+      index: 0,
+      startTime: 0,
+      volume: 80,
+      effects: { crush: 0, tone: 40, echo: 50, space: 0 },
+    },
+    { fileName: 'vocals.wav', index: 1, volume: 70, pitchSemitones: -2 },
+    { fileName: 'late.wav', index: 2, volume: 85, startTime: 1.5 },
+    {
+      fileName: 'muted.wav',
+      index: 3,
+      volume: 100,
+      mute: true,
+      solo: false,
+      echoSync: 'dottedEighth',
+      effects: { crush: 10, tone: 20, echo: 30, space: 40 },
+    },
+  ]);
+
+  const mix = await exportMix(page);
+  const levels = {
+    guitar: levelAt(mix, GUITAR_HZ, 0.05),
+    'echo of the guitar': levelAt(mix, GUITAR_HZ, 0.55),
+    vocals: levelAt(mix, SHIFTED_VOCALS_HZ, 1),
+    late: levelAt(mix, LATE_HZ, 1.55),
+  };
+  const recorded = {
+    guitar: 0.2931,
+    'echo of the guitar': 0.0425,
+    vocals: 0.0855,
+    late: 0.1381,
+  };
+  for (const [name, level] of Object.entries(recorded)) {
+    const dbOff = 20 * Math.log10(levels[name as keyof typeof levels] / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+  expect(levelAt(mix, MUTED_HZ, 1)).toBeLessThan(ABSENT);
+  // Silent until the late track begins.
+  expect(levelAt(mix, LATE_HZ, 1.25)).toBeLessThan(ABSENT);
+});
+
+/** Before the page is opened: see `storage.spec.ts`. */
+async function setQuota(page: Page, baseURL: string, quotaSize: number) {
+  const client = await page.context().newCDPSession(page);
+  await client.send('Storage.overrideQuotaForOrigin', {
+    origin: new URL(baseURL).origin,
+    quotaSize: Math.round(quotaSize),
+  });
+}

@@ -27,6 +27,7 @@ import LeaveRecordingDialog from './LeaveRecordingDialog';
 import { ProjectDispatch } from './useProjectDispatch';
 import { ProjectEdit } from './useProjectEdit';
 import useProjectHistory from './useProjectHistory';
+import { useSaveProjectFile } from './useSaveProjectFile';
 
 const ProjectPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -60,6 +61,9 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   useProjectTeardown();
   useAutoSave(state);
   const { exportMix, isExporting } = useExportMix(history.getState);
+  const { saveProjectFile, isSavingFile } = useSaveProjectFile(
+    history.getState,
+  );
   useProjectBridge(history, exportMix);
 
   const toggleLogOverlay = useCallback(
@@ -68,6 +72,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   );
 
   const canExport = !isExporting && getAudibleTracks(state.tracks).length > 0;
+  const canSaveProjectFile = !isSavingFile && state.tracks.length > 0;
   const recordingColor = COLOR_PALETTE[state.nextColorId];
 
   if (isRestoringAudio) {
@@ -94,6 +99,8 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
                 canRedo={canRedo}
                 exportMix={exportMix}
                 canExport={canExport}
+                saveProjectFile={saveProjectFile}
+                canSaveProjectFile={canSaveProjectFile}
               />
             </PageContent>
           </PageLayout>

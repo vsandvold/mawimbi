@@ -137,6 +137,57 @@ export async function saveProject(project: StoredProject): Promise<void> {
   await db.put('projects', project);
 }
 
+/**
+ * Adds a project with the sound of its tracks: all of it or, if anything
+ * fails, nothing. Holds the sound of one track at a time.
+ */
+export async function addProject(
+  project: StoredProject,
+  loadAudio: (trackId: string) => Promise<ArrayBuffer>,
+): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(['projects', 'audioData'], 'readwrite');
+  const projects = tx.objectStore('projects');
+  try {
+    await projects.add(project);
+    for (const { trackId } of project.tracks) {
+      const loading = settle(loadAudio(trackId));
+      // The browser ends a transaction that has nothing to do, so it is given
+      // something until the sound is there.
+      while (!loading.outcome) await projects.getKey(project.id);
+      const data = loading.outcome();
+      await tx.objectStore('audioData').add({ trackId, data });
+    }
+  } catch (error) {
+    // Fails if the browser has done so itself.
+    try {
+      tx.abort();
+    } catch {
+      // Nothing was written either way.
+    }
+    await tx.done.catch(() => {});
+    throw error;
+  }
+  // Storage that is full can also show only now.
+  await tx.done;
+}
+
+/** Tells without waiting whether `promise` is done, and with what. */
+function settle<T>(promise: Promise<T>): { outcome?: () => T } {
+  const settled: { outcome?: () => T } = {};
+  promise.then(
+    (value) => {
+      settled.outcome = () => value;
+    },
+    (error) => {
+      settled.outcome = () => {
+        throw error;
+      };
+    },
+  );
+  return settled;
+}
+
 export async function loadProject(id: string): Promise<StoredProject | null> {
   const db = await getDB();
   const project = await db.get('projects', id);
