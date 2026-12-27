@@ -10,6 +10,8 @@ const StorageSafety = ({ isKept }: StorageSafetyProps) => (
     {!isKept &&
       isIPhoneOrIPad() &&
       ' Opening Mawimbi from the Home Screen helps.'}
+    {!isKept &&
+      ' To keep a copy, open a project and save a project file from the "More" menu.'}
   </p>
 );
 

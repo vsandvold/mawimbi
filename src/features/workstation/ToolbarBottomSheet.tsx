@@ -53,6 +53,8 @@ type ToolbarBottomSheetProps = {
   canRedo: boolean;
   exportMix: () => void;
   canExport: boolean;
+  saveProjectFile: () => void;
+  canSaveProjectFile: boolean;
   onRewind: () => void;
   onToggleRecording: () => void;
   /** Height of the active bottom sheet (mixer or lyrics) to lift above */
@@ -82,6 +84,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     canRedo,
     exportMix,
     canExport,
+    saveProjectFile,
+    canSaveProjectFile,
     onRewind,
     onToggleRecording,
     sheetOffset,
@@ -221,6 +225,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
             <OverflowMenu
               exportMix={exportMix}
               canExport={canExport && !isRecordingLocked}
+              saveProjectFile={saveProjectFile}
+              canSaveProjectFile={canSaveProjectFile && !isRecordingLocked}
               isFullscreen={isFullscreen}
               toggleFullscreen={toggleFullscreen}
               isLogOverlayOpen={isLogOverlayOpen}
@@ -278,6 +284,8 @@ const UploadButton = (props: UploadButtonProps) => {
 type OverflowMenuProps = {
   exportMix: () => void;
   canExport: boolean;
+  saveProjectFile: () => void;
+  canSaveProjectFile: boolean;
   isFullscreen: boolean;
   toggleFullscreen: (state?: boolean) => void;
   isLogOverlayOpen: boolean;
@@ -288,6 +296,8 @@ const OverflowMenu = (props: OverflowMenuProps) => {
   const {
     exportMix,
     canExport,
+    saveProjectFile,
+    canSaveProjectFile,
     isFullscreen,
     toggleFullscreen,
     isLogOverlayOpen,
@@ -309,6 +319,12 @@ const OverflowMenu = (props: OverflowMenuProps) => {
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={exportMix} disabled={!canExport}>
           Export mix
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={saveProjectFile}
+          disabled={!canSaveProjectFile}
+        >
+          Save project file
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => toggleFullscreen()}>
           {isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}

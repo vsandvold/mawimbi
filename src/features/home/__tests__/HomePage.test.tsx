@@ -209,6 +209,8 @@ describe('whether the browser keeps the projects', () => {
   const AT_RISK =
     "Your browser may delete these projects if you don't visit for a while.";
   const HOME_SCREEN_HINT = ' Opening Mawimbi from the Home Screen helps.';
+  const COPY_HINT =
+    ' To keep a copy, open a project and save a project file from the "More" menu.';
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
   const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
   const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9)';
@@ -222,22 +224,28 @@ describe('whether the browser keeps the projects', () => {
       userAgent: IPHONE,
       touch: 5,
       kept: false,
-      text: AT_RISK + HOME_SCREEN_HINT,
+      text: AT_RISK + HOME_SCREEN_HINT + COPY_HINT,
     },
     {
       device: 'iPad',
       userAgent: MAC,
       touch: 5,
       kept: false,
-      text: AT_RISK + HOME_SCREEN_HINT,
+      text: AT_RISK + HOME_SCREEN_HINT + COPY_HINT,
     },
-    { device: 'Mac', userAgent: MAC, touch: 0, kept: false, text: AT_RISK },
+    {
+      device: 'Mac',
+      userAgent: MAC,
+      touch: 0,
+      kept: false,
+      text: AT_RISK + COPY_HINT,
+    },
     {
       device: 'Android',
       userAgent: ANDROID,
       touch: 5,
       kept: false,
-      text: AT_RISK,
+      text: AT_RISK + COPY_HINT,
     },
   ])('$device, kept: $kept', async ({ userAgent, touch, kept, text }) => {
     vi.stubGlobal('navigator', { userAgent, maxTouchPoints: touch });

@@ -1,0 +1,197 @@
+// What `project.json` in a project file holds (spec 012, decision 7).
+//
+// A file that was saved once must open in every later version. So version 1
+// may only grow by fields that can be missing. Anything else needs a new
+// version, and code that still reads this one.
+
+import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
+import {
+  DEFAULT_EFFECT_AMOUNTS,
+  EFFECT_ORDER,
+  type EffectAmounts,
+} from '../tracks/EffectsChain';
+import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
+import { type Track } from '../tracks/types';
+import {
+  checkAmount,
+  checkBoolean,
+  checkOneOf,
+  checkSemitones,
+  checkTitle,
+  isObject,
+} from './checkEdit';
+import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
+
+const FORMAT = 'mawimbi-project';
+const VERSION = 1;
+const MAX_COLOR = 255;
+
+/** The ids are left out, because opening gives new ones. */
+export type FileTrack = Omit<Track, 'trackId'> & {
+  /** Where in the file its sound is. */
+  audio: string;
+};
+
+export type FileProject = Omit<ProjectState, 'id' | 'tracks'> & {
+  tracks: FileTrack[];
+};
+
+/** Why a file cannot be opened, in words for the user. */
+export class ProjectFileError extends Error {}
+
+export function formatContent(project: FileProject): string {
+  const content = { format: FORMAT, version: VERSION, ...project };
+  return JSON.stringify(content, null, 2);
+}
+
+/** Takes nothing about `text` for granted, and leaves out what it does not know. */
+export function parseContent(text: string): FileProject {
+  const content = parseJson(text);
+  if (!isObject(content) || content.format !== FORMAT) {
+    throw new ProjectFileError('This is not a Mawimbi project file.');
+  }
+  const { version, title, nextColorId, nextIndex, tracks } = content;
+  refuse(version === 0 ? 'version is wrong' : checkCount('version', version));
+  if ((version as number) > VERSION) {
+    throw new ProjectFileError(
+      'This file was made with a newer version of Mawimbi.',
+    );
+  }
+  refuse(
+    checkTitle(title) ??
+      checkCount('nextColorId', nextColorId) ??
+      checkCount('nextIndex', nextIndex),
+  );
+  if (!Array.isArray(tracks)) throw damaged('tracks must be a list');
+  return {
+    title: title as string,
+    // The palette may be shorter one day.
+    nextColorId: (nextColorId as number) % COLOR_PALETTE.length,
+    nextIndex: nextIndex as number,
+    tracks: tracks.map(parseTrack),
+  };
+}
+
+function parseTrack(track: unknown): FileTrack {
+  if (!isObject(track)) throw damaged('a track must be an object');
+  const { volume, mute, solo, pitchSemitones, instrument, echoSync } = track;
+  refuse(
+    checkText('audio', track.audio) ??
+      checkText('fileName', track.fileName) ??
+      checkCount('index', track.index) ??
+      checkPositive('startTime', track.startTime) ??
+      checkColor(track.color) ??
+      ifGiven(volume, (value) => checkAmount('volume', value)) ??
+      ifGiven(mute, (value) => checkBoolean('mute', value)) ??
+      ifGiven(solo, (value) => checkBoolean('solo', value)) ??
+      ifGiven(pitchSemitones, checkSemitones) ??
+      ifGiven(instrument, (value) =>
+        checkOneOf('instrument', value, INSTRUMENT_LABELS),
+      ) ??
+      ifGiven(echoSync, (value) =>
+        checkOneOf('echoSync', value, ECHO_SUBDIVISIONS),
+      ) ??
+      ifGiven(track.tempo, checkTempo) ??
+      ifGiven(track.effects, checkEffects),
+  );
+  const known = track as FileTrack;
+  const { color, tempo, effects } = known;
+  return withoutUndefined({
+    audio: known.audio,
+    fileName: known.fileName,
+    index: known.index,
+    startTime: known.startTime,
+    color: { r: color.r, g: color.g, b: color.b },
+    volume: known.volume,
+    mute: known.mute,
+    solo: known.solo,
+    pitchSemitones: known.pitchSemitones,
+    instrument: known.instrument,
+    echoSync: known.echoSync,
+    tempo: tempo && { bpm: tempo.bpm, confidence: tempo.confidence },
+    effects: effects && pickEffects(effects),
+  });
+}
+
+/** An effect that did not exist yet when the file was saved is off. */
+function pickEffects(effects: EffectAmounts): EffectAmounts {
+  const picked = { ...DEFAULT_EFFECT_AMOUNTS };
+  for (const effectId of EFFECT_ORDER) {
+    picked[effectId] = effects[effectId] ?? picked[effectId];
+  }
+  return picked;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw damaged('project.json cannot be read');
+  }
+}
+
+function refuse(reason: string | null): void {
+  if (reason !== null) throw damaged(reason);
+}
+
+function damaged(reason: string): ProjectFileError {
+  return new ProjectFileError(`This file is damaged: ${reason}.`);
+}
+
+function ifGiven(
+  value: unknown,
+  check: (value: unknown) => string | null,
+): string | null {
+  return value === undefined ? null : check(value);
+}
+
+function checkText(name: string, value: unknown): string | null {
+  return typeof value === 'string' ? null : `${name} must be a text`;
+}
+
+function checkCount(name: string, value: unknown): string | null {
+  return Number.isSafeInteger(value) && (value as number) >= 0
+    ? null
+    : `${name} must be a whole number from 0`;
+}
+
+function checkPositive(name: string, value: unknown): string | null {
+  return Number.isFinite(value) && (value as number) >= 0
+    ? null
+    : `${name} must be a number from 0`;
+}
+
+function checkColor(color: unknown): string | null {
+  const isColor =
+    isObject(color) &&
+    [color.r, color.g, color.b].every(
+      (part) => checkCount('color', part) === null && Number(part) <= MAX_COLOR,
+    );
+  return isColor ? null : `color must be r, g and b from 0 to ${MAX_COLOR}`;
+}
+
+function checkTempo(tempo: unknown): string | null {
+  if (!isObject(tempo)) return 'tempo must be an object';
+  return (
+    checkPositive('bpm', tempo.bpm) ??
+    checkPositive('confidence', tempo.confidence)
+  );
+}
+
+function checkEffects(effects: unknown): string | null {
+  if (!isObject(effects)) return 'effects must be an object';
+  for (const effectId of EFFECT_ORDER) {
+    const reason = ifGiven(effects[effectId], (amount) =>
+      checkAmount(effectId, amount),
+    );
+    if (reason !== null) return reason;
+  }
+  return null;
+}
+
+/** In a stored project, what is not set is not there either. */
+function withoutUndefined<T extends object>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, field]) => field !== undefined),
+  ) as T;
+}

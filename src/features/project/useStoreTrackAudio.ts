@@ -3,6 +3,8 @@ import useMessage from '../../shared/message';
 import { type TrackId } from '../tracks/types';
 import { askToKeepStorage, saveAudioData } from './ProjectStorageService';
 
+const KEEP_A_COPY = 'save a project file from the "More" menu.';
+
 type NewTrackAudio = {
   trackId: TrackId;
   name: string;
@@ -43,6 +45,6 @@ export function describeStorageFailure(error: unknown): string {
   const isStorageFull =
     (error as DOMException | null)?.name === 'QuotaExceededError';
   return isStorageFull
-    ? 'Storage is full. Export your mix or delete a project.'
-    : 'Storing failed.';
+    ? `Storage is full. Delete another project, or ${KEEP_A_COPY}`
+    : `Storing failed. To be safe, ${KEEP_A_COPY}`;
 }
