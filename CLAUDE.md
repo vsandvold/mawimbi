@@ -16,6 +16,7 @@ npm test                 # Vitest in watch mode
 npm run coverage         # Tests with coverage report
 npm run test:e2e         # Playwright e2e tests (e2e/)
 npm run test:e2e:update  # Playwright with --update-snapshots
+npm run eval:agent       # Mix agent against its 40 test requests (evals/agent/README.md)
 ```
 
 To run a single test file:
@@ -108,6 +109,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), worker |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
+| `agent/` | The mix agent (spec 012), so far without a screen or a server: AgentSession (conversation and loop), AgentTransport (the way to the model), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed). None of it imports React or Tone directly |
 | `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB) |
 | `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
 | `home/` | HomePage, ProjectList, StorageUsage |
@@ -139,7 +141,7 @@ Audio flow: upload → decode `AudioBuffer` + create Blob URL → `TrackService.
 
 ### State Management
 
-- **Project state** (`features/project/projectPageReducer.ts`): track list and metadata. `ProjectHistory` holds the open project and its undo steps. User edits go through `edit(commands)` (`useProjectEdit`), which checks them, applies all or none, and makes them one undo step. What the app reports itself (a new track, an instrument, a tempo) goes through `dispatch` (`useProjectDispatch`); of these only a new track can be undone. A new edit needs a rule in `checkEdit.ts` and a reverse in `reverseProjectAction`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
+- **Project state** (`features/project/projectPageReducer.ts`): track list and metadata. `ProjectHistory` holds the open project and its undo steps. User edits go through `edit(commands)` (`useProjectEdit`), which checks them, applies all or none, and makes them one undo step. Edits with the same `requestId` join into one step while it is the latest. What the app reports itself (a new track, an instrument, a tempo) goes through `dispatch` (`useProjectDispatch`); of these only a new track can be undone. A new edit needs a rule in `checkEdit.ts` and a reverse in `reverseProjectAction`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
 - **Workstation UI state**: active bottom sheet (mixer/toolbar/lyrics) and `isRecording` are local `useState` in `Workstation.tsx`. Zoom (`pixelsPerSecond`) is a signal in `workstationSignals.ts`, clamped to 50–800 px/s.
 - **Playback/recording/track state**: owned by the services above.
 
