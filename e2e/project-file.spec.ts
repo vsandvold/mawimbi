@@ -149,9 +149,11 @@ test('a project sounds the same in a browser that has never seen it', async ({
 
   const other = await openFreshPage(browser);
   await openProjectFile(other, file);
-  await expectTracks(other, 6);
+  // Six tracks are decoded at once here, which holds up a slow machine.
+  await expectTracks(other, 6, { timeout: 30_000 });
   const after = await getProject(other);
   const copy = await exportMix(other);
+  await expect(other.getByText('This browser cannot play')).toHaveCount(0);
 
   expect(after.settings).toEqual(before.settings);
   // Instrument and tempo may be found out again at any time.

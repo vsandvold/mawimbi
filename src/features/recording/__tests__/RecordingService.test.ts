@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import encodeWav from '../../export/encodeWav';
 import RecordingService from '../RecordingService';
 
 let service: RecordingService;
@@ -340,17 +341,17 @@ describe('RecordingService', () => {
       expect(result.audioBuffer.length).toBe(rawLength - expectedTrim);
     });
 
-    it('returns an arrayBuffer that matches the trimmed audioBuffer', async () => {
+    // Bare samples cannot be decoded, so the take was silent after a reload.
+    it('returns the trimmed take as a WAV file, which can be decoded again', async () => {
       const sampleRate = 44100;
       const rawBuffer = createMockBuffer(sampleRate, sampleRate);
       vi.mocked(Tone.context.decodeAudioData).mockResolvedValueOnce(rawBuffer);
 
       await service.startOverdubRecording();
-      const result = await service.stopOverdubRecording();
+      const { audioBuffer, arrayBuffer } = await service.stopOverdubRecording();
 
-      // Mono Float32: 4 bytes per sample
-      const expectedBytes = result.audioBuffer.length * 1 * 4;
-      expect(result.arrayBuffer.byteLength).toBe(expectedBytes);
+      const wav = encodeWav([audioBuffer.getChannelData(0)], sampleRate);
+      expect(Buffer.from(arrayBuffer).equals(Buffer.from(wav))).toBe(true);
     });
 
     it('preserves the original startTime from when recording began', async () => {
