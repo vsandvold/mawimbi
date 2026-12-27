@@ -242,6 +242,14 @@ describe('corrections', () => {
     expect(starts(createTrack({ boundaries }), analysis)).toEqual([0, 1]);
   });
 
+  it('make one note sound as long as all that was joined', () => {
+    const boundaries = { split: [], joined: [0.5] };
+    const [first, last] = getEvents(createTrack({ boundaries }), analysis)!;
+    expect(first.end).toBeCloseTo(0.95);
+    // Not two phrases, with a pause where the second note was.
+    expect(last.phrase).toBe(first.phrase);
+  });
+
   it('take each other back', () => {
     const split = splitAt(NO_CORRECTIONS, [0, 0.5, 1], 0.7)!;
     expect(joinToPrevious(split, [0, 0.5, 0.7, 1], 0.7)).toEqual(

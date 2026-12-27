@@ -91,7 +91,8 @@ function checkRange(
   const isInRange =
     typeof value === 'number' &&
     Number.isFinite(value) &&
-    value >= min &&
+    // Times before the song or the recording are never right.
+    value >= (min > 0 ? min - TOLERANCE_SECONDS : min) &&
     value <= max + TOLERANCE_SECONDS;
   if (isInRange) return null;
   return max === Infinity

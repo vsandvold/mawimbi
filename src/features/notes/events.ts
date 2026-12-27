@@ -80,9 +80,15 @@ export function findEvents(
 ): NoteEvent[] {
   const found = FIND_BEGINNINGS[material](sound);
   const beginnings = correctBeginnings(found, boundaries);
-  const events = beginnings.map((start, i) =>
-    describeEvent(sound, material, start, beginnings[i + 1] ?? Infinity),
-  );
+  const events = beginnings.map((start, i) => {
+    const next = beginnings[i + 1] ?? Infinity;
+    const event = describeEvent(sound, material, start, next);
+    // What was joined to it sounds on after its own end.
+    const last = found.findLast((time) => time > start && time < next);
+    if (last === undefined) return event;
+    const { end } = describeEvent(sound, material, last, next);
+    return { ...event, end: Math.max(event.end, end) };
+  });
   const phrases = numberPhrases(events);
   return events.map((event, i) => ({ ...event, phrase: phrases[i] }));
 }

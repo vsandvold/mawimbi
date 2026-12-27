@@ -86,8 +86,6 @@ export class AudioChannel {
   private channel: Tone.Channel;
   private effectsChain: EffectsChain;
   private normalizationGainDb: number;
-  private dimGainDb = 0;
-  private sliderVolume: number | null = null;
 
   constructor(
     id: string,
@@ -152,35 +150,10 @@ export class AudioChannel {
   }
 
   set volume(volume: number) {
-    this.sliderVolume = volume;
-    this.rampToVolume(volume);
-  }
-
-  // Temporary dB offset layered under the slider/normalization gain —
-  // edit mode's background dim. 0 clears it. Kept out of the slider value
-  // so the user's volume setting survives the dim untouched.
-  setDimGainDb(dimGainDb: number): void {
-    if (dimGainDb === this.dimGainDb) return;
-    this.dimGainDb = dimGainDb;
-    if (this.sliderVolume !== null) {
-      this.rampToVolume(this.sliderVolume);
-    }
-  }
-
-  private rampToVolume(sliderVolume: number): void {
-    const targetDb =
-      getChannelVolumeDb(sliderVolume, this.normalizationGainDb) +
-      this.dimGainDb;
-    // A muted channel is silent, so there is no zipper risk — snap instead
-    // of ramping (same rationale as EffectsChain's param snap on
-    // reactivation, #492). This lets edit mode's dim land fully before the
-    // mute bypass releases, so the track can never pop above its dimmed
-    // level for the ramp duration.
-    if (this.channel.mute) {
-      this.channel.volume.value = targetDb;
-      return;
-    }
-    this.channel.volume.rampTo(targetDb, VOLUME_RAMP_SECONDS);
+    this.channel.volume.rampTo(
+      getChannelVolumeDb(volume, this.normalizationGainDb),
+      VOLUME_RAMP_SECONDS,
+    );
   }
 }
 

@@ -52,7 +52,6 @@ class PlaybackService {
   };
 
   private transport: Transport;
-  // Seconds between the transport's position and the sound at the speaker.
   /** Seconds from being played to being heard. See `getHeardTime`. */
   readonly getOutputDelay: () => number;
   // Where the sound now playing began. Nothing before it is ever heard.
@@ -132,8 +131,14 @@ class PlaybackService {
   pause(): void {
     if (this._playbackState.value !== 'playing') return;
     this.bumpCommandEpoch();
+    const heardTime = this.getHeardTime();
+    // Before the state, which moves the picture to this time.
+    this._transportTime.value = heardTime;
     this._playbackState.value = 'paused';
     this.transport.pause();
+    // What was scheduled but not heard yet is played again, and what is under
+    // the beam is what was heard last.
+    this.transport.seconds = heardTime;
   }
 
   stop(): void {
@@ -186,7 +191,10 @@ class PlaybackService {
   getHeardTime(): number {
     const position = this.getEngineTime();
     if (!this.isPlaying) return position;
-    return Math.max(this.playedFrom, position - this.getOutputDelay());
+    const heard = Math.max(this.playedFrom, position - this.getOutputDelay());
+    // A take that ends has put the position back to where it began, which is
+    // just before `playedFrom`.
+    return Math.min(position, heard);
   }
 
   // --- Derived queries ---

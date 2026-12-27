@@ -1,6 +1,6 @@
 import AudioService from '../../audio/AudioService';
 import { resetFocusSignals } from '../focusSignals';
-import { resetEditModeSignals } from '../../workstation/editModeSignals';
+import { setTrackInFocus } from '../../workstation/trackInFocus';
 import { resetWorkstationSignals } from '../../workstation/workstationSignals';
 
 export function resetAllSignals(): void {
@@ -10,6 +10,6 @@ export function resetAllSignals(): void {
   audioService.trackService.reset();
   audioService.classificationService.reset();
   resetFocusSignals();
-  resetEditModeSignals();
+  setTrackInFocus(null);
   resetWorkstationSignals();
 }

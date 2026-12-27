@@ -1,14 +1,6 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
-import { useTrackService } from '../tracks/useTrackService';
 import { useWorkstation } from './useWorkstation';
 import { type Track, type TrackColor } from '../tracks/types';
 import CountIn from './CountIn';
@@ -17,6 +9,7 @@ import { useFileDropzone } from '../../shared/dropzone/useFileDropzone';
 import EmptyTimeline from './EmptyTimeline';
 import AgentBottomSheet from '../agent/AgentBottomSheet';
 import { useCancelAgentRequest, useIsAfterSignIn } from '../agent/useAgentChat';
+import EditBottomSheet from './EditBottomSheet';
 import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
@@ -24,7 +17,7 @@ import RecordingBottomSheet from './RecordingBottomSheet';
 import { useBeats } from '../rhythm/useBeats';
 import { type StringTimelineHandle } from '../stringmode/StringTimeline';
 import ToolbarBottomSheet from './ToolbarBottomSheet';
-import { useEditMode } from './useEditMode';
+import { useKeepTrackInFocus } from './useTrackInFocus';
 import './Workstation.css';
 import {
   useClassificationSync,
@@ -40,7 +33,7 @@ import {
 const StringTimeline = lazy(() => import('../stringmode/StringTimeline'));
 
 type ActiveSheet =
-  'mixer' | 'lyrics' | 'effects' | 'recording' | 'agent' | null;
+  'mixer' | 'lyrics' | 'effects' | 'edit' | 'recording' | 'agent' | null;
 
 // Toolbar dock default height: compact header (20px) + one row (48px)
 const TOOLBAR_DOCK_HEIGHT = 68;
@@ -66,8 +59,6 @@ type WorkstationProps = {
 const Workstation = (props: WorkstationProps) => {
   const playback = usePlaybackService();
   const recording = useRecordingService();
-  const trackService = useTrackService();
-  const editMode = useEditMode();
   const cancelAgentRequest = useCancelAgentRequest();
   const { pixelsPerSecond } = useWorkstation();
   const isAfterSignIn = useIsAfterSignIn();
@@ -103,6 +94,7 @@ const Workstation = (props: WorkstationProps) => {
   const isMixerOpen = activeSheet === 'mixer';
   const isLyricsOpen = activeSheet === 'lyrics';
   const isEffectsOpen = activeSheet === 'effects';
+  const isEditOpen = activeSheet === 'edit';
   const isRecordingOpen = activeSheet === 'recording';
 
   const { isDragActive, isDragAccept, isDragReject, rootProps, inputProps } =
@@ -112,6 +104,7 @@ const Workstation = (props: WorkstationProps) => {
   useClassificationSync(tracks);
   useTempoSync(tracks);
   useTotalTime(tracks);
+  useKeepTrackInFocus(tracks);
   const beats = useBeats(tracks);
 
   const handleCountInComplete = useCallback(() => {
@@ -129,6 +122,8 @@ const Workstation = (props: WorkstationProps) => {
     setActiveSheet((prev) => (prev === 'mixer' ? null : 'mixer'));
   const toggleEffects = () =>
     setActiveSheet((prev) => (prev === 'effects' ? null : 'effects'));
+  const toggleEdit = () =>
+    setActiveSheet((prev) => (prev === 'edit' ? null : 'edit'));
   const openAgent = () => setActiveSheet('agent');
   // The toolbar mic button only opens/closes the recording drawer (spec 005
   // Decision 5) — arming lives inside the drawer's own control
@@ -145,9 +140,7 @@ const Workstation = (props: WorkstationProps) => {
     } else {
       // activeSheet is a single union value, so the recording drawer and
       // the effects sheet can never both be open — no separate guard
-      // needed to close effects before arming (spec 005 Decision 5
-      // structuralizes spec 004's "edit mode and armed-recording never
-      // overlap" invariant).
+      // needed to close effects before arming (spec 005 Decision 5).
       cancelAgentRequest();
       recording.arm();
       setIsCountingIn(true);
@@ -181,6 +174,10 @@ const Workstation = (props: WorkstationProps) => {
     setActiveSheet(open ? 'effects' : null);
   }, []);
 
+  const handleEditOpenChange = useCallback((open: boolean) => {
+    setActiveSheet(open ? 'edit' : null);
+  }, []);
+
   const handleRecordingOpenChange = useCallback((open: boolean) => {
     setActiveSheet(open ? 'recording' : null);
   }, []);
@@ -189,69 +186,6 @@ const Workstation = (props: WorkstationProps) => {
     setActiveSheet(open ? 'agent' : null);
   }, []);
 
-  // Centralizes edit-mode enter/exit so every path that leaves the effects
-  // sheet — the drawer's own close button, switching to mixer/lyrics, the
-  // toolbar toggle, arming a recording, or unmounting entirely (project
-  // navigation) — reliably exits edit mode. A prior version called
-  // enterEditMode/exitEditMode only from handleEffectsOpenChange, which
-  // left activeEditTrackId stale (and the timeline permanently dimmed with no
-  // drawer open) whenever activeSheet changed some other way.
-  useEffect(() => {
-    if (activeSheet === 'effects') {
-      // Newest track = mixer's top row (product rule #20). Captured once
-      // on entry, not re-synced while the drawer stays open.
-      const newestTrack = tracks[tracks.length - 1];
-      if (newestTrack) {
-        editMode.enterEditMode(newestTrack.trackId);
-      }
-    }
-    return () => editMode.exitEditMode();
-    // Reacts only to entering/leaving the effects sheet, not to every
-    // track-list mutation; editMode is a stable object from the bridge hook.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSheet]);
-
-  // Mirrors edit mode into the audio engine: while a track is being
-  // edited, muting/solo are temporarily bypassed and the other tracks are
-  // sonically dimmed, so the edited track is always audible over a quieter
-  // mix; exiting restores the user's mute/solo state exactly. Keyed on the
-  // active track id so enter, cycle, and exit all pass through this one
-  // effect (same rationale as the activeSheet effect above). No cleanup
-  // here: cycling A→B must not pass through a transient null focus, which
-  // would un-dim and re-mute every channel between the two tracks.
-  const activeEditTrackId = editMode.activeEditTrackId;
-  useEffect(() => {
-    trackService.setEditFocus(activeEditTrackId);
-    // trackService delegates to a stable service singleton
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeEditTrackId]);
-
-  // Unmount-only: project navigation must not leak an active edit focus
-  // into the next project's audio engine.
-  useEffect(() => {
-    return () => trackService.setEditFocus(null);
-    // trackService delegates to a stable service singleton
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // If the edited track disappears (undo of an upload/recording — the
-  // toolbar's Undo stays keyboard-reachable behind the drawer), re-anchor
-  // edit mode to the newest remaining track. A stale id would otherwise
-  // dim every channel with muting bypassed and no foreground track, and
-  // the cycle buttons vanish with it — no way out but closing the drawer.
-  useEffect(() => {
-    if (activeEditTrackId === null) return;
-    if (tracks.some((track) => track.trackId === activeEditTrackId)) return;
-    const newestTrack = tracks[tracks.length - 1];
-    if (newestTrack) {
-      editMode.enterEditMode(newestTrack.trackId);
-    } else {
-      editMode.exitEditMode();
-    }
-    // editMode is a stable object from the bridge hook
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracks, activeEditTrackId]);
-
   const handleRewind = useCallback(() => {
     playback.rewind();
     timelineRef.current?.syncScrollToTime(0);
@@ -259,7 +193,7 @@ const Workstation = (props: WorkstationProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLyricsSeekTo = useCallback(
+  const handleSeekTo = useCallback(
     (time: number) => {
       playback.seekTo(time);
       timelineRef.current?.syncScrollToTime(time);
@@ -274,7 +208,7 @@ const Workstation = (props: WorkstationProps) => {
   // timeline stays visible during the async stop-recording transition
   // until the new track is added.
   const isRecordingActive = recording.recordingState !== 'idle';
-  // Edit mode (spec 004) and the other sheets (spec 005) are unavailable
+  // The other sheets (spec 005) are unavailable
   // while recording or counting in — every sheet toggle stays inert so the
   // recording drawer is the only reachable one during capture.
   const isRecordingLocked = isRecordingActive || isCountingIn;
@@ -302,6 +236,7 @@ const Workstation = (props: WorkstationProps) => {
                 onStopRecording={handleStopRecording}
                 pixelsPerSecond={pixelsPerSecond}
                 recordingColor={recordingColor}
+                sheet={isEffectsOpen ? 'effects' : isEditOpen ? 'edit' : null}
                 tracks={tracks}
               />
             </Suspense>
@@ -322,12 +257,14 @@ const Workstation = (props: WorkstationProps) => {
         isMixerOpen={isMixerOpen}
         isLyricsOpen={isLyricsOpen}
         isEffectsOpen={isEffectsOpen}
+        isEditOpen={isEditOpen}
         isRecordingOpen={isRecordingOpen}
         isRecordingLocked={isRecordingLocked}
         isEmpty={!hasTracks}
         onToggleMixer={toggleMixer}
         onToggleLyrics={toggleLyrics}
         onToggleEffects={toggleEffects}
+        onToggleEdit={toggleEdit}
         onOpenAgent={openAgent}
         uploadFile={uploadFile}
         isFullscreen={isFullscreen}
@@ -358,11 +295,24 @@ const Workstation = (props: WorkstationProps) => {
         onHeightChange={handleContentSheetHeightChange}
         tracks={tracks}
       />
+      <EditBottomSheet
+        isOpen={isEditOpen}
+        onOpenChange={handleEditOpenChange}
+        onHeightChange={handleContentSheetHeightChange}
+        onSeekTo={handleSeekTo}
+        onShowEffects={toggleEffects}
+        tracks={tracks}
+        beats={beats}
+        undo={undo}
+        redo={redo}
+        canUndo={canUndo}
+        canRedo={canRedo}
+      />
       <LyricsBottomSheet
         isOpen={isLyricsOpen}
         onOpenChange={handleLyricsOpenChange}
         onHeightChange={handleContentSheetHeightChange}
-        onSeekTo={handleLyricsSeekTo}
+        onSeekTo={handleSeekTo}
         tracks={tracks}
       />
       <AgentBottomSheet

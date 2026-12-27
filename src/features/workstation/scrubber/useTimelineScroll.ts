@@ -38,7 +38,7 @@ type UseTimelineScrollOptions = {
   scroller: TimelineScroller;
   pixelsPerSecond: number;
   isPinchingRef: React.RefObject<boolean>;
-  isTrackCyclingRef: React.RefObject<boolean>;
+  isTrackSwipingRef: React.RefObject<boolean>;
 };
 
 /**
@@ -50,7 +50,7 @@ export function useTimelineScroll({
   scroller,
   pixelsPerSecond,
   isPinchingRef,
-  isTrackCyclingRef,
+  isTrackSwipingRef,
 }: UseTimelineScrollOptions) {
   const playback = usePlaybackService();
   const recording = useRecordingService();
@@ -253,11 +253,9 @@ export function useTimelineScroll({
       cancelGestureForPinch();
       return;
     }
-    // A track-cycle gesture (spec 004, milestone 3) has already
-    // claimed this pointer sequence — stand down entirely rather than also
-    // entering a scrub for the same movement (useTrackCycleGesture
-    // locks axis on the same threshold this hook uses).
-    if (isTrackCyclingRef.current) return;
+    // A swipe across time has already claimed this pointer sequence
+    // (useTrackSwipe, with the same threshold).
+    if (isTrackSwipingRef.current) return;
     // Once a gesture is active, further movement no longer changes the
     // outcome (see scrubGesture.ts's pointerMove case) — skip the distance
     // calculation for the remainder of the drag, not just its result.
@@ -382,16 +380,16 @@ export function useTimelineScroll({
   // re-derives the time from the final scroll position against the
   // then-current mapping.
   //
-  // Deliberately does NOT also check isTrackCyclingRef: that ref stays true
+  // Deliberately does NOT also check isTrackSwipingRef: that ref stays true
   // from a cycle gesture's release until the *next* pointerdown
   // (so the trailing synthetic click is still suppressed — see
-  // useTrackCycleGesture.ts), an unbounded window with no relationship to
+  // useTrackSwipe.ts), an unbounded window with no relationship to
   // "is a geometry resync unsafe right now". Folding it in here used to
   // starve this effect's resync for as long as that window lasted — e.g. a
   // drawer opened via a toolbar button (not a phantom touch) after a
   // completed swipe would resolve new geometry but never re-sync scroll to
   // it. Click suppression is usePhantomHandlers' concern; it checks
-  // isTrackCyclingRef directly there instead.
+  // isTrackSwipingRef directly there instead.
   const isUserScrubbing = useCallback(
     () => isGestureInProgress(scrubStateRef.current),
     [],

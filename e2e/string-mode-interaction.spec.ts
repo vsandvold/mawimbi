@@ -262,9 +262,7 @@ test.describe('String mode: scrubbing', () => {
     expect(pauses).toBeLessThanOrEqual(1 + (await countRests()));
   });
 
-  test('a swipe across time does nothing outside edit mode', async ({
-    page,
-  }) => {
+  test('a swipe across time neither seeks nor plays', async ({ page }) => {
     await openWith(page, LONG_AUDIO_10S);
     await scrubTo(page, 4);
     await swipeTimeline(page, SWIPE_PX);
@@ -370,10 +368,12 @@ test.describe('String mode: zoom', () => {
 test.describe('String mode: tracks', () => {
   test.use({ hasTouch: true });
 
-  test('in edit mode a swipe up selects the next track', async ({ page }) => {
+  test('with the effects open, a swipe up selects the next track', async ({
+    page,
+  }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await page.getByTitle('Show effects').click();
-    // Edit mode starts on the newest track, so there is no next one yet.
+    // The newest track is in focus, so there is no next one yet.
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
     await swipeTimeline(page, -SWIPE_PX / 2);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
@@ -385,7 +385,7 @@ test.describe('String mode: tracks', () => {
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });
 
-  test('edit mode: the buttons select, and stop at both ends', async ({
+  test('with the effects open, the buttons select, and stop at both ends', async ({
     page,
   }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
@@ -402,7 +402,7 @@ test.describe('String mode: tracks', () => {
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
   });
 
-  test('edit mode still plays on a tap, and scrubs sideways', async ({
+  test('with the effects open, a tap plays, and a drag scrubs', async ({
     page,
   }) => {
     await openWith(page, LONG_AUDIO_10S);
@@ -421,19 +421,21 @@ test.describe('String mode: tracks', () => {
     await expect(playButton(page)).toBeVisible();
   });
 
-  test('edit mode shows a muted track', async ({ page }) => {
+  test('a muted track shows only while its effects are open', async ({
+    page,
+  }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await openMixer(page);
     await mute(page.locator('.mixer__channel').last());
     await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
     await page.getByTitle('Close').click();
     await page.getByTitle('Show effects').click();
-    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
     await page.getByTitle('Previous track').click();
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
   });
 
-  test('edit mode survives losing its track', async ({ page }) => {
+  test('the effects survive losing their track', async ({ page }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await page.getByTitle('Show effects').click();
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);

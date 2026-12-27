@@ -9,7 +9,7 @@ import {
 } from '../../project/projectPageReducer';
 import { type Track, type TrackId } from '../../tracks/types';
 import EffectsBottomSheet from '../EffectsBottomSheet';
-import { enterEditMode, exitEditMode } from '../editModeSignals';
+import { setTrackInFocus } from '../trackInFocus';
 
 vi.mock('../BottomSheet', () => ({
   default: ({ children }: { children: React.ReactNode }) => (
@@ -22,10 +22,10 @@ vi.mock('../../project/useProjectEdit', () => ({
   default: () => mockEdit,
 }));
 
-afterEach(() => exitEditMode());
+afterEach(() => setTrackInFocus(null));
 
 function renderDrawer(tracks: Track[], activeTrackId?: TrackId) {
-  enterEditMode(activeTrackId ?? tracks[0].trackId);
+  setTrackInFocus(activeTrackId ?? tracks[0].trackId);
   return render(
     <EffectsBottomSheet
       isOpen

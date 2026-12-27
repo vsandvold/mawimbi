@@ -19,9 +19,9 @@ import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
 import BottomSheet from './BottomSheet';
 import { getInstrumentDisplayName, getInstrumentIcon } from './instrumentIcons';
-import { useEditMode } from './useEditMode';
 import { useEffectControls } from './useEffectControls';
 import { usePitchControl } from './usePitchControl';
+import { useTrackInFocus } from './useTrackInFocus';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
 
@@ -60,13 +60,13 @@ type EffectsBottomSheetContentProps = {
 const EffectsBottomSheetContent = ({
   tracks,
 }: EffectsBottomSheetContentProps) => {
-  const { activeEditTrackId, cycleActiveTrack } = useEditMode();
+  const { trackInFocus, stepTrackInFocus } = useTrackInFocus();
   const trackIds = useMemo(
     () => tracks.map((track) => track.trackId),
     [tracks],
   );
   const activeIndex = tracks.findIndex(
-    (track) => track.trackId === activeEditTrackId,
+    (track) => track.trackId === trackInFocus,
   );
   const activeTrack = tracks[activeIndex];
 
@@ -114,7 +114,7 @@ const EffectsBottomSheetContent = ({
             variant="outline"
             size="icon"
             title="Previous track"
-            onClick={() => cycleActiveTrack(trackIds, 'previous')}
+            onClick={() => stepTrackInFocus(trackIds, 'previous')}
             disabled={activeIndex <= 0}
           >
             <ChevronLeft />
@@ -123,7 +123,7 @@ const EffectsBottomSheetContent = ({
             variant="outline"
             size="icon"
             title="Next track"
-            onClick={() => cycleActiveTrack(trackIds, 'next')}
+            onClick={() => stepTrackInFocus(trackIds, 'next')}
             disabled={activeIndex >= trackIds.length - 1}
           >
             <ChevronRight />

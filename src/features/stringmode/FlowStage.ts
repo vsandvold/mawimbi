@@ -1,5 +1,9 @@
 import { type FlowParams } from './flowParams';
-import { createFlowRenderer, type FlowLayer } from './flowRenderer';
+import {
+  createFlowRenderer,
+  type FlowLayer,
+  type FlowSelection,
+} from './flowRenderer';
 import { type FlowScene } from './FlowScene';
 import { frameStats, LATE_FRAME_MS } from './frameStats';
 
@@ -26,6 +30,7 @@ export type StageState = {
   params: FlowParams | null;
   layers: readonly FlowLayer[];
   beats: readonly number[];
+  selection: FlowSelection | null;
   scale: number;
 };
 
@@ -68,6 +73,7 @@ export class FlowStage {
       params: this.lastParams,
       layers: this.drawn ?? [],
       beats: this.options.scene.beats,
+      selection: this.options.scene.selection,
       scale: this.view.scale,
     };
   }
@@ -100,7 +106,8 @@ export class FlowStage {
     const time = this.options.getTime();
     const params = this.options.getParams();
     this.syncLayers(this.renderer);
-    this.renderer.render(time, params, this.view, this.options.scene.beats);
+    const { beats, selection } = this.options.scene;
+    this.renderer.render(time, params, this.view, beats, selection);
     this.last.time = time;
     this.lastParams = params;
     this.isStale = false;

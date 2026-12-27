@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-27 — The selected note is where the beam is, and one track is in focus
+
+**Decision:** The edit sheet (`EditBottomSheet`, `useNoteEditing`) has no selection of its own: it is the last note that began at the position of the transport. Edit mode is gone. In its place, one track is in focus as long as a project is open (`trackInFocus.ts`), for the effects and the edit sheet alike, and a swipe right of the beam or the arrows there change it at any time.
+**Pausing now goes back to what was heard.** The transport runs ahead of the speaker, and more so with wireless headphones. Without this, a pause selected a note that nobody had heard yet, and went on after it.
+**Focus is silent.** Bypassing mute and solo and making the others 12 dB softer is gone (`setEditFocus`). `TrackService.setAlone` plays one track alone while an edit is heard, if asked for. The effects sheet still dims the other tracks in the picture, but a muted one now stays hidden beside it, because it is silent.
+**A removed note goes back to where it was recorded,** also if it had been moved. Its clip is gone, and with it where it was. Undo knows.
+**A half step of the beat per tap** for earlier and later: the rhythm stays, and two taps make a beat.
+**Whole selections are cut at every note,** and joined again where nothing differs, so that a phrase moved there and back leaves no trace.
+**Left for #672:** a note held over from before a cut that rings on (spec 013, decision 0). In one recording it cannot ring on under a note that is removed, only across time that is taken out.
+**Source:** `specs/013-clips-and-arranging.md`, milestone 5; issue #670.
+
 ## 2026-12-27 — The picture is made from arranged percepts, not from arranged lines
 
 **Decision:** The line worker lays out the percepts of a recording by the clips and builds the lines from the result (`trackLines.ts`). An edit sends it only the clips.
@@ -306,6 +317,8 @@ Separately, the recording track's own `container.style.height`/`marginBottom` wr
 **Source:** #516 follow-up ("can we make the z-index move while dragging", 2026-07-20).
 
 ## 2026-07-20 — Edit mode: mixer-focus-style visuals; channel-level mute/solo bypass with a −12 dB background dim
+
+**Superseded** by the 2026-12-27 entry on the note at the beam: there is no edit mode, and focus changes nothing one hears.
 
 **Decision:** Edit mode (spec 004) separates the active track with the same mechanism as the mixer-driven focus effect — opacity dim on background tracks plus a z-index lift, nothing else; the phase-1 scale/blur/box-shadow treatment (#490, #508) is gone. Sonically, `TrackService.setEditFocus(trackId|null)` bypasses mute/solo at the channel level and dims every non-active channel by `EDIT_FOCUS_DIM_DB` (−12 dB, ear-tuning deferred to on-device QA); the user's mute/solo/volume signals are never written, so exiting restores the mix exactly. Two guards shipped with it: `AudioChannel` snaps (never ramps) volume writes while its channel is muted, and the dim + mute/solo bypass live in **one** sync effect so the dim deterministically lands before the unmute; `Workstation` re-anchors edit mode to the newest remaining track when the edited track disappears.
 **Why:** Owner direction (2026-07-20): every track stays visible while cycling layers, and muting is temporarily suspended so the edited track is always audible over a dimmed — not soloed-away — mix (one-stream principle). The old treatment was also a real cost: every track's canvas covers the full runway window, so per-track `blur()` forced huge filtered composited layers, and the per-track glow duplicated the runway rails (`.timeline::before/::after` stay the single set of runway borders). The snap-while-muted rule extends #492's "silent node → snap params, no zipper risk" rationale — without it, releasing the mute (an instant boolean) while the dim was still ramping let a muted loud track pop ~12 dB hot for 100 ms. The re-anchor guard exists because `pointer-events: none` does not make the toolbar's Undo unreachable (keyboard activation still fires it), and a dangling focus id dims the whole mix with no foreground and no cycle buttons. All three caught/shaped by code review before shipping, each with a red-then-green test.

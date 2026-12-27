@@ -118,6 +118,10 @@ Work down this list; prefer the earliest level that can actually falsify the cla
 - **When two layers differ only in one constant, the sharp falsification is setting that constant equal — not deleting the call.** Deleting the phantom draw proves the marks exist; setting `PHANTOM_RUNG_OPACITY` to the rungs' `0.32` proves the test can tell them *apart*, which is the actual claim ("at measurably lower intensity"). Both were run on #572, and the second is the one that would catch a future retune quietly collapsing the distinction (it failed with `peak alpha 73` against `floor 70`). Generalises to any assertion of the form "A is distinguishable from B": mutate toward B, don't delete A. Related: state the separation as "no A is as strong as the *weakest* B" rather than comparing averages — a mean-vs-mean assertion survives an overlap that makes the layers indistinguishable on screen.
 - **Peak, not mean, when reading a sub-pixel-positioned mark's strength off a canvas.** A 1.5 px rung straddles two or three rows depending on where its centre lands, so its mean row alpha varies with sub-pixel placement while its peak does not (the row with ≥0.75 coverage always exists). `e2e/rhythm-runway.spec.ts`'s `readRungRows` returns the alpha-weighted *centre* for position and the *peak* for strength, for this reason — the two readings want different statistics of the same run.
 
+- **Notes that a test knows beforehand:** `e2e/helpers/seedAnalysis.ts` stores what the models would find, so a test of editing neither waits for them nor depends on them. The sound is generated from the same list, so what is measured in the export is the edit alone. Whether notes are found right is for `find-notes.spec.ts` and `npm run eval:notes`.
+- **A short sound needs a short poll.** `expect.poll` waits up to a second between tries, and a note of half a second then goes by unheard. Give `intervals: [50]`.
+- **Do not edit `src/` while the e2e tests run:** the development server reloads the page in the middle of a test.
+
 ## Harness self-check
 
 `bash scripts/check-harness.sh` validates harness structure: skill frontmatter, KB index consistency, spec status lines.

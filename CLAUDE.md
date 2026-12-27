@@ -105,16 +105,16 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `recording/` | RecordingService, useRecordingService, MicrophoneService, WorkletRecorder, RecordingProcessor, LatencyCompensation |
 | `tracks/` | TrackService, useTrackService, MixerService, clips (what a track plays of its recording), clipSegments + playClips (how it sounds, live and exported), TrackPlayer (plays clips on the transport, exchanges them and the sound while they play), TrackPitch + renderPitch (pitch shift), EffectsChain, echoSync, renderTrackOffline, focusSignals, LoudnessNormalizer, Track types |
 | `analysis/` | What is measured in a track's sound: CQTAnalyser, percepts, AnalysisWorkerClient + worker (percepts, melody, rhythm), TrackAnalysisCache, useTrackAnalysis (restore or analyse, per track), AnalysisProcessor + magnitudeSource (live worklet), usePreviewOverlay (effect preview) |
-| `stringmode/` | String mode, the timeline's view (spec 010): StringTimeline, StringTrack (per-track analysis host), LiveTrack/LiveTake (recording), FlowStage + flowRenderer (WebGL2), flowParams (`STRING_MODE`, the look, set in this file only), perceptualFeatures, flowLine/voices/echoes, flowLines worker, frameStats |
+| `stringmode/` | String mode, the timeline's view (spec 010): StringTimeline, StringTrack (per-track analysis host), TrackSwitcher + useTrackSwitch + TrackLight (changing tracks right of the beam), OverviewStrip (the song strip, which frames the selection), useSelectionLight + RemovedNote (what is selected), LiveTrack/LiveTake (recording), FlowStage + flowRenderer (WebGL2), flowParams (`STRING_MODE`, the look, set in this file only), perceptualFeatures, flowLine/voices/echoes, flowLines worker, frameStats |
 | `classification/` | InstrumentClassificationService, ModelCache, essentiaLoader, melSpectrogram, resample, worker |
 | `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), decodeNotes (model output to notes), worker |
-| `notes/` | What one edits as one thing (spec 013): getEvents (the notes, chords or hits of a track with their phrases, worked out from melody and onsets, never stored), eventUnit, boundaries (the user's corrections, stored with the track), phrases |
-| `arrange/` | What is known about a recording, laid out by the clips of its track (spec 013, decision 5): arrangePercepts (the picture, in the line worker), arrangeTimes (beats, notes, lyrics) |
+| `notes/` | What one edits as one thing (spec 013): getEvents (the notes, chords or hits of a track with their phrases, worked out from melody and onsets, never stored), eventUnit, boundaries (the user's corrections, stored with the track), phrases, useNoteEvents, useFinerNotes (analyses tracks from before spec 013 again when they are edited) |
+| `arrange/` | What is known about a recording, laid out by the clips of its track (spec 013, decision 5): arrangePercepts (the picture, in the line worker), arrangeTimes (beats, notes, lyrics). And the edits as plain functions: placedNotes (where each note is heard, and what belongs to it), noteSelection (note, phrase, section, track at the beam), operations (remove, restore, move, volume), findSplit |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
 | `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
 | `agent/` | The mix agent (spec 012): AgentSession (conversation and loop), AgentChat (requests as the sheet shows them, outlives the sheet but not the project), AgentBottomSheet, AgentTransport and serverTransport (the way to `/api/agent`), signIn (Google through Netlify Identity, only for the agent), editTool (edits to commands), describeProject (what the agent sees), projectChanges (what a request changed, taken from the project, never from the reply). Only the components and `useAgentChat` import React |
 | `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB), checkClips, projectFile + projectFileContent (the `.mawimbi` file), useSaveProjectFile |
-| `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording; the agent's is in `agent/`), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
+| `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Edit/Recording; the agent's is in `agent/`), trackInFocus (the one track that effects and edits are about), useNoteEditing + useAudition (the edit sheet: selection, edits, playing them), selectedNotes, CountIn, scrubber/ (useTimelineScroll, scrubGesture, useTrackSwipe, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
 | `home/` | HomePage, ProjectList, StorageUsage, useOpenProjectFile |
 | `settings/` | SettingsPage |
 
@@ -134,7 +134,7 @@ When adding a feature, create a new directory under `features/` and co-locate ev
 
 ### Services
 
-**PlaybackService** (`features/playback/`) — Playback state machine: `stopped → playing ⇄ paused → stopped`. Signals: `playbackState`, `transportTime`, `totalTime`, `isPlaying`. API: `play()`, `pause()`, `stop()`, `togglePlayback()`, `rewind()`, `seekTo()`. Auto-rewinds when playing from the end of the timeline.
+**PlaybackService** (`features/playback/`) — Playback state machine: `stopped → playing ⇄ paused → stopped`. Signals: `playbackState`, `transportTime`, `totalTime`, `isPlaying`. API: `play()`, `pause()`, `stop()`, `togglePlayback()`, `rewind()`, `seekTo()`. Auto-rewinds when playing from the end of the timeline. `pause()` puts the position back to what was heard last, because the transport runs ahead of the speaker.
 
 **RecordingService** (`features/recording/`) — Recording state machine: `idle → armed → recording → idle`. Signals: `recordingState`, `isCountingIn`, `isRecording`. Encapsulates `MicrophoneService` (Tone.UserMedia wrapper) and `WorkletRecorder` (AudioWorklet PCM capture; falls back to `Tone.Recorder`, with a console warning, if worklet init fails). API: `arm()`, `disarm()`, `toggleArm()`, `startRecording()`, `stopRecording()`, `startCountIn()`, `stopCountIn()`, `isTransportLocked()`, `prepareMicrophone()`, `closeMicrophone()`, `getLoudness()`, `getMicrophoneSource()`. The `armed` state models the GarageBand workflow: arm, position, then play to record.
 
@@ -147,7 +147,7 @@ Audio flow: upload → decode `AudioBuffer` + create Blob URL → `TrackService.
 ### State Management
 
 - **Project state** (`features/project/projectPageReducer.ts`): track list and metadata. `ProjectHistory` holds the open project and its undo steps. User edits go through `edit(commands)` (`useProjectEdit`), which checks them, applies all or none, and makes them one undo step. Edits with the same `requestId` join into one step while it is the latest. What the app reports itself (a new track, an instrument, a tempo) goes through `dispatch` (`useProjectDispatch`); of these only a new track can be undone. A new edit needs a rule in `checkEdit.ts` and a reverse in `reverseProjectAction`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
-- **Workstation UI state**: active bottom sheet (mixer/toolbar/lyrics) and `isRecording` are local `useState` in `Workstation.tsx`. Zoom (`pixelsPerSecond`) is a signal in `workstationSignals.ts`, clamped to 50–800 px/s.
+- **Workstation UI state**: active bottom sheet (mixer/lyrics/effects/edit/recording/agent) and `isRecording` are local `useState` in `Workstation.tsx`. Zoom (`pixelsPerSecond`) is a signal in `workstationSignals.ts`, clamped to 50–800 px/s.
 - **Playback/recording/track state**: owned by the services above.
 
 ### Routing
@@ -219,6 +219,10 @@ A browser stops working on nodes that nothing plays into. A change of volume tha
 
 ### A track has two sounds: the original and what is heard
 `retrieveAudioBuffer` returns the original, which melody, rhythm, instrument, lyrics, gain and the fader are made from. `getPitchState(trackId).sound` is what plays now, and is `null` while a track that was loaded shifted is rendered. What shows or exports the sound has to use the second.
+
+### The selected note follows from the beam, and is never stored
+
+The edit sheet selects the last note that began at `transportTime`, so stopping, scrubbing and stepping all select, and nothing can disagree with the picture. Only while an edit is played, or where two notes begin together, `useNoteEditing` pins one. An edit is played when the clips have changed, not when a button is tapped, which is why undo is heard too. Which track it is about is `trackInFocus`: it lasts as long as the project is open, and changes nothing one hears.
 
 ### `transportTime` is not a clock
 The `transportTime` signal is written by the scrubber animation loop, which only runs while `playbackState === 'playing'` — it does not advance otherwise. At least four bugs came from trusting it outside playback (#130, #153, #211, #217). Code that needs the real position (recording elapsed time, workflows) must call `playback.getEngineTime()`; this is also why count-in always starts playback even with zero lead-in.

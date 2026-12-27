@@ -17,26 +17,32 @@ import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
 import {
   getDrawerBottomStyle,
+  getTrackSwitcherStyle,
   getZoomControlsStyle,
 } from '../workstation/scrubber/drawerStyles';
 import PhantomScroller from '../workstation/scrubber/PhantomScroller';
 import { usePhantomHandlers } from '../workstation/scrubber/usePhantomHandlers';
 import { useTimelineScroll } from '../workstation/scrubber/useTimelineScroll';
-import { useTrackCycleGesture } from '../workstation/scrubber/useTrackCycleGesture';
 import ZoomControls from '../workstation/scrubber/ZoomControls';
+import { getSelectedNotes } from '../workstation/selectedNotes';
 import {
+  type FocusSheet,
   getTimelineTrackTier,
   TIER_OPACITY,
 } from '../workstation/timelineTrackTier';
-import { useEditMode } from '../workstation/useEditMode';
+import { useTrackInFocus } from '../workstation/useTrackInFocus';
 import { DEFAULT_PIXELS_PER_SECOND } from '../workstation/workstationSignals';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';
 import OverviewStrip from './OverviewStrip';
+import RemovedNote from './RemovedNote';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
+import TrackSwitcher from './TrackSwitcher';
 import { useFlowEngine } from './useFlowEngine';
+import { useSelectionLight } from './useSelectionLight';
+import { useTrackSwitch } from './useTrackSwitch';
 import './StringMode.css';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -52,6 +58,8 @@ type StringTimelineProps = {
   onStopRecording: () => void;
   pixelsPerSecond: number;
   recordingColor: TrackColor;
+  /** The open sheet, if it is about the track in focus. */
+  sheet: FocusSheet;
   tracks: Track[];
 };
 
@@ -63,6 +71,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
       onStopRecording,
       pixelsPerSecond,
       recordingColor,
+      sheet,
       tracks,
     },
     ref,
@@ -70,7 +79,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const playback = usePlaybackService();
     const recording = useRecordingService();
     const { mutedTracks, focusedTracks, dragTargetTrackId } = useTrackService();
-    const { activeEditTrackId } = useEditMode();
+    const { trackInFocus } = useTrackInFocus();
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
     useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
@@ -84,19 +93,23 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const phantomRef = useRef<HTMLDivElement>(null);
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
     const { isPinchingRef } = useTimelineZoom(phantomRef);
-    const { isCyclingRef: isTrackCyclingRef, ...trackCycleHandlers } =
-      useTrackCycleGesture(tracks.map((track) => track.trackId));
+    const {
+      isSwipingRef: isTrackSwipingRef,
+      stepTrack,
+      ...trackSwipeHandlers
+    } = useTrackSwitch(tracks, engine, phantomRef, isReduced);
+    useSelectionLight(engine);
     const { isUserScrubbing, syncScrollToTime, ...scrubHandlers } =
       useTimelineScroll({
         scroller,
         pixelsPerSecond,
         isPinchingRef,
-        isTrackCyclingRef,
+        isTrackSwipingRef,
       });
     const phantomHandlers = usePhantomHandlers({
-      trackCycleHandlers,
+      trackSwipeHandlers,
       scrubHandlers,
-      isTrackCyclingRef,
+      isTrackSwipingRef,
       isUserScrubbing,
       onStopRecording,
     });
@@ -127,13 +140,13 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     return (
       <div className="string-mode">
         {tracks.map((track, lane) => {
-          const tier = getTimelineTrackTier(
-            track,
+          const tier = getTimelineTrackTier(track, {
             mutedTracks,
             focusedTracks,
             dragTargetTrackId,
-            activeEditTrackId,
-          );
+            editedTrackId: trackInFocus,
+            sheet,
+          });
           return (
             <StringTrack
               key={track.trackId}
@@ -165,6 +178,8 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           engine={engine}
           getTime={getTime}
           isScrubbing={isUserScrubbing}
+          isPinned={sheet === 'edit'}
+          getFrame={getSelectedNotes}
           totalTime={totalTime}
         />
         <PhantomScroller
@@ -173,6 +188,23 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           style={getDrawerBottomStyle(drawerHeight)}
           {...phantomHandlers}
         />
+        <RemovedNote
+          engine={engine}
+          getSilentNote={() => getSelectedNotes()?.silent ?? null}
+          style={getDrawerBottomStyle(drawerHeight)}
+        />
+        {tracks.length > 1 && !recording.isTransportLocked && (
+          <TrackSwitcher
+            tracks={tracks}
+            trackInFocus={trackInFocus}
+            onStep={stepTrack}
+            isSwipingRef={isTrackSwipingRef}
+            onPointerDown={trackSwipeHandlers.handlePointerDown}
+            onPointerMove={trackSwipeHandlers.handlePointerMove}
+            onPointerEnd={trackSwipeHandlers.handlePointerEnd}
+            style={getTrackSwitcherStyle(drawerHeight)}
+          />
+        )}
         <ZoomControls style={getZoomControlsStyle(drawerHeight)} />
       </div>
     );

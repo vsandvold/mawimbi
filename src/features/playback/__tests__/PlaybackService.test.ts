@@ -438,6 +438,17 @@ describe('PlaybackService', () => {
       expect(service.getHeardTime()).toBeCloseTo(4.8);
     });
 
+    it('is where a pause stays, so nothing is skipped unheard', () => {
+      service.play();
+      Tone.getTransport().seconds = 5;
+      service.setTransportTime(5);
+      service.pause();
+
+      expect(Tone.getTransport().seconds).toBeCloseTo(5 - DELAY);
+      expect(service.transportTime).toBeCloseTo(5 - DELAY);
+      expect(service.getHeardTime()).toBeCloseTo(5 - DELAY);
+    });
+
     it('is the position itself while stopped or paused', () => {
       service.seekTo(5);
       expect(service.getHeardTime()).toBe(5);
@@ -454,6 +465,17 @@ describe('PlaybackService', () => {
       Tone.getTransport().seconds = 5.02;
 
       expect(service.getHeardTime()).toBe(5);
+    });
+
+    // The transport of a take starts a moment before `play` is called.
+    it('is never later than the position, so a take ends where it began', () => {
+      Tone.getTransport().seconds = 0.003;
+      service.play();
+      Tone.getTransport().seconds = 0;
+      service.pause();
+
+      expect(Tone.getTransport().seconds).toBe(0);
+      expect(service.transportTime).toBe(0);
     });
 
     it('starts from the new position after a seek during playback', () => {

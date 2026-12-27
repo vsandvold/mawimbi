@@ -1,6 +1,7 @@
 import {
   Ellipsis,
   MessageCircle,
+  Music,
   PenLine,
   Redo,
   SlidersHorizontal,
@@ -33,6 +34,7 @@ type ToolbarBottomSheetProps = {
   isMixerOpen: boolean;
   isLyricsOpen: boolean;
   isEffectsOpen: boolean;
+  isEditOpen: boolean;
   isRecordingOpen: boolean;
   /** True while counting in or actively recording — every sheet toggle
    *  stays inert so the recording drawer is the only reachable sheet. */
@@ -41,6 +43,7 @@ type ToolbarBottomSheetProps = {
   onToggleMixer: () => void;
   onToggleLyrics: () => void;
   onToggleEffects: () => void;
+  onToggleEdit: () => void;
   onOpenAgent: () => void;
   uploadFile: (file: File) => void;
   isFullscreen: boolean;
@@ -66,12 +69,14 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     isMixerOpen,
     isLyricsOpen,
     isEffectsOpen,
+    isEditOpen,
     isRecordingOpen,
     isRecordingLocked,
     isEmpty,
     onToggleMixer,
     onToggleLyrics,
     onToggleEffects,
+    onToggleEdit,
     onOpenAgent,
     uploadFile,
     isFullscreen,
@@ -196,6 +201,16 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               disabled={isEmpty || isRecordingLocked}
             >
               <SlidersHorizontal className={effectsIconClass} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              className="button"
+              title={isEditOpen ? 'Hide notes' : 'Edit notes'}
+              onClick={onToggleEdit}
+              disabled={isEmpty || isRecordingLocked}
+            >
+              <Music />
             </Button>
           </div>
           <div className="toolbar-sheet__row">

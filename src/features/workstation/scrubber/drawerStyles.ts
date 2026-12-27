@@ -23,3 +23,14 @@ export function getZoomControlsStyle(drawerHeight: number): CSSProperties {
     transform: `translateY(-${drawerHeight}px)`,
   };
 }
+
+/** Clear of the song strip, and of the buttons that float over the drawer. */
+const STRIP_BOTTOM_PX = 62;
+const FLOATING_TOOLBAR_PX = 64;
+
+export function getTrackSwitcherStyle(drawerHeight: number): CSSProperties {
+  return {
+    top: `${STRIP_BOTTOM_PX}px`,
+    bottom: `${drawerHeight + FLOATING_TOOLBAR_PX}px`,
+  };
+}

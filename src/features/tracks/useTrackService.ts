@@ -41,7 +41,7 @@ export function useTrackService() {
 
     focusTrack,
     unfocusTrack,
-    setEditFocus: (trackId: TrackId | null) => service.setEditFocus(trackId),
+    setAlone: (trackId: TrackId | null) => service.setAlone(trackId),
 
     // --- Track creation ---
 

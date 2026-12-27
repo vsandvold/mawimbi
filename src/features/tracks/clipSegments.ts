@@ -2,7 +2,7 @@
 // the recording simply runs on, and with a short fade at every other edge.
 
 import * as Tone from 'tone';
-import { getClipEnd, type Clip } from './clips';
+import { getClipEnd, joinClips, type Clip } from './clips';
 
 /** Short enough not to be heard as a fade, long enough not to click. */
 export const EDGE_FADE_SECONDS = 0.01;
@@ -30,48 +30,15 @@ export function toSegments(
   recordingLength: number,
   sampleRate: number,
 ): Segment[] {
-  return joinClips(clips, sampleRate)
+  // Played as one, a cut that nothing was done about is not heard, whatever
+  // the browser does.
+  return joinClips(clips, 0.5 / sampleRate)
     .map((clip) => toSegment(clip, recordingLength, sampleRate))
     .filter(({ length }) => length > 0);
 }
 
 export function getSegmentEnd({ start, length }: Segment): number {
   return start + length;
-}
-
-/**
- * A cut that nothing was done about must not be heard. Played as one, that
- * is true whatever the browser does.
- */
-function joinClips(clips: Clip[], sampleRate: number): Clip[] {
-  const tolerance = 0.5 / sampleRate;
-  const joined: Clip[] = [];
-  // Clips may overlap, so the one that is continued need not be the last.
-  let open: Clip[] = [];
-  for (const clip of clips) {
-    open = open.filter((other) => getClipEnd(other) > clip.start - tolerance);
-    const before = open.find((other) => runsOn(other, clip, tolerance));
-    if (before) {
-      before.length = getClipEnd(clip) - before.start;
-      before.fadeOut = clip.fadeOut;
-    } else {
-      const copy = { ...clip };
-      joined.push(copy);
-      open.push(copy);
-    }
-  }
-  return joined;
-}
-
-function runsOn(before: Clip, clip: Clip, tolerance: number): boolean {
-  const shift = clip.start - clip.offset - (before.start - before.offset);
-  return (
-    Math.abs(clip.start - getClipEnd(before)) < tolerance &&
-    Math.abs(shift) < tolerance &&
-    (clip.gainDb ?? 0) === (before.gainDb ?? 0) &&
-    !before.fadeOut &&
-    !clip.fadeIn
-  );
 }
 
 function toSegment(

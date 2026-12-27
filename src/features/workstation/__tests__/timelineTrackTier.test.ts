@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getTimelineTrackTier } from '../timelineTrackTier';
+import { type FocusSheet, getTimelineTrackTier } from '../timelineTrackTier';
 
 const track = {
   trackId: 'this',
@@ -9,55 +9,79 @@ const track = {
   startTime: 0,
 };
 const nothing = {
-  muted: [] as string[],
-  focused: [] as string[],
-  dragTarget: null as string | null,
-  edited: null as string | null,
+  mutedTracks: [] as string[],
+  focusedTracks: [] as string[],
+  dragTargetTrackId: null as string | null,
+  editedTrackId: null as string | null,
+  sheet: null as FocusSheet,
 };
 
 it.each([
   ['is plain when nothing happens', {}, 'base'],
-  ['is lifted when focused', { focused: ['this'] }, 'foreground'],
-  ['steps back for another one', { focused: ['other'] }, 'background'],
+  ['is lifted when focused', { focusedTracks: ['this'] }, 'foreground'],
+  ['steps back for another one', { focusedTracks: ['other'] }, 'background'],
   [
     'comes halfway forward as the target of a drag',
-    { focused: ['other'], dragTarget: 'this' },
+    { focusedTracks: ['other'], dragTargetTrackId: 'this' },
     'drag-target',
   ],
   [
     'is lifted rather than a target, if ever both',
-    { focused: ['this'], dragTarget: 'this' },
+    { focusedTracks: ['this'], dragTargetTrackId: 'this' },
     'foreground',
   ],
-  ['is hidden when muted', { muted: ['this'] }, 'muted'],
+  ['is hidden when muted', { mutedTracks: ['this'] }, 'muted'],
   [
     'shows while touched, even if muted',
-    { muted: ['this'], focused: ['this'] },
+    { mutedTracks: ['this'], focusedTracks: ['this'] },
     'foreground',
   ],
   [
     'stays hidden when a drag only crosses it',
-    { muted: ['this'], focused: ['other'], dragTarget: 'this' },
+    {
+      mutedTracks: ['this'],
+      focusedTracks: ['other'],
+      dragTargetTrackId: 'this',
+    },
     'muted',
   ],
   [
     'stays hidden, not dimmed, beside a focused one',
-    { muted: ['this'], focused: ['other'] },
+    { mutedTracks: ['this'], focusedTracks: ['other'] },
     'muted',
   ],
   [
-    'is the edited one, whatever else happens',
-    { muted: ['this'], focused: ['this'], dragTarget: 'this', edited: 'this' },
+    'is plain while in focus without a sheet',
+    { editedTrackId: 'this' },
+    'base',
+  ],
+  [
+    'is lifted by the effects, whatever else happens',
+    { mutedTracks: ['this'], editedTrackId: 'this', sheet: 'effects' },
     'edit-active',
   ],
   [
-    'stays visible beside the edited one, even if muted',
-    { muted: ['this'], edited: 'other' },
+    'steps back for the one whose effects are changed',
+    { editedTrackId: 'other', sheet: 'effects' },
     'edit-background',
   ],
-])('%s', (_, state, tier) => {
-  const { muted, focused, dragTarget, edited } = { ...nothing, ...state };
-  expect(getTimelineTrackTier(track, muted, focused, dragTarget, edited)).toBe(
-    tier,
-  );
+  [
+    'stays hidden beside it when muted, because it is silent',
+    { mutedTracks: ['this'], editedTrackId: 'other', sheet: 'effects' },
+    'muted',
+  ],
+  [
+    'looks as always beside the one whose notes are edited',
+    { editedTrackId: 'other', sheet: 'edit' },
+    'base',
+  ],
+  [
+    'shows while its notes are edited, even if muted',
+    { mutedTracks: ['this'], editedTrackId: 'this', sheet: 'edit' },
+    'base',
+  ],
+] as const)('%s', (_, state, tier) => {
+  expect(
+    getTimelineTrackTier(track, { ...nothing, ...(state as object) }),
+  ).toBe(tier);
 });

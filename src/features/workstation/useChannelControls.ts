@@ -6,6 +6,7 @@ import {
   SET_TRACK_VOLUME,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
+import { setTrackInFocus } from './trackInFocus';
 
 export function useChannelControls(trackId: TrackId) {
   const trackHook = useTrackService();
@@ -27,6 +28,8 @@ export function useChannelControls(trackId: TrackId) {
   // reason. Don't re-add startFocus to updateVolume.
   const startFocus = () => {
     trackHook.focusTrack(trackId);
+    // What one touches here is what one wants to edit next.
+    setTrackInFocus(trackId);
   };
 
   const endFocus = () => {

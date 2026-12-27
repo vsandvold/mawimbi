@@ -4,7 +4,7 @@ import {
   uploadAudioFile,
   LONG_AUDIO_10S,
   touchTap,
-  swipeTimeline,
+  swipeTimelineHorizontal,
   tracePlaybackState,
   stopPlaybackTrace,
   dismissFullscreenOverlay,
@@ -77,7 +77,7 @@ test.describe('Playback toggle stability', () => {
     async ({ page }) => {
       await expect(page.getByTitle('Play')).toBeVisible();
 
-      await swipeTimeline(page, 300);
+      await swipeTimelineHorizontal(page, 300);
       await page.waitForTimeout(POST_SWIPE_SETTLE_MS);
       await expect(page.getByTitle('Play')).toBeVisible();
 
@@ -138,7 +138,7 @@ test.describe('Playback toggle stability', () => {
 
       await clickRewindOnceScrubPauses(page);
       await tracePlaybackState(page);
-      await swipeTimeline(page, 300);
+      await swipeTimelineHorizontal(page, 300);
       await page.waitForTimeout(POST_PLAY_OBSERVATION_MS);
       const trace = await stopPlaybackTrace(page);
 

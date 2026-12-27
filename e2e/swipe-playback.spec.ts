@@ -3,7 +3,7 @@ import {
   test,
   uploadAudioFile,
   LONG_AUDIO_10S,
-  swipeTimeline,
+  swipeTimelineHorizontal,
   dismissFullscreenOverlay,
 } from './fixtures';
 import { expectTracks } from './helpers/stringMode';
@@ -21,7 +21,7 @@ test.describe('Swipe to scrub timeline during playback', () => {
   test('swiping while paused does not auto-resume', async ({ page }) => {
     await expect(page.getByTitle('Play')).toBeVisible();
 
-    await swipeTimeline(page, 300);
+    await swipeTimelineHorizontal(page, 300);
     await page.waitForTimeout(400);
 
     // Should still be paused

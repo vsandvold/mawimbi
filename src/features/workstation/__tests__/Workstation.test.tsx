@@ -81,16 +81,17 @@ it('renders the timeline when tracks are non-empty', async () => {
   expect(await findByTestId('string-timeline')).toBeInTheDocument();
 });
 
-it('renders mixer, effects, lyrics, and recording bottom sheets', () => {
+it('renders mixer, effects, edit, lyrics, and recording bottom sheets', () => {
   const { getAllByTestId } = render(<Workstation {...defaultProps} />);
 
   const sheets = getAllByTestId('bottom-sheet');
 
-  expect(sheets).toHaveLength(4);
+  expect(sheets).toHaveLength(5);
   expect(sheets[0]).toHaveTextContent('Mixer');
   expect(sheets[1]).toHaveTextContent('Effects');
-  expect(sheets[2]).toHaveTextContent('Lyrics');
-  expect(sheets[3]).toHaveTextContent('Recording');
+  expect(sheets[2]).toHaveTextContent('Edit notes');
+  expect(sheets[3]).toHaveTextContent('Lyrics');
+  expect(sheets[4]).toHaveTextContent('Recording');
 });
 
 it('renders dropzone hidden by default', () => {
