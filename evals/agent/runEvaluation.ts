@@ -93,8 +93,11 @@ async function runRequest(
 ): Promise<RunResult> {
   const usages: Beta.BetaUsage[] = [];
   const transport = meter(model.createTransport(request), usages);
-  const project = openProject(request.project);
-  const session = new AgentSession(project, transport);
+  const { history: project, knowledge } = openProject(
+    request.project,
+    request.selection,
+  );
+  const session = new AgentSession(project, knowledge, transport);
   const problems: string[] = [];
   let hasUnwantedChange = false;
   let reply = '';

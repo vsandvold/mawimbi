@@ -4,7 +4,7 @@ import AgentError from '../AgentError';
 import { type AgentAnswer, type AgentTransport } from '../AgentTransport';
 import { isSignedIn, takeSignInReturn } from '../signIn';
 import { storeSession } from './storeSession';
-import { createProject } from './testProject';
+import { createKnowledge, createProject } from './testProject';
 
 const say = (text: string) =>
   ({
@@ -29,7 +29,11 @@ function setUp(...script: (AgentAnswer | Error)[]) {
     if (next instanceof Error) throw next;
     return next;
   });
-  return { project, send, chat: new AgentChat(project, { send }) };
+  return {
+    project,
+    send,
+    chat: new AgentChat(project, createKnowledge(), { send }),
+  };
 }
 
 describe('AgentChat', () => {

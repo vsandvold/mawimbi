@@ -2,13 +2,24 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from 'react';
 import type ProjectHistory from '../project/ProjectHistory';
+import { useAudioService } from '../audio/useAudioService';
 import AgentChat from './AgentChat';
+import { useKeptSelection } from '../workstation/useKeptSelection';
+import { createAppSongKnowledge } from './appSongKnowledge';
+import { nameSelection } from './nameSelection';
+import SongDraft from './SongDraft';
+import { type SongKnowledge } from './SongKnowledge';
 
-type AgentChatContextValue = { chat: AgentChat; history: ProjectHistory };
+type AgentChatContextValue = {
+  chat: AgentChat;
+  history: ProjectHistory;
+  knowledge: SongKnowledge;
+};
 
 export const AgentChatContext = createContext<AgentChatContextValue | null>(
   null,
@@ -18,7 +29,11 @@ export const AgentChatContext = createContext<AgentChatContextValue | null>(
 export function useCreateAgentChat(
   history: ProjectHistory,
 ): AgentChatContextValue {
-  const [value] = useState(() => ({ chat: new AgentChat(history), history }));
+  const audioService = useAudioService();
+  const [value] = useState(() => {
+    const knowledge = createAppSongKnowledge(audioService);
+    return { chat: new AgentChat(history, knowledge), history, knowledge };
+  });
   useEffect(() => () => value.chat.cancel(), [value]);
   return value;
 }
@@ -47,6 +62,23 @@ export function useAgentChat() {
     undo: history.undo,
     redo: history.redo,
   };
+}
+
+/** What "this note" is, such as "Guitar, note 3", or `null`. */
+export function useAgentSelection(isShown: boolean) {
+  const { history, knowledge } = useAgentChatContext();
+  const { tracks } = useSyncExternalStore(history.subscribe, history.getState);
+  const { selection, forget } = useKeptSelection();
+  const name = useMemo(
+    // While the edit sheet is open, the selection changes with every note that
+    // is played, and finding its number takes a while.
+    () =>
+      isShown && selection
+        ? nameSelection(new SongDraft(tracks, knowledge))
+        : null,
+    [isShown, selection, tracks, knowledge],
+  );
+  return { name, forget };
 }
 
 function useAgentChatContext(): AgentChatContextValue {

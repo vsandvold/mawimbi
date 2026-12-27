@@ -357,10 +357,10 @@ Each is one pull request. The prototypes are done, and the owner chose C.
 5. **Edit notes** (N1 to N4, N6, N7): the edit sheet, stepping at the beam, changing tracks right of it, and the strip with its frame, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.** Built: a tap moves by half a beat and changes the volume by 3 dB, a section begins with the phrase at the beam, and a held note that rings on across a cut is left to milestone 7, where time is taken out.
 6. **Pitch and length of a note** (N5). Needs 5. Built: a tap changes the pitch by a semitone and the length by a fourth of the way to double. The attack of a note is not stretched. Not offered for drums. On the whole track, pitch is the setting of the effects sheet.
 7. **Arrange the song** (goals 6 to 9): repeat, whole-song edits, fades, snapping. Needs 5. Built: "Song" is a width of its own, counted in beats from the beam, and a second page of buttons has repeat, copy, move and fades. A note that lasts more than four beats past a cut goes on there although it began in the removed part (differs from decision 0), or a pad would leave a hole. "Until a time" has no button and is left to milestone 8.
-8. **The agent edits notes and arranges** (goals 10 and 11): the new requests first, then the tool. Needs 6 and 7.
+8. **The agent edits notes and arranges** (goals 10 and 11): the new requests first, then the tool. Needs 6 and 7. Built: `restore` is an edit too, for "undo what I did to the third note". A part of a single track can be repeated until a time. Seconds that are close to a beat count as that beat. Restored by the agent, a note goes back to where the notes around it are now. The full evaluation passed 195 of 195 runs (held out: 63 of 63), nine of ten within 3.3 s.
 9. **Close-out:** the phase test, the QA issue, `kb/` and `ROADMAP.md`.
 
-1, 2 and 3 can start side by side, at most two of them building. Each full evaluation of the agent in milestone 8 costs about $0.80 of the monthly $10 (195 runs at the 0.4 cents measured in phase 2).
+1, 2 and 3 can start side by side, at most two of them building. Each full evaluation of the agent costs about $1.80 of the monthly $10 (195 runs at 0.9 cents, measured in milestone 8; the estimate was $0.80). The notes and the longer tool are what costs more.
 
 ## Open questions
 

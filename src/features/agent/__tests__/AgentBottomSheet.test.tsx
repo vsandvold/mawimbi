@@ -2,6 +2,10 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  getKeptSelection,
+  keepSelection,
+} from '../../workstation/keptSelection';
 import AgentBottomSheet from '../AgentBottomSheet';
 import AgentChat from '../AgentChat';
 import AgentError from '../AgentError';
@@ -9,11 +13,15 @@ import { type AgentAnswer } from '../AgentTransport';
 import { AgentChatContext } from '../useAgentChat';
 import { signOut } from '../signIn';
 import { storeSession } from './storeSession';
-import { createProject } from './testProject';
+import { createKnowledge, createProject } from './testProject';
 
 let pitchStatus = 'ready';
+let piecesStatus = 'ready';
 vi.mock('../../tracks/useTrackService', () => ({
-  useTrackService: () => ({ getPitchState: () => ({ status: pitchStatus }) }),
+  useTrackService: () => ({
+    getPitchState: () => ({ status: pitchStatus }),
+    getPiecesState: () => ({ status: piecesStatus }),
+  }),
 }));
 
 const say = (text: string) =>
@@ -40,9 +48,11 @@ function setUp(...script: (AgentAnswer | Error)[]) {
     if (next instanceof Error) throw next;
     return next;
   });
-  const chat = new AgentChat(history, { send });
+  const knowledge = createKnowledge();
+  knowledge.getSelection = getKeptSelection;
+  const chat = new AgentChat(history, knowledge, { send });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <AgentChatContext.Provider value={{ chat, history }}>
+    <AgentChatContext.Provider value={{ chat, history, knowledge }}>
       {children}
     </AgentChatContext.Provider>
   );
@@ -64,6 +74,8 @@ describe('AgentBottomSheet', () => {
   beforeEach(() => {
     storeSession();
     pitchStatus = 'ready';
+    piecesStatus = 'ready';
+    keepSelection(null);
   });
 
   it('says what is sent, and asks to sign in, before anything else', async () => {
@@ -74,6 +86,35 @@ describe('AgentBottomSheet', () => {
     expect(screen.queryByText(/bit of echo/)).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(button('Sign in with Google')).toBeInTheDocument();
+  });
+
+  it('names the arrangement and the notes among what is sent', () => {
+    signOut();
+    setUp();
+    expect(screen.getByText(/arrangement and notes/)).toBeInTheDocument();
+  });
+
+  it('shows what is selected, and takes it off', async () => {
+    keepSelection({ kind: 'song', start: 32, end: 48 });
+    const { send } = setUp(say('Done.'));
+    expect(screen.getByText('Selected: 0:32.0 to 0:48.0')).toBeInTheDocument();
+
+    await userEvent.click(button('Take the selection off'));
+    expect(screen.queryByText(/Selected:/)).toBeNull();
+
+    await ask('Repeat this');
+    expect(JSON.stringify(send.mock.calls)).toContain('selection\\":null');
+  });
+
+  it('says that changed notes are being prepared', async () => {
+    piecesStatus = 'rendering';
+    const what = { type: 'seconds', from: 0, to: 2 };
+    setUp(
+      callTool({ type: 'change_pitch', track: 't2', what, semitones: 1 }),
+      say('Higher.'),
+    );
+    await ask('Higher');
+    expect(screen.getByText('Preparing the new notes…')).toBeInTheDocument();
   });
 
   it('sends an example', async () => {

@@ -4,7 +4,15 @@
  */
 import type { Page, Route } from '@playwright/test';
 import { expect, makeWavFixture, test, type WavSegment } from './fixtures';
+import {
+  expectSelected,
+  exportSound,
+  levelIn,
+  openSheet as openEditSheet,
+  tap,
+} from './helpers/editSheet';
 import { cut, getLevelAt } from './helpers/measureSound';
+import { seedAnalysis } from './helpers/seedAnalysis';
 import { seedProject } from './helpers/seedProject';
 import {
   getOutputLevel,
@@ -84,20 +92,21 @@ async function scriptServer(page: Page, edits: Edit[], reply: string) {
   return sent;
 }
 
+const storeSession = (page: Page) =>
+  page.addInitScript(() =>
+    localStorage.setItem(
+      'mawimbi-agent-session',
+      JSON.stringify({
+        accessToken: 'token',
+        refreshToken: 'refresh',
+        expiresAt: Date.now() + 3_600_000,
+      }),
+    ),
+  );
+
 async function openProject(page: Page, { isSignedIn = true } = {}) {
   await listenToOutput(page);
-  if (isSignedIn) {
-    await page.addInitScript(() =>
-      localStorage.setItem(
-        'mawimbi-agent-session',
-        JSON.stringify({
-          accessToken: 'token',
-          refreshToken: 'refresh',
-          expiresAt: Date.now() + 3_600_000,
-        }),
-      ),
-    );
-  }
+  if (isSignedIn) await storeSession(page);
   await seedProject(page, {
     ...PROJECT,
     tracks: [
@@ -263,6 +272,117 @@ test('a new pitch is heard while playing, and gone after one tap, also after a r
   await expectVocalsAt(page, VOCALS_HZ, SHIFTED_VOCALS_HZ);
 });
 
+const PART_S = 2;
+/** An onset is found this much early, and the app puts it right. */
+const ONSET_LEAD_S = 0.013;
+/** Four parts, each with a tone of its own. */
+const PARTS_HZ = [440, 660, 880, 1100];
+
+/** A song of 8 seconds in which every part can be told from the others. */
+async function openSong(page: Page) {
+  await storeSession(page);
+  const tones = PARTS_HZ.map((frequencyHz): WavSegment => {
+    return { kind: 'tone', seconds: PART_S, frequencyHz };
+  });
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [
+      {
+        file: makeWavFixture(tones),
+        fileName: 'lead.wav',
+        instrument: 'guitar',
+        volume: 90,
+        effects: dry,
+        tempo: { bpm: 120, confidence: 4 },
+      },
+    ],
+  });
+  await seedAnalysis(page, 'track-0', {
+    notes: PARTS_HZ.map((_, i) => ({
+      midi: 69 + i,
+      start: i * PART_S,
+      seconds: 0.9 * PART_S,
+    })),
+    beatSeconds: 0.5,
+    seconds: PARTS_HZ.length * PART_S,
+    firstBeat: -ONSET_LEAD_S,
+  });
+  await page.goto(PROJECT_URL);
+  await expectTracks(page, 1);
+}
+
+async function expectParts(page: Page, order: number[]) {
+  const sound = await exportSound(page);
+  expect(sound.samples.length / sound.sampleRate).toBeCloseTo(
+    order.length * PART_S,
+    1,
+  );
+  order.forEach((part, i) => {
+    const middle: [number, number] = [i * PART_S + 0.5, i * PART_S + 1.5];
+    PARTS_HZ.forEach((frequencyHz, other) => {
+      const level = levelIn(sound, middle, frequencyHz);
+      if (other === part) expect(level).toBeGreaterThan(AUDIBLE);
+      else expect(level).toBeLessThan(ABSENT);
+    });
+  });
+}
+
+test('"repeat this part" is heard, and gone after one tap', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const sent = await scriptServer(
+    page,
+    [
+      {
+        type: 'repeat',
+        track: 'song',
+        what: { type: 'selection' },
+        times: 1,
+        until_second: null,
+      },
+    ],
+    'You hear it twice now.',
+  );
+  await openSong(page);
+  await openEditSheet(page);
+  await tap(page, 'Song');
+  await tap(page, 'Half');
+  await page.getByTitle('Next beat').click({ clickCount: 4, delay: 50 });
+  await expectSelected(page, '0:02.0 – 0:04.0');
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // The selection stays when its sheet is gone.
+  await openSheet(page);
+  await expect(sheet(page)).toContainText('Selected: 0:02.0 to 0:04.0');
+  await ask(page, 'Repeat this part');
+  await expect(sheet(page)).toContainText('You hear it twice now.');
+  await expect(sheet(page)).toContainText('Guitar · Longer0:08 → 0:10');
+  await expect(inSheet(page, 'Undo')).toBeInViewport({ ratio: 1 });
+  await expectParts(page, [0, 1, 1, 2, 3]);
+
+  const { content } = JSON.parse(sent[0].body).messages[0];
+  expect(content.map((block: Edit) => block.type)).toEqual(['text', 'text']);
+  const project = JSON.parse(content[0].text.replace(/<.?project>/g, ''));
+  expect(project.selection).toEqual({
+    track: 'song',
+    from: { second: 2, beat: 5 },
+    to: { second: 4, beat: 9 },
+  });
+  // Notes, but far too short for a sound.
+  expect(project.tracksFromTopToBottom[0].noteCount).toBe(PARTS_HZ.length);
+  expect(sent[0].body.length).toBeLessThan(2_000);
+
+  await inSheet(page, 'Undo').click();
+  await expect(sheet(page)).toContainText('Undone');
+  await expectParts(page, [0, 1, 2, 3]);
+
+  await inSheet(page, 'Take the selection off').click();
+  await ask(page, 'And now?');
+  await expect.poll(() => sent.length).toBeGreaterThan(2);
+  expect(sent.at(-1)!.body).toContain('\\"selection\\":null');
+});
+
 test('says what is sent before the first request, and sends no audio', async ({
   page,
 }) => {
@@ -270,6 +390,7 @@ test('says what is sent before the first request, and sends no audio', async ({
   await openProject(page, { isSignedIn: false });
   await openSheet(page);
 
+  await expect(sheet(page)).toContainText('arrangement and notes');
   await expect(sheet(page)).toContainText('Your audio is never sent');
   await expect(field(page)).toHaveCount(0);
   // Google and Identity are played by the development server.

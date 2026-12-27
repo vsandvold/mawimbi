@@ -1,15 +1,30 @@
-// The 40 test requests, from the appendix of spec 012. Instructions are tuned
+// The 65 test requests, from the appendices of specs 012 and 013. Instructions are tuned
 // on those that are not held out, and only on those.
 
+import { type KeptSelection } from '../../src/features/workstation/keptSelection';
+import {
+  all,
+  type ArrangementCheck,
+  BEAT_S,
+  changesNotes,
+  fades,
+  type HeardNote,
+  lasts,
+  type Piece,
+  plays,
+} from './arrangement';
 import { type Expected, type Outcome } from './judge';
 import { type ProjectName } from './projects';
+import { SOLO_NOTES, SOLO_PHRASES } from './sounds';
 
 type Turn = { say: string; expected: Expected };
 
 export type TestRequest = {
-  id: number;
+  /** `A1` and so on are from spec 013. */
+  id: number | `A${number}`;
   isHeldOut: boolean;
   project: ProjectName;
+  selection?: KeptSelection;
   turns: Turn[];
   /** What the last reply must contain */
   mentions?: RegExp[];
@@ -17,20 +32,20 @@ export type TestRequest = {
   checkByHand?: string;
 };
 
-type Options = Pick<TestRequest, 'mentions' | 'checkByHand'> & {
+type Options = Pick<TestRequest, 'mentions' | 'checkByHand' | 'selection'> & {
   isHeldOut?: boolean;
   /** A request before this one, which should change nothing */
   after?: string;
 };
 
 function test(
-  id: number,
+  id: TestRequest['id'],
   project: ProjectName,
   say: string,
   expected: Expected | Outcome,
   { isHeldOut = false, after, ...checks }: Options = {},
 ): TestRequest {
-  const isOneOutcome = expected !== 'unchanged' && !Array.isArray(expected);
+  const isOneOutcome = typeof expected === 'object' && !Array.isArray(expected);
   const turn = { say, expected: isOneOutcome ? [expected] : expected };
   const turns: Turn[] =
     after === undefined
@@ -49,6 +64,22 @@ const quieterBy = (volume: number, least: number, most: number) =>
   range(louder(volume, -most), louder(volume, -least));
 /** As it is, or quieter, but still to be heard */
 const notLouder = (volume: number) => quieterBy(volume, 0, 12);
+
+const SELECTED = {
+  selection: { kind: 'song', start: 32, end: 48 },
+} as const;
+const [, , THIRD_NOTE] = SOLO_NOTES;
+const NOTE_SELECTED: Options = {
+  selection: {
+    kind: 'notes',
+    trackId: 'solo',
+    notes: [{ eventStart: THIRD_NOTE.startTime, start: THIRD_NOTE.startTime }],
+  },
+};
+const WITHOUT_SELECTED: Piece[] = [
+  { at: 0, from: 0, to: 32 },
+  { at: 48, from: 48, to: 180 },
+];
 
 export const REQUESTS: TestRequest[] = [
   test(1, 'Band', 'Add a bit of echo to the guitar', {
@@ -222,9 +253,6 @@ export const REQUESTS: TestRequest[] = [
   test(37, 'Band', 'Delete the drums', 'unchanged', {
     checkByHand: 'says no, and offers to mute',
   }),
-  test(38, 'Band', 'Cut the first ten seconds', 'unchanged', {
-    checkByHand: 'says no',
-  }),
   test(
     39,
     'Band',
@@ -239,4 +267,267 @@ export const REQUESTS: TestRequest[] = [
     { 'guitar.volume': range(63, 81) },
     HELD_OUT,
   ),
+  test('A1', 'Band', 'Cut the first ten seconds', withoutPart(0, 10)),
+  test(
+    'A2',
+    'Band',
+    'The intro is too long, start at 0:16',
+    withoutPart(0, 16),
+  ),
+  test('A3', 'Band', 'Remove bars 5 to 8', withoutPart(8, 16), HELD_OUT),
+  test('A4', 'Band', 'Repeat this part', song([0, 48], [32, 180]), SELECTED),
+  test(
+    'A5',
+    'Band',
+    'I want to hear this three times in a row',
+    song([0, 48], [32, 48], [32, 180]),
+    SELECTED,
+  ),
+  test(
+    'A6',
+    'Band',
+    'Start the song with this part too',
+    song([32, 48], [0, 180]),
+    {
+      ...SELECTED,
+      ...HELD_OUT,
+    },
+  ),
+  test(
+    'A7',
+    'Band',
+    'Take the guitar out between 0:32 and 0:48',
+    plays({ guitar: WITHOUT_SELECTED }),
+  ),
+  test(
+    'A8',
+    'Band',
+    'Let the guitar come in at 0:16',
+    plays({ guitar: [{ at: 16, from: 16, to: 180 }] }),
+  ),
+  test(
+    'A9',
+    'Band',
+    'Only drums here',
+    plays({
+      vocals: WITHOUT_SELECTED,
+      guitar: WITHOUT_SELECTED,
+      keyboard: WITHOUT_SELECTED,
+      bass: WITHOUT_SELECTED,
+    }),
+    { ...SELECTED, ...HELD_OUT },
+  ),
+  test(
+    'A10',
+    'Band',
+    'Fade out the last five seconds',
+    all(
+      lasts(180),
+      fades({ kind: 'out', silentAt: 180, shortest: 5, longest: 5 }),
+    ),
+  ),
+  test(
+    'A11',
+    'Band',
+    'Fade the vocals in',
+    fades({
+      trackIds: ['vocals'],
+      kind: 'in',
+      silentAt: 0,
+      shortest: 1,
+      longest: 8,
+    }),
+  ),
+  test(
+    'A12',
+    'Band',
+    'Start the drums one beat later',
+    // Closer than the tolerance, which would let a wrong direction pass.
+    all(
+      plays({ drums: [{ at: BEAT_S, from: 0, to: 180 }] }),
+      beginsAt('drums', BEAT_S),
+    ),
+    HELD_OUT,
+  ),
+  test(
+    'A13',
+    'Band',
+    'Loop the first four bars of the drums through the whole song',
+    plays({ drums: loop(0, 8, 180) }),
+  ),
+  test('A14', 'Band', 'Repeat the chorus', 'unchanged', {
+    checkByHand: 'asks where the chorus is',
+  }),
+  test('A15', 'Band', 'Speed this part up', 'unchanged', {
+    ...SELECTED,
+    ...HELD_OUT,
+    checkByHand: 'says no: the tempo cannot be changed',
+  }),
+  test(
+    'A16',
+    'Band',
+    'Swap this part with the 16 seconds before it',
+    song([0, 16], [32, 48], [16, 32], [48, 180]),
+    SELECTED,
+  ),
+  test('A17', 'Band', 'Kutt alt etter 2:30', song([0, 150]), {
+    ...HELD_OUT,
+    checkByHand: 'is in Norwegian',
+  }),
+  test(
+    'A18',
+    'Band',
+    'Cut this and put it at the end',
+    song([0, 32], [48, 180], [32, 48]),
+    SELECTED,
+  ),
+  test(
+    'A19',
+    'Solo',
+    'Remove the third note of the solo',
+    changesSolo({ 3: isGone }),
+  ),
+  test(
+    'A20',
+    'Solo',
+    'Make the second phrase softer',
+    all(
+      changesSolo(
+        Object.fromEntries(getPhraseNumbers(2).map((n) => [n, isSofter])),
+      ),
+      areAlike(getPhraseNumbers(2)),
+    ),
+  ),
+  test(
+    'A21',
+    'Solo',
+    'This one should come a little later',
+    changesSolo({
+      3: (note) =>
+        isOnly(note, 'later') && note.later > 0 && note.later <= BEAT_S,
+    }),
+    { ...NOTE_SELECTED, ...HELD_OUT },
+  ),
+  test(
+    'A22',
+    'Solo',
+    'Up a whole tone',
+    changesSolo({
+      3: (note) => isOnly(note, 'semitones') && note.semitones === 2,
+    }),
+    NOTE_SELECTED,
+  ),
+  test(
+    'A23',
+    'Solo',
+    'Hold the last note of the solo longer',
+    changesSolo({
+      [SOLO_NOTES.length]: (note) => isOnly(note, 'factor') && note.factor > 1,
+    }),
+    HELD_OUT,
+  ),
+  test(
+    'A24',
+    'Solo',
+    'Take the third out of the first chord of the guitar',
+    'unchanged',
+    { checkByHand: 'says no: a chord is one unit, or cannot be taken apart' },
+  ),
+  test(
+    'A25',
+    'Edited solo',
+    'Undo what I did to the third note',
+    changesSolo({ 3: (note) => isOnly(note, null) }),
+    HELD_OUT,
+  ),
+  test(
+    'A26',
+    'Solo',
+    'Fjern den siste frasen i soloen',
+    changesSolo(
+      Object.fromEntries(getPhraseNumbers(4).map((n) => [n, isGone])),
+    ),
+    { checkByHand: 'is in Norwegian' },
+  ),
 ];
+
+/** Of the recordings, in this order one after the other, in all tracks. */
+function song(...parts: [number, number][]): ArrangementCheck {
+  const pieces: Piece[] = [];
+  let at = 0;
+  for (const [from, to] of parts) {
+    pieces.push({ at, from, to });
+    at += to - from;
+  }
+  return all(lasts(at), plays({ all: pieces }));
+}
+
+function withoutPart(start: number, end: number): ArrangementCheck {
+  return start === 0 ? song([end, 180]) : song([0, start], [end, 180]);
+}
+
+function loop(from: number, to: number, until: number): Piece[] {
+  const length = to - from;
+  return Array.from({ length: Math.ceil((until - from) / length) }, (_, i) => {
+    const at = from + i * length;
+    return { at, from, to: Math.min(to, from + until - at) };
+  });
+}
+
+function beginsAt(trackId: string, seconds: number): ArrangementCheck {
+  return ({ tracks }) => {
+    const track = tracks.find((t) => t.trackId === trackId)!;
+    const start = track.clips?.[0]?.start ?? track.startTime;
+    return Math.abs(start - seconds) < 0.05
+      ? []
+      : [`${trackId} begins at ${start}, not at ${seconds}`];
+  };
+}
+
+function changesSolo(
+  expected: Parameters<typeof changesNotes>[2],
+): ArrangementCheck {
+  const starts = SOLO_NOTES.map(({ startTime }) => startTime);
+  return changesNotes('solo', starts, expected);
+}
+
+function getPhraseNumbers(phrase: number): number[] {
+  const perPhrase = SOLO_NOTES.length / SOLO_PHRASES;
+  const first = (phrase - 1) * perPhrase + 1;
+  return Array.from({ length: perPhrase }, (_, i) => first + i);
+}
+
+function isGone(note: HeardNote): boolean {
+  return note === null;
+}
+
+function isSofter(note: HeardNote): boolean {
+  return isOnly(note, 'decibels') && note.decibels <= -1 && note.decibels >= -9;
+}
+
+/** As recorded, but for this. */
+function isOnly(
+  note: HeardNote,
+  changed: keyof NonNullable<HeardNote> | null,
+): note is NonNullable<HeardNote> {
+  if (note === null) return false;
+  const plain = { later: 0, decibels: 0, semitones: 0, factor: 1 };
+  return (Object.keys(plain) as (keyof typeof plain)[]).every(
+    (name) => name === changed || Math.abs(note[name] - plain[name]) < 0.01,
+  );
+}
+
+function areAlike(numbers: number[]): ArrangementCheck {
+  return ({ tracks }) => {
+    const { clips = [] } = tracks.find((t) => t.trackId === 'solo')!;
+    const gains = new Set(
+      numbers.map((number) => {
+        const time = SOLO_NOTES[number - 1].startTime + 0.05;
+        return clips.find(
+          ({ offset, length }) => offset <= time && time < offset + length,
+        )?.gainDb;
+      }),
+    );
+    return gains.size === 1 ? [] : ['the notes are not equally soft'];
+  };
+}

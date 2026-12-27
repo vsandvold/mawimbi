@@ -17,6 +17,7 @@ import {
   type EditToolResult,
 } from './editTool';
 import { joinChanges, type ProjectChange } from './projectChanges';
+import { type SongKnowledge } from './SongKnowledge';
 import TrackNames from './TrackNames';
 
 const MAX_CALLS_PER_REQUEST = 5;
@@ -50,6 +51,7 @@ class AgentSession {
 
   constructor(
     private readonly project: EditableProject,
+    private readonly knowledge: SongKnowledge,
     private readonly transport: AgentTransport,
   ) {}
 
@@ -127,7 +129,11 @@ class AgentSession {
   }
 
   private createRequest(text: string): AgentMessage {
-    const project = describeProject(this.project.getState(), this.trackNames);
+    const project = describeProject(
+      this.project.getState(),
+      this.trackNames,
+      this.knowledge,
+    );
     return {
       role: 'user',
       content: [
@@ -165,7 +171,13 @@ class AgentSession {
         changes: [],
       };
     }
-    return runEditTool(this.project, input, this.trackNames, requestId);
+    return runEditTool(
+      this.project,
+      input,
+      this.trackNames,
+      this.knowledge,
+      requestId,
+    );
   }
 }
 

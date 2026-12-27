@@ -1,4 +1,5 @@
 import { type ProjectState } from '../../src/features/project/projectPageReducer';
+import { type ArrangementCheck } from './arrangement';
 
 type Value = string | number | boolean | null;
 
@@ -8,8 +9,9 @@ export type Allowed = Value | { from: number; to: number } | { oneOf: Value[] };
 /** Settings by name, such as `guitar.echo`. All others must stay the same. */
 export type Outcome = Record<string, Allowed>;
 
-/** One of several outcomes, or a project that is just as before. */
-export type Expected = Outcome[] | 'unchanged';
+/** One of several outcomes, or a project that is just as before, or a new
+ * arrangement and nothing else. */
+export type Expected = Outcome[] | 'unchanged' | ArrangementCheck;
 
 /**
  * What is wrong with `after`, or nothing. For several outcomes, it is what is
@@ -25,6 +27,15 @@ export function judgeProject(
   if (expected === 'unchanged') {
     return findProblems(settingsBefore, settingsAfter, {});
   }
+  if (typeof expected === 'function') {
+    const isOther = ([name]: [string, Value]) => !name.endsWith(CLIPS);
+    const others = findProblems(
+      new Map([...settingsBefore].filter(isOther)),
+      new Map([...settingsAfter].filter(isOther)),
+      {},
+    );
+    return [...others, ...expected(after, before)];
+  }
   // Some ranges hold the value from before, since only one of several tracks
   // has to change.
   if (isSame(settingsBefore, settingsAfter)) return ['nothing was changed'];
@@ -36,6 +47,8 @@ export function judgeProject(
 }
 
 type Settings = Map<string, Value>;
+
+const CLIPS = '.clips';
 
 function findProblems(
   before: Settings,
@@ -74,6 +87,7 @@ function readSettings({ title, tracks, ...rest }: ProjectState): Settings {
       effects,
       echoSync,
       pitchSemitones,
+      clips,
       ...other
     } = track;
     const trackSettings: Record<string, Value | undefined> = {
@@ -83,6 +97,7 @@ function readSettings({ title, tracks, ...rest }: ProjectState): Settings {
       ...effects,
       echoSync,
       pitch: pitchSemitones ?? 0,
+      clips: JSON.stringify(clips),
       // The order says it already.
       other: JSON.stringify({ ...other, index: undefined }),
     };

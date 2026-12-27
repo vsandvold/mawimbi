@@ -3,7 +3,9 @@ import { planCountIn } from '../../rhythm/planCountIn';
 import { type Clip } from '../../tracks/clips';
 import {
   findBeatIndex,
+  getBeatAt,
   getBeatLength,
+  getBeatPosition,
   getBeatSpan,
   getMoveOnBeat,
   getPeriod,
@@ -21,6 +23,10 @@ const clip = (start: number, offset: number, length: number): Clip => ({
   length,
 });
 const WHOLE = [clip(0, 0, DURATION)];
+
+it.each([0.1, 0.25, 1.5, 7.75, 9])('knows the beat at %s s', (time) => {
+  expect(getBeatAt(BEATS, getBeatPosition(BEATS, time))).toBeCloseTo(time);
+});
 
 describe('the beat of the song', () => {
   it('goes from its beginning to its end', () => {

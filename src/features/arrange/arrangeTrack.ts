@@ -1,7 +1,7 @@
 // What one does to a part of a single track (spec 013, decision 3). All else
 // stays in its place, so the track keeps in time with the band.
 
-import { type Clip, getClipEnd } from '../tracks/clips';
+import { type Clip, getClipEnd, getPlacement } from '../tracks/clips';
 import {
   getCut,
   layOut,
@@ -10,6 +10,7 @@ import {
   type Timing,
   WHOLE_NOTE_BEATS,
 } from './arrangeParts';
+import { selectBetween } from './noteSelection';
 import { createId, cutAtSpans, type NewId, tidy } from './operations';
 import {
   getNoteEnd,
@@ -50,6 +51,41 @@ export function repeatNotes(
   });
   const rest = clear(part, target, timing, newId);
   return tidy([...rest, ...copies.flat()], part.recording);
+}
+
+/** `before` up to `time`, and `after` from then on. */
+export function joinAt(
+  before: Part,
+  after: Part,
+  time: number,
+  timing: Timing,
+  newId: NewId = createId,
+): Clip[] | null {
+  const first = { start: 0, end: time, at: 0 };
+  const second = { start: time, end: Infinity, at: time };
+  const clips = [
+    ...layOut(before, [first], timing, newId),
+    ...withNewIds(layOut(after, [second], timing, newId), newId),
+  ];
+  return tidy(clips, before.recording);
+}
+
+/**
+ * The notes that begin between two times. Where none does, or none is known,
+ * it is the sound between them.
+ */
+export function selectRange(part: Part, span: Span, timing: Timing): Selection {
+  const notes = selectBetween(part.notes, span, timing);
+  if (notes.length > 0) return { notes, spans: notes };
+  const start = getCut(part.notes, span.start, timing);
+  const end = getCut(part.notes, span.end, timing);
+  const spans = part.clips.flatMap((clip) => {
+    const { shift, stretch } = getPlacement(clip);
+    const from = (Math.max(start, clip.start) - shift) / stretch;
+    const to = (Math.min(end, getClipEnd(clip)) - shift) / stretch;
+    return to > from ? [{ shift, stretch, from, to }] : [];
+  });
+  return { notes, spans };
 }
 
 type PlaceOptions = {
@@ -146,8 +182,8 @@ function leave(part: Part, { notes, spans }: Selection, newId: NewId): Part {
   return { ...part, clips, notes: part.notes.filter(isLeft) };
 }
 
-/** Without what begins in the span. */
-function clear(
+/** Without what begins in the span. Not tidy yet. */
+export function clear(
   part: Part,
   { start, end }: Span,
   timing: Timing,

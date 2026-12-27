@@ -1,9 +1,10 @@
 import { type ProjectState } from '../project/projectPageReducer';
 import { DEFAULT_EFFECT_AMOUNTS, EFFECT_ORDER } from '../tracks/EffectsChain';
+import { type Clip } from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { DEFAULT_VOLUME, type Track, type TrackId } from '../tracks/types';
 
-type SettingValue = string | number | boolean | null;
+type SettingValue = string | number | boolean | null | readonly Clip[];
 
 /** One setting, before and after. Without a `trackId`, it is the project's. */
 export type ProjectChange = {
@@ -72,6 +73,7 @@ function getTrackSettings(track: Track): Settings {
     ...Object.fromEntries(EFFECT_ORDER.map((id) => [id, effects[id]])),
     echoSync: track.echoSync ?? null,
     semitones: track.pitchSemitones ?? ORIGINAL_PITCH,
+    clips: track.clips ?? null,
   };
 }
 

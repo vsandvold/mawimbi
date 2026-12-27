@@ -3,9 +3,18 @@ import { selectConfidentTempo } from '../rhythm/tempo';
 import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { DEFAULT_VOLUME, type Track } from '../tracks/types';
+import {
+  describeArrangement,
+  describeNoteCount,
+  describeNotes,
+  describePosition,
+  describeSelection,
+  describeSong,
+  UNKNOWN,
+} from './describeSong';
+import SongDraft from './SongDraft';
+import { type SongKnowledge } from './SongKnowledge';
 import type TrackNames from './TrackNames';
-
-const UNKNOWN = 'not known yet';
 
 /**
  * The project as the agent sees it, sent with every request (spec 012,
@@ -16,11 +25,27 @@ const UNKNOWN = 'not known yet';
 export function describeProject(
   { title, tracks }: ProjectState,
   trackNames: TrackNames,
+  knowledge: SongKnowledge,
 ): string {
-  const topToBottom = tracks
-    .toReversed()
-    .map((track) => describeTrack(track, trackNames));
-  const json = JSON.stringify({ title, tracksFromTopToBottom: topToBottom });
+  const draft = new SongDraft(tracks, knowledge);
+  const notes = describeNotes(draft, knowledge);
+  const topToBottom = tracks.toReversed().map((track) => {
+    const { trackId } = track;
+    const isLoaded = track.duration !== undefined;
+    return {
+      ...describeTrack(track, trackNames),
+      ...(isLoaded && describeNoteCount(draft, trackId)),
+      ...(isLoaded && describeArrangement(draft, trackId)),
+      ...(notes.has(trackId) && { notes: notes.get(trackId) }),
+    };
+  });
+  const json = JSON.stringify({
+    title,
+    song: describeSong(draft),
+    playhead: describePosition(draft, knowledge.getPlayhead()),
+    selection: describeSelection(draft, trackNames),
+    tracksFromTopToBottom: topToBottom,
+  });
   return `<project>${json.replaceAll('<', '\\u003c')}</project>`;
 }
 

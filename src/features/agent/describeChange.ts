@@ -2,8 +2,10 @@ import { type ProjectState } from '../project/projectPageReducer';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import { EFFECT_ORDER, type EffectId } from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
+import { type Clip, getClips } from '../tracks/clips';
 import { type Track, type TrackColor } from '../tracks/types';
 import { getInstrumentDisplayName } from '../workstation/instrumentIcons';
+import { describeClipChange } from './describeClipChange';
 import { type ProjectChange } from './projectChanges';
 
 /** A change as the chat shows it: "Guitar · Echo", "0 → 25". */
@@ -26,11 +28,47 @@ const SETTING_NAMES: Record<string, string> = {
   ...EFFECT_LABELS,
 };
 
+/** What all tracks have in common is one line. */
+export function describeChanges(
+  changes: readonly ProjectChange[],
+  project: ProjectState,
+): DescribedChange[] {
+  const { tracks } = project;
+  const clipChanges = changes.filter(({ setting }) => setting === 'clips');
+  const [first, ...others] = clipChanges.map((change) =>
+    describeClips(change, tracks),
+  );
+  const isSame =
+    tracks.length > 1 &&
+    clipChanges.length === tracks.length &&
+    others.every(
+      ({ name, values }) => name === first.name && values === first.values,
+    );
+  const described = changes
+    .filter((change) => !isSame || !clipChanges.includes(change))
+    .map((change) => describeChange(change, project));
+  if (!isSame) return described;
+  const { name, values } = first;
+  const all = { key: 'all-clips', name: `All tracks · ${name}`, values };
+  return [{ ...all, color: null }, ...described];
+}
+
 export function describeChange(
-  { trackId, setting, from, to }: ProjectChange,
+  change: ProjectChange,
   { tracks }: ProjectState,
 ): DescribedChange {
+  const { trackId, setting, from, to } = change;
   const track = tracks.find((t) => t.trackId === trackId);
+  const color = track?.color ?? null;
+  if (track && setting === 'clips') {
+    const { name, values } = describeClips(change, tracks);
+    return {
+      key: `${trackId}-${setting}`,
+      name: `${nameTrack(track, tracks)} · ${name}`,
+      values,
+      color,
+    };
+  }
   const settingName = SETTING_NAMES[setting] ?? setting;
   return {
     key: `${trackId ?? 'project'}-${setting}`,
@@ -40,8 +78,18 @@ export function describeChange(
       setting === 'order'
         ? ''
         : `${formatValue(setting, from)} → ${formatValue(setting, to)}`,
-    color: track?.color ?? null,
+    color,
   };
+}
+
+function describeClips({ trackId, from, to }: ProjectChange, tracks: Track[]) {
+  const track = tracks.find((t) => t.trackId === trackId);
+  // A track that was deleted since has no recording to compare with.
+  if (!track) return { name: 'Arrangement', values: '' };
+  const [before, after] = [from, to].map((clips) =>
+    getClips({ ...track, clips: (clips as Clip[] | null) ?? undefined }),
+  );
+  return describeClipChange(before, after);
 }
 
 /** The instrument, unless another track has the same or it is not known. */

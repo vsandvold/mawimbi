@@ -22,6 +22,7 @@ const REQUEST_SETS = {
 const modelName = process.env.AGENT_EVAL_MODEL ?? RIGHT_MODEL.name;
 const runsPerRequest = Number(process.env.AGENT_EVAL_RUNS ?? 3);
 const setName = process.env.AGENT_EVAL_SET ?? 'all';
+const ids = process.env.AGENT_EVAL_IDS;
 const maxDollars = Number(process.env.AGENT_EVAL_MAX_DOLLARS ?? 3);
 
 it(`evaluates ${modelName}`, async () => {
@@ -31,7 +32,7 @@ it(`evaluates ${modelName}`, async () => {
   if (!(maxDollars > 0)) {
     throw new Error('AGENT_EVAL_MAX_DOLLARS must be a number above 0');
   }
-  const requests = pick(REQUEST_SETS, setName, 'AGENT_EVAL_SET');
+  const requests = findRequests();
   const model = findModel();
 
   const results = await runEvaluation(model, requests, runsPerRequest, {
@@ -44,15 +45,22 @@ it(`evaluates ${modelName}`, async () => {
     missing > 0
       ? `**Stopped at $${maxDollars}: ${missing} runs are missing.**\n\n`
       : '';
-  const title = `${model.name}, requests: ${setName}`;
+  const title = `${model.name}, requests: ${ids ?? setName}`;
   const report = warning + formatReport(title, results);
   const timestamp = new Date().toISOString().replaceAll(':', '-');
-  const name = `${model.name}-${setName}-${timestamp}`;
+  const name = `${model.name}-${ids ? 'some' : setName}-${timestamp}`;
   const file = path.join(RESULTS_FOLDER, `${name}.md`);
   mkdirSync(RESULTS_FOLDER, { recursive: true });
   writeFileSync(file, report);
   process.stdout.write(`\n${report}\nWritten to ${file}\n`);
 });
+
+/** Single ones cost little, so try those first. */
+function findRequests() {
+  if (!ids) return pick(REQUEST_SETS, setName, 'AGENT_EVAL_SET');
+  const byId = Object.fromEntries(REQUESTS.map((r) => [String(r.id), r]));
+  return ids.split(',').map((id) => pick(byId, id.trim(), 'AGENT_EVAL_IDS'));
+}
 
 function findModel() {
   const scripted = SCRIPTED_MODELS.find(({ name }) => name === modelName);

@@ -7,10 +7,12 @@ import './AgentBottomSheet.css';
 import AgentAnswer from './AgentAnswer';
 import AgentForm from './AgentForm';
 import { createExamples } from './examples';
-import { useAgentChat } from './useAgentChat';
+import { useAgentChat, useAgentSelection } from './useAgentChat';
 
 const SNAP_POINT_PX = 216;
 const SMALL_SNAP_POINT_PX = 160;
+/** The line with the selection. Undo has to stay in view above it. */
+const SELECTION_PX = 45;
 
 type AgentBottomSheetProps = {
   isOpen: boolean;
@@ -21,6 +23,9 @@ type AgentBottomSheetProps = {
 /** Shows the latest request only, which leaves most of the picture visible. */
 const AgentBottomSheet = (props: AgentBottomSheetProps) => {
   const { isOpen, onOpenChange, onHeightChange } = props;
+  const { isSignedIn } = useAgentChat();
+  const { name } = useAgentSelection(isOpen);
+  const added = isSignedIn && name !== null ? SELECTION_PX : 0;
   const { keyboardInset, handleHeightChange } = useHeightWithKeyboard(
     isOpen,
     onHeightChange,
@@ -32,8 +37,8 @@ const AgentBottomSheet = (props: AgentBottomSheetProps) => {
       onOpenChange={onOpenChange}
       onHeightChange={handleHeightChange}
       showClose={false}
-      snapPoint={SNAP_POINT_PX}
-      smallSnapPoint={SMALL_SNAP_POINT_PX}
+      snapPoint={SNAP_POINT_PX + added}
+      smallSnapPoint={SMALL_SNAP_POINT_PX + added}
       bottomInset={keyboardInset}
     >
       <AgentSheetContent onClose={() => onOpenChange(false)} />
@@ -78,9 +83,9 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
         )}
         {!isSignedIn && !latest && (
           <p className="agent-sheet__notice">
-            What you write is sent to Claude, made by Anthropic, with the names
-            and settings of your tracks. Your audio is never sent. Anthropic
-            keeps requests for 30 days. You need an invitation.
+            What you write is sent to Claude, made by Anthropic, with the names,
+            settings, arrangement and notes of your tracks. Your audio is never
+            sent. Anthropic keeps requests for 30 days. You need an invitation.
           </p>
         )}
         {isSignedIn && !latest && (
@@ -99,6 +104,7 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
           </ul>
         )}
       </div>
+      {isSignedIn && <AgentSelection />}
       {isSignedIn ? (
         <AgentForm
           label="Ask for a change"
@@ -113,6 +119,26 @@ const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
         </Button>
       )}
     </section>
+  );
+};
+
+/** What "this" is in a request, and a way to take it off. */
+const AgentSelection = () => {
+  const { name, forget } = useAgentSelection(true);
+  if (name === null) return null;
+  return (
+    <div className="agent-selection">
+      <span className="agent-selection__name">Selected: {name}</span>
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        className="agent-sheet__close"
+        title="Take the selection off"
+        onClick={forget}
+      >
+        <X size={16} />
+      </Button>
+    </div>
   );
 };
 

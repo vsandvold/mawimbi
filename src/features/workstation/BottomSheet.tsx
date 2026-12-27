@@ -61,10 +61,11 @@ const BottomSheet = ({
   const [sheetHeight, setSheetHeight] = useState(0);
   const isDraggingRef = useRef(false);
 
-  // Update snap point on window resize
+  // Also when the content needs more or less than before
   useEffect(() => {
     const handleResize = () =>
       setDefaultSnap(getDefaultSnap(snapPoint, smallSnapPoint));
+    handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [snapPoint, smallSnapPoint]);
