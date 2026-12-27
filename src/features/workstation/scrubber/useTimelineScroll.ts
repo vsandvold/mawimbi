@@ -383,7 +383,7 @@ export function useTimelineScroll({
   // Deliberately does NOT also check isTrackSwipingRef: that ref stays true
   // from a cycle gesture's release until the *next* pointerdown
   // (so the trailing synthetic click is still suppressed — see
-  // useTrackCycleGesture.ts), an unbounded window with no relationship to
+  // useTrackSwipe.ts), an unbounded window with no relationship to
   // "is a geometry resync unsafe right now". Folding it in here used to
   // starve this effect's resync for as long as that window lasted — e.g. a
   // drawer opened via a toolbar button (not a phantom touch) after a

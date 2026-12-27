@@ -191,7 +191,10 @@ class PlaybackService {
   getHeardTime(): number {
     const position = this.getEngineTime();
     if (!this.isPlaying) return position;
-    return Math.max(this.playedFrom, position - this.getOutputDelay());
+    const heard = Math.max(this.playedFrom, position - this.getOutputDelay());
+    // A take that ends has put the position back to where it began, which is
+    // just before `playedFrom`.
+    return Math.min(position, heard);
   }
 
   // --- Derived queries ---

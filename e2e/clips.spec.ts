@@ -542,30 +542,35 @@ test.describe('in a project', () => {
     await open(page, LONG_TONE);
     await play(page);
     await expect.poll(() => getOutputLevel(page, 500)).toBeGreaterThan(0.05);
-    const ms = await page.evaluate(async (trackId) => {
-      const { mix } = window.__listeners!.find(
-        ({ mix }) => mix.context.state === 'running',
-      )!;
-      const samples = new Float32Array(mix.fftSize);
-      const readSilenceAtEnd = () => {
-        mix.getFloatTimeDomainData(samples);
-        const lastSound = samples.findLastIndex((sample) => sample !== 0);
-        return (samples.length - 1 - lastSound) / mix.context.sampleRate;
-      };
-      // The clock of the sound, not that of a page that may be busy.
-      const begin = mix.context.currentTime;
-      window.__mawimbi!.project!.edit([
-        ['SET_TRACK_CLIPS', { trackId, clips: [] }],
-      ]);
-      // More than a crossing of zero. How often this gets to look does not
-      // matter, as the silence that has passed is subtracted.
-      let silence = 0;
-      while (silence < 0.01) {
-        await new Promise((resolve) => setTimeout(resolve));
-        silence = readSilenceAtEnd();
-      }
-      return (mix.context.currentTime - silence - begin) * 1000;
-    }, TRACK);
+    // With nothing left, the song would be over and playback would stop.
+    const later = clip(20, 20, 10);
+    const ms = await page.evaluate(
+      async ({ trackId, clips }) => {
+        const { mix } = window.__listeners!.find(
+          ({ mix }) => mix.context.state === 'running',
+        )!;
+        const samples = new Float32Array(mix.fftSize);
+        const readSilenceAtEnd = () => {
+          mix.getFloatTimeDomainData(samples);
+          const lastSound = samples.findLastIndex((sample) => sample !== 0);
+          return (samples.length - 1 - lastSound) / mix.context.sampleRate;
+        };
+        // The clock of the sound, not that of a page that may be busy.
+        const begin = mix.context.currentTime;
+        window.__mawimbi!.project!.edit([
+          ['SET_TRACK_CLIPS', { trackId, clips }],
+        ]);
+        // More than a crossing of zero. How often this gets to look does not
+        // matter, as the silence that has passed is subtracted.
+        let silence = 0;
+        while (silence < 0.01) {
+          await new Promise((resolve) => setTimeout(resolve));
+          silence = readSilenceAtEnd();
+        }
+        return (mix.context.currentTime - silence - begin) * 1000;
+      },
+      { trackId: TRACK, clips: [later] },
+    );
     expect(ms).toBeLessThan(100);
 
     await page.getByTitle('Undo').click();

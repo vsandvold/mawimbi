@@ -9,7 +9,9 @@ test.describe('Navigation', () => {
   test('routes resolve to correct pages', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { name: 'Mawimbi' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Mawimbi' }),
+    ).toBeVisible();
 
     await page.goto('/project/test-id');
     await expect(page).toHaveURL('/project/test-id');

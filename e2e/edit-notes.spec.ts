@@ -449,7 +449,7 @@ async function expectFrame(
 
 async function expectFocus(page: Page, trackId: string): Promise<void> {
   await expect(page.locator('.track-switcher__dot--current')).toHaveAttribute(
-    'data-track-id',
+    'data-dot-of',
     trackId,
   );
 }

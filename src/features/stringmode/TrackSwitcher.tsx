@@ -57,15 +57,14 @@ const TrackSwitcher = ({
       >
         <ChevronUp />
       </button>
-      <div className="track-switcher__dots">
-        {[...tracks].reverse().map(({ trackId, color, fileName }) => (
+      <div className="track-switcher__dots" aria-hidden="true">
+        {[...tracks].reverse().map(({ trackId, color }) => (
           <span
             key={trackId}
             className={classNames('track-switcher__dot', {
               'track-switcher__dot--current': trackId === trackInFocus,
             })}
-            data-track-id={trackId}
-            title={fileName}
+            data-dot-of={trackId}
             style={{ background: `oklch(0.8 0.17 ${trackHue(color)})` }}
           />
         ))}

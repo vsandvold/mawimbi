@@ -354,7 +354,7 @@ Each is one pull request. The prototypes are done, and the owner chose C.
 2. **Finding notes** (N4, N8): the evaluation first, then settings by material, lower bass, phrases, corrections as data. Independent.
 3. **Clips that sound right** (goals 1 to 3, 5, 12 to 14): fixtures and helpers, `duration` and `clips` with volume, the command, `playClips` live and in the export, project file version 2. No button yet.
 4. **Everything follows** (goal 4): picture, notes, beats, lyrics, length. Needs 3.
-5. **Edit notes** (N1 to N4, N6, N7): the edit sheet, stepping at the beam, changing tracks right of it, and the strip with its frame, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.**
+5. **Edit notes** (N1 to N4, N6, N7): the edit sheet, stepping at the beam, changing tracks right of it, and the strip with its frame, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.** Built: a tap moves by half a beat and changes the volume by 3 dB, a section begins with the phrase at the beam, and a held note that rings on across a cut is left to milestone 7, where time is taken out.
 6. **Pitch and length of a note** (N5). Needs 5.
 7. **Arrange the song** (goals 6 to 9): repeat, whole-song edits, fades, snapping. Needs 5.
 8. **The agent edits notes and arranges** (goals 10 and 11): the new requests first, then the tool. Needs 6 and 7.

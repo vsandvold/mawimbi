@@ -467,6 +467,17 @@ describe('PlaybackService', () => {
       expect(service.getHeardTime()).toBe(5);
     });
 
+    // The transport of a take starts a moment before `play` is called.
+    it('is never later than the position, so a take ends where it began', () => {
+      Tone.getTransport().seconds = 0.003;
+      service.play();
+      Tone.getTransport().seconds = 0;
+      service.pause();
+
+      expect(Tone.getTransport().seconds).toBe(0);
+      expect(service.transportTime).toBe(0);
+    });
+
     it('starts from the new position after a seek during playback', () => {
       service.play();
       Tone.getTransport().seconds = 5;

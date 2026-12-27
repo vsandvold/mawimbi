@@ -4,7 +4,7 @@ import {
   uploadAudioFile,
   LONG_AUDIO_10S,
   touchTap,
-  swipeTimeline,
+  swipeTimelineHorizontal,
   tracePlaybackState,
   stopPlaybackTrace,
   dismissFullscreenOverlay,
@@ -56,42 +56,44 @@ test.describe('Playback toggle stability', () => {
   });
 
   for (const holdMs of TAP_HOLD_DURATIONS_MS) {
-    test(`tapping the timeline during playback pauses and stays paused (${holdMs}ms hold)`, async ({
-      page,
-    }) => {
-      await page.getByTitle('Play').click();
-      await expect(page.getByTitle('Pause')).toBeVisible();
+    test(
+      `tapping the timeline during playback pauses and stays paused (${holdMs}ms hold)`,
+      async ({ page }) => {
+        await page.getByTitle('Play').click();
+        await expect(page.getByTitle('Pause')).toBeVisible();
 
+        await tracePlaybackState(page);
+        await touchTap(page, holdMs);
+        await page.waitForTimeout(POST_TAP_OBSERVATION_MS);
+        const trace = await stopPlaybackTrace(page);
+
+        expect(trace.length).toBeLessThanOrEqual(MAX_INITIATED_TRANSITIONS);
+      },
+    );
+  }
+
+  test(
+    'pressing play after a paused touch-swipe yields stable playback',
+    async ({ page }) => {
+      await expect(page.getByTitle('Play')).toBeVisible();
+
+      await swipeTimelineHorizontal(page, 300);
+      await page.waitForTimeout(POST_SWIPE_SETTLE_MS);
+      await expect(page.getByTitle('Play')).toBeVisible();
+
+      // Tracing starts before the triggering click (seeded from "Play") so
+      // its own Play→Pause switch is captured as the one allowed initiated
+      // transition, rather than polling for "Pause" to become visible
+      // first — which the live bug's brief visibility windows can miss for
+      // the wrong reason (see module comment above).
       await tracePlaybackState(page);
-      await touchTap(page, holdMs);
-      await page.waitForTimeout(POST_TAP_OBSERVATION_MS);
+      await page.getByTitle('Play').click();
+      await page.waitForTimeout(POST_PLAY_OBSERVATION_MS);
       const trace = await stopPlaybackTrace(page);
 
       expect(trace.length).toBeLessThanOrEqual(MAX_INITIATED_TRANSITIONS);
-    });
-  }
-
-  test('pressing play after a paused touch-swipe yields stable playback', async ({
-    page,
-  }) => {
-    await expect(page.getByTitle('Play')).toBeVisible();
-
-    await swipeTimeline(page, 300);
-    await page.waitForTimeout(POST_SWIPE_SETTLE_MS);
-    await expect(page.getByTitle('Play')).toBeVisible();
-
-    // Tracing starts before the triggering click (seeded from "Play") so
-    // its own Play→Pause switch is captured as the one allowed initiated
-    // transition, rather than polling for "Pause" to become visible
-    // first — which the live bug's brief visibility windows can miss for
-    // the wrong reason (see module comment above).
-    await tracePlaybackState(page);
-    await page.getByTitle('Play').click();
-    await page.waitForTimeout(POST_PLAY_OBSERVATION_MS);
-    const trace = await stopPlaybackTrace(page);
-
-    expect(trace.length).toBeLessThanOrEqual(MAX_INITIATED_TRANSITIONS);
-  });
+    },
+  );
 
   // Issue #475: a scrub during playback pauses immediately and arms a resume
   // for when its ~200ms debounced seek commits (spec 002, C4-C7). If an
@@ -128,19 +130,20 @@ test.describe('Playback toggle stability', () => {
     });
   }
 
-  test('an explicit rewind during the scrub debounce window cancels the auto-resume', async ({
-    page,
-  }) => {
-    await page.getByTitle('Play').click();
-    await expect(page.getByTitle('Pause')).toBeVisible();
+  test(
+    'an explicit rewind during the scrub debounce window cancels the auto-resume',
+    async ({ page }) => {
+      await page.getByTitle('Play').click();
+      await expect(page.getByTitle('Pause')).toBeVisible();
 
-    await clickRewindOnceScrubPauses(page);
-    await tracePlaybackState(page);
-    await swipeTimeline(page, 300);
-    await page.waitForTimeout(POST_PLAY_OBSERVATION_MS);
-    const trace = await stopPlaybackTrace(page);
+      await clickRewindOnceScrubPauses(page);
+      await tracePlaybackState(page);
+      await swipeTimelineHorizontal(page, 300);
+      await page.waitForTimeout(POST_PLAY_OBSERVATION_MS);
+      const trace = await stopPlaybackTrace(page);
 
-    // The scrub's own pause, and no auto-resume after it.
-    expect(trace.map(({ title }) => title)).toEqual(['Play']);
-  });
+      // The scrub's own pause, and no auto-resume after it.
+      expect(trace.map(({ title }) => title)).toEqual(['Play']);
+    },
+  );
 });

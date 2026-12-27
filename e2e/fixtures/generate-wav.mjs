@@ -57,17 +57,7 @@ function createSeededRandom(seed) {
  */
 function writeNoiseBurst(
   buffer,
-  {
-    headerSize,
-    bytesPerSample,
-    numSamples,
-    sampleRate,
-    startSample,
-    lenSamples,
-    decayTimeConstant,
-    amplitude,
-    random,
-  },
+  { headerSize, bytesPerSample, numSamples, sampleRate, startSample, lenSamples, decayTimeConstant, amplitude, random },
 ) {
   for (let i = 0; i < lenSamples; i++) {
     const idx = startSample + i;
@@ -79,10 +69,7 @@ function writeNoiseBurst(
   }
 }
 
-function writeWavHeader(
-  buffer,
-  { numSamples, numChannels, sampleRate, bitsPerSample },
-) {
+function writeWavHeader(buffer, { numSamples, numChannels, sampleRate, bitsPerSample }) {
   const bytesPerSample = bitsPerSample / 8;
   const blockAlign = numChannels * bytesPerSample;
   const byteRate = sampleRate * blockAlign;
@@ -112,19 +99,12 @@ function generateWav(durationSeconds, frequency, sampleRate = 44100) {
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
 
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   const amplitude = 0.5 * 32767;
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
-    const sample = Math.round(
-      amplitude * Math.sin(2 * Math.PI * frequency * t),
-    );
+    const sample = Math.round(amplitude * Math.sin(2 * Math.PI * frequency * t));
     buffer.writeInt16LE(sample, headerSize + i * bytesPerSample);
   }
 
@@ -136,33 +116,20 @@ function generateWav(durationSeconds, frequency, sampleRate = 44100) {
  * The frequency varies linearly from startFreq to endFreq over the duration.
  * Produces a spectrogram that changes over time, unlike a constant tone.
  */
-function generateChirpWav(
-  durationSeconds,
-  startFreq,
-  endFreq,
-  sampleRate = 44100,
-) {
+function generateChirpWav(durationSeconds, startFreq, endFreq, sampleRate = 44100) {
   const numSamples = Math.floor(sampleRate * durationSeconds);
   const headerSize = 44;
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
 
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   const amplitude = 0.5 * 32767;
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
     // Instantaneous phase of a linear chirp:
     // φ(t) = 2π (f0 t + (f1 - f0) t² / (2T))
-    const phase =
-      2 *
-      Math.PI *
-      (startFreq * t + ((endFreq - startFreq) * t * t) / (2 * durationSeconds));
+    const phase = 2 * Math.PI * (startFreq * t + ((endFreq - startFreq) * t * t) / (2 * durationSeconds));
     const sample = Math.round(amplitude * Math.sin(phase));
     buffer.writeInt16LE(sample, headerSize + i * bytesPerSample);
   }
@@ -199,22 +166,12 @@ console.log(`Created test-chirp-10s.wav (${chirpWav.length} bytes)`);
  * unambiguous: the energy would move from an early time-bucket to a late
  * one, not just swap between two symmetric ends (mawimbi#554).
  */
-function generateEarlyBurstWav(
-  durationSeconds,
-  burstStartSeconds,
-  burstLenSeconds,
-  sampleRate = 44100,
-) {
+function generateEarlyBurstWav(durationSeconds, burstStartSeconds, burstLenSeconds, sampleRate = 44100) {
   const numSamples = Math.floor(sampleRate * durationSeconds);
   const headerSize = 44;
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   const amplitude = 0.85 * 32767;
   const random = createSeededRandom(BURST_NOISE_SEED);
@@ -259,18 +216,12 @@ function generateClickTrackWav(
   sampleRate = 44100,
 ) {
   const beatSeconds = 60 / bpm;
-  const durationSeconds =
-    (numBeats - 1) * beatSeconds + clickSeconds + tailSeconds;
+  const durationSeconds = (numBeats - 1) * beatSeconds + clickSeconds + tailSeconds;
   const numSamples = Math.floor(sampleRate * durationSeconds);
   const headerSize = 44;
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   const amplitude = 0.9 * 32767;
   const clickSamples = Math.floor(sampleRate * clickSeconds);
@@ -314,20 +265,7 @@ console.log(`Created test-click-120bpm.wav (${clickTrackWav.length} bytes)`);
  * ground-truth-driven click fixture below (accelerando, then-silence)
  * so their audio is built from the exact times a test will assert against.
  */
-function writeClicksAtTimes(
-  buffer,
-  times,
-  {
-    headerSize,
-    bytesPerSample,
-    numSamples,
-    sampleRate,
-    clickSamples,
-    decayTimeConstant,
-    amplitude,
-    random,
-  },
-) {
+function writeClicksAtTimes(buffer, times, { headerSize, bytesPerSample, numSamples, sampleRate, clickSamples, decayTimeConstant, amplitude, random }) {
   for (const t of times) {
     writeNoiseBurst(buffer, {
       headerSize,
@@ -350,20 +288,7 @@ function writeClicksAtTimes(
  * detector — this fixture's whole point is a segment with *no* click-like
  * events.
  */
-function writeToneSegment(
-  buffer,
-  {
-    headerSize,
-    bytesPerSample,
-    numSamples,
-    sampleRate,
-    startSample,
-    lenSamples,
-    frequency,
-    amplitude,
-    fadeSeconds,
-  },
-) {
+function writeToneSegment(buffer, { headerSize, bytesPerSample, numSamples, sampleRate, startSample, lenSamples, frequency, amplitude, fadeSeconds }) {
   const fadeSamples = Math.floor(fadeSeconds * sampleRate);
   for (let i = 0; i < lenSamples; i++) {
     const idx = startSample + i;
@@ -371,11 +296,8 @@ function writeToneSegment(
     const t = i / sampleRate;
     let gain = 1;
     if (i < fadeSamples) gain = i / fadeSamples;
-    else if (i >= lenSamples - fadeSamples)
-      gain = (lenSamples - i) / fadeSamples;
-    const sample = Math.round(
-      amplitude * gain * Math.sin(2 * Math.PI * frequency * t),
-    );
+    else if (i >= lenSamples - fadeSamples) gain = (lenSamples - i) / fadeSamples;
+    const sample = Math.round(amplitude * gain * Math.sin(2 * Math.PI * frequency * t));
     buffer.writeInt16LE(sample, headerSize + idx * bytesPerSample);
   }
 }
@@ -386,23 +308,13 @@ function writeToneSegment(
  * beat times rather than a fixed global tempo, and the induced grid must
  * adapt smoothly rather than reproducing per-beat jitter.
  */
-function generateAccelerandoClickWav(
-  times,
-  clickSeconds,
-  tailSeconds,
-  sampleRate = 44100,
-) {
+function generateAccelerandoClickWav(times, clickSeconds, tailSeconds, sampleRate = 44100) {
   const durationSeconds = times[times.length - 1] + clickSeconds + tailSeconds;
   const numSamples = Math.floor(sampleRate * durationSeconds);
   const headerSize = 44;
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   writeClicksAtTimes(buffer, times, {
     headerSize,
@@ -424,13 +336,8 @@ const accelerandoClickWav = generateAccelerandoClickWav(
   ACCELERANDO_CLICK.clickSeconds,
   ACCELERANDO_CLICK.tailSeconds,
 );
-writeFileSync(
-  join(__dirname, 'test-click-accelerando.wav'),
-  accelerandoClickWav,
-);
-console.log(
-  `Created test-click-accelerando.wav (${accelerandoClickWav.length} bytes)`,
-);
+writeFileSync(join(__dirname, 'test-click-accelerando.wav'), accelerandoClickWav);
+console.log(`Created test-click-accelerando.wav (${accelerandoClickWav.length} bytes)`);
 
 /**
  * Generates the clicks-then-continue fixture (spec 008 M1): 16 clicks at
@@ -440,12 +347,7 @@ console.log(
  */
 function generateClicksThenContinueWav(
   times,
-  {
-    clickSeconds,
-    continuationSeconds,
-    continuationFrequency,
-    continuationFadeSeconds,
-  },
+  { clickSeconds, continuationSeconds, continuationFrequency, continuationFadeSeconds },
   sampleRate = 44100,
 ) {
   const continuationStartSeconds = times[times.length - 1] + clickSeconds;
@@ -454,12 +356,7 @@ function generateClicksThenContinueWav(
   const headerSize = 44;
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   writeClicksAtTimes(buffer, times, {
     headerSize,
@@ -492,13 +389,8 @@ const clicksThenContinueWav = generateClicksThenContinueWav(
   CLICKS_THEN_CONTINUE_TIMES,
   CLICKS_THEN_CONTINUE,
 );
-writeFileSync(
-  join(__dirname, 'test-click-then-continue.wav'),
-  clicksThenContinueWav,
-);
-console.log(
-  `Created test-click-then-continue.wav (${clicksThenContinueWav.length} bytes)`,
-);
+writeFileSync(join(__dirname, 'test-click-then-continue.wav'), clicksThenContinueWav);
+console.log(`Created test-click-then-continue.wav (${clicksThenContinueWav.length} bytes)`);
 
 /**
  * Generates the arrhythmic-noise fixture (spec 008 M1): continuous,
@@ -511,12 +403,7 @@ function generateArrhythmicNoiseWav(durationSeconds, sampleRate = 44100) {
   const headerSize = 44;
   const bytesPerSample = 2;
   const buffer = Buffer.alloc(headerSize + numSamples * bytesPerSample);
-  writeWavHeader(buffer, {
-    numSamples,
-    numChannels: 1,
-    sampleRate,
-    bitsPerSample: 16,
-  });
+  writeWavHeader(buffer, { numSamples, numChannels: 1, sampleRate, bitsPerSample: 16 });
 
   const amplitude = 0.5 * 32767;
   const random = createSeededRandom(ARRHYTHMIC_NOISE_SEED);
@@ -529,10 +416,6 @@ function generateArrhythmicNoiseWav(durationSeconds, sampleRate = 44100) {
 }
 
 const ARRHYTHMIC_NOISE_SEED = 190;
-const arrhythmicNoiseWav = generateArrhythmicNoiseWav(
-  ARRHYTHMIC_NOISE.durationSeconds,
-);
+const arrhythmicNoiseWav = generateArrhythmicNoiseWav(ARRHYTHMIC_NOISE.durationSeconds);
 writeFileSync(join(__dirname, 'test-arrhythmic-noise.wav'), arrhythmicNoiseWav);
-console.log(
-  `Created test-arrhythmic-noise.wav (${arrhythmicNoiseWav.length} bytes)`,
-);
+console.log(`Created test-arrhythmic-noise.wav (${arrhythmicNoiseWav.length} bytes)`);

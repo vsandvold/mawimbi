@@ -48,8 +48,7 @@ export const ACCELERANDO_CLICK = {
 };
 
 export function computeAccelerandoClickTimes(startBpm, endBpm, numBeats) {
-  const bpmAtBeat = (n) =>
-    startBpm + ((endBpm - startBpm) * n) / (numBeats - 1);
+  const bpmAtBeat = (n) => startBpm + ((endBpm - startBpm) * n) / (numBeats - 1);
   const times = [0];
   for (let beat = 1; beat < numBeats; beat++) {
     const intervalSeconds = 60 / bpmAtBeat(beat - 1);
