@@ -2,7 +2,7 @@
 // the recording simply runs on, and with a short fade at every other edge.
 
 import * as Tone from 'tone';
-import { getClipEnd, joinClips, type Clip } from './clips';
+import { getClipEnd, isRendered, joinClips, type Clip } from './clips';
 
 /** Short enough not to be heard as a fade, long enough not to click. */
 export const EDGE_FADE_SECONDS = 0.01;
@@ -13,13 +13,25 @@ const END_TOLERANCE_SAMPLES = 1;
 export type Segment = {
   /** In the song. */
   start: number;
-  /** In the recording. */
+  /** In the recording, or in `piece`. */
   offset: number;
   length: number;
   fadeIn: number;
   fadeOut: number;
   gain: number;
+  /** The key of the rendered piece to play instead of the recording. */
+  piece?: string;
 };
+
+/** Clips that sound the same but for their volume have the same key. */
+export function getPieceKey({
+  offset,
+  length,
+  semitones = 0,
+  stretch = 1,
+}: Clip): string {
+  return [offset, length, semitones, stretch].join();
+}
 
 /**
  * What to play of a recording of `recordingLength` samples, in the order of
@@ -33,7 +45,11 @@ export function toSegments(
   // Played as one, a cut that nothing was done about is not heard, whatever
   // the browser does.
   return joinClips(clips, 0.5 / sampleRate)
-    .map((clip) => toSegment(clip, recordingLength, sampleRate))
+    .map((clip) =>
+      isRendered(clip)
+        ? toPieceSegment(clip, sampleRate)
+        : toSegment(clip, recordingLength, sampleRate),
+    )
     .filter(({ length }) => length > 0);
 }
 
@@ -74,4 +90,23 @@ function toSegment(
     segment.fadeOut = Math.min(edgeFade, segment.length);
   }
   return segment;
+}
+
+/** A piece is rendered with what it needs to play on under the next clip. */
+function toPieceSegment(clip: Clip, sampleRate: number): Segment {
+  const toSamples = (seconds: number) => Math.round(seconds * sampleRate);
+  const edgeFade = toSamples(EDGE_FADE_SECONDS);
+  const start = toSamples(clip.start);
+  const length = toSamples(getClipEnd(clip)) - start;
+  const { fadeIn = 0, fadeOut = 0 } = clip;
+  const startFade = clip.offset > 0 ? edgeFade : 0;
+  return {
+    start,
+    offset: 0,
+    length: fadeOut ? length : length + edgeFade,
+    fadeIn: Math.min(fadeIn ? toSamples(fadeIn) : startFade, length),
+    fadeOut: Math.min(fadeOut ? toSamples(fadeOut) : edgeFade, length),
+    gain: Tone.dbToGain(clip.gainDb ?? 0),
+    piece: getPieceKey(clip),
+  };
 }

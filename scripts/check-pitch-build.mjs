@@ -1,7 +1,7 @@
 // Shifts a track in the production build and measures what comes out. The
-// pitch library brings an audio worklet that it makes from its own source, and
-// a bundler can break that without an error: the track then plays at its
-// original pitch. Run after `npm run build`.
+// pitch library runs in a worker that stands in for the audio worklet it was
+// made for, and a bundler can break that: the track then plays at its original
+// pitch. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
 

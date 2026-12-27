@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { type NoteEvent } from '../../notes/events';
 import { checkClips } from '../../project/checkClips';
-import { type Clip, getClips } from '../../tracks/clips';
+import { type Clip, getClipEnd, getClips } from '../../tracks/clips';
 import {
   changeGain,
+  changeLength,
+  changePitch,
   moveNotes,
   removeNotes,
   restoreNotes,
 } from '../operations';
-import { type PlacedNote, placeNotes } from '../placedNotes';
+import { getNoteEnd, type PlacedNote, placeNotes } from '../placedNotes';
 
 const DURATION = 4;
 const RECORDING = { duration: DURATION, homeShift: 1 };
@@ -118,6 +120,91 @@ describe('volume', () => {
   });
 });
 
+describe('pitch', () => {
+  it('changes the note only, and back again nothing', () => {
+    const clips = changePitch(whole(), [note(whole(), 1)], 3, RECORDING)!;
+    expect(clips.map(({ semitones }) => semitones)).toEqual([
+      undefined,
+      3,
+      undefined,
+    ]);
+    expect(note(clips, 1)).toMatchObject({ semitones: 3, isRemoved: false });
+    expect(changePitch(clips, [note(clips, 1)], -3, RECORDING)).toBeNull();
+  });
+
+  it('stays within an octave', () => {
+    const high = changePitch(whole(), [note(whole(), 1)], 99, RECORDING)!;
+    expect(high[1].semitones).toBe(12);
+  });
+});
+
+describe('length', () => {
+  const longer = (index: number, ratio: number) =>
+    changeLength(whole(), [note(whole(), index)], ratio, RECORDING)!;
+
+  it('holds a note from where it began, over the next one', () => {
+    const clips = longer(1, 2);
+    expect(times(clips)).toEqual([
+      [1, 0, 0.99],
+      [1.99, 0.99, 1],
+      [2.99, 1.99, 2.01],
+    ]);
+    expect(clips[1].stretch).toBe(2);
+    const held = note(clips, 1);
+    expect(getNoteEnd(held) - held.from * 2 - held.shift).toBeCloseTo(2, 1);
+    expect(place(clips).map(({ index }) => index)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('stays between half and double', () => {
+    expect(longer(1, 9)[1].stretch).toBe(2);
+    expect(longer(1, 0.1)[1].stretch).toBe(0.5);
+    const long = longer(1, 2);
+    expect(
+      changeLength(long, [note(long, 1)], 1.5, RECORDING)![1].stretch,
+    ).toBe(2);
+  });
+
+  it('there and back in steps changes nothing', () => {
+    const step = 2 ** (1 / 4);
+    let clips: Clip[] | null = whole();
+    for (const ratio of [step, step, step, 1 / step, 1 / step, 1 / step]) {
+      const selected = [1, 2].map((index) => note(clips!, index));
+      clips = changeLength(clips!, selected, ratio, RECORDING);
+    }
+    expect(clips).toBeNull();
+  });
+
+  it('keeps the proportions of a phrase, and each note apart', () => {
+    const phrase = place(whole()).filter(({ event }) => event.phrase === 1);
+    const clips = changeLength(whole(), phrase, 0.5, RECORDING)!;
+    expect(times(clips)).toEqual([
+      [1, 0, 1.99],
+      [2.99, 1.99, 1],
+      [3.49, 2.99, 1.01],
+    ]);
+  });
+
+  it('cuts all of a track where its notes begin', () => {
+    const track = [{ from: 0, to: DURATION, shift: 1, stretch: 1 }];
+    const cuts = place(whole()).map(({ from }) => from);
+    const clips = changeLength(whole(), track, 2, RECORDING, cuts)!;
+    expect(clips).toHaveLength(5);
+    expect(clips.every(({ stretch }) => stretch === 2)).toBe(true);
+    expect(getClipEnd(clips[4])).toBeCloseTo(9);
+  });
+
+  it('a held note can be moved, made softer, removed and restored', () => {
+    let clips = longer(1, 1.5);
+    clips = moveNotes(clips, [note(clips, 1)], 0.25, RECORDING)!;
+    clips = changeGain(clips, [note(clips, 1)], -3, RECORDING)!;
+    const held = clips.find(({ stretch }) => stretch)!;
+    expect(held).toMatchObject({ start: 2.24, stretch: 1.5, gainDb: -3 });
+    clips = removeNotes(clips, [note(clips, 1)], RECORDING)!;
+    expect(clips).toHaveLength(2);
+    expect(restoreNotes(clips, [note(clips, 1)], RECORDING)).toBeNull();
+  });
+});
+
 it('gives valid clips after any sequence of edits', () => {
   const random = createRandom(7);
   const pick = <T>(items: readonly T[]): T =>
@@ -146,6 +233,8 @@ it('gives valid clips after any sequence of edits', () => {
         () => restoreNotes(clips, selected, RECORDING),
         () => moveNotes(clips, selected, random() - 0.5, RECORDING),
         () => changeGain(clips, selected, pick([-3, 3]), RECORDING),
+        () => changePitch(clips, selected, pick([-5, 5]), RECORDING),
+        () => changeLength(clips, selected, pick([0.7, 1.4]), RECORDING),
       ]);
       const next = edit();
       if (next) expect(checkClips(next, DURATION)).toBeNull();

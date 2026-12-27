@@ -1,52 +1,135 @@
+import { type StretchRequest, type StretchResponse } from './pitch.worker';
+
 /**
  * The library fades in what starts at time zero, for about 30 ms. Silence in
  * front takes the fade, and is cut off again (spec 011, "Measured").
  */
 const LEAD_IN_SECONDS = 0.2;
 
+/**
+ * How much of a piece is never stretched. All of it at half the speed, an
+ * attack that took 2 ms took 60 ms, and a plucked string sounded blown.
+ */
+const ATTACK_SECONDS = 0.06;
+
+/** All in samples, but for `semitones`. */
+export type PieceToRender = {
+  offset: number;
+  length: number;
+  semitones: number;
+  /** How long it gets. */
+  outputLength: number;
+  /** Rendered on top, of what comes after it. */
+  tail: number;
+};
+
 /** The same sound, as long as before, `semitones` higher or lower. */
-export default async function renderPitch(
+export default function renderPitch(
   audioBuffer: AudioBuffer,
   semitones: number,
 ): Promise<AudioBuffer> {
-  // Loaded on first use: most projects never shift a track.
-  const { default: SignalsmithStretch } = await import('signalsmith-stretch');
+  const { length } = audioBuffer;
+  return renderPiece(audioBuffer, {
+    offset: 0,
+    length,
+    semitones,
+    outputLength: length,
+    tail: 0,
+  });
+}
 
+/** A piece of a recording at another pitch or length. */
+export async function renderPiece(
+  audioBuffer: AudioBuffer,
+  { offset, length, semitones, outputLength, tail }: PieceToRender,
+): Promise<AudioBuffer> {
   const { numberOfChannels, sampleRate } = audioBuffer;
   const leadIn = Math.round(LEAD_IN_SECONDS * sampleRate);
-  const length = leadIn + audioBuffer.length;
-  const context = new OfflineAudioContext(numberOfChannels, length, sampleRate);
-  const stretch = await SignalsmithStretch(context, {
-    numberOfInputs: 0,
-    numberOfOutputs: 1,
-    outputChannelCount: [numberOfChannels],
+  const channels = getChannels(audioBuffer).map((samples) => {
+    const padded = new Float32Array(leadIn + length + tail);
+    padded.set(samples.subarray(offset, offset + length + tail), leadIn);
+    return padded;
   });
-  await stretch.addBuffers(
-    getChannels(audioBuffer).map((samples) => {
-      const padded = new Float32Array(length);
-      padded.set(samples, leadIn);
-      return padded;
-    }),
-  );
-  await stretch.schedule({
-    active: true,
-    input: 0,
-    output: 0,
-    rate: 1,
-    semitones,
-  });
-  stretch.connect(context.destination);
-  const rendered = await context.startRendering();
 
-  const pitched = new AudioBuffer({
+  const change = { active: true, semitones } as const;
+  // Begun in the past, because a change removes those that are not older.
+  const changes = [{ ...change, input: -1, output: -1, rate: 1 }];
+  if (outputLength !== length) {
+    const attack = Math.min(
+      ATTACK_SECONDS * sampleRate,
+      length / 2,
+      outputLength / 2,
+    );
+    const attackEnd = (leadIn + attack) / sampleRate;
+    const rate = (length - attack) / (outputLength - attack);
+    changes.push({ ...change, input: attackEnd, output: attackEnd, rate });
+  }
+
+  const pieceLength = outputLength + tail;
+  const rendered = await stretch({
+    channels,
+    sampleRate,
+    outputLength: leadIn + pieceLength,
+    changes,
+  });
+  const piece = new AudioBuffer({
     numberOfChannels,
-    length: audioBuffer.length,
+    length: pieceLength,
     sampleRate,
   });
-  getChannels(rendered).forEach((samples, channel) =>
-    pitched.copyToChannel(samples.subarray(leadIn), channel),
+  rendered.forEach((samples, channel) =>
+    piece.copyToChannel(
+      samples.subarray(leadIn, leadIn + pieceLength),
+      channel,
+    ),
   );
-  return pitched;
+  return piece;
+}
+
+type Pending = {
+  resolve: (channels: Float32Array<ArrayBuffer>[]) => void;
+  reject: (error: Error) => void;
+};
+
+let worker: Worker | null = null;
+let lastId = 0;
+const pending = new Map<number, Pending>();
+
+function stretch(
+  request: Omit<StretchRequest, 'id'>,
+): Promise<Float32Array<ArrayBuffer>[]> {
+  // Started on first use: most projects never shift anything.
+  worker ??= startWorker();
+  const id = ++lastId;
+  const message: StretchRequest = { ...request, id };
+  worker.postMessage(
+    message,
+    request.channels.map(({ buffer }) => buffer),
+  );
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+
+function startWorker(): Worker {
+  const started = new Worker(new URL('./pitch.worker.ts', import.meta.url), {
+    type: 'module',
+  });
+  // It could not be loaded, or broke down. The next render tries anew.
+  const fail = (message: string) => {
+    started.terminate();
+    worker = null;
+    for (const { reject } of pending.values()) reject(new Error(message));
+    pending.clear();
+  };
+  started.onmessage = ({ data }: MessageEvent<StretchResponse>) => {
+    if ('error' in data) {
+      fail(data.error);
+      return;
+    }
+    pending.get(data.id)?.resolve(data.channels);
+    pending.delete(data.id);
+  };
+  started.onerror = ({ message }) => fail(message);
+  return started;
 }
 
 function getChannels(audioBuffer: AudioBuffer): Float32Array<ArrayBuffer>[] {

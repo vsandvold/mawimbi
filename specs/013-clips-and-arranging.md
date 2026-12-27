@@ -285,7 +285,7 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 ### 8. Storage and project file
 
 - **Stored projects:** two optional fields, no new version of the database.
-- **Project files:** a file with clips has format version 2 (and 3 once a clip can have a pitch or length of its own, which version 2 would drop), because today's Mawimbi would play it wrongly without noticing. A project without clips is still written as version 1. The new version reads both, and a version 2 file joins the fixtures that may never be changed.
+- **Project files:** a file with clips has format version 2 (and 3 if a clip has a pitch or length of its own, which version 2 would drop), because today's Mawimbi would play it wrongly without noticing. A project without clips is still written as version 1. The new version reads both, and a version 2 file joins the fixtures that may never be changed.
 - **The recording is saved whole,** also when most of it is cut away. Goal 1 needs it.
 
 ### 9. Effects: whole tracks as today, less than a track as an option
@@ -355,7 +355,7 @@ Each is one pull request. The prototypes are done, and the owner chose C.
 3. **Clips that sound right** (goals 1 to 3, 5, 12 to 14): fixtures and helpers, `duration` and `clips` with volume, the command, `playClips` live and in the export, project file version 2. No button yet.
 4. **Everything follows** (goal 4): picture, notes, beats, lyrics, length. Needs 3.
 5. **Edit notes** (N1 to N4, N6, N7): the edit sheet, stepping at the beam, changing tracks right of it, and the strip with its frame, with remove, move, softer and louder. Needs 2 and 4. **From here on the owner can try it.** Built: a tap moves by half a beat and changes the volume by 3 dB, a section begins with the phrase at the beam, and a held note that rings on across a cut is left to milestone 7, where time is taken out.
-6. **Pitch and length of a note** (N5). Needs 5.
+6. **Pitch and length of a note** (N5). Needs 5. Built: a tap changes the pitch by a semitone and the length by a fourth of the way to double. The attack of a note is not stretched. Not offered for drums. On the whole track, pitch is the setting of the effects sheet.
 7. **Arrange the song** (goals 6 to 9): repeat, whole-song edits, fades, snapping. Needs 5.
 8. **The agent edits notes and arranges** (goals 10 and 11): the new requests first, then the tool. Needs 6 and 7.
 9. **Close-out:** the phase test, the QA issue, `kb/` and `ROADMAP.md`.

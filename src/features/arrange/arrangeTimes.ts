@@ -2,7 +2,12 @@
 // 013, decision 5). Times go in as seconds of the recording and come out as
 // seconds of the song, so nothing has to be analysed again after an edit.
 
-import { type Clip } from '../tracks/clips';
+import {
+  type Clip,
+  getClipEnd,
+  getPlacement,
+  toSongTime,
+} from '../tracks/clips';
 import { type TranscriptionSegment } from '../transcription/types';
 
 /** Pieces that are this close run on. Far less than anyone can hear. */
@@ -10,9 +15,17 @@ const JOIN_TOLERANCE_S = 0.001;
 /** Closer than two events can be. It is one, played twice at a time. */
 const SAME_EVENT_S = 0.05;
 
-type Stretch = Pick<Clip, 'start' | 'offset' | 'length'>;
+type Stretch = Pick<
+  Clip,
+  'start' | 'offset' | 'length' | 'semitones' | 'stretch'
+>;
 type Span = { start: number; end: number };
-type Note = { startTime: number; endTime: number; pitchBends?: number[] };
+type Note = {
+  startTime: number;
+  endTime: number;
+  midiNote: number;
+  pitchBends?: number[];
+};
 
 /** For what has no length, such as beats. */
 export function arrangeTimes(
@@ -20,11 +33,13 @@ export function arrangeTimes(
   clips: readonly Clip[],
 ): number[] {
   return clips
-    .flatMap(({ start, offset, length }) =>
-      times
+    .flatMap((clip) => {
+      const { offset, length } = clip;
+      const placement = getPlacement(clip);
+      return times
         .filter((time) => time >= offset && time < offset + length)
-        .map((time) => time - offset + start),
-    )
+        .map((time) => toSongTime(placement, time));
+    })
     .sort((a, b) => a - b)
     .filter((time, i, all) => i === 0 || time - all[i - 1] >= SAME_EVENT_S);
 }
@@ -43,6 +58,7 @@ export function arrangeNotes<T extends Note>(
         ...note,
         startTime: placed.start,
         endTime: placed.end,
+        midiNote: note.midiNote + (stretch.semitones ?? 0),
       };
       if (note.pitchBends) {
         part.pitchBends = cutBends(note.pitchBends, span, heard);
@@ -102,7 +118,7 @@ export function findMostHeard(
   let longest = 0;
   for (const clip of clips) {
     if (clip.start >= to) break;
-    const end = Math.min(to, clip.start + clip.length);
+    const end = Math.min(to, getClipEnd(clip));
     const heard = end - Math.max(from, clip.start);
     if (heard > longest) {
       best = clip;
@@ -115,14 +131,16 @@ export function findMostHeard(
 /** As one, where the recording runs on, whatever the volume does there. */
 function joinClips(clips: readonly Clip[]): Stretch[] {
   const joined: Stretch[] = [];
-  for (const { start, offset, length } of clips) {
+  for (const { start, offset, length, semitones = 0, stretch = 1 } of clips) {
     const before = joined.find(
       (other) =>
-        Math.abs(other.start + other.length - start) < JOIN_TOLERANCE_S &&
+        other.semitones === semitones &&
+        other.stretch === stretch &&
+        Math.abs(getClipEnd(other) - start) < JOIN_TOLERANCE_S &&
         Math.abs(other.offset + other.length - offset) < JOIN_TOLERANCE_S,
     );
-    if (before) before.length = start + length - before.start;
-    else joined.push({ start, offset, length });
+    if (before) before.length = offset + length - before.offset;
+    else joined.push({ start, offset, length, semitones, stretch });
   }
   return joined;
 }
@@ -143,10 +161,11 @@ function cutTo({ offset, length }: Stretch, { start, end }: Span): Span {
   return { start: clamp(start), end: clamp(end) };
 }
 
-function toSong({ start, offset }: Stretch, span: Span): Span {
+function toSong(stretch: Stretch, { start, end }: Span): Span {
+  const placement = getPlacement(stretch);
   return {
-    start: span.start - offset + start,
-    end: span.end - offset + start,
+    start: toSongTime(placement, start),
+    end: toSongTime(placement, end),
   };
 }
 

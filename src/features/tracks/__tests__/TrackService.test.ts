@@ -1,7 +1,6 @@
 import { vi, type MockInstance } from 'vitest';
 import * as Tone from 'tone';
 import { mockTrack } from '../../../testUtils';
-import MixerService from '../MixerService';
 import TrackPlayer from '../TrackPlayer';
 import TrackService from '../TrackService';
 import { type Track } from '../types';
@@ -19,7 +18,8 @@ function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
 }
 
 const renderPitch = vi.hoisted(() => vi.fn());
-vi.mock('../renderPitch', () => ({ default: renderPitch }));
+const renderPiece = vi.hoisted(() => vi.fn());
+vi.mock('../renderPitch', () => ({ default: renderPitch, renderPiece }));
 
 let service: TrackService;
 
@@ -740,21 +740,21 @@ describe('TrackService', () => {
     const clip = { id: 'a', start: 0, offset: 0, length: 1 };
     const { trackId, duration } = await service.createTrack(new ArrayBuffer(8));
     expect(duration).toBe(100 / 44100);
-    const setClips = vi.spyOn(TrackPlayer.prototype, 'setClips');
+    const setSound = vi.spyOn(TrackPlayer.prototype, 'setSound');
     service.setClips(trackId, [clip]);
-    expect(setClips).toHaveBeenCalledExactlyOnceWith([clip]);
+    expect(setSound).toHaveBeenCalledExactlyOnceWith(expect.anything(), [clip]);
 
-    const createChannel = vi.spyOn(MixerService.prototype, 'createChannel');
     service.deleteChannel(trackId);
+    setSound.mockClear();
     service.recreateChannel(trackId, undefined, [clip]);
-    expect(createChannel.mock.calls[0][2]).toEqual([clip]);
+    expect(setSound).toHaveBeenCalledExactlyOnceWith(expect.anything(), [clip]);
   });
 
   describe('pitch', () => {
     const shifted = mockAudioBuffer({ duration: 1 });
     const getSound = (trackId: string) =>
       service.signals.pitch(trackId)?.value.sound;
-    const lastPlayed = () => setSound.mock.calls.at(-1)?.[0];
+    const lastPlayed = () => setSound.mock.calls.at(-1)?.[0].recording;
     let setSound: MockInstance<TrackPlayer['setSound']>;
 
     beforeEach(() => {
@@ -821,10 +821,10 @@ describe('TrackService', () => {
       expect(getSound('a')).toBeUndefined();
     });
 
-    describe('whenPitchReady', () => {
+    describe('whenSoundReady', () => {
       const wait = (...trackIds: string[]) => {
         const onReady = vi.fn();
-        void service.whenPitchReady(trackIds).then(onReady);
+        void service.whenSoundReady(trackIds).then(onReady);
         return onReady;
       };
       const restore = (trackId: string, pitchSemitones: number) =>
@@ -842,7 +842,33 @@ describe('TrackService', () => {
 
         await vi.runAllTimersAsync();
         expect(onReady).toHaveBeenCalledOnce();
-        expect(service.retrieveSound('a')).toBe(shifted);
+        expect(service.retrieveSound('a')?.recording).toBe(shifted);
+      });
+
+      it('waits for its changed notes as well, which follow its pitch', async () => {
+        const note = {
+          id: 'n',
+          start: 0,
+          offset: 0,
+          length: 0.5,
+          semitones: 2,
+        };
+        const piece = mockAudioBuffer({ duration: 0.5 });
+        renderPiece.mockResolvedValue(piece);
+        await service.restoreTrack('a', new ArrayBuffer(8), 0, {
+          clips: [note],
+        });
+        const { promise, resolve } = Promise.withResolvers<AudioBuffer>();
+        await settle();
+        renderPiece.mockReturnValue(promise);
+        service.setPitch('a', 1);
+        const onReady = wait('a');
+        await vi.runAllTimersAsync();
+        expect(onReady).not.toHaveBeenCalled();
+        resolve(piece);
+        await settle();
+        expect(onReady).toHaveBeenCalledOnce();
+        expect(service.retrieveSound('a')?.recording).toBe(shifted);
       });
 
       it('waits only for the tracks it was asked about', async () => {

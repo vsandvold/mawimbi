@@ -234,15 +234,16 @@ export const useTrackControlsSync = (tracks: Track[]) => {
 
 const PITCH_LOADING_KEY = 'pitch-loading';
 
-// Says when a track that was loaded shifted is not to be heard yet, and when
-// shifting failed. A change made in the drawer shows its progress there.
+// Says when a track that was loaded shifted, or notes of it, are not to be heard
+// yet, and when shifting failed. A change made in the drawer shows its progress there.
 export const usePitchMessages = (tracks: Track[]) => {
   const trackHook = useTrackService();
   const message = useMessage();
-  const reportedRef = useRef(new Set<TrackId>());
 
   const isLoading = tracks.some(
-    ({ trackId }) => trackHook.getPitchState(trackId)?.sound === null,
+    ({ trackId }) =>
+      trackHook.getPitchState(trackId)?.sound === null ||
+      trackHook.getPiecesState(trackId)?.isIncomplete,
   );
   useEffect(() => {
     if (!isLoading) return;
@@ -251,24 +252,43 @@ export const usePitchMessages = (tracks: Track[]) => {
     return () => dismissMessage(PITCH_LOADING_KEY);
   }, [isLoading, message]);
 
+  useFailureMessages(
+    tracks,
+    ({ trackId }) => trackHook.getPitchState(trackId)?.status === 'failed',
+    'pitch',
+    (name) => `Could not shift ${name}. It plays at its original pitch.`,
+  );
+  useFailureMessages(
+    tracks,
+    ({ trackId }) => trackHook.getPiecesState(trackId)?.status === 'failed',
+    'notes',
+    (name) => `Could not change a note of ${name}. It plays as recorded.`,
+  );
+};
+
+function useFailureMessages(
+  tracks: Track[],
+  hasFailed: (track: Track) => boolean,
+  key: string,
+  describe: (fileName: string) => string,
+): void {
+  const message = useMessage();
+  const reportedRef = useRef(new Set<TrackId>());
   const failedIds = tracks
+    .filter(hasFailed)
     .map(({ trackId }) => trackId)
-    .filter((id) => trackHook.getPitchState(id)?.status === 'failed')
     .join();
   useEffect(() => {
     const reported = reportedRef.current;
     const failed = new Set(failedIds.split(',').filter(Boolean));
     for (const { trackId, fileName } of tracks) {
       if (!failed.has(trackId) || reported.has(trackId)) continue;
-      message(`Could not shift ${fileName}. It plays at its original pitch.`, {
-        type: 'error',
-        key: `pitch-${trackId}`,
-      });
+      message(describe(fileName), { type: 'error', key: `${key}-${trackId}` });
     }
     reportedRef.current = failed;
     // Only a new failure is news, not another change of the tracks.
   }, [failedIds]); // eslint-disable-line react-hooks/exhaustive-deps
-};
+}
 
 function toStoredProject(state: ProjectState): StoredProject {
   const now = Date.now();

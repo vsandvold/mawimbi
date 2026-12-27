@@ -111,11 +111,17 @@ function createWindowReporter(
   return (start, end) => {
     // Of several pieces, only the one that is seen most can be previewed.
     const clip = findMostHeard(clips, start, end);
-    const toRecording = clip ? clip.offset - clip.start : 0;
-    request.startSeconds = clip ? start + toRecording : 0;
-    request.endSeconds = clip ? end + toRecording : 0;
+    request.startSeconds = clip ? toRecordingTime(clip, start) : 0;
+    request.endSeconds = clip ? toRecordingTime(clip, end) : 0;
     report(request);
   };
+}
+
+function toRecordingTime(
+  { start, offset, stretch = 1 }: Clip,
+  songTime: number,
+): number {
+  return offset + (songTime - start) / stretch;
 }
 
 export default StringTrack;

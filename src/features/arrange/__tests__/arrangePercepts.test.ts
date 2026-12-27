@@ -91,6 +91,27 @@ describe('arrangePercepts', () => {
     expect(at([quiet, loud], 1.75).pitch).toBe(63);
   });
 
+  it('draws a note higher that sounds higher', () => {
+    const clips = [clip(0, 0, 1), clip(1, 1, 1, { semitones: 7 })];
+    expect(at(clips, 0.5).pitch).toBe(60);
+    expect(at(clips, 1.5).pitch).toBe(68);
+    const { features } = arrangePercepts(RECORDING, clips);
+    expect(features.regionMidi[60]).toBe(RECORDING.regionMidi[60] + 7);
+  });
+
+  it('follows a clip that is held longer or cut short', () => {
+    const held = [clip(1, 2, 2, { stretch: 2, fadeOut: 1 })];
+    expect(at(held, 1.1).pitch).toBe(62);
+    expect(at(held, 2.9).pitch).toBe(62);
+    expect(at(held, 3.1)).toEqual({ loudness: 1, pitch: 63 });
+    expect(at(held, 4.9).loudness).toBeLessThan(0.6);
+    expect(at(held, 5.1).loudness).toBe(0);
+    const short = [clip(1, 8, 2, { stretch: 0.5 })];
+    expect(at(short, 1.4).pitch).toBe(68);
+    expect(at(short, 1.6).pitch).toBe(69);
+    expect(at(short, 2)).toEqual({ loudness: 1, pitch: 69 });
+  });
+
   it('has no frames without clips', () => {
     expect(arrangePercepts(RECORDING, []).features.count).toBe(0);
   });

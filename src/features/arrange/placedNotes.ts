@@ -5,26 +5,26 @@
 import { type NoteEvent } from '../notes/events';
 import {
   type Clip,
-  getClipEnd,
-  getShift,
+  getPlacement,
   MIN_CLIP_SECONDS,
+  type Placement,
+  toSongTime,
 } from '../tracks/clips';
 
-export type PlacedNote = {
+export type PlacedNote = Placement & {
   event: NoteEvent;
   /** Its place among all of the recording, from 0. Edits do not change it. */
   index: number;
   /** What belongs to it, in seconds of the recording: up to the next one. */
   from: number;
   to: number;
-  /** From a time in the recording to the one in the song. */
-  shift: number;
   /** Whether it is silent. It is then where it was recorded. */
   isRemoved: boolean;
   gainDb: number;
+  semitones: number;
 };
 
-export type NoteSpan = Pick<PlacedNote, 'from' | 'to' | 'shift'>;
+export type NoteSpan = Placement & Pick<PlacedNote, 'from' | 'to'>;
 
 /**
  * A note is cut this long before it begins. The fade of the piece before ends
@@ -32,6 +32,7 @@ export type NoteSpan = Pick<PlacedNote, 'from' | 'to' | 'shift'>;
  */
 const CUT_LEAD_S = 0.01;
 const SAME_SHIFT_S = 0.001;
+const SAME_STRETCH = 1e-6;
 
 /**
  * Every note as often as it is heard, and those that are not heard once, in
@@ -52,41 +53,46 @@ export function placeNotes(
           clip.offset + clip.length > start + CUT_LEAD_S,
       );
       if (heard.length === 0) {
-        return [{ ...span, shift: homeShift, isRemoved: true, gainDb: 0 }];
+        const home = { shift: homeShift, stretch: 1 };
+        return [{ ...span, ...home, isRemoved: true, gainDb: 0, semitones: 0 }];
       }
       return heard.map((clip) => ({
         ...span,
-        shift: getShift(clip),
+        ...getPlacement(clip),
         isRemoved: false,
         gainDb: clip.gainDb ?? 0,
+        semitones: clip.semitones ?? 0,
       }));
     })
     .sort((a, b) => getNoteStart(a) - getNoteStart(b));
 }
 
 /** In the song. */
-export function getNoteStart({ event, shift }: PlacedNote): number {
-  return event.start + shift;
+export function getNoteStart(note: PlacedNote): number {
+  return toSongTime(note, note.event.start);
 }
 
 /** Where it has died away in the song. */
-export function getNoteEnd({ event, to, shift }: PlacedNote): number {
-  return Math.min(event.end, to) + shift;
+export function getNoteEnd(note: PlacedNote): number {
+  return toSongTime(note, Math.min(note.event.end, note.to));
 }
 
-export function isSameShift(a: number, b: number): boolean {
-  return Math.abs(a - b) < SAME_SHIFT_S;
+export function isSamePlacement(a: Placement, b: Placement): boolean {
+  return (
+    Math.abs(a.shift - b.shift) < SAME_SHIFT_S &&
+    Math.abs(a.stretch - b.stretch) < SAME_STRETCH
+  );
 }
 
 /** Whether a clip is a piece of one of these. */
 export function isPieceOf(clip: Clip, spans: readonly NoteSpan[]): boolean {
-  const middle = (clip.start + getClipEnd(clip)) / 2;
-  const shift = getShift(clip);
+  const middle = clip.offset + clip.length / 2;
+  const placement = getPlacement(clip);
   return spans.some(
     (span) =>
-      isSameShift(shift, span.shift) &&
-      middle >= span.from + span.shift &&
-      middle < span.to + span.shift,
+      isSamePlacement(placement, span) &&
+      middle >= span.from &&
+      middle < span.to,
   );
 }
 

@@ -8,6 +8,7 @@ import {
   playClips,
   SCHEDULE_INTERVAL_SECONDS,
   type ClipPlayback,
+  type ClipSound,
 } from './playClips';
 
 /** What a browser computes at a time. */
@@ -22,7 +23,8 @@ class TrackPlayer {
   readonly output = new Tone.Gain();
   private readonly transport = Tone.getTransport();
   private readonly context = Tone.getContext();
-  private sound: AudioBuffer | null = null;
+  private sound: ClipSound | null = null;
+  private clips: Clip[] = [];
   private playback: ClipPlayback | null = null;
   private timer: number | null = null;
   private playedFrom = 0;
@@ -30,18 +32,15 @@ class TrackPlayer {
   private hold: ConstantSourceNode | null = null;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private clips: Clip[]) {
+  constructor() {
     this.transport.on('start', this.handleStart);
     this.transport.on('stop', this.stop);
     this.transport.on('pause', this.stop);
   }
 
-  setSound(audioBuffer: AudioBuffer): void {
-    this.sound = audioBuffer;
-    this.update();
-  }
-
-  setClips(clips: Clip[]): void {
+  /** Silent until the first call. */
+  setSound(sound: ClipSound, clips: Clip[]): void {
+    this.sound = sound;
     this.clips = clips;
     this.update();
   }

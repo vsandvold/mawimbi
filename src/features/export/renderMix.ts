@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import { TRACK_CHANNEL_COUNT } from '../tracks/channelVolume';
-import { type Clip } from '../tracks/clips';
+import { type Clip, getClipEnd } from '../tracks/clips';
 import { EDGE_FADE_SECONDS } from '../tracks/clipSegments';
 import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
@@ -9,6 +9,7 @@ import {
   playClips,
   SCHEDULE_INTERVAL_SECONDS,
   type ClipPlayback,
+  type ClipSound,
 } from '../tracks/playClips';
 import { getMaxTailSeconds, TAIL_END_DB } from './mixTail';
 
@@ -16,7 +17,7 @@ const MIX_CHANNEL_COUNT = 2;
 const FULL_SCALE = 1;
 
 export type MixTrack = {
-  audioBuffer: AudioBuffer;
+  sound: ClipSound;
   /** At least one. */
   clips: Clip[];
   volumeDb: number;
@@ -90,10 +91,13 @@ export function finishMix(
   };
 }
 
-function getEndSeconds({ audioBuffer, clips }: MixTrack): number {
-  const ends = clips.map(
-    ({ start, offset, length }) =>
-      start + Math.min(length, audioBuffer.duration - offset),
+function getEndSeconds({ sound, clips }: MixTrack): number {
+  const { duration } = sound.recording;
+  const ends = clips.map((clip) =>
+    getClipEnd({
+      ...clip,
+      length: Math.min(clip.length, duration - clip.offset),
+    }),
   );
   return Math.max(...ends);
 }
@@ -127,7 +131,7 @@ function scheduleWhileRendering(
 }
 
 async function addTrack(
-  { audioBuffer, clips, volumeDb, effects, echoSync }: MixTrack,
+  { sound, clips, volumeDb, effects, echoSync }: MixTrack,
   context: Tone.OfflineContext,
 ): Promise<ClipPlayback> {
   const output = new Tone.Gain({ context });
@@ -140,7 +144,7 @@ async function addTrack(
   });
   const nodes = await buildEffectsChain(effects, context, echoSync);
   output.chain(...nodes, channel, context.destination);
-  return playClips(context, audioBuffer, clips, output, 0, 0);
+  return playClips(context, sound, clips, output, 0, 0);
 }
 
 function getPeak(samples: Float32Array): number {

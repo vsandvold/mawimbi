@@ -1,8 +1,12 @@
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeftRight,
+  ChevronsRightLeft,
   Merge,
   Minus,
   Play,
@@ -25,8 +29,13 @@ import {
 import { type PlacedNote } from '../arrange/placedNotes';
 import { type EventUnit } from '../notes/eventUnit';
 import { getPitchName } from '../notes/pitchName';
-import { MAX_CLIP_GAIN_DB, MIN_CLIP_GAIN_DB } from '../tracks/clips';
-import { ORIGINAL_PITCH } from '../tracks/pitch';
+import {
+  MAX_CLIP_GAIN_DB,
+  MAX_STRETCH,
+  MIN_CLIP_GAIN_DB,
+  MIN_STRETCH,
+} from '../tracks/clips';
+import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import BottomSheet from './BottomSheet';
 import { getInstrumentDisplayName } from './instrumentIcons';
@@ -34,8 +43,8 @@ import { useNoteEditing } from './useNoteEditing';
 import { useTrackInFocus } from './useTrackInFocus';
 import './EditBottomSheet.css';
 
-/** Four rows of buttons, or two rows of two on a short screen. */
-const SNAP_POINT_PX = 212;
+/** Five rows of buttons, or two on a short screen. */
+const SNAP_POINT_PX = 264;
 const SMALL_SNAP_POINT_PX = 108;
 
 const MIN_SECTION_PHRASES = 2;
@@ -64,7 +73,7 @@ type EditBottomSheetProps = {
 };
 
 /**
- * Edits the note at the beam, in String mode as it is (spec 013, N1 to N4).
+ * Edits the note at the beam, in String mode as it is (spec 013, N1 to N5).
  * How much is selected stays while one looks at other tracks, and until the
  * sheet is opened again.
  */
@@ -143,11 +152,13 @@ const EditControls = ({
   onShowEffects,
 }: EditControlsProps) => {
   const editing = useNoteEditing({ track, beats, extent, isAlone, onSeekTo });
-  const { isRemoved, isEditable, gains, phraseCount, current } = editing;
+  const { isRemoved, isEditable, phraseCount, current } = editing;
+  const { gains, pitches, stretches } = editing;
   const { width } = extent;
   const unitLabel = UNIT_LABELS[editing.unit ?? 'note'];
   const stepName = width === 'note' ? unitLabel.toLowerCase() : 'phrase';
   const canChange = isEditable && !isRemoved;
+  const canTune = canChange && editing.isTunable;
 
   // Counted from what is there, so that the first tap already does something.
   const phrasesLeft = phraseCount - (current?.event.phrase ?? 0);
@@ -248,6 +259,33 @@ const EditControls = ({
 
       <div className="edit-sheet__row">
         <ActionButton
+          label="Lower"
+          icon={<ArrowDown />}
+          onClick={editing.lower}
+          disabled={!canTune || pitches.every((n) => n <= MIN_SEMITONES)}
+        />
+        <ActionButton
+          label="Higher"
+          icon={<ArrowUp />}
+          onClick={editing.higher}
+          disabled={!canTune || pitches.every((n) => n >= MAX_SEMITONES)}
+        />
+        <ActionButton
+          label="Shorter"
+          icon={<ChevronsRightLeft />}
+          onClick={editing.shorten}
+          disabled={!canTune || stretches.some(isShortest)}
+        />
+        <ActionButton
+          label="Longer"
+          icon={<ChevronsLeftRight />}
+          onClick={editing.lengthen}
+          disabled={!canTune || stretches.some(isLongest)}
+        />
+      </div>
+
+      <div className="edit-sheet__row">
+        <ActionButton
           label="Earlier"
           icon={<ArrowLeft />}
           onClick={editing.moveEarlier}
@@ -278,13 +316,13 @@ const EditControls = ({
         {width === 'section' && (
           <>
             <ActionButton
-              label="Shorter"
+              label="Fewer"
               icon={<Minus />}
               onClick={() => setPhrases(phrases - 1)}
               disabled={phrases <= MIN_SECTION_PHRASES}
             />
             <ActionButton
-              label="Longer"
+              label="More"
               icon={<Plus />}
               onClick={() => setPhrases(phrases + 1)}
               disabled={phrases >= phrasesLeft}
@@ -364,7 +402,7 @@ function describeSelection(
 }
 
 function describeState(editing: Editing, track: Track): string {
-  const { selected, isRemoved, gains, unit, current, isSearching } = editing;
+  const { selected, isRemoved, unit, current, isSearching } = editing;
   const isOne = selected.length === 1;
   const semitones = track.pitchSemitones ?? ORIGINAL_PITCH;
   const what = isOne
@@ -373,18 +411,52 @@ function describeState(editing: Editing, track: Track): string {
   const parts = selected.length > 0 ? [what] : [];
   if (isSearching && current) parts.push('looking closer…');
   if (isRemoved && (current || selected.length === 0)) parts.push('removed');
-  else if (gains.length > 1) parts.push('mixed volume');
-  else if (gains[0]) parts.push(formatDb(gains[0]));
+  else parts.push(...describeChanges(editing));
+  if (editing.isRendering) parts.push('changing…');
   return parts.filter(Boolean).join(' · ');
 }
 
-function describePitches({ event }: PlacedNote, semitones: number): string {
-  const names = event.pitches.map((midi) => getPitchName(midi + semitones));
+/** Without "semitones": all four have to fit between two buttons. */
+function describeChanges({ gains, pitches, stretches }: Editing): string[] {
+  const parts: string[] = [];
+  if (pitches.length > 1) parts.push('mixed pitch');
+  else if (pitches[0]) parts.push(formatSigned(pitches[0]));
+  if (stretches.length > 1) parts.push('mixed length');
+  else if (stretches[0] !== 1) parts.push(formatStretch(stretches[0]));
+  if (gains.length > 1) parts.push('mixed volume');
+  else if (gains[0]) parts.push(formatDb(gains[0]));
+  return parts;
+}
+
+function describePitches(
+  { event, semitones }: PlacedNote,
+  trackSemitones: number,
+): string {
+  const shift = semitones + trackSemitones;
+  const names = event.pitches.map((midi) => getPitchName(midi + shift));
   return [...new Set(names)].slice(0, MAX_PITCH_NAMES).join(' ');
 }
 
 function formatDb(db: number): string {
-  return db > 0 ? `+${db} dB` : `−${-db} dB`;
+  return `${formatSigned(db)} dB`;
+}
+
+function formatStretch(stretch: number): string {
+  return `${Math.round(100 * stretch)} %`;
+}
+
+function formatSigned(value: number): string {
+  return value > 0 ? `+${value}` : `−${-value}`;
+}
+
+const STRETCH_TOLERANCE = 1e-6;
+
+function isShortest(stretch: number): boolean {
+  return stretch <= MIN_STRETCH + STRETCH_TOLERANCE;
+}
+
+function isLongest(stretch: number): boolean {
+  return stretch >= MAX_STRETCH - STRETCH_TOLERANCE;
 }
 
 export default EditBottomSheet;

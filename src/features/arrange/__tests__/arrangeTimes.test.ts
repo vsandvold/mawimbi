@@ -61,6 +61,15 @@ describe('arrangeNotes', () => {
     expect(arrangeNotes([note(1, 3)], clips)).toEqual([note(1, 3)]);
   });
 
+  it('changes the pitch and the length of the notes with their clip', () => {
+    const clips = [clip(0, 0, 2), clip(2, 2, 2, { semitones: 3, stretch: 2 })];
+    expect(arrangeNotes([note(0, 1), note(2, 3)], clips)).toEqual([
+      note(0, 1),
+      note(2, 4, 63),
+    ]);
+    expect(arrangeTimes([1, 3], clips)).toEqual([1, 4]);
+  });
+
   it('keeps the bends with the part that they belong to', () => {
     const bent = { ...note(0, 4), pitchBends: [0, 1, 2, 3] };
     const [half] = arrangeNotes([bent], [clip(5, 2, 2)]);

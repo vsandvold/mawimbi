@@ -458,6 +458,50 @@ test('a file of version 2 opens and sounds as it did', async ({ page }) => {
   expect(levelAt(mix, MUTED_HZ, 0.5)).toBeLessThan(ABSENT);
 });
 
+/** As above: files with notes at another pitch or length have version 3. */
+test('a file of version 3 opens and sounds as it did', async ({ page }) => {
+  await openProjectFile(page, path.join(FIXTURES_DIR, 'project-v3.mawimbi'));
+  await expectTracks(page, 4);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings.title).toBe('Version 3');
+  expect(tracks).toMatchObject([
+    {
+      clips: [
+        { id: 'higher', start: 0, offset: 0.1, length: 0.6, semitones: 3 },
+        { id: 'held', start: 1, offset: 1.2, length: 0.5, stretch: 1.6 },
+        {
+          id: 'both',
+          start: 2,
+          offset: 0.2,
+          length: 0.5,
+          gainDb: -6,
+          semitones: -5,
+          stretch: 0.5,
+        },
+      ],
+    },
+    { pitchSemitones: -2, clips: [{ id: 'back', semitones: 2 }] },
+    { clips: [] },
+    { startTime: 2.5 },
+  ]);
+
+  const mix = await exportMix(page);
+  const recorded: [name: string, hz: number, from: number, level: number][] = [
+    ['higher', GUITAR_HZ * 2 ** (3 / 12), 0.2, 0.1424],
+    ['held', 660, 1.1, 0.113],
+    ['held until its end', 660, 1.55, 0.1572],
+    ['both', GUITAR_HZ * 2 ** (-5 / 12), 2.02, 0.0543],
+    ['back at the original pitch', VOCALS_HZ, 3.1, 0.0884],
+  ];
+  for (const [name, hz, from, level] of recorded) {
+    const dbOff = 20 * Math.log10(levelAt(mix, hz, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+  expect(levelAt(mix, GUITAR_HZ, 0.2)).toBeLessThan(ABSENT);
+  expect(levelAt(mix, SHIFTED_VOCALS_HZ, 3.1)).toBeLessThan(ABSENT);
+});
+
 async function deleteFromList(page: Page, project: Locator) {
   await project.getByLabel('Delete project').click();
   const dialog = page.getByRole('alertdialog');

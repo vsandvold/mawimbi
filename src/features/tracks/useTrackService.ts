@@ -37,6 +37,10 @@ export function useTrackService() {
     /** The sound that a track has now, and whether another is on its way. */
     getPitchState: (trackId: TrackId) => service.signals.pitch(trackId)?.value,
 
+    /** What the track plays now, and whether notes of it are on their way. */
+    getPiecesState: (trackId: TrackId) =>
+      service.signals.pieces(trackId)?.value,
+
     // --- Focus actions ---
 
     focusTrack,

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { getClips, type Clip } from '../clips';
-import { toSegments } from '../clipSegments';
+import { getPieceKey, toSegments } from '../clipSegments';
 
 const RATE = 1000;
 const RECORDING = 10 * RATE;
@@ -71,4 +71,38 @@ it('stays inside a recording that is shorter than it was', () => {
   expect(toSegments([clip(0, 8, 2), clip(3, 9.5, 0.5)], 9000, RATE)).toEqual([
     { ...whole, start: 0, offset: 8000, length: 1000, fadeIn: EDGE },
   ]);
+});
+
+it('plays a changed clip from a piece of its own, as long as it sounds', () => {
+  const higher = clip(1, 1, 1, { semitones: 2 });
+  const held = clip(2, 2, 1, { stretch: 1.5, gainDb: -20 });
+  const [, second, third] = segments(clip(0, 0, 1), higher, held);
+  const piece = { ...whole, offset: 0, fadeIn: EDGE, fadeOut: EDGE };
+  expect(second).toEqual({
+    ...piece,
+    start: 1000,
+    length: 1000 + EDGE,
+    piece: getPieceKey(higher),
+  });
+  expect(third).toEqual({
+    ...piece,
+    start: 2000,
+    length: 1500 + EDGE,
+    gain: expect.closeTo(0.1),
+    piece: getPieceKey(held),
+  });
+});
+
+it('keeps the attack at the beginning of the recording, also changed', () => {
+  expect(segments(clip(0, 0, 1, { stretch: 2 }))[0]).toMatchObject({
+    length: 2000 + EDGE,
+    fadeIn: 0,
+  });
+});
+
+it('never joins changed clips, because each is rendered for itself', () => {
+  const change = { semitones: 1 };
+  expect(segments(clip(0, 0, 1, change), clip(1, 1, 1, change))).toHaveLength(
+    2,
+  );
 });

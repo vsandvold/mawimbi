@@ -16,7 +16,11 @@ vi.mock('../playClips', () => ({
 }));
 
 const NOW = 0.05;
-const sound = {} as AudioBuffer;
+const makeSound = () => ({
+  recording: {} as AudioBuffer,
+  pieces: new Map<string, AudioBuffer>(),
+});
+const sound = makeSound();
 const clips: Clip[] = [{ id: 'a', start: 5, offset: 0, length: 1 }];
 const transport = Tone.getTransport();
 const context = Tone.getContext();
@@ -36,8 +40,8 @@ beforeEach(() => {
 });
 
 it('plays from where the transport starts, until it stops', () => {
-  const player = new TrackPlayer(clips);
-  player.setSound(sound);
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
   expect(playClips).not.toHaveBeenCalled();
 
   emit('start', 0.1, 3);
@@ -55,35 +59,35 @@ it('plays from where the transport starts, until it stops', () => {
 });
 
 it('starts once when it is told of a start twice', () => {
-  new TrackPlayer(clips).setSound(sound);
+  new TrackPlayer().setSound(sound, clips);
   emit('start', 0.1, 3);
   emit('start', 0.1, 3);
   expect(playClips).toHaveBeenCalledOnce();
 });
 
 it('is silent until it has a sound, and then joins in', () => {
-  const player = new TrackPlayer(clips);
+  const player = new TrackPlayer();
   Object.assign(transport, { state: 'started' });
   vi.mocked(transport.getSecondsAtTime).mockReturnValue(7);
   emit('start', 0.1, 0);
   expect(playClips).not.toHaveBeenCalled();
-  player.setSound(sound);
+  player.setSound(sound, clips);
   expect(vi.mocked(playClips).mock.calls[0].slice(4)).toEqual([7, NOW]);
 });
 
 // A track that arrives between a press of play and the news of it would
 // otherwise play twice.
 it('does not play twice when the start is told of late', () => {
-  const player = new TrackPlayer(clips);
+  const player = new TrackPlayer();
   Object.assign(transport, { state: 'started' });
-  player.setSound(sound);
+  player.setSound(sound, clips);
   emit('start', 0.1, 0);
   expect(playClips).toHaveBeenCalledTimes(2);
   expect(playbacks()[0].stop).toHaveBeenCalledWith(0.1);
 });
 
 it('joins in where the transport is when the page was too busy', () => {
-  new TrackPlayer(clips).setSound(sound);
+  new TrackPlayer().setSound(sound, clips);
   vi.mocked(context.immediate).mockReturnValue(0.3);
   emit('start', 0.1, 2);
   expect(playbacks()[0].stop).toHaveBeenCalledWith(0);
@@ -91,7 +95,7 @@ it('joins in where the transport is when the page was too busy', () => {
 });
 
 it('joins in later still when that was not enough', () => {
-  new TrackPlayer(clips).setSound(sound);
+  new TrackPlayer().setSound(sound, clips);
   vi.mocked(context.immediate)
     .mockReturnValue(0.5)
     .mockReturnValueOnce(0.3)
@@ -105,14 +109,14 @@ it('joins in later still when that was not enough', () => {
 });
 
 it('exchanges sound and clips while it plays', () => {
-  const player = new TrackPlayer(clips);
-  player.setSound(sound);
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
   emit('start', 0.1, 0);
   const [{ exchange }] = playbacks();
-  player.setClips([]);
+  player.setSound(sound, []);
   expect(exchange).toHaveBeenLastCalledWith(sound, [], NOW);
-  const other = {} as AudioBuffer;
-  player.setSound(other);
+  const other = makeSound();
+  player.setSound(other, []);
   expect(exchange).toHaveBeenLastCalledWith(other, [], NOW);
   expect(playClips).toHaveBeenCalledOnce();
 });
@@ -120,8 +124,8 @@ it('exchanges sound and clips while it plays', () => {
 // Volumes froze in the middle of a change (e2e/editing-foundation.spec.ts).
 it('keeps its output at work for a while after it stops', () => {
   vi.useFakeTimers();
-  const player = new TrackPlayer(clips);
-  player.setSound(sound);
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
   emit('start', 0.1, 0);
   const hold = vi.mocked(context.createConstantSource).mock.results[0].value;
   emit('pause', 0.7);
@@ -133,8 +137,8 @@ it('keeps its output at work for a while after it stops', () => {
 });
 
 it('leaves the transport when it goes', () => {
-  const player = new TrackPlayer(clips);
-  player.setSound(sound);
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
   emit('start', 0.1, 0);
   player.dispose();
   expect(playbacks()[0].stop).toHaveBeenCalled();

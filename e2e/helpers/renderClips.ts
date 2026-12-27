@@ -56,7 +56,8 @@ export async function renderClips(
       );
       const context = new Tone.OfflineContext(native);
       const output = new Tone.Gain({ context }).connect(context.destination);
-      playClips(context, recording, clips, output, position, 0).schedule(
+      const sound = { recording, pieces: new Map() };
+      playClips(context, sound, clips, output, position, 0).schedule(
         0,
         Infinity,
       );

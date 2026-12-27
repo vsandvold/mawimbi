@@ -1,0 +1,164 @@
+// TrackPieces — the sounds of the notes of a track that have a pitch or length
+// of their own (spec 013, N5).
+//
+// Each piece is rendered alone, from the original, so that it is shifted only
+// once however the track is shifted. What is played changes when all pieces are
+// ready, so nothing is ever heard half changed. Only those in use are kept.
+
+import { signal, type ReadonlySignal } from '@preact/signals-react';
+import { type Clip, getClipEnd, isRendered } from './clips';
+import { EDGE_FADE_SECONDS, getPieceKey } from './clipSegments';
+import { type ClipSound } from './playClips';
+import { renderPiece } from './renderPitch';
+import { renderQueue } from './renderQueue';
+import { type TrackSound } from './TrackPitch';
+
+export type PiecesState = {
+  status: 'ready' | 'rendering' | 'failed';
+  /** The clips that are played now. They can trail what was asked for. */
+  clips: Clip[] | null;
+  /** What is played now. `null` as long as the track has no sound at all. */
+  sound: ClipSound | null;
+  /** Whether some of them are silent, because the track was just loaded. */
+  isIncomplete: boolean;
+};
+
+class TrackPieces {
+  readonly state: ReadonlySignal<PiecesState>;
+
+  private readonly _state = signal<PiecesState>({
+    status: 'ready',
+    clips: null,
+    sound: null,
+    isIncomplete: false,
+  });
+  private sound: TrackSound | null = null;
+  /** Of `sound`, by key. */
+  private pieces = new Map<string, AudioBuffer>();
+  // Counts requests. A render that an older one began is void.
+  private requestCount = 0;
+
+  constructor(
+    private readonly original: AudioBuffer,
+    private clips: Clip[],
+    private readonly onSound: (sound: ClipSound, clips: Clip[]) => void,
+  ) {
+    this.state = this._state;
+  }
+
+  /** The whole recording, at the pitch of the track. */
+  setSound(sound: TrackSound): void {
+    const isSamePitch = sound.semitones === this.sound?.semitones;
+    if (!isSamePitch) this.pieces = new Map();
+    this.sound = sound;
+    void this.update();
+  }
+
+  setClips(clips: Clip[]): void {
+    this.clips = clips;
+    void this.update();
+  }
+
+  /** What is still being rendered is dropped. */
+  cancel(): void {
+    this.requestCount++;
+  }
+
+  private async update(): Promise<void> {
+    this.cancel();
+    const { sound, pieces, clips } = this;
+    if (!sound) return;
+    const request = this.requestCount;
+    const isVoid = () => request !== this.requestCount;
+    const missing = clips.filter(
+      (clip) => isRendered(clip) && !pieces.has(getPieceKey(clip)),
+    );
+    if (missing.length === 0) {
+      this.finish('ready');
+      return;
+    }
+
+    // Nothing plays yet. In the wrong key beside the others, the changed notes
+    // would be worse than missing.
+    if (!this._state.value.sound) this.play({ isIncomplete: true });
+    this._state.value = { ...this._state.value, status: 'rendering' };
+    const failed = new Set<string>();
+    for (const clip of missing) {
+      const key = getPieceKey(clip);
+      if (pieces.has(key)) continue;
+      try {
+        const piece = await renderQueue.run(async () =>
+          isVoid() ? null : this.render(clip, sound.semitones),
+        );
+        // Kept also if it came too late: most of an edit is often the same.
+        if (piece) pieces.set(key, piece);
+        if (isVoid()) return;
+      } catch (error) {
+        if (isVoid()) return;
+        console.warn('[pitch] Could not change a note', error);
+        pieces.set(key, this.copy(clip));
+        failed.add(key);
+      }
+    }
+    this.finish(failed.size > 0 ? 'failed' : 'ready');
+    // The next edit is another try.
+    for (const key of failed) pieces.delete(key);
+  }
+
+  private finish(status: 'ready' | 'failed'): void {
+    const used = new Set(this.clips.filter(isRendered).map(getPieceKey));
+    for (const key of this.pieces.keys()) {
+      if (!used.has(key)) this.pieces.delete(key);
+    }
+    this.play({ isIncomplete: false });
+    this._state.value = { ...this._state.value, status };
+  }
+
+  private play({ isIncomplete }: { isIncomplete: boolean }): void {
+    const { clips } = this;
+    const sound = {
+      recording: this.sound!.audioBuffer,
+      pieces: new Map(this.pieces),
+    };
+    this._state.value = { ...this._state.value, clips, sound, isIncomplete };
+    this.onSound(sound, clips);
+  }
+
+  private render(clip: Clip, trackSemitones: number): Promise<AudioBuffer> {
+    return renderPiece(this.original, {
+      ...this.measure(clip),
+      semitones: (clip.semitones ?? 0) + trackSemitones,
+    });
+  }
+
+  /** As it was recorded, for want of anything better. */
+  private copy(clip: Clip): AudioBuffer {
+    const { numberOfChannels, sampleRate } = this.original;
+    const { offset, length, outputLength, tail } = this.measure(clip);
+    const piece = new AudioBuffer({
+      numberOfChannels,
+      length: outputLength + tail,
+      sampleRate,
+    });
+    const end = offset + Math.min(length, outputLength) + tail;
+    for (let channel = 0; channel < numberOfChannels; channel++) {
+      const samples = this.original.getChannelData(channel);
+      piece.copyToChannel(samples.subarray(offset, end), channel);
+    }
+    return piece;
+  }
+
+  private measure(clip: Clip) {
+    const toSamples = (seconds: number) =>
+      Math.round(seconds * this.original.sampleRate);
+    return {
+      offset: toSamples(clip.offset),
+      length: toSamples(clip.length),
+      outputLength: toSamples(getClipEnd(clip) - clip.start),
+      // Rounding can ask for one sample more.
+      tail: toSamples(EDGE_FADE_SECONDS) + 1,
+    };
+  }
+}
+
+export default TrackPieces;

@@ -1,10 +1,13 @@
 import {
   MAX_CLIP_GAIN_DB,
   MAX_CLIPS,
+  MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_CLIP_SECONDS,
+  MIN_STRETCH,
   type Clip,
 } from '../tracks/clips';
+import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
 
 /** Adding up fractions is not exact. */
 const TOLERANCE_SECONDS = 1e-6;
@@ -17,6 +20,8 @@ const FIELDS: Record<keyof Clip, true> = {
   fadeIn: true,
   fadeOut: true,
   gainDb: true,
+  semitones: true,
+  stretch: true,
 };
 
 /**
@@ -53,10 +58,11 @@ function checkClip(clip: unknown, duration: number): string | null {
   );
   if (unknownField) return `${unknownField} is not known`;
 
-  const { id, start, offset, length, fadeIn, fadeOut, gainDb } = clip as Record<
+  const { id, start, offset, length, ...rest } = clip as Record<
     keyof Clip,
     unknown
   >;
+  const { fadeIn, fadeOut, gainDb, semitones, stretch } = rest;
   if (typeof id !== 'string' || id === '') return 'id must be a text';
   const reason =
     checkRange('start', start, 0, Infinity) ??
@@ -66,9 +72,22 @@ function checkClip(clip: unknown, duration: number): string | null {
   if ((offset as number) + (length as number) > duration + TOLERANCE_SECONDS) {
     return 'it goes beyond the end of the recording';
   }
+  if (semitones !== undefined && !Number.isInteger(semitones)) {
+    return 'semitones must be a whole number';
+  }
+  const badStretch = checkOptional(
+    'stretch',
+    stretch,
+    MIN_STRETCH,
+    MAX_STRETCH,
+  );
+  if (badStretch !== null) return badStretch;
+  const soundingLength =
+    (length as number) * ((stretch as number | undefined) ?? 1);
   return (
-    checkOptional('fadeIn', fadeIn, 0, length as number) ??
-    checkOptional('fadeOut', fadeOut, 0, length as number) ??
+    checkOptional('semitones', semitones, MIN_SEMITONES, MAX_SEMITONES) ??
+    checkOptional('fadeIn', fadeIn, 0, soundingLength) ??
+    checkOptional('fadeOut', fadeOut, 0, soundingLength) ??
     checkOptional('gainDb', gainDb, MIN_CLIP_GAIN_DB, MAX_CLIP_GAIN_DB)
   );
 }

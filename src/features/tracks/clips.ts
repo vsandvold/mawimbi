@@ -10,28 +10,57 @@ export type Clip = {
   start: number;
   /** Where it begins in the recording. */
   offset: number;
+  /** Of the recording. In the song it lasts `stretch` times as long. */
   length: number;
   /** From silence, at most as long as the clip. */
   fadeIn?: number;
   /** To silence, at most as long as the clip. */
   fadeOut?: number;
   gainDb?: number;
+  /** Higher if positive, on top of the pitch of the track. */
+  semitones?: number;
+  stretch?: number;
 };
 
 export const MIN_CLIP_SECONDS = 0.05;
 export const MAX_CLIPS = 2000;
 export const MIN_CLIP_GAIN_DB = -24;
 export const MAX_CLIP_GAIN_DB = 9;
+export const MIN_STRETCH = 0.5;
+export const MAX_STRETCH = 2;
 
 const WHOLE_RECORDING_ID = 'recording';
 
-export function getClipEnd({ start, length }: Clip): number {
-  return start + length;
+type Timing = Pick<Clip, 'start' | 'offset' | 'length' | 'stretch'>;
+
+export function getClipEnd({ start, length, stretch = 1 }: Timing): number {
+  return start + length * stretch;
 }
 
-/** From a time in the recording to the one in the song where it is heard. */
-export function getShift({ start, offset }: Clip): number {
-  return start - offset;
+/**
+ * How times in the recording become those in the song where they are heard:
+ * `time * stretch + shift`. The same for all pieces that a clip is cut into.
+ */
+export type Placement = { shift: number; stretch: number };
+
+export function getPlacement({
+  start,
+  offset,
+  stretch = 1,
+}: Timing): Placement {
+  return { shift: start - offset * stretch, stretch };
+}
+
+export function toSongTime(
+  { shift, stretch }: Placement,
+  recordingTime: number,
+): number {
+  return recordingTime * stretch + shift;
+}
+
+/** Whether it needs a sound of its own instead of a part of the recording. */
+export function isRendered({ semitones = 0, stretch = 1 }: Clip): boolean {
+  return semitones !== 0 || stretch !== 1;
 }
 
 /**
@@ -58,7 +87,8 @@ export function getClips({
 }
 
 /**
- * Makes one clip of those that are played as if they had never been cut.
+ * Makes one clip of those that are played as if they had never been cut. Those
+ * with a sound of their own stay apart, so that each note keeps its attack.
  * `clips` have to be in the order of their start, and `tolerance` is in
  * seconds.
  */
@@ -82,8 +112,10 @@ export function joinClips(clips: readonly Clip[], tolerance: number): Clip[] {
 }
 
 function runsOn(before: Clip, clip: Clip, tolerance: number): boolean {
-  const shift = getShift(clip) - getShift(before);
+  const shift = getPlacement(clip).shift - getPlacement(before).shift;
   return (
+    !isRendered(before) &&
+    !isRendered(clip) &&
     Math.abs(clip.start - getClipEnd(before)) < tolerance &&
     Math.abs(shift) < tolerance &&
     (clip.gainDb ?? 0) === (before.gainDb ?? 0) &&

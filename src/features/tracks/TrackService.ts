@@ -20,10 +20,12 @@ import {
   type EffectId,
 } from './EffectsChain';
 import { getClipEnd, getClips, type Clip } from './clips';
+import { type ClipSound } from './playClips';
 import { type EchoSync } from './echoSync';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
 import { ORIGINAL_PITCH } from './pitch';
+import TrackPieces, { type PiecesState } from './TrackPieces';
 import TrackPitch, { type PitchState } from './TrackPitch';
 import { DEFAULT_VOLUME, type Track, type TrackId } from './types';
 
@@ -88,6 +90,9 @@ class TrackService {
     readonly pitch: (
       trackId: TrackId,
     ) => ReadonlySignal<PitchState> | undefined;
+    readonly pieces: (
+      trackId: TrackId,
+    ) => ReadonlySignal<PiecesState> | undefined;
   };
 
   private context: Context;
@@ -95,6 +100,7 @@ class TrackService {
   private signalStore = new Map<TrackId, TrackSignals>();
   private effectDisposers = new Map<TrackId, Array<() => void>>();
   private pitches = new Map<TrackId, TrackPitch>();
+  private pieces = new Map<TrackId, TrackPieces>();
   private onTrackCreated: TrackCreatedCallback | null = null;
 
   // Counts resets. Decoding takes a while, and what was begun before a reset
@@ -129,6 +135,10 @@ class TrackService {
         // A track that comes back by undo has a new one.
         void this.storeVersion.value;
         return this.pitches.get(trackId)?.state;
+      },
+      pieces: (trackId) => {
+        void this.storeVersion.value;
+        return this.pieces.get(trackId)?.state;
       },
     };
   }
@@ -378,26 +388,25 @@ class TrackService {
     pitchSemitones = ORIGINAL_PITCH,
     clips = getClips({ startTime, duration: audioBuffer.duration }),
   ): void {
-    const isOriginal = pitchSemitones === ORIGINAL_PITCH;
-    this.mixer.createChannel(
-      id,
-      isOriginal ? audioBuffer : null,
-      clips,
-      normalizationGainDb,
+    this.mixer.createChannel(id, normalizationGainDb);
+    const pieces = new TrackPieces(audioBuffer, clips, (sound, playedClips) =>
+      this.mixer.retrieveChannel(id)?.setSound(sound, playedClips),
     );
-    this.pitches.set(
-      id,
-      new TrackPitch(audioBuffer, pitchSemitones, (sound) =>
-        this.mixer.retrieveChannel(id)?.setSound(sound),
-      ),
-    );
+    const updateSound = () => {
+      const { sound } = pitch.state.value;
+      if (sound) pieces.setSound(sound);
+    };
+    const pitch = new TrackPitch(audioBuffer, pitchSemitones, updateSound);
+    updateSound();
+    this.pitches.set(id, pitch);
+    this.pieces.set(id, pieces);
     this.storeVersion.value++;
   }
 
   // --- Clips ---
 
   setClips(trackId: TrackId, clips: Clip[]): void {
-    this.mixer.retrieveChannel(trackId)?.setClips(clips);
+    this.pieces.get(trackId)?.setClips(clips);
   }
 
   // --- Pitch ---
@@ -406,19 +415,21 @@ class TrackService {
     this.pitches.get(trackId)?.set(semitones);
   }
 
-  /** What a track plays: its original sound, or that at another pitch. */
-  retrieveSound(trackId: TrackId): AudioBuffer | undefined {
-    return this.pitches.get(trackId)?.state.value.sound?.audioBuffer;
+  /** What a track plays, at the pitch and length that were asked for. */
+  retrieveSound(trackId: TrackId): ClipSound | undefined {
+    return this.pieces.get(trackId)?.state.value.sound ?? undefined;
   }
 
   /**
-   * Resolves when none of these tracks waits for a sound at another pitch.
-   * One that is removed in the meantime is not waited for.
+   * Resolves when neither these tracks nor a note of them wait for a sound at
+   * another pitch or length. One that is removed meanwhile is not waited for.
    */
-  whenPitchReady(trackIds: TrackId[]): Promise<void> {
+  whenSoundReady(trackIds: TrackId[]): Promise<void> {
     const isReady = computed(() =>
       trackIds.every(
-        (id) => this.signals.pitch(id)?.value.status !== 'rendering',
+        (id) =>
+          this.signals.pitch(id)?.value.status !== 'rendering' &&
+          this.signals.pieces(id)?.value.status !== 'rendering',
       ),
     );
     return new Promise((resolve) => {
@@ -436,6 +447,8 @@ class TrackService {
   deleteChannel(trackId: string): void {
     this.pitches.get(trackId)?.cancel();
     this.pitches.delete(trackId);
+    this.pieces.get(trackId)?.cancel();
+    this.pieces.delete(trackId);
     this.mixer.deleteChannel(trackId);
     this.storeVersion.value++;
   }
@@ -450,6 +463,8 @@ class TrackService {
     }
     for (const pitch of this.pitches.values()) pitch.cancel();
     this.pitches.clear();
+    for (const pieces of this.pieces.values()) pieces.cancel();
+    this.pieces.clear();
     this.mixer.deleteAllChannels();
     this.audioSourceRepository.clear();
     this.storeVersion.value++;

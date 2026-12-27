@@ -418,8 +418,8 @@ describe('per-track isolation', () => {
 
   beforeEach(() => {
     mixer = new MixerService();
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
-    mixer.createChannel('track-2', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
+    mixer.createChannel('track-2');
   });
 
   it('setting an effect on one channel leaves the other channel unwired', () => {

@@ -4,6 +4,20 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-27 — A changed note is rendered for itself, and keeps its attack
+
+**Decision:** A clip can have `semitones` and `stretch`. `TrackPieces` renders each such clip alone, from the original recording, and `playClips` plays the result in its place, live and in the export.
+**The first 60 ms are never stretched.** Measured with signalsmith-stretch 1.3.2 in headless Chromium: held twice as long, a note that began within 2 ms took 60 ms to reach its level. With its attack at its own speed it begins as recorded, and the rest is slowed a little more.
+**Therefore changed clips are never joined,** also where the recording runs on: each note of a phrase keeps its own attack, and one more edit renders only one note again.
+**`length` stays that of the recording,** and the clip lasts `length * stretch`. Cutting a clip then needs no special case, and checking it against the recording neither.
+**A held note sounds over the next one,** as a moved one does (spec 013, decision 1). Several notes are stretched together from the first one on, so that they keep their rhythm. The rest of the track stays where it is.
+**Four taps double or halve a note.** A step is a factor of 2^(1/4), so the same number of taps leads back exactly.
+**For the whole track, pitch is the setting of the effects sheet,** not that of every clip: one render instead of hundreds. Both add up, and each is rendered from the original only once.
+**After loading, a changed note is silent until it is rendered,** as a shifted track is (spec 011, decision 3). After an edit, the sound from before plays on.
+**Rendered in a worker, not in an offline audio context.** As a worklet, the library was stuck after about 125 renders, because Chromium keeps the WebAssembly memory of every context (`CLAUDE.md`). In the worker, one instance renders everything, in 26 instead of 41 ms.
+**Cost:** 26 ms for 0.4 s of stereo that comes out twice as long, on a desktop. Not measured on phones.
+**Source:** `specs/013-clips-and-arranging.md`, milestone 6; issue #671.
+
 ## 2026-12-27 — The selected note is where the beam is, and one track is in focus
 
 **Decision:** The edit sheet (`EditBottomSheet`, `useNoteEditing`) has no selection of its own: it is the last note that began at the position of the transport. Edit mode is gone. In its place, one track is in focus as long as a project is open (`trackInFocus.ts`), for the effects and the edit sheet alike, and a swipe right of the beam or the arrows there change it at any time.
