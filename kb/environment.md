@@ -2,6 +2,12 @@
 
 Observed incidents behind the remote-environment guidance in CLAUDE.md (the "If `tsc`/`vitest`/`playwright` suddenly fail with missing-package errors" block). The operational instructions live there; this file is the evidence, so future sessions can judge whether that guidance still holds — or retire it if the platform changes.
 
+## 2026-12-27 — Node 26.13.1 can crash the dev server in the middle of a CI e2e run
+
+- The `e2e` job failed with 124 of 200 tests on `ERR_CONNECTION_REFUSED` (PR #662). The cause stands once in the log, long before the list of failures: `[WebServer] abort: Lazy deopt after a fast API call with return value is unsupported`, in `Buffer.byteLength`, while Vite sent a 23 MB file. That is Node itself, not a test. Seen once; the run before it, with the same code, passed.
+- When all tests fail from one point on, search the log for `[WebServer]` first.
+- An agent's session cannot re-run the job: the request is answered with 403.
+
 ## 2026-12-26 — the project is on Node 26, the remote environment is not
 
 `.nvmrc`, CI and Netlify use Node 26. The remote environment ships Node 22 (the default) and 24. Both can install and run the project, with an `engines` warning. If something behaves differently here than in CI, run it on Node 26 first.
