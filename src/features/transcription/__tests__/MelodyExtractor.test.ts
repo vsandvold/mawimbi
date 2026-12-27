@@ -131,6 +131,8 @@ describe('resampleLinear', () => {
 // ---------------------------------------------------------------------------
 
 describe('extractMelody', () => {
+  const FRAME_SAMPLES = 256;
+
   beforeEach(() => {
     resetBasicPitch();
     vi.clearAllMocks();
@@ -228,6 +230,52 @@ describe('extractMelody', () => {
         [0.4, 0.2],
       ],
     });
+  });
+
+  // TensorFlow.js joins the model's windows 16 at a time and fails if one is
+  // left alone. Seen in a real browser at exactly these lengths.
+  it.each([
+    { samples: 574_784, windows: 16, given: 574_784 },
+    { samples: 574_785, windows: 17, given: 610_949 },
+    { samples: 610_948, windows: 17, given: 610_949 },
+    { samples: 610_949, windows: 18, given: 610_949 },
+    { samples: 1_153_409, windows: 33, given: 1_189_573 },
+    // 257 windows make 17 groups, and so do 272
+    { samples: 9_254_145, windows: 257, given: 9_868_933 },
+    { samples: 9_800_000, windows: 272, given: 9_868_933 },
+  ])(
+    'gives the model $given samples for $samples ($windows windows)',
+    async ({ samples, given }) => {
+      await extractMelody(new Float32Array(samples), MODEL_SAMPLE_RATE);
+
+      expect(mockEvaluateModel.mock.calls[0][0]).toHaveLength(given);
+    },
+  );
+
+  it('leaves out what the model hears in the added silence', async () => {
+    const samples = 574_785;
+    mockEvaluateModel.mockImplementation(
+      async (
+        signal: Float32Array,
+        onComplete: (...args: unknown[]) => void,
+      ) => {
+        const frames = Array.from(
+          { length: Math.floor(signal.length / FRAME_SAMPLES) },
+          () => [0],
+        );
+        onComplete(frames, frames, frames);
+      },
+    );
+
+    await extractMelody(new Float32Array(samples), MODEL_SAMPLE_RATE);
+
+    const [output] = mockDecodeNotes.mock.calls[0] as [
+      { frames: number[][]; onsets: number[][] },
+      unknown,
+    ];
+    const framesOfSound = Math.ceil(samples / FRAME_SAMPLES);
+    expect(output.frames).toHaveLength(framesOfSound);
+    expect(output.onsets).toHaveLength(framesOfSound);
   });
 
   it('looks for the sure notes as well', async () => {

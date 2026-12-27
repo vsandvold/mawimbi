@@ -282,6 +282,9 @@ A `.then()`/`.catch()` callback of a long-running background operation still run
 ### A cached Transferable payload must be cloned before every `postMessage` transfer, or the cache corrupts itself after the first send
 `postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
 
+### Basic Pitch fails at certain lengths unless silence is added
+TensorFlow.js joins the model's windows 16 at a time, and a group of one gives a shader that does not compile. One in 16 lengths above 26 s therefore gave no notes at all, with only an error in the console (#677). `avoidSingleWindow` in `MelodyExtractor.ts` adds silence there. Give sound to the model through `extractMelody` only, and check a new version of the library at 574,785 samples of 22,050 Hz.
+
 ### A recording is copied for a worker only when the worker is free
 A copy is 85 MB for four minutes of stereo, and a worker holds every message that it has not come to yet. A project that opens with eight tracks asks for all of them at once. Both `AnalysisWorkerClient` and `InstrumentClassificationService` therefore make the copy inside a `JobQueue` (`src/shared/`), and what waits there holds only the `AudioBuffer`. The queue also keeps ONNX from being asked twice at once, which fails with "Session already started". `node scripts/measure-memory.mjs` (after a build) shows the difference.
 

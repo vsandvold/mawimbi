@@ -62,6 +62,15 @@ const FFT_HOP = 256;
 /** Time resolution of the model output in seconds. */
 const TIME_RESOLUTION = FFT_HOP / MODEL_SAMPLE_RATE;
 
+/** The model hears the sound in windows of 2 s, 1.64 s apart. */
+const WINDOW_STEP = 36164;
+
+/** Silence that the library puts in front of the sound. */
+const SILENCE_BEFORE = 3840;
+
+/** TensorFlow.js joins at most this many windows at once on most devices. */
+const JOINED_AT_ONCE = 16;
+
 /** For the picture. At 11.6 ms per frame, 5 frames are 58 ms. */
 const ALL_NOTES: DecodeOptions = { onsetThreshold: 0.5, minFrames: 5 };
 
@@ -97,6 +106,34 @@ export function resampleLinear(
   }
 
   return output;
+}
+
+// ---------------------------------------------------------------------------
+// Work around a failure in TensorFlow.js
+// ---------------------------------------------------------------------------
+
+/**
+ * Adds silence where TensorFlow.js would fail with "Failed to compile fragment
+ * shader": it joins the windows in groups, and cannot join a group of one.
+ * Without this, one in 16 lengths above 26 s gave no notes at all.
+ */
+function avoidSingleWindow(signal: Float32Array): Float32Array {
+  const windows = Math.ceil((signal.length + SILENCE_BEFORE) / WINDOW_STEP);
+  let possible = windows;
+  while (leavesOneAlone(possible)) possible++;
+  if (possible === windows) return signal;
+
+  const shortest = (possible - 1) * WINDOW_STEP - SILENCE_BEFORE + 1;
+  const longer = new Float32Array(shortest);
+  longer.set(signal);
+  return longer;
+}
+
+/** The groups are joined in the same way as the windows. */
+function leavesOneAlone(count: number): boolean {
+  if (count <= JOINED_AT_ONCE) return false;
+  if (count % JOINED_AT_ONCE === 1) return true;
+  return leavesOneAlone(Math.ceil(count / JOINED_AT_ONCE));
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +212,7 @@ export async function extractMelody(
   const allContours: number[][] = [];
 
   await bp.evaluateModel(
-    resampled,
+    avoidSingleWindow(resampled),
     (frames, onsets, contours) => {
       allFrames.push(...frames);
       allOnsets.push(...onsets);
@@ -191,7 +228,11 @@ export async function extractMelody(
     `[melody] Basic Pitch inference complete: ${allFrames.length} frames`,
   );
 
-  const output = { frames: allFrames, onsets: allOnsets };
+  const framesOfSound = Math.ceil(resampled.length / FFT_HOP);
+  const output = {
+    frames: allFrames.slice(0, framesOfSound),
+    onsets: allOnsets.slice(0, framesOfSound),
+  };
   const notes = toMelodyNotes(
     addPitchBendsToNoteEvents(allContours, decodeNotes(output, ALL_NOTES)),
   );
