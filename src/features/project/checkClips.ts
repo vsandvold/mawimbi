@@ -1,0 +1,100 @@
+import {
+  MAX_CLIP_GAIN_DB,
+  MAX_CLIPS,
+  MIN_CLIP_GAIN_DB,
+  MIN_CLIP_SECONDS,
+  type Clip,
+} from '../tracks/clips';
+
+/** Adding up fractions is not exact. */
+const TOLERANCE_SECONDS = 1e-6;
+// Typed so that a new field of a clip has to be added.
+const FIELDS: Record<keyof Clip, true> = {
+  id: true,
+  start: true,
+  offset: true,
+  length: true,
+  fadeIn: true,
+  fadeOut: true,
+  gainDb: true,
+};
+
+/**
+ * Why `clips` cannot be the clips of a recording of `duration` seconds, or
+ * `null` if they can. An empty list is a silent track.
+ */
+export function checkClips(clips: unknown, duration: unknown): string | null {
+  if (typeof duration !== 'number') {
+    return 'The length of this recording is not known yet';
+  }
+  if (!Array.isArray(clips)) return 'clips must be a list';
+  if (clips.length > MAX_CLIPS) {
+    return `A track can have at most ${MAX_CLIPS} clips`;
+  }
+  const ids = new Set<unknown>();
+  let lastStart = 0;
+  for (const [index, clip] of clips.entries()) {
+    const reason = checkClip(clip, duration);
+    if (reason !== null) return `Clip ${index + 1}: ${reason}`;
+    const { id, start } = clip as Clip;
+    if (ids.has(id)) return `Clip ${index + 1}: id is taken`;
+    if (start < lastStart) return 'clips must be in the order of their start';
+    ids.add(id);
+    lastStart = start;
+  }
+  return null;
+}
+
+function checkClip(clip: unknown, duration: number): string | null {
+  if (typeof clip !== 'object' || clip === null) return 'must be an object';
+  // Ignored, it would sound different from what was asked for.
+  const unknownField = Object.keys(clip).find(
+    (key) => !Object.hasOwn(FIELDS, key),
+  );
+  if (unknownField) return `${unknownField} is not known`;
+
+  const { id, start, offset, length, fadeIn, fadeOut, gainDb } = clip as Record<
+    keyof Clip,
+    unknown
+  >;
+  if (typeof id !== 'string' || id === '') return 'id must be a text';
+  const reason =
+    checkRange('start', start, 0, Infinity) ??
+    checkRange('offset', offset, 0, duration) ??
+    checkRange('length', length, MIN_CLIP_SECONDS, duration);
+  if (reason !== null) return reason;
+  if ((offset as number) + (length as number) > duration + TOLERANCE_SECONDS) {
+    return 'it goes beyond the end of the recording';
+  }
+  return (
+    checkOptional('fadeIn', fadeIn, 0, length as number) ??
+    checkOptional('fadeOut', fadeOut, 0, length as number) ??
+    checkOptional('gainDb', gainDb, MIN_CLIP_GAIN_DB, MAX_CLIP_GAIN_DB)
+  );
+}
+
+function checkOptional(
+  name: string,
+  value: unknown,
+  min: number,
+  max: number,
+): string | null {
+  return value === undefined ? null : checkRange(name, value, min, max);
+}
+
+function checkRange(
+  name: string,
+  value: unknown,
+  min: number,
+  max: number,
+): string | null {
+  const isInRange =
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max + TOLERANCE_SECONDS;
+  if (isInRange) return null;
+  return max === Infinity
+    ? `${name} must be a number from ${min}`
+    : `${name} must be a number from ${min} to ${max}`;
+}

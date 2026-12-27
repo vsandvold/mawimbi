@@ -1,8 +1,15 @@
 import * as Tone from 'tone';
 import { TRACK_CHANNEL_COUNT } from '../tracks/channelVolume';
+import { type Clip } from '../tracks/clips';
+import { EDGE_FADE_SECONDS } from '../tracks/clipSegments';
 import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
 import { buildEffectsChain } from '../tracks/renderTrackOffline';
+import {
+  playClips,
+  SCHEDULE_INTERVAL_SECONDS,
+  type ClipPlayback,
+} from '../tracks/playClips';
 import { getMaxTailSeconds, TAIL_END_DB } from './mixTail';
 
 const MIX_CHANNEL_COUNT = 2;
@@ -10,7 +17,8 @@ const FULL_SCALE = 1;
 
 export type MixTrack = {
   audioBuffer: AudioBuffer;
-  startTime: number;
+  /** At least one. */
+  clips: Clip[];
   volumeDb: number;
   effects: EffectAmounts;
   echoSync: EchoSync | null;
@@ -33,16 +41,23 @@ export default async function renderMix(
   const maxSeconds = Math.max(
     ...tracks.map(
       (track) =>
-        getEndSeconds(track) + getMaxTailSeconds(track.effects, track.echoSync),
+        getEndSeconds(track) +
+        EDGE_FADE_SECONDS +
+        getMaxTailSeconds(track.effects, track.echoSync),
     ),
   );
   // Never the global context, see renderTrackOffline.
-  const context = new Tone.OfflineContext(
+  // Not one that Tone makes, which cannot be suspended.
+  const nativeContext = new OfflineAudioContext(
     MIX_CHANNEL_COUNT,
-    maxSeconds,
+    Math.ceil(maxSeconds * sampleRate),
     sampleRate,
   );
-  await Promise.all(tracks.map((track) => addTrack(track, context)));
+  const context = new Tone.OfflineContext(nativeContext);
+  const playbacks = await Promise.all(
+    tracks.map((track) => addTrack(track, context)),
+  );
+  scheduleWhileRendering(playbacks, nativeContext);
   // Not asynchronous: that waits for a timer once per second of sound, and a
   // browser lets the timers of a page in the background wait for a second.
   const rendered = (await context.render(false)).get()!;
@@ -75,18 +90,47 @@ export function finishMix(
   };
 }
 
-function getEndSeconds({ audioBuffer, startTime }: MixTrack): number {
-  return startTime + audioBuffer.duration;
+function getEndSeconds({ audioBuffer, clips }: MixTrack): number {
+  const ends = clips.map(
+    ({ start, offset, length }) =>
+      start + Math.min(length, audioBuffer.duration - offset),
+  );
+  return Math.max(...ends);
+}
+
+/**
+ * As in playback, clips are started little by little. All at once, a track
+ * with 1,000 of them took 20 times as long.
+ */
+function scheduleWhileRendering(
+  playbacks: ClipPlayback[],
+  context: OfflineAudioContext,
+): void {
+  const waiting = playbacks.filter(({ isScheduled }) => !isScheduled);
+  if (waiting.length === 0) return;
+  // Firefox cannot suspend: slower there, but the same.
+  if (typeof context.suspend !== 'function') {
+    for (const playback of waiting) playback.schedule(0, Infinity);
+    return;
+  }
+  const seconds = context.length / context.sampleRate;
+  for (
+    let time = SCHEDULE_INTERVAL_SECONDS;
+    time < seconds;
+    time += SCHEDULE_INTERVAL_SECONDS
+  ) {
+    void context.suspend(time).then(() => {
+      for (const playback of waiting) playback.schedule(time);
+      return context.resume();
+    });
+  }
 }
 
 async function addTrack(
-  { audioBuffer, startTime, volumeDb, effects, echoSync }: MixTrack,
+  { audioBuffer, clips, volumeDb, effects, echoSync }: MixTrack,
   context: Tone.OfflineContext,
-): Promise<void> {
-  const player = new Tone.Player({
-    url: new Tone.ToneAudioBuffer(audioBuffer),
-    context,
-  });
+): Promise<ClipPlayback> {
+  const output = new Tone.Gain({ context });
   // What a Tone.Channel consists of, but for solo. Tone keeps every context
   // that a solo was made in, and with it the memory of each export.
   const channel = new Tone.PanVol({
@@ -95,8 +139,8 @@ async function addTrack(
     context,
   });
   const nodes = await buildEffectsChain(effects, context, echoSync);
-  player.chain(...nodes, channel, context.destination);
-  player.start(startTime);
+  output.chain(...nodes, channel, context.destination);
+  return playClips(context, audioBuffer, clips, output, 0, 0);
 }
 
 function getPeak(samples: Float32Array): number {

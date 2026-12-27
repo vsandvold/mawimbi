@@ -11,7 +11,7 @@ export function createProject() {
   for (const trackId of ['guitar', 'drums']) {
     history.dispatch([
       ADD_TRACK,
-      { trackId, fileName: `${trackId}.wav`, volume: 50 },
+      { trackId, fileName: `${trackId}.wav`, duration: 180, volume: 50 },
     ]);
   }
   const tempo = { bpm: 119.6, confidence: 3 };

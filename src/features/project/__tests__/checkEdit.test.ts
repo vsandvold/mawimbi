@@ -9,6 +9,7 @@ import {
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  SET_TRACK_CLIPS,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
@@ -26,6 +27,7 @@ const createTrack = (trackId: string, overrides: Partial<Track> = {}) => ({
   index: 0,
   startTime: 0,
   volume: 50,
+  duration: 10,
   ...overrides,
 });
 
@@ -39,14 +41,37 @@ const state: ProjectState = {
       tempo: { bpm: 120, confidence: MIN_TEMPO_CONFIDENCE },
       echoSync: 'quarter',
     }),
-    createTrack('b', { index: 1, tempo: { bpm: 120, confidence: 0.1 } }),
+    createTrack('b', {
+      index: 1,
+      duration: undefined,
+      tempo: { bpm: 120, confidence: 0.1 },
+    }),
   ],
 };
 
 const trackId = 'a';
 const effectId = 'echo';
 
+const clip = { id: 'x', start: 0, offset: 0, length: 1 };
+const clips = (...changes: object[]) => [
+  SET_TRACK_CLIPS,
+  { trackId, clips: changes.map((c, i) => ({ ...clip, id: `${i}`, ...c })) },
+];
+const many = (count: number) =>
+  clips(...Array.from({ length: count }, () => ({ length: 0.05 })));
+
 const accepted: EditCommand[] = [
+  ...([
+    clips(),
+    clips({ start: 1e4, offset: 9.95, length: 0.05 }),
+    // Adding up fractions is not exact.
+    clips({ offset: 0.1, length: 9.9 + 1e-12 }),
+    // They may overlap.
+    clips({}, { start: 0.5 }, { start: 0.5 }),
+    clips({ fadeIn: 1, fadeOut: 1, gainDb: -24 }, { fadeIn: 0, gainDb: 9 }),
+    many(2000),
+  ] as EditCommand[]),
+  [SET_TRACK_CLIPS, { trackId: 'b', clips: null }],
   ...[-12, 0, 12].map((semitones): EditCommand => [
     SET_TRACK_PITCH,
     { trackId, semitones },
@@ -74,6 +99,31 @@ const outOfList = [-1, 2, 0.5, NaN, '0', undefined];
 
 // Not of the command types on purpose: this is what the check is for.
 const refused: unknown[] = [
+  ...[-1, NaN, Infinity, '0', null, undefined].flatMap((value) => [
+    clips({ start: value }),
+    clips({ offset: value }),
+    clips({ length: value }),
+  ]),
+  ...[-1, 1.1, NaN, '0', null].flatMap((value) => [
+    clips({ fadeIn: value }),
+    clips({ fadeOut: value }),
+  ]),
+  ...[-25, 10, NaN, '0', null].map((gainDb) => clips({ gainDb })),
+  clips({ length: 0.04 }),
+  clips({ offset: 9.5 }),
+  clips({ start: 1 }, { start: 0 }),
+  clips({ id: 'a' }, { id: 'a' }),
+  clips({ id: '' }),
+  clips({ id: 1 }),
+  clips({ semitones: 2 }),
+  clips({ toString: 1 }),
+  many(2001),
+  [SET_TRACK_CLIPS, { trackId, clips: [null] }],
+  [SET_TRACK_CLIPS, { trackId, clips: 'all' }],
+  [SET_TRACK_CLIPS, { trackId }],
+  [SET_TRACK_CLIPS, { trackId: 'c', clips: null }],
+  // The length of its recording is not known.
+  [SET_TRACK_CLIPS, { trackId: 'b', clips: [] }],
   ...outOfPitch.map((semitones) => [SET_TRACK_PITCH, { trackId, semitones }]),
   [SET_TRACK_PITCH, { trackId: 'c', semitones: 1 }],
   ...outOfRange.map((volume) => [SET_TRACK_VOLUME, { trackId, volume }]),
@@ -112,7 +162,10 @@ const refused: unknown[] = [
 ];
 
 const show = (command: unknown) =>
-  [JSON.stringify(command) ?? String(command), command] as const;
+  [
+    (JSON.stringify(command) ?? String(command)).slice(0, 200),
+    command,
+  ] as const;
 
 describe('checkEdit', () => {
   it.each(accepted.map(show))('accepts %s', (_name, command) => {

@@ -28,6 +28,7 @@ import {
 import {
   ADD_TRACK,
   SET_INITIAL_VOLUME,
+  SET_TRACK_DURATION,
   type ProjectState,
 } from '../projectPageReducer';
 import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
@@ -287,10 +288,10 @@ describe('useAutoSave, when the project cannot be stored', () => {
 
 const mockCreateTrack = vi
   .fn()
-  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40 });
+  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40, duration: 7 });
 const mockRestoreTrack = vi
   .fn()
-  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40 });
+  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40, duration: 7 });
 
 vi.mock('../../tracks/useTrackService', () => ({
   useTrackService: () => ({
@@ -353,6 +354,8 @@ describe('useRestoreAudio', () => {
       volume: undefined,
       mute: undefined,
       solo: undefined,
+      pitchSemitones: undefined,
+      clips: [expect.objectContaining({ start: 0, offset: 0 })],
     };
     expect(mockRestoreTrack).toHaveBeenCalledTimes(2);
     expect(mockRestoreTrack).toHaveBeenCalledWith(
@@ -479,10 +482,10 @@ describe('useRestoreAudio', () => {
     );
   });
 
-  it('gives a volume to a track that was saved without one, and only then', async () => {
+  it('gives volume and duration to a track that was saved without, and only then', async () => {
     const tracks = [
       createTrack({ trackId: 'track-1' }),
-      createTrack({ trackId: 'track-2', index: 1, volume: 0 }),
+      createTrack({ trackId: 'track-2', index: 1, volume: 0, duration: 3 }),
     ];
     await saveAudioData('track-1', new ArrayBuffer(16));
     await saveAudioData('track-2', new ArrayBuffer(16));
@@ -492,6 +495,7 @@ describe('useRestoreAudio', () => {
 
     await waitFor(() => expect(result.current).toBe(false));
     expect(dispatch.mock.calls).toEqual([
+      [[SET_TRACK_DURATION, { trackId: 'track-1', duration: 7 }]],
       [[SET_INITIAL_VOLUME, { trackId: 'track-1', volume: 40 }]],
     ]);
   });
@@ -801,7 +805,7 @@ describe('useUploadFile', () => {
     await waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
     expect(dispatch).toHaveBeenCalledWith([
       ADD_TRACK,
-      { trackId: 'track-1', fileName: 'drums.wav', volume: 40 },
+      { trackId: 'track-1', fileName: 'drums.wav', duration: 7, volume: 40 },
     ]);
   });
 

@@ -1,6 +1,6 @@
 // TrackService — owns track creation, per-track signals, and the mixer.
 //
-// Encapsulates MixerService (Tone.Player + Tone.Channel chains) and the
+// Encapsulates MixerService (TrackPlayer + Tone.Channel chains) and the
 // audio source repository. Per-track volume/mute/solo signals are synced
 // to the mixer channels automatically via effects, so consumers never
 // need to bridge signals to the audio engine themselves.
@@ -19,6 +19,7 @@ import {
   type EffectAmounts,
   type EffectId,
 } from './EffectsChain';
+import { getClips, type Clip } from './clips';
 import { type EchoSync } from './echoSync';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
@@ -40,6 +41,8 @@ export type TrackSignals = {
 export type TrackCreationResult = {
   trackId: string;
   initialVolume: number;
+  /** Length of the recording in seconds. */
+  duration: number;
 };
 
 type AudioSource = {
@@ -68,6 +71,7 @@ export type TrackPersistedControls = {
   mute?: boolean;
   solo?: boolean;
   pitchSemitones?: number;
+  clips?: Clip[];
 };
 
 // Sonic counterpart of edit mode's visual background dim (spec 004):
@@ -194,7 +198,7 @@ class TrackService {
     this.createSignals(trackId, initialVolume);
     this.onTrackCreated?.(trackId, audioBuffer);
 
-    return { trackId, initialVolume };
+    return { trackId, initialVolume, duration: audioBuffer.duration };
   }
 
   createRecordedTrack(
@@ -222,7 +226,7 @@ class TrackService {
     this.createSignals(trackId, initialVolume);
     this.onTrackCreated?.(trackId, audioBuffer);
 
-    return { trackId, initialVolume };
+    return { trackId, initialVolume, duration: audioBuffer.duration };
   }
 
   // Restores a track from persisted audio data using a known track ID.
@@ -254,6 +258,7 @@ class TrackService {
         startTime,
       },
       persisted?.pitchSemitones,
+      persisted?.clips,
     );
 
     this.createSignals(
@@ -266,7 +271,7 @@ class TrackService {
     );
     this.onTrackCreated?.(trackId, audioBuffer);
 
-    return { trackId, initialVolume };
+    return { trackId, initialVolume, duration: audioBuffer.duration };
   }
 
   // --- Track signal management ---
@@ -355,16 +360,24 @@ class TrackService {
 
   // Recreates a mixer channel for a track whose audio source is already
   // stored (e.g. after undo/redo removes and re-adds a track).
-  recreateChannel(trackId: string, pitchSemitones?: number): boolean {
+  recreateChannel(
+    trackId: string,
+    pitchSemitones?: number,
+    clips?: Clip[],
+  ): boolean {
     const source = this.audioSourceRepository.get(trackId);
     if (!source) return false;
-    this.createChannel(source, pitchSemitones);
+    this.createChannel(source, pitchSemitones, clips);
     this.resyncSignals(trackId);
     return true;
   }
 
-  private addSource(source: AudioSource, pitchSemitones?: number): void {
-    this.createChannel(source, pitchSemitones);
+  private addSource(
+    source: AudioSource,
+    pitchSemitones?: number,
+    clips?: Clip[],
+  ): void {
+    this.createChannel(source, pitchSemitones, clips);
     this.audioSourceRepository.add(source);
   }
 
@@ -373,13 +386,14 @@ class TrackService {
   private createChannel(
     { id, audioBuffer, normalizationGainDb, startTime }: AudioSource,
     pitchSemitones = ORIGINAL_PITCH,
+    clips = getClips({ startTime, duration: audioBuffer.duration }),
   ): void {
     const isOriginal = pitchSemitones === ORIGINAL_PITCH;
     this.mixer.createChannel(
       id,
       isOriginal ? audioBuffer : null,
+      clips,
       normalizationGainDb,
-      startTime,
     );
     this.pitches.set(
       id,
@@ -388,6 +402,12 @@ class TrackService {
       ),
     );
     this.storeVersion.value++;
+  }
+
+  // --- Clips ---
+
+  setClips(trackId: TrackId, clips: Clip[]): void {
+    this.mixer.retrieveChannel(trackId)?.setClips(clips);
   }
 
   // --- Pitch ---

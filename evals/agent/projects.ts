@@ -106,6 +106,7 @@ export const PROJECTS = {
 export type ProjectName = keyof typeof PROJECTS;
 
 const TEMPO_CONFIDENCE = 3;
+const DURATION_SECONDS = 180;
 
 export function openProject(name: ProjectName): ProjectHistory {
   const {
@@ -117,7 +118,10 @@ export function openProject(name: ProjectName): ProjectHistory {
   // The track that was added last is at the top.
   for (const track of tracksFromTopToBottom.toReversed()) {
     const { id: trackId, fileName, volume, instrument, bpm } = track;
-    history.dispatch([ADD_TRACK, { trackId, fileName, volume }]);
+    history.dispatch([
+      ADD_TRACK,
+      { trackId, fileName, duration: DURATION_SECONDS, volume },
+    ]);
     if (instrument) history.dispatch([SET_INSTRUMENT, { trackId, instrument }]);
     if (bpm) {
       const tempo = { bpm, confidence: TEMPO_CONFIDENCE };

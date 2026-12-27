@@ -4,6 +4,7 @@ import useMessage, { dismissMessage } from '../../shared/message';
 import { useAudioService } from '../audio/useAudioService';
 import { type ProjectState } from '../project/projectPageReducer';
 import { getChannelVolumeDb } from '../tracks/channelVolume';
+import { getClips } from '../tracks/clips';
 import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { resolveEchoSync } from '../tracks/echoSync';
 import type TrackService from '../tracks/TrackService';
@@ -99,10 +100,11 @@ async function waitForPitch(
 function toMixTracks(tracks: Track[], trackService: TrackService): MixTrack[] {
   return getAudibleTracks(tracks).flatMap((track) => {
     const audioBuffer = trackService.retrieveSound(track.trackId);
-    if (!audioBuffer) return [];
+    const clips = getClips(track);
+    if (!audioBuffer || clips.length === 0) return [];
     return {
       audioBuffer,
-      startTime: track.startTime,
+      clips,
       volumeDb: getChannelVolumeDb(
         track.volume ?? DEFAULT_VOLUME,
         trackService.retrieveNormalizationGainDb(track.trackId),

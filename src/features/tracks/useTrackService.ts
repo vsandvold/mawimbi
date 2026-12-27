@@ -11,6 +11,7 @@ import {
   focusTrack,
   unfocusTrack,
 } from './focusSignals';
+import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { type TrackPersistedControls } from './TrackService';
@@ -93,8 +94,13 @@ export function useTrackService() {
     // --- Audio engine ---
 
     retrieveChannel: (trackId: string) => service.retrieveChannel(trackId),
-    recreateChannel: (trackId: string, pitchSemitones?: number) =>
-      service.recreateChannel(trackId, pitchSemitones),
+    recreateChannel: (
+      trackId: string,
+      pitchSemitones?: number,
+      clips?: Clip[],
+    ) => service.recreateChannel(trackId, pitchSemitones, clips),
+    setClips: (trackId: TrackId, clips: Clip[]) =>
+      service.setClips(trackId, clips),
     setPitch: (trackId: TrackId, semitones: number) =>
       service.setPitch(trackId, semitones),
 

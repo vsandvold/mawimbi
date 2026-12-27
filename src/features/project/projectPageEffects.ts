@@ -15,6 +15,7 @@ import {
   useFullScreenHandle,
 } from '../../shared/fullscreen/Fullscreen';
 import useMessage, { dismissMessage } from '../../shared/message';
+import { getClips, type Clip } from '../tracks/clips';
 import { EFFECT_ORDER, type EffectAmounts } from '../tracks/EffectsChain';
 import { resolveEchoSync, type EchoSubdivision } from '../tracks/echoSync';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
@@ -26,6 +27,7 @@ import {
   type ProjectState,
   type ReportedAction,
   SET_INITIAL_VOLUME,
+  SET_TRACK_DURATION,
 } from './projectPageReducer';
 import type ProjectHistory from './ProjectHistory';
 import {
@@ -64,7 +66,7 @@ export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
         const audioDataForStorage = arrayBuffer.slice(0);
         trackHook
           .createTrack(arrayBuffer)
-          .then(async ({ trackId, initialVolume }) => {
+          .then(async ({ trackId, initialVolume, duration }) => {
             const storing = storeTrackAudio({
               trackId,
               name: fileName,
@@ -72,7 +74,10 @@ export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
               messageKey: key,
             });
             // Stored or not, the track can be used now.
-            dispatch([ADD_TRACK, { trackId, fileName, volume: initialVolume }]);
+            dispatch([
+              ADD_TRACK,
+              { trackId, fileName, duration, volume: initialVolume },
+            ]);
             if (await storing) message(fileName, { type: 'success', key });
           })
           .catch((error) => {
@@ -114,7 +119,11 @@ export const useTrackSideEffects = (tracks: Track[]) => {
           );
         }
         if (!trackHook.retrieveChannel(track.trackId)) {
-          trackHook.recreateChannel(track.trackId, track.pitchSemitones);
+          trackHook.recreateChannel(
+            track.trackId,
+            track.pitchSemitones,
+            getClips(track),
+          );
         }
       }
     }
@@ -137,6 +146,7 @@ type SyncedControls = {
   echoSync: EchoSubdivision | undefined;
   tempo: TrackTempo | undefined;
   pitchSemitones: number | undefined;
+  clips: Clip[] | undefined;
   volume: number | undefined;
   mute: boolean | undefined;
   solo: boolean | undefined;
@@ -169,6 +179,7 @@ export const useTrackControlsSync = (tracks: Track[]) => {
         echoSync: track.echoSync,
         tempo: track.tempo,
         pitchSemitones: track.pitchSemitones,
+        clips: track.clips,
         volume: track.volume,
         mute: track.mute,
         solo: track.solo,
@@ -203,6 +214,9 @@ export const useTrackControlsSync = (tracks: Track[]) => {
           track.trackId,
           current.pitchSemitones ?? ORIGINAL_PITCH,
         );
+      }
+      if (current.clips !== last?.clips) {
+        trackHook.setClips(track.trackId, getClips(track));
       }
       if (current.volume !== undefined && current.volume !== last?.volume) {
         signals.volume.value = current.volume;
@@ -391,7 +405,7 @@ export const useRestoreAudio = (
           );
         }
         try {
-          const { initialVolume } = await trackHook.restoreTrack(
+          const { initialVolume, duration } = await trackHook.restoreTrack(
             track.trackId,
             audioData,
             track.startTime,
@@ -402,8 +416,15 @@ export const useRestoreAudio = (
               mute: track.mute,
               solo: track.solo,
               pitchSemitones: track.pitchSemitones,
+              clips: getClips(track),
             },
           );
+          if (track.duration === undefined) {
+            dispatch([
+              SET_TRACK_DURATION,
+              { trackId: track.trackId, duration },
+            ]);
+          }
           if (track.volume === undefined) {
             dispatch([
               SET_INITIAL_VOLUME,

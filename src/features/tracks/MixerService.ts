@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import EffectsChain, { type EffectId } from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { getChannelVolumeDb, TRACK_CHANNEL_COUNT } from './channelVolume';
+import { type Clip } from './clips';
 import TrackPlayer from './TrackPlayer';
 
 const VOLUME_RAMP_SECONDS = 0.1;
@@ -17,11 +18,10 @@ class MixerService {
   createChannel(
     trackId: string,
     audioBuffer: AudioBuffer | null,
+    clips: Clip[],
     normalizationGainDb = 0,
-    startTime = 0,
-    audioOffset = 0,
   ): void {
-    const player = new TrackPlayer(startTime, audioOffset);
+    const player = new TrackPlayer(clips);
     if (audioBuffer) player.setSound(audioBuffer);
     const channel = new Tone.Channel({
       channelCount: TRACK_CHANNEL_COUNT,
@@ -112,6 +112,11 @@ export class AudioChannel {
   /** Exchanges what is played, at the same place in the song. */
   setSound(audioBuffer: AudioBuffer): void {
     this.player.setSound(audioBuffer);
+  }
+
+  /** Changes what is played of the sound, and when. */
+  setClips(clips: Clip[]): void {
+    this.player.setClips(clips);
   }
 
   setEffectAmount(effectId: EffectId, amount: number): void {

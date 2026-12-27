@@ -1,92 +1,95 @@
-// TrackPlayer — plays a track's sound at its place on the transport, and lets
-// the sound be exchanged while it plays. What is connected to `output` stays,
-// so volume, mute and effects cannot get lost on the way (#212).
+// TrackPlayer — plays the clips of a track on the transport, and lets the
+// sound and the clips be exchanged while they play. What is connected to
+// `output` stays, so volume, mute and effects cannot get lost on the way (#212).
 
 import * as Tone from 'tone';
+import { type Clip } from './clips';
+import {
+  playClips,
+  SCHEDULE_INTERVAL_SECONDS,
+  type ClipPlayback,
+} from './playClips';
 
-const CROSSFADE_SECONDS = 0.02;
-const SILENT_DB = -100;
-const NO_FADE = 0;
-/** Timers are not exact, and one too early would cut the crossfade. */
-const DISPOSE_MARGIN_SECONDS = 0.1;
-const MS_PER_SECOND = 1000;
-const RETRY_MS = 10;
+/**
+ * What is to begin sooner than this may miss the next piece of sound that the
+ * browser computes, and then its first clip would be late but not the others.
+ */
+const MIN_NOTICE_SECONDS = 0.01;
 
 class TrackPlayer {
   readonly output = new Tone.Gain();
-  private player: Tone.Player | null = null;
-  private retryTimer: ReturnType<typeof setTimeout> | undefined;
-  // Players that are fading out.
-  private readonly retiring = new Map<
-    Tone.Player,
-    ReturnType<typeof setTimeout>
-  >();
+  private readonly transport = Tone.getTransport();
+  private readonly context = Tone.getContext();
+  private sound: AudioBuffer | null = null;
+  private playback: ClipPlayback | null = null;
+  private timer: number | null = null;
 
-  constructor(
-    private readonly startTime: number,
-    private readonly audioOffset: number,
-  ) {}
+  constructor(private clips: Clip[]) {
+    this.transport.on('start', this.handleStart);
+    this.transport.on('stop', this.stop);
+    this.transport.on('pause', this.stop);
+  }
 
   setSound(audioBuffer: AudioBuffer): void {
-    clearTimeout(this.retryTimer);
-    if (this.isAboutToBegin()) {
-      this.retryTimer = setTimeout(() => this.setSound(audioBuffer), RETRY_MS);
-      return;
-    }
-    const previous = this.player;
-    const isExchange =
-      previous !== null && Tone.getTransport().state === 'started';
+    this.sound = audioBuffer;
+    this.update();
+  }
 
-    const player = new Tone.Player(audioBuffer);
-    player.connect(this.output);
-    // Joins in at once if the transport is running.
-    player.fadeIn = isExchange ? CROSSFADE_SECONDS : NO_FADE;
-    player.sync().start(this.startTime, this.audioOffset);
-    // Later starts play the attack as it is.
-    player.fadeIn = NO_FADE;
-    this.player = player;
-
-    if (isExchange) this.fadeOut(previous);
-    else previous?.dispose();
+  setClips(clips: Clip[]): void {
+    this.clips = clips;
+    this.update();
   }
 
   dispose(): void {
-    clearTimeout(this.retryTimer);
-    // Also takes them off the transport, which would go on starting them.
-    this.player?.dispose();
-    this.player = null;
-    for (const [player, timer] of this.retiring) {
-      clearTimeout(timer);
-      player.dispose();
-    }
-    this.retiring.clear();
+    this.transport.off('start', this.handleStart);
+    this.transport.off('stop', this.stop);
+    this.transport.off('pause', this.stop);
+    this.stop(this.context.now());
     this.output.dispose();
   }
 
-  // Tone starts what lies ahead of the transport, and joins in to what has
-  // begun to sound. A player made while its beginning lies between the two is
-  // forgotten: silent until the next press of play.
-  private isAboutToBegin(): boolean {
-    const transport = Tone.getTransport();
-    if (transport.state !== 'started') return false;
-    const soundingAt = transport.getSecondsAtTime(
-      Tone.getContext().immediate(),
-    );
-    return soundingAt <= this.startTime && this.startTime <= transport.seconds;
+  private update(): void {
+    if (!this.sound) return;
+    const now = this.context.now();
+    if (this.playback) {
+      this.playback.exchange(this.sound, this.clips, now);
+    } else if (this.transport.state === 'started') {
+      // Tells of a start a moment after it. If that is still to come, it
+      // replaces this one.
+      this.play(now, this.transport.getSecondsAtTime(now));
+    }
   }
 
-  // The new sound begins one lookahead from now. Until then the old one has to
-  // go on, or there would be a gap.
-  private fadeOut(player: Tone.Player): void {
-    player.volume.rampTo(SILENT_DB, CROSSFADE_SECONDS);
-    const seconds =
-      Tone.getContext().lookAhead + CROSSFADE_SECONDS + DISPOSE_MARGIN_SECONDS;
-    const timer = setTimeout(() => {
-      this.retiring.delete(player);
-      player.dispose();
-    }, seconds * MS_PER_SECOND);
-    this.retiring.set(player, timer);
+  private readonly handleStart = (time: number, position: number): void => {
+    this.stop(time);
+    // On a busy page this can come too late. Then all clips begin later alike.
+    const earliest = this.context.immediate() + MIN_NOTICE_SECONDS;
+    this.play(Math.max(time, earliest), position);
+  };
+
+  private play(when: number, position: number): void {
+    if (!this.sound) return;
+    const playback = playClips(
+      this.context,
+      this.sound,
+      this.clips,
+      this.output,
+      position,
+      when,
+    );
+    this.playback = playback;
+    this.timer = this.context.setInterval(
+      () => playback.schedule(this.context.now()),
+      SCHEDULE_INTERVAL_SECONDS,
+    );
   }
+
+  private readonly stop = (time: number): void => {
+    this.playback?.stop(time);
+    this.playback = null;
+    if (this.timer !== null) this.context.clearInterval(this.timer);
+    this.timer = null;
+  };
 }
 
 export default TrackPlayer;
