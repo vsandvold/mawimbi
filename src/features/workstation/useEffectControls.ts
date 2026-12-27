@@ -12,8 +12,9 @@ import { useTrackService } from '../tracks/useTrackService';
 import {
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
+  type EditCommand,
 } from '../project/projectPageReducer';
-import useProjectDispatch from '../project/useProjectDispatch';
+import useProjectEdit from '../project/useProjectEdit';
 import {
   clearTrackPreview,
   requestTrackPreview,
@@ -32,7 +33,7 @@ export function useEffectControls(
   echoSubdivision?: EchoSubdivision | undefined,
 ) {
   const trackHook = useTrackService();
-  const dispatch = useProjectDispatch();
+  const edit = useProjectEdit();
   const trackSignals = trackHook.getSignals(trackId);
   const dirtyRef = useRef<Record<EffectId, boolean>>({
     crush: false,
@@ -68,15 +69,15 @@ export function useEffectControls(
     }
   };
 
-  // One dispatch per tap (issue requirement 3): the control is discrete, so
+  // One edit per tap (issue requirement 3): the control is discrete, so
   // there is no live/commit split to make and no drag lifecycle to guard —
   // the whole Radix-slider commit-event class of bug (CLAUDE.md) is absent
   // here by construction. Tapping the active subdivision passes `null`,
   // which turns sync off and restores the fixed delay.
   //
-  // The signal write is what the audio engine follows; the dispatch is what
+  // The signal write is what the audio engine follows; the edit is what
   // persists and what undo reverses. Writing the signal here rather than
-  // waiting for `useTrackControlsSync` to mirror the dispatch keeps the
+  // waiting for `useTrackControlsSync` to mirror the edit keeps the
   // echo's change on the same tick as the tap.
   const setEchoSubdivision = (subdivision: EchoSubdivision | null) => {
     if (trackSignals) {
@@ -85,7 +86,7 @@ export function useEffectControls(
         tempo,
       );
     }
-    dispatch([SET_TRACK_ECHO_SYNC, { trackId, subdivision }]);
+    edit([[SET_TRACK_ECHO_SYNC, { trackId, subdivision }]]);
   };
 
   // Persists once per gesture (slider release), like volume-style
@@ -97,7 +98,7 @@ export function useEffectControls(
   // review finding, mawimbi#551).
   const commitAmount = (effectId: EffectId, amount: number) => {
     dirtyRef.current[effectId] = false;
-    dispatch([SET_TRACK_EFFECT, { trackId, effectId, amount }]);
+    edit([[SET_TRACK_EFFECT, { trackId, effectId, amount }]]);
     clearTrackPreview(trackId);
   };
 
@@ -127,19 +128,18 @@ export function useEffectControls(
     return () => {
       const signals = trackHook.getSignals(trackId);
       if (!signals) return;
-      let committedAny = false;
+      const commands: EditCommand[] = [];
       for (const effectId of EFFECT_ORDER) {
         if (!dirty[effectId]) continue;
         dirty[effectId] = false;
-        committedAny = true;
-        dispatch([
-          SET_TRACK_EFFECT,
-          { trackId, effectId, amount: signals.effects[effectId].value },
-        ]);
+        const amount = signals.effects[effectId].value;
+        commands.push([SET_TRACK_EFFECT, { trackId, effectId, amount }]);
       }
-      if (committedAny) clearTrackPreview(trackId);
+      if (commands.length === 0) return;
+      edit(commands);
+      clearTrackPreview(trackId);
     };
-    // trackHook/dispatch delegate to stable service/context singletons
+    // trackHook/edit delegate to stable service/context singletons
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackId]);
 

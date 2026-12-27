@@ -5,6 +5,7 @@ import {
   type EffectAmounts,
   hashEffectAmounts,
 } from '../../tracks/EffectsChain';
+import { type TrackSound } from '../../tracks/TrackPitch';
 import TrackAnalysisCache from '../TrackAnalysisCache';
 import {
   EFFECTS_REFRESH_DEBOUNCE_MS,
@@ -17,6 +18,11 @@ const WETTER: EffectAmounts = { ...DEFAULT_EFFECT_AMOUNTS, space: 80 };
 const DRY_HASH = hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS);
 
 const audioBuffer = { name: 'dry' } as unknown as AudioBuffer;
+const ORIGINAL: TrackSound = { audioBuffer, semitones: 0 };
+const SHIFTED: TrackSound = {
+  audioBuffer: { name: 'shifted' } as unknown as AudioBuffer,
+  semitones: 3,
+};
 const melody = { notes: [] };
 const rhythm = { bpm: 120 };
 /** Percepts that tell which sound they were made from. */
@@ -71,6 +77,7 @@ it('analyses a new track and stores everything', async () => {
   expect(result.current).toEqual({
     percepts: features,
     effectsParamsHash: DRY_HASH,
+    pitchSemitones: 0,
     melody,
     rhythm,
   });
@@ -179,9 +186,9 @@ it('goes on when a result cannot be stored', async () => {
 it('analyses once for several quick commits', async () => {
   const { result, rerender } = await mount();
   analysisWorker.analysePercepts.mockClear();
-  rerender(WET);
+  rerender({ effects: WET, sound: ORIGINAL });
   await settle(EFFECTS_REFRESH_DEBOUNCE_MS - 1);
-  rerender(WETTER);
+  rerender({ effects: WETTER, sound: ORIGINAL });
   await settle(EFFECTS_REFRESH_DEBOUNCE_MS - 1);
   expect(render).not.toHaveBeenCalled();
   await settle();
@@ -198,9 +205,9 @@ it('never lets an older commit land on a newer one', async () => {
   const { result, rerender } = await mount();
   const slow = deferred();
   analysisWorker.analysePercepts.mockReturnValueOnce(slow.promise);
-  rerender(WET);
+  rerender({ effects: WET, sound: ORIGINAL });
   await settle();
-  rerender(WETTER);
+  rerender({ effects: WETTER, sound: ORIGINAL });
   await settle();
   slow.resolve(perceptsOf('space 40'));
   await settle();
@@ -212,9 +219,9 @@ it('drops a commit that is taken back at once', async () => {
   const { result, rerender } = await mount();
   const slow = deferred();
   analysisWorker.analysePercepts.mockReturnValueOnce(slow.promise);
-  rerender(WET);
+  rerender({ effects: WET, sound: ORIGINAL });
   await settle();
-  rerender(DEFAULT_EFFECT_AMOUNTS);
+  rerender({ effects: DEFAULT_EFFECT_AMOUNTS, sound: ORIGINAL });
   slow.resolve(perceptsOf('space 40'));
   await settle();
   expect(result.current!.effectsParamsHash).toBe(DRY_HASH);
@@ -223,7 +230,7 @@ it('drops a commit that is taken back at once', async () => {
 it('keeps the last picture when a commit cannot be rendered', async () => {
   const { result, rerender } = await mount();
   render.mockRejectedValue(new Error('no context'));
-  rerender(WET);
+  rerender({ effects: WET, sound: ORIGINAL });
   await settle();
   expect(result.current!.percepts).toEqual(perceptsOf(audioBuffer));
   expect(warn).toHaveBeenCalledWith('[percepts] Analysis failed: no context');
@@ -239,17 +246,50 @@ it('restores a deleted track that comes back', async () => {
   expect(result.current!.percepts).toEqual(perceptsOf('stored'));
 });
 
-it('waits for the audio', async () => {
-  renderHook(() => useTrackAnalysis(TRACK, undefined));
+it('hears a shifted track, but reads the notes from the original', async () => {
+  const { result } = await mount(WET, SHIFTED);
+  const hash = hashEffectAmounts(WET, null, 3);
+  expect(render).toHaveBeenCalledWith(SHIFTED.audioBuffer, WET, null);
+  expect(result.current).toMatchObject({
+    effectsParamsHash: hash,
+    pitchSemitones: 3,
+  });
+  expect(storage.savePerceptsData).toHaveBeenCalledWith(
+    expect.objectContaining({ effectsParamsHash: hash }),
+  );
+  expect(analysisWorker.extractMelody).toHaveBeenCalledWith(audioBuffer);
+  expect(analysisWorker.extractRhythm).toHaveBeenCalledWith(audioBuffer);
+});
+
+it('analyses again when the shifted sound is there, notes and all else stay', async () => {
+  const { result, rerender } = await mount();
+  rerender({ effects: undefined, sound: SHIFTED });
+  await settle();
+  // No effects, so there is nothing to render.
+  expect(render).not.toHaveBeenCalled();
+  expect(result.current).toMatchObject({
+    percepts: perceptsOf(SHIFTED.audioBuffer),
+    pitchSemitones: 3,
+    melody,
+    rhythm,
+  });
+  expect(analysisWorker.extractMelody).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['the audio', undefined, ORIGINAL],
+  ['the shifted sound', audioBuffer, null],
+])('waits for %s', async (_name, original, sound) => {
+  renderHook(() => useTrackAnalysis(TRACK, original, sound));
   await settle();
   expect(storage.loadPerceptsData).not.toHaveBeenCalled();
 });
 
-async function mount(effects?: EffectAmounts) {
+async function mount(effects?: EffectAmounts, sound: TrackSound = ORIGINAL) {
   const hook = renderHook(
-    (amounts: EffectAmounts | undefined) =>
-      useTrackAnalysis(TRACK, audioBuffer, amounts),
-    { initialProps: effects },
+    (props: { effects?: EffectAmounts; sound: TrackSound }) =>
+      useTrackAnalysis(TRACK, audioBuffer, props.sound, props.effects),
+    { initialProps: { effects, sound } },
   );
   await settle();
   return hook;

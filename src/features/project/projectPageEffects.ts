@@ -14,20 +14,26 @@ import {
   FullScreenHandle,
   useFullScreenHandle,
 } from '../../shared/fullscreen/Fullscreen';
-import useMessage from '../../shared/message';
+import useMessage, { dismissMessage } from '../../shared/message';
 import { EFFECT_ORDER, type EffectAmounts } from '../tracks/EffectsChain';
 import { resolveEchoSync, type EchoSubdivision } from '../tracks/echoSync';
+import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type TrackTempo } from '../rhythm/tempo';
 import { type Track, type TrackId } from '../tracks/types';
 import {
   ADD_TRACK,
-  type ProjectAction,
+  createInitialState,
   type ProjectState,
+  type ReportedAction,
+  SET_INITIAL_VOLUME,
 } from './projectPageReducer';
-import { createInitialState } from './useProjectReducer';
-import { useStoreTrackAudio } from './useStoreTrackAudio';
+import type ProjectHistory from './ProjectHistory';
+import {
+  describeStorageFailure,
+  useStoreTrackAudio,
+} from './useStoreTrackAudio';
 
-export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
+export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
   const trackHook = useTrackService();
   const message = useMessage();
   const storeTrackAudio = useStoreTrackAudio();
@@ -58,7 +64,7 @@ export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
         const audioDataForStorage = arrayBuffer.slice(0);
         trackHook
           .createTrack(arrayBuffer)
-          .then(async ({ trackId }) => {
+          .then(async ({ trackId, initialVolume }) => {
             const storing = storeTrackAudio({
               trackId,
               name: fileName,
@@ -66,7 +72,7 @@ export const useUploadFile = (dispatch: React.Dispatch<ProjectAction>) => {
               messageKey: key,
             });
             // Stored or not, the track can be used now.
-            dispatch([ADD_TRACK, { trackId, fileName }]);
+            dispatch([ADD_TRACK, { trackId, fileName, volume: initialVolume }]);
             if (await storing) message(fileName, { type: 'success', key });
           })
           .catch((error) => {
@@ -108,7 +114,7 @@ export const useTrackSideEffects = (tracks: Track[]) => {
           );
         }
         if (!trackHook.retrieveChannel(track.trackId)) {
-          trackHook.recreateChannel(track.trackId);
+          trackHook.recreateChannel(track.trackId, track.pitchSemitones);
         }
       }
     }
@@ -130,6 +136,7 @@ type SyncedControls = {
   effects: EffectAmounts | undefined;
   echoSync: EchoSubdivision | undefined;
   tempo: TrackTempo | undefined;
+  pitchSemitones: number | undefined;
   volume: number | undefined;
   mute: boolean | undefined;
   solo: boolean | undefined;
@@ -161,6 +168,7 @@ export const useTrackControlsSync = (tracks: Track[]) => {
         effects: track.effects,
         echoSync: track.echoSync,
         tempo: track.tempo,
+        pitchSemitones: track.pitchSemitones,
         volume: track.volume,
         mute: track.mute,
         solo: track.solo,
@@ -190,6 +198,12 @@ export const useTrackControlsSync = (tracks: Track[]) => {
           current.tempo,
         );
       }
+      if (current.pitchSemitones !== last?.pitchSemitones) {
+        trackHook.setPitch(
+          track.trackId,
+          current.pitchSemitones ?? ORIGINAL_PITCH,
+        );
+      }
       if (current.volume !== undefined && current.volume !== last?.volume) {
         signals.volume.value = current.volume;
       }
@@ -202,6 +216,44 @@ export const useTrackControlsSync = (tracks: Track[]) => {
     }
     // Hook callbacks reference stable service singletons
   }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
+const PITCH_LOADING_KEY = 'pitch-loading';
+
+// Says when a track that was loaded shifted is not to be heard yet, and when
+// shifting failed. A change made in the drawer shows its progress there.
+export const usePitchMessages = (tracks: Track[]) => {
+  const trackHook = useTrackService();
+  const message = useMessage();
+  const reportedRef = useRef(new Set<TrackId>());
+
+  const isLoading = tracks.some(
+    ({ trackId }) => trackHook.getPitchState(trackId)?.sound === null,
+  );
+  useEffect(() => {
+    if (!isLoading) return;
+    message('Shifting the pitch', { type: 'loading', key: PITCH_LOADING_KEY });
+    // Also when the page closes: a loading message stays until then.
+    return () => dismissMessage(PITCH_LOADING_KEY);
+  }, [isLoading, message]);
+
+  const failedIds = tracks
+    .map(({ trackId }) => trackId)
+    .filter((id) => trackHook.getPitchState(id)?.status === 'failed')
+    .join();
+  useEffect(() => {
+    const reported = reportedRef.current;
+    const failed = new Set(failedIds.split(',').filter(Boolean));
+    for (const { trackId, fileName } of tracks) {
+      if (!failed.has(trackId) || reported.has(trackId)) continue;
+      message(`Could not shift ${fileName}. It plays at its original pitch.`, {
+        type: 'error',
+        key: `pitch-${trackId}`,
+      });
+    }
+    reportedRef.current = failed;
+    // Only a new failure is news, not another change of the tracks.
+  }, [failedIds]); // eslint-disable-line react-hooks/exhaustive-deps
 };
 
 function toStoredProject(state: ProjectState): StoredProject {
@@ -256,6 +308,8 @@ export const useLoadProject = (id: string): ProjectState | null => {
 // Saves every change at once. A project is a small record, and changes arrive
 // one by one (a slider's when it is released), so there is nothing to wait for.
 export const useAutoSave = (state: ProjectState) => {
+  const message = useMessage();
+  const hasFailedRef = useRef(false);
   const createdAtRef = useRef<Promise<number | undefined>>(undefined);
 
   // Later saves keep the date of the first
@@ -282,13 +336,30 @@ export const useAutoSave = (state: ProjectState) => {
         createdAt: createdAt ?? stored.createdAt,
       });
     };
-    save().catch((error) => {
-      console.warn('[storage] Could not save the project', error);
-    });
-  }, [state]);
+    const key = `project-${state.id}`;
+    save()
+      .then(() => {
+        if (!hasFailedRef.current) return;
+        hasFailedRef.current = false;
+        message('Your changes are saved again.', { type: 'success', key });
+      })
+      .catch((error) => {
+        console.warn('[storage] Could not save the project', error);
+        // Once, not with every change: the user may have closed it.
+        if (hasFailedRef.current) return;
+        hasFailedRef.current = true;
+        message(
+          `Your changes are not saved. ${describeStorageFailure(error)}`,
+          { type: 'warning', key, isLasting: true },
+        );
+      });
+  }, [state, message]);
 };
 
-export const useRestoreAudio = (tracks: Track[]) => {
+export const useRestoreAudio = (
+  tracks: Track[],
+  dispatch: React.Dispatch<ReportedAction>,
+) => {
   const trackHook = useTrackService();
   const audioService = useAudioService();
   const [isRestoring, setIsRestoring] = useState(true);
@@ -319,7 +390,7 @@ export const useRestoreAudio = (tracks: Track[]) => {
           );
         }
         try {
-          await trackHook.restoreTrack(
+          const { initialVolume } = await trackHook.restoreTrack(
             track.trackId,
             audioData,
             track.startTime,
@@ -329,8 +400,15 @@ export const useRestoreAudio = (tracks: Track[]) => {
               volume: track.volume,
               mute: track.mute,
               solo: track.solo,
+              pitchSemitones: track.pitchSemitones,
             },
           );
+          if (track.volume === undefined) {
+            dispatch([
+              SET_INITIAL_VOLUME,
+              { trackId: track.trackId, volume: initialVolume },
+            ]);
+          }
         } catch {
           // Audio data corrupted or decode failed — skip this track
         }
@@ -361,6 +439,7 @@ export const useRestoreAudio = (tracks: Track[]) => {
 // history ends with the page, so what was deleted need not be kept for longer.
 export const useStoredTrackData = (tracks: Track[]) => {
   const { trackAnalysis, transcriptionService } = useAudioService();
+  const message = useMessage();
   const previousIdsRef = useRef(new Set(tracks.map((t) => t.trackId)));
   const deletedRef = useRef(new Map<TrackId, TrackData>());
   // One after the other: a redo has to wait for what the undo reads.
@@ -380,18 +459,30 @@ export const useStoredTrackData = (tracks: Track[]) => {
     for (const trackId of previousIds) {
       if (currentIds.has(trackId)) continue;
       enqueue(async () => {
-        deleted.set(trackId, await deleteTrackData(trackId));
+        const rows = await deleteTrackData(trackId);
+        // What an earlier redo could not write back is still held here.
+        const held = deleted.get(trackId) ?? [];
+        deleted.set(trackId, new Map([...held, ...rows]));
       });
       // Both also tell work that is still going on not to write its result.
       transcriptionService.removeTranscription(trackId);
       trackAnalysis.invalidate(trackId);
     }
-    for (const trackId of currentIds) {
+    for (const { trackId, fileName } of tracks) {
       if (previousIds.has(trackId)) continue;
       enqueue(async () => {
         const data = deleted.get(trackId);
-        if (data) await restoreTrackData(data);
-        deleted.delete(trackId);
+        if (!data) return;
+        try {
+          await restoreTrackData(data);
+          deleted.delete(trackId);
+        } catch (error) {
+          console.warn('[storage] Could not write a track back', error);
+          message(
+            `${fileName} is not saved. ${describeStorageFailure(error)}`,
+            { type: 'warning', key: `redo-${trackId}`, isLasting: true },
+          );
+        }
       });
     }
     // Hook callbacks reference stable service singletons
@@ -415,6 +506,21 @@ export const useProjectTeardown = () => {
     };
     // Hook callbacks reference stable service singletons
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
+// Lets e2e tests edit without the screen; see global.d.ts for scope.
+export const useProjectBridge = (
+  history: ProjectHistory,
+  exportMix: () => Promise<void>,
+) => {
+  useEffect(() => {
+    if (!import.meta.env.DEV || !window.__mawimbi) return;
+    const { getState, edit, undo, redo } = history;
+    window.__mawimbi.project = { getState, edit, undo, redo, exportMix };
+    return () => {
+      if (window.__mawimbi) delete window.__mawimbi.project;
+    };
+  }, [history, exportMix]);
 };
 
 export const useFullscreen = () => {

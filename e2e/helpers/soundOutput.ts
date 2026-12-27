@@ -12,6 +12,7 @@ type Listener = Record<Tap, AnalyserNode>;
 declare global {
   interface Window {
     __listeners?: Listener[];
+    __takeRecording?: () => { samples: string; sampleRate: number };
   }
 }
 
@@ -77,6 +78,88 @@ export async function getOutputLevelBySide(
     measureTap(page, 'right', frequencyHz),
   ]);
   return { left, right };
+}
+
+/** Loudness of what differs between the sides, relative to what is alike. */
+export async function getOutputWidth(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const { left, right } = window.__listeners!.find(
+      ({ mix }) => mix.context.state === 'running',
+    )!;
+    // Read without a pause in between, so that both hold the same moment.
+    const [l, r] = [left, right].map((analyser) => {
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      return samples;
+    });
+    let apart = 0;
+    let alike = 0;
+    for (let i = 0; i < l.length; i++) {
+      apart += (l[i] - r[i]) ** 2;
+      alike += (l[i] + r[i]) ** 2;
+    }
+    return Math.sqrt(apart / alike);
+  });
+}
+
+export type Recording = { samples: Float32Array; sampleRate: number };
+
+/**
+ * Records the output without a gap until the returned function is called. The
+ * levels above are snapshots, and a short silence can fall between two. Play
+ * something first: until then there is no running output.
+ */
+export async function recordOutput(
+  page: Page,
+): Promise<() => Promise<Recording>> {
+  await page.evaluate(async () => {
+    // Tone makes a context of its own at first, which never runs.
+    const { mix } = window.__listeners!.find(
+      ({ mix }) => mix.context.state === 'running',
+    )!;
+    const context = mix.context as AudioContext;
+    const module = `registerProcessor('e2e-recorder', class extends AudioWorkletProcessor {
+      process([[samples]]) {
+        this.port.postMessage(samples ? samples.slice() : new Float32Array(128));
+        return true;
+      }
+    })`;
+    const url = URL.createObjectURL(
+      new Blob([module], { type: 'text/javascript' }),
+    );
+    // A second recording finds it registered.
+    await context.audioWorklet.addModule(url).catch(() => {});
+    const recorder = new AudioWorkletNode(context, 'e2e-recorder', {
+      channelCount: 1,
+      channelCountMode: 'explicit',
+    });
+    const chunks: Float32Array[] = [];
+    recorder.port.onmessage = ({ data }) => chunks.push(data);
+    mix.connect(recorder);
+    // Silent, but without an output it would not be asked to work.
+    recorder.connect(context.destination);
+    window.__takeRecording = () => {
+      if (chunks.length === 0) throw new Error('nothing was recorded');
+      recorder.port.onmessage = null;
+      mix.disconnect(recorder);
+      recorder.disconnect();
+      const samples = new Float32Array(chunks.length * 128);
+      chunks.forEach((chunk, i) => samples.set(chunk, i * 128));
+      const bytes = new Uint8Array(samples.buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      }
+      return { samples: btoa(binary), sampleRate: context.sampleRate };
+    };
+  });
+  return async () => {
+    const { samples, sampleRate } = await page.evaluate(() =>
+      window.__takeRecording!(),
+    );
+    const bytes = Uint8Array.from(Buffer.from(samples, 'base64'));
+    return { samples: new Float32Array(bytes.buffer), sampleRate };
+  };
 }
 
 async function measureTap(

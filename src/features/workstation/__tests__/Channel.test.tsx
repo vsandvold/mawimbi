@@ -14,6 +14,12 @@ vi.mock('../../project/useProjectDispatch', () => ({
   default: () => mockProjectDispatch,
 }));
 
+const mockProjectEdit = vi.fn();
+
+vi.mock('../../project/useProjectEdit', () => ({
+  default: () => mockProjectEdit,
+}));
+
 const mockGetClassification = vi.fn().mockReturnValue(undefined);
 const mockGetClassificationState = vi.fn().mockReturnValue('idle');
 let mockDownloadProgress: number | null = null;
@@ -102,9 +108,8 @@ it('dispatches SET_TRACK_MUTE_SOLO when cycling from on to solo', () => {
 
   fireEvent.click(getByTitle('On'));
 
-  expect(mockProjectDispatch).toHaveBeenCalledWith([
-    'SET_TRACK_MUTE_SOLO',
-    { trackId: 'track-1', mute: false, solo: true },
+  expect(mockProjectEdit).toHaveBeenCalledWith([
+    ['SET_TRACK_MUTE_SOLO', { trackId: 'track-1', mute: false, solo: true }],
   ]);
 });
 
@@ -116,10 +121,9 @@ it('dispatches a single SET_TRACK_MUTE_SOLO when cycling from mute to on', () =>
 
   fireEvent.click(getByTitle('Muted'));
 
-  expect(mockProjectDispatch).toHaveBeenCalledTimes(1);
-  expect(mockProjectDispatch).toHaveBeenCalledWith([
-    'SET_TRACK_MUTE_SOLO',
-    { trackId: 'track-1', mute: false, solo: false },
+  expect(mockProjectEdit).toHaveBeenCalledTimes(1);
+  expect(mockProjectEdit).toHaveBeenCalledWith([
+    ['SET_TRACK_MUTE_SOLO', { trackId: 'track-1', mute: false, solo: false }],
   ]);
 });
 

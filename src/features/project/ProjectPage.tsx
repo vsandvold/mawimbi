@@ -4,6 +4,8 @@ import Fullscreen from '../../shared/fullscreen/Fullscreen';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import LogOverlay from '../../shared/log/LogOverlay';
 import FrameStatsLine from '../stringmode/FrameStatsLine';
+import { getAudibleTracks } from '../export/audibleTracks';
+import { useExportMix } from '../export/useExportMix';
 import Workstation from '../workstation/Workstation';
 import './ProjectPage.css';
 import {
@@ -11,6 +13,8 @@ import {
   useStoredTrackData,
   useFullscreen,
   useLoadProject,
+  usePitchMessages,
+  useProjectBridge,
   useProjectTeardown,
   useRestoreAudio,
   useTrackControlsSync,
@@ -21,7 +25,8 @@ import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 import FloatingBackButton from './FloatingBackButton';
 import LeaveRecordingDialog from './LeaveRecordingDialog';
 import { ProjectDispatch } from './useProjectDispatch';
-import useProjectReducer from './useProjectReducer';
+import { ProjectEdit } from './useProjectEdit';
+import useProjectHistory from './useProjectHistory';
 
 const ProjectPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -39,23 +44,30 @@ type ProjectPageContentProps = {
 };
 
 const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
-  const [state, dispatch, undoControls] = useProjectReducer(initialState);
+  const { history, state, canUndo, canRedo } = useProjectHistory(initialState);
   const [isLogOverlayOpen, setIsLogOverlayOpen] = useState(false);
 
-  const uploadFile = useUploadFile(dispatch);
+  const uploadFile = useUploadFile(history.dispatch);
   const [fullScreenHandle, toggleFullscreen] = useFullscreen();
-  const isRestoringAudio = useRestoreAudio(initialState.tracks);
+  const isRestoringAudio = useRestoreAudio(
+    initialState.tracks,
+    history.dispatch,
+  );
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
+  usePitchMessages(state.tracks);
   useStoredTrackData(state.tracks);
   useProjectTeardown();
   useAutoSave(state);
+  const { exportMix, isExporting } = useExportMix(history.getState);
+  useProjectBridge(history, exportMix);
 
   const toggleLogOverlay = useCallback(
     () => setIsLogOverlayOpen((prev) => !prev),
     [],
   );
 
+  const canExport = !isExporting && getAudibleTracks(state.tracks).length > 0;
   const recordingColor = COLOR_PALETTE[state.nextColorId];
 
   if (isRestoringAudio) {
@@ -63,33 +75,37 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   }
 
   return (
-    <ProjectDispatch.Provider value={dispatch}>
-      <Fullscreen handle={fullScreenHandle}>
-        <PageLayout>
-          <PageContent>
-            <Workstation
-              recordingColor={recordingColor}
-              tracks={state.tracks}
-              uploadFile={uploadFile}
-              isFullscreen={fullScreenHandle.active}
-              toggleFullscreen={toggleFullscreen}
-              isLogOverlayOpen={isLogOverlayOpen}
-              toggleLogOverlay={toggleLogOverlay}
-              undo={undoControls.undo}
-              redo={undoControls.redo}
-              canUndo={undoControls.canUndo}
-              canRedo={undoControls.canRedo}
-            />
-          </PageContent>
-        </PageLayout>
-        <FloatingBackButton />
-        <LeaveRecordingDialog />
-        <LogOverlay
-          isOpen={isLogOverlayOpen}
-          onClose={toggleLogOverlay}
-          status={<FrameStatsLine />}
-        />
-      </Fullscreen>
+    <ProjectDispatch.Provider value={history.dispatch}>
+      <ProjectEdit.Provider value={history.edit}>
+        <Fullscreen handle={fullScreenHandle}>
+          <PageLayout>
+            <PageContent>
+              <Workstation
+                recordingColor={recordingColor}
+                tracks={state.tracks}
+                uploadFile={uploadFile}
+                isFullscreen={fullScreenHandle.active}
+                toggleFullscreen={toggleFullscreen}
+                isLogOverlayOpen={isLogOverlayOpen}
+                toggleLogOverlay={toggleLogOverlay}
+                undo={history.undo}
+                redo={history.redo}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                exportMix={exportMix}
+                canExport={canExport}
+              />
+            </PageContent>
+          </PageLayout>
+          <FloatingBackButton />
+          <LeaveRecordingDialog />
+          <LogOverlay
+            isOpen={isLogOverlayOpen}
+            onClose={toggleLogOverlay}
+            status={<FrameStatsLine />}
+          />
+        </Fullscreen>
+      </ProjectEdit.Provider>
     </ProjectDispatch.Provider>
   );
 };

@@ -120,7 +120,12 @@ describe('useMicrophone', () => {
     );
     expect(mockProjectDispatch).toHaveBeenCalledWith([
       'ADD_TRACK',
-      { trackId: 'recorded-track-1', fileName: 'Recording', startTime: 0 },
+      {
+        trackId: 'recorded-track-1',
+        fileName: 'Recording',
+        startTime: 0,
+        volume: 80,
+      },
     ]);
   });
 
@@ -164,7 +169,7 @@ describe('useMicrophone', () => {
 
     expect(mockProjectDispatch).toHaveBeenCalledOnce();
     expect(mockMessage).toHaveBeenLastCalledWith(
-      'Recording is not saved. Storage is full. Delete a project.',
+      'Recording is not saved. Storage is full. Export your mix or delete a project.',
       {
         type: 'warning',
         key: 'recording-recorded-track-1',

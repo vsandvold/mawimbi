@@ -427,7 +427,8 @@ describe('per-track isolation', () => {
 
     expect(Tone.Reverb).toHaveBeenCalledTimes(1);
 
-    const otherPlayer = vi.mocked(Tone.Player).mock.results[1].value;
+    // What each track's player goes into
+    const otherPlayer = vi.mocked(Tone.Gain).mock.results[1].value;
     const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
@@ -438,7 +439,8 @@ describe('per-track isolation', () => {
     expect(Tone.BitCrusher).toHaveBeenCalledTimes(1);
     expect(mixer.retrieveChannel('track-2')!.getEffectAmount('crush')).toBe(0);
 
-    const otherPlayer = vi.mocked(Tone.Player).mock.results[1].value;
+    // What each track's player goes into
+    const otherPlayer = vi.mocked(Tone.Gain).mock.results[1].value;
     const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
@@ -510,6 +512,18 @@ describe('hashEffectAmounts', () => {
     expect(
       hashEffectAmounts({ crush: 10, space: 20, echo: 30, tone: 40 }),
     ).toBe('[crush>tone>echo>space]:10:20:30:40:0.250');
+  });
+
+  // Written out, because stored analyses carry it: another text, and every
+  // track of every project is analysed again.
+  it('has a pitch field for a shifted track only', () => {
+    expect(hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS)).toBe('[]:0:0:0:0:0.250');
+    expect(hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS, null, 0)).toBe(
+      '[]:0:0:0:0:0.250',
+    );
+    expect(hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS, null, -3)).toBe(
+      '[]:0:0:0:0:0.250:pitch-3',
+    );
   });
 });
 

@@ -33,6 +33,9 @@ export type Track = {
   // later re-estimate moves the echo with the BPM the drawer shows instead
   // of leaving the two disagreeing. Absent means the fixed default delay.
   echoSync?: EchoSubdivision;
+  // Absent at the original pitch. The shifted audio is not stored but rendered
+  // again on loading (spec 011, decision 3).
+  pitchSemitones?: number;
   volume?: number;
   mute?: boolean;
   solo?: boolean;

@@ -49,6 +49,8 @@ type ToolbarBottomSheetProps = {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  exportMix: () => void;
+  canExport: boolean;
   onRewind: () => void;
   onToggleRecording: () => void;
   /** Height of the active bottom sheet (mixer or lyrics) to lift above */
@@ -75,6 +77,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     redo,
     canUndo,
     canRedo,
+    exportMix,
+    canExport,
     onRewind,
     onToggleRecording,
     sheetOffset,
@@ -202,6 +206,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               <Redo />
             </Button>
             <OverflowMenu
+              exportMix={exportMix}
+              canExport={canExport && !isRecordingLocked}
               isFullscreen={isFullscreen}
               toggleFullscreen={toggleFullscreen}
               isLogOverlayOpen={isLogOverlayOpen}
@@ -257,6 +263,8 @@ const UploadButton = (props: UploadButtonProps) => {
 };
 
 type OverflowMenuProps = {
+  exportMix: () => void;
+  canExport: boolean;
   isFullscreen: boolean;
   toggleFullscreen: (state?: boolean) => void;
   isLogOverlayOpen: boolean;
@@ -264,8 +272,14 @@ type OverflowMenuProps = {
 };
 
 const OverflowMenu = (props: OverflowMenuProps) => {
-  const { isFullscreen, toggleFullscreen, isLogOverlayOpen, toggleLogOverlay } =
-    props;
+  const {
+    exportMix,
+    canExport,
+    isFullscreen,
+    toggleFullscreen,
+    isLogOverlayOpen,
+    toggleLogOverlay,
+  } = props;
 
   return (
     <DropdownMenu>
@@ -280,6 +294,9 @@ const OverflowMenu = (props: OverflowMenuProps) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={exportMix} disabled={!canExport}>
+          Export mix
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => toggleFullscreen()}>
           {isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
         </DropdownMenuItem>

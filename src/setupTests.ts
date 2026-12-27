@@ -133,12 +133,14 @@ vi.mock('tone', () => {
     stop: vi.fn(),
     pause: vi.fn(),
     seconds: 0,
+    getSecondsAtTime: vi.fn().mockReturnValue(0),
     state: 'stopped',
   };
   const contextMock = {
     state: 'suspended',
     decodeAudioData: vi.fn().mockResolvedValue({}),
     lookAhead: 0.05,
+    immediate: vi.fn().mockReturnValue(0),
     sampleRate: 44100,
     destination: {},
     addAudioWorkletModule: vi.fn().mockResolvedValue(undefined),

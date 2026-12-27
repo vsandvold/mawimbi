@@ -15,6 +15,7 @@ import {
   hashEffectAmounts,
 } from '../tracks/EffectsChain';
 import renderTrackOffline from '../tracks/renderTrackOffline';
+import { type TrackSound } from '../tracks/TrackPitch';
 import { type TrackId } from '../tracks/types';
 import { type TrackAnalysis } from './TrackAnalysisCache';
 
@@ -26,19 +27,23 @@ const DRY_EFFECTS_HASH = hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS);
 /**
  * What is known about a track's sound, from this session, from IndexedDB or
  * from a new analysis, in that order. Percepts are analysed again after an
- * effect is committed. Melody and rhythm come from the dry audio, once.
+ * effect is committed and when the shifted `sound` is there. Melody and rhythm
+ * come from the original, dry audio, once.
  */
 export function useTrackAnalysis(
   trackId: TrackId,
-  audioBuffer: AudioBuffer | undefined,
+  original: AudioBuffer | undefined,
+  sound: TrackSound | null | undefined,
   effects: EffectAmounts = DEFAULT_EFFECT_AMOUNTS,
   echoSync: EchoSync | null = null,
 ): TrackAnalysis | undefined {
   const { trackAnalysis, analysisWorker } = useAudioService();
-  const effectsHash = hashEffectAmounts(effects, echoSync);
+  const audioBuffer = sound?.audioBuffer;
+  const pitchSemitones = sound?.semitones;
+  const effectsHash = hashEffectAmounts(effects, echoSync, pitchSemitones);
 
   useEffect(() => {
-    if (!audioBuffer) return;
+    if (!original || !audioBuffer) return;
     const known = trackAnalysis.get(trackId);
     if (known?.effectsParamsHash === effectsHash) return;
 
@@ -47,15 +52,15 @@ export function useTrackAnalysis(
     let isCancelled = false;
 
     const analyse = async () => {
-      const sound =
-        effectsHash === DRY_EFFECTS_HASH
-          ? audioBuffer
-          : await renderTrackOffline(audioBuffer, effects, echoSync);
+      const isDry = hashEffectAmounts(effects, echoSync) === DRY_EFFECTS_HASH;
+      const heard = isDry
+        ? audioBuffer
+        : await renderTrackOffline(audioBuffer, effects, echoSync);
       if (isCancelled) return;
-      const features = await analysisWorker.analysePercepts(sound);
+      const features = await analysisWorker.analysePercepts(heard);
       if (isCancelled) return;
       console.log(`[percepts] Analysed ${features.count} frames of ${trackId}`);
-      trackAnalysis.setPercepts(trackId, features, effectsHash);
+      trackAnalysis.setPercepts(trackId, features, effectsHash, pitchSemitones);
       persist(
         'percepts',
         savePerceptsData({ trackId, features, effectsParamsHash: effectsHash }),
@@ -74,7 +79,12 @@ export function useTrackAnalysis(
       if (percepts?.effectsParamsHash === effectsHash) {
         const { features } = percepts;
         console.log(`[percepts] Restored ${features.count} frames`);
-        trackAnalysis.setPercepts(trackId, features, effectsHash);
+        trackAnalysis.setPercepts(
+          trackId,
+          features,
+          effectsHash,
+          pitchSemitones,
+        );
       } else {
         await analyse();
         if (isCancelled) return;
@@ -93,7 +103,7 @@ export function useTrackAnalysis(
 
     const extractMelody = async () => {
       try {
-        const melody = await analysisWorker.extractMelody(audioBuffer);
+        const melody = await analysisWorker.extractMelody(original);
         if (isDeleted()) return;
         trackAnalysis.setMelody(trackId, melody);
         persist('melody', saveMelodyData({ trackId, ...melody }));
@@ -104,7 +114,7 @@ export function useTrackAnalysis(
 
     const extractRhythm = async () => {
       try {
-        const rhythm = await analysisWorker.extractRhythm(audioBuffer);
+        const rhythm = await analysisWorker.extractRhythm(original);
         if (isDeleted()) return;
         trackAnalysis.setRhythm(trackId, rhythm);
         persist('rhythm', saveRhythmData({ trackId, ...rhythm }));
@@ -128,7 +138,14 @@ export function useTrackAnalysis(
     // `effectsHash` stands for `effects` and `echoSync`, whose identities
     // change without their values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackId, audioBuffer, effectsHash, trackAnalysis, analysisWorker]);
+  }, [
+    trackId,
+    original,
+    audioBuffer,
+    effectsHash,
+    trackAnalysis,
+    analysisWorker,
+  ]);
 
   const subscribe = useCallback(
     (onChange: () => void) => trackAnalysis.subscribe(trackId, onChange),

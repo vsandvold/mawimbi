@@ -4,6 +4,32 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-26 — Export renders the project again through the parts that playback uses
+
+**Decision:** `renderMix` builds all audible tracks in one offline context, with the effect builder and volume calculation of playback, and `encodeWav` makes a 16-bit stereo WAV of it. What is audible comes from the project, not from the live channels, because the open effects drawer changes those.
+**Why not record the output:** it would take as long as the song plays.
+**Why WAV:** it opens everywhere. MP3 needs an encoder and waits until someone asks (#646).
+**A mix over full scale is turned down as a whole,** and the message says by how much. Playback clips there, so the file is then quieter than what plays, by the same amount everywhere.
+**The tail ends 60 dB below the loudest sound of the mix,** not below full scale, so that a quiet mix keeps its echo.
+**Source:** `specs/011-editing-foundation.md`, decision 6; issue #635.
+
+## 2026-12-26 — Pitch shift renders the original again and exchanges the player only
+
+**Decision:** The project stores `pitchSemitones`. `TrackPitch` renders the original offline and holds one shifted version at most; `TrackPlayer` exchanges the player behind a fixed node with a 20 ms crossfade, so channel, volume and effects are not touched. Renders run one at a time over all tracks.
+**Why one after the other:** memory. Three minutes of stereo take about 70 MB, and a project can open with many shifted tracks. The price is that a newer value waits for a render that is already going on, because an offline render cannot be stopped.
+**Why the analysis carries its own pitch:** the notes are shifted by what the percepts were made from, not by what the user asked for. Between a tap and the new analysis the two differ, and the ribbon would mix both.
+**Each tap is an undo step,** although quick taps are rendered once.
+**Source:** `specs/011-editing-foundation.md`, decisions 3 to 5; issue #634.
+
+## 2026-12-26 — Edits are the reducer's own actions, checked, in a store outside React
+
+**Decision:** `ProjectHistory` replaces `useUndoReducer`. `edit(commands)` refuses a command with a reason (`checkEdit.ts`), applies all commands or none, and makes them one undo step. No second vocabulary for the agent of roadmap phase 2: the reducer's tuples are the commands.
+**Why a store:** `edit` has to answer at once, and two edits in a row must see each other. React reducer state is only visible after the next render.
+**Why the way back is computed when a step is undone:** redo used to replay the original action. For an upload that made a new track, with another colour and no instrument.
+**Why not snapshots:** undo would also throw away an instrument or tempo found in the meantime.
+**A new track's record is complete** (volume, mute, solo, effects). Undo of the first volume change used to fall back to 100, which made a quiet file 14 times louder than before.
+**Source:** `specs/011-editing-foundation.md`, decisions 1 and 2; issue #631.
+
 ## 2026-12-26 — The beat comes back as light at the beam, not as a grid
 
 **Decision:** `rhythm/findBeats.ts` turns ticks and onsets into beats, `selectBeatTrack.ts` picks the one track that carries them, and the beam brightens on each beat. The picture stays a pure function of features, time and parameters.
@@ -426,6 +452,8 @@ Separately, the recording track's own `container.style.height`/`marginBottom` wr
 **Source:** PRs #115, #120.
 
 ## 2026-02-22 — Undo/redo: command history over project mutations only
+
+**Partly superseded** by the 2026-12-26 entry on edits: `ProjectHistory` replaced `useUndoReducer`, and the way back is computed again at each undo and redo.
 
 **Decision:** `useUndoReducer` records reverse actions computed from *pre-mutation* state; workstation UI state is deliberately separate so view toggles can never be "undone"; `AudioSourceRepository` buffers are intentionally never disposed in-session, so undo-delete restores a track without re-decoding.
 **Why:** The non-disposal especially reads as a leak to a future reader — it is a cache.

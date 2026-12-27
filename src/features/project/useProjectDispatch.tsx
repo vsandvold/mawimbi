@@ -1,7 +1,7 @@
 import React, { createContext, useContext } from 'react';
-import { ProjectAction } from './projectPageReducer';
+import { type ReportedAction } from './projectPageReducer';
 
-export const ProjectDispatch = createContext<React.Dispatch<ProjectAction>>(
+export const ProjectDispatch = createContext<React.Dispatch<ReportedAction>>(
   () => {},
 );
 

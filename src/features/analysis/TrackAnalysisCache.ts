@@ -1,6 +1,7 @@
 import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type RhythmData } from '../rhythm/RhythmAnalyser';
 import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
+import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type TrackId } from '../tracks/types';
 
 export type TrackAnalysis = {
@@ -9,6 +10,8 @@ export type TrackAnalysis = {
   percepts: PerceptualFeatures;
   /** The effects the percepts were made with (`hashEffectAmounts`). */
   effectsParamsHash: string;
+  /** How far the sound of the percepts is shifted. The notes never are. */
+  pitchSemitones: number;
   melody?: MelodyData;
   rhythm?: RhythmData;
 };
@@ -43,13 +46,19 @@ class TrackAnalysisCache {
     return this.get(trackId)?.rhythm;
   }
 
-  /** Effects do not change the notes, so melody and rhythm stay. */
+  /** Melody and rhythm come from the original, so they stay. */
   setPercepts(
     trackId: TrackId,
     percepts: PerceptualFeatures,
     effectsParamsHash: string,
+    pitchSemitones = ORIGINAL_PITCH,
   ): void {
-    this.set(trackId, { ...this.get(trackId), percepts, effectsParamsHash });
+    this.set(trackId, {
+      ...this.get(trackId),
+      percepts,
+      effectsParamsHash,
+      pitchSemitones,
+    });
   }
 
   setMelody(trackId: TrackId, melody: MelodyData): void {

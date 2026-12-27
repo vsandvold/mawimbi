@@ -1,0 +1,152 @@
+import { selectConfidentTempo } from '../rhythm/tempo';
+import { EFFECT_ORDER } from '../tracks/EffectsChain';
+import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
+import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
+import {
+  DELETE_TRACK,
+  MOVE_TRACK,
+  RENAME_PROJECT,
+  SET_TRACK_ECHO_SYNC,
+  SET_TRACK_EFFECT,
+  SET_TRACK_MUTE_SOLO,
+  SET_TRACK_PITCH,
+  SET_TRACK_VOLUME,
+  type EditCommand,
+  type ProjectState,
+} from './projectPageReducer';
+
+const MIN_AMOUNT = 0;
+const MAX_AMOUNT = 100;
+const MAX_TITLE_LENGTH = 100;
+
+/**
+ * Why `command` cannot be applied to `state`, or `null` if it can. Values are
+ * refused rather than corrected, so that whoever sent them learns what was
+ * wrong. The types promise more than a caller outside the app can: commands
+ * may come from a language model, so nothing about them is taken for granted.
+ */
+export function checkEdit(
+  state: ProjectState,
+  command: EditCommand,
+): string | null {
+  if (!Array.isArray(command) || !isObject(command[1])) {
+    return 'A command is a pair of a name and an object';
+  }
+  switch (command[0]) {
+    case SET_TRACK_VOLUME:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkAmount('volume', command[1].volume)
+      );
+    case SET_TRACK_EFFECT:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkOneOf('effectId', command[1].effectId, EFFECT_ORDER) ??
+        checkAmount('amount', command[1].amount)
+      );
+    case SET_TRACK_PITCH:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkSemitones(command[1].semitones)
+      );
+    case SET_TRACK_ECHO_SYNC:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkEchoSync(state, command[1])
+      );
+    case SET_TRACK_MUTE_SOLO:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        checkBoolean('mute', command[1].mute) ??
+        checkBoolean('solo', command[1].solo)
+      );
+    case DELETE_TRACK:
+      return checkTrack(state, command[1].trackId);
+    case MOVE_TRACK:
+      return (
+        checkPosition(state, 'fromIndex', command[1].fromIndex) ??
+        checkPosition(state, 'toIndex', command[1].toIndex)
+      );
+    case RENAME_PROJECT:
+      return checkTitle(command[1].title);
+    default:
+      return `Unknown command: ${String(command[0])}`;
+  }
+}
+
+function checkTrack(state: ProjectState, trackId: unknown): string | null {
+  return state.tracks.some((track) => track.trackId === trackId)
+    ? null
+    : `There is no track ${String(trackId)}`;
+}
+
+function checkAmount(name: string, value: unknown): string | null {
+  const isInRange =
+    Number.isFinite(value) &&
+    (value as number) >= MIN_AMOUNT &&
+    (value as number) <= MAX_AMOUNT;
+  return isInRange
+    ? null
+    : `${name} must be a number from ${MIN_AMOUNT} to ${MAX_AMOUNT}`;
+}
+
+function checkSemitones(value: unknown): string | null {
+  const isInRange =
+    Number.isInteger(value) &&
+    (value as number) >= MIN_SEMITONES &&
+    (value as number) <= MAX_SEMITONES;
+  return isInRange
+    ? null
+    : `semitones must be a whole number from ${MIN_SEMITONES} to ${MAX_SEMITONES}`;
+}
+
+function checkOneOf(
+  name: string,
+  value: unknown,
+  allowed: readonly string[],
+): string | null {
+  return allowed.includes(value as string)
+    ? null
+    : `${name} must be one of: ${allowed.join(', ')}`;
+}
+
+function checkEchoSync(
+  state: ProjectState,
+  { trackId, subdivision }: { trackId: string; subdivision: unknown },
+): string | null {
+  if (subdivision === null) return null;
+  const track = state.tracks.find((t) => t.trackId === trackId);
+  if (!selectConfidentTempo(track?.tempo)) {
+    return 'The tempo of this track is not known';
+  }
+  return checkOneOf('subdivision', subdivision, ECHO_SUBDIVISIONS);
+}
+
+function checkBoolean(name: string, value: unknown): string | null {
+  return typeof value === 'boolean' ? null : `${name} must be true or false`;
+}
+
+function checkPosition(
+  state: ProjectState,
+  name: string,
+  value: unknown,
+): string | null {
+  const isInList =
+    Number.isInteger(value) &&
+    (value as number) >= 0 &&
+    (value as number) < state.tracks.length;
+  return isInList ? null : `${name} must be a position in the track list`;
+}
+
+function checkTitle(title: unknown): string | null {
+  if (typeof title !== 'string' || title.trim() === '') {
+    return 'title must not be empty';
+  }
+  return title.length > MAX_TITLE_LENGTH
+    ? `title must have at most ${MAX_TITLE_LENGTH} characters`
+    : null;
+}
+
+function isObject(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}

@@ -101,13 +101,14 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `audio/` | AudioService (singleton bootstrap), AudioStartup, useAudioService context |
 | `playback/` | PlaybackService (state machine), usePlaybackService |
 | `recording/` | RecordingService, useRecordingService, MicrophoneService, WorkletRecorder, RecordingProcessor, LatencyCompensation |
-| `tracks/` | TrackService, useTrackService, MixerService, EffectsChain, echoSync, renderTrackOffline, focusSignals, LoudnessNormalizer, Track types |
+| `tracks/` | TrackService, useTrackService, MixerService, TrackPlayer (exchanges a track's sound while it plays), TrackPitch + renderPitch (pitch shift), EffectsChain, echoSync, renderTrackOffline, focusSignals, LoudnessNormalizer, Track types |
 | `analysis/` | What is measured in a track's sound: CQTAnalyser, percepts, AnalysisWorkerClient + worker (percepts, melody, rhythm), TrackAnalysisCache, useTrackAnalysis (restore or analyse, per track), AnalysisProcessor + magnitudeSource (live worklet), usePreviewOverlay (effect preview) |
 | `stringmode/` | String mode, the timeline's view (spec 010): StringTimeline, StringTrack (per-track analysis host), LiveTrack/LiveTake (recording), FlowStage + flowRenderer (WebGL2), flowParams (`STRING_MODE`, the look, set in this file only), perceptualFeatures, flowLine/voices/echoes, flowLines worker, frameStats |
 | `classification/` | InstrumentClassificationService, ModelCache, essentiaLoader, melSpectrogram, resample, worker |
 | `transcription/` | TranscriptionService (Whisper speech-to-text, powers the Lyrics bottom sheet), MelodyExtractor (basic-pitch melody transcription), worker |
 | `rhythm/` | RhythmAnalyser (essentia `RhythmExtractor2013` + `OnsetRate`), tempo (confidence threshold + predicates) |
-| `project/` | ProjectPage, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB) |
+| `export/` | useExportMix ("Export mix": waits for pitch renders, one export at a time), renderMix (all audible tracks in one offline context), encodeWav, audibleTracks |
+| `project/` | ProjectPage, ProjectHistory (edits, undo), checkEdit, projectPageReducer, projectPageEffects (upload, load, autosave, audio restore), ProjectStorageService (IndexedDB) |
 | `workstation/` | Workstation layout, Toolbar/FloatingToolbar, Mixer, Channel, bottom sheets (Mixer/Toolbar/Lyrics/Effects/Recording), CountIn, scrubber/ (useTimelineScroll, scrubGesture, PhantomScroller, ZoomControls), effectsPreview, workstationEffects (workflows), workstationSignals (zoom) |
 | `home/` | HomePage, ProjectList, StorageUsage |
 | `settings/` | SettingsPage |
@@ -138,7 +139,7 @@ Audio flow: upload → decode `AudioBuffer` + create Blob URL → `TrackService.
 
 ### State Management
 
-- **Project state** (`features/project/projectPageReducer.ts`): track list and metadata, with undo via `useUndoReducer`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
+- **Project state** (`features/project/projectPageReducer.ts`): track list and metadata. `ProjectHistory` holds the open project and its undo steps. User edits go through `edit(commands)` (`useProjectEdit`), which checks them, applies all or none, and makes them one undo step. What the app reports itself (a new track, an instrument, a tempo) goes through `dispatch` (`useProjectDispatch`); of these only a new track can be undone. A new edit needs a rule in `checkEdit.ts` and a reverse in `reverseProjectAction`. Persistence lives in `projectPageEffects.ts` (`useLoadProject`, `useAutoSave`, `useRestoreAudio`, `useUploadFile`) backed by `ProjectStorageService` (IndexedDB via `idb`).
 - **Workstation UI state**: active bottom sheet (mixer/toolbar/lyrics) and `isRecording` are local `useState` in `Workstation.tsx`. Zoom (`pixelsPerSecond`) is a signal in `workstationSignals.ts`, clamped to 50–800 px/s.
 - **Playback/recording/track state**: owned by the services above.
 
@@ -185,6 +186,12 @@ Low-latency mic capture needs echo cancellation/noise suppression/AGC off, mono,
 ### `Tone.BitCrusher`'s constructor options type omits `wet`, though the node has one
 Its two overloads are `(bits?: number)` and `(options?: Partial<BitCrusherWorkletOptions>)` — and `BitCrusherWorkletOptions` descends from `ToneAudioWorkletOptions`, *not* from `EffectOptions`, so `wet` is missing from the type even though `BitCrusher extends Effect` and the runtime constructor accepts it (`Effect`'s constructor reads `options.wet`). Passing `{ bits, wet, context }` is a `tsc` error, not a runtime one. Set it on the param instead — `crusher.wet.value = wet` — rather than casting the options object; both `EffectsChain.ensureNode` and `renderTrackOffline`'s `buildEffectsChain` do this (#558). Worth checking the declared option type before assuming any worklet-backed Tone effect takes the full `Effect` option set.
 
+### A synced `Tone.Player` made while its beginning is about to sound stays silent
+Tone schedules what lies ahead of the transport and joins in to what has begun to sound. Between the two lies the lookahead of 50 ms, and a player started with `.sync().start(time)` in that window does neither, without an error, until the next press of play. It showed as a shifted track that was silent after a reload when its render finished just as play was pressed (#634). `TrackPlayer.setSound` waits the window out. Give a track its sound through it, never with a player of your own.
+
+### A track has two sounds: the original and what is heard
+`retrieveAudioBuffer` returns the original, which melody, rhythm, instrument, lyrics, gain and the fader are made from. `getPitchState(trackId).sound` is what plays now, and is `null` while a track that was loaded shifted is rendered. What shows or exports the sound has to use the second.
+
 ### `transportTime` is not a clock
 The `transportTime` signal is written by the scrubber animation loop, which only runs while `playbackState === 'playing'` — it does not advance otherwise. At least four bugs came from trusting it outside playback (#130, #153, #211, #217). Code that needs the real position (recording elapsed time, workflows) must call `playback.getEngineTime()`; this is also why count-in always starts playback even with zero lead-in.
 
@@ -201,7 +208,7 @@ Adding *any* `useState` whose setter fires from an effect in this hook (directly
 `src/shared/workerWindowPolyfill.ts` aliases `globalThis.window = self` and must stay the **first** import in any worker that loads `@spotify/basic-pitch` (see `analysis.worker.ts`) — TensorFlow.js references `window` in its setTimeout mechanism and throws `window is not defined` in worker scope otherwise (PR #394).
 
 ### A new track counts as saved only after `useStoreTrackAudio` says so
-IndexedDB writes fail when storage is full, and an unawaited one fails silently (#632). Store the audio of a new track through this hook, which warns the user, and report success only if it returns true. A message that must be read is `isLasting`, with a key of its own: another message with the same key replaces it.
+IndexedDB writes fail when storage is full, and an unawaited one fails silently (#632). Store the audio of a new track through this hook, which warns the user, and report success only if it returns true. A message that must be read is `isLasting`, with a key of its own: another message with the same key replaces it. Changes to the project itself are covered by `useAutoSave`, which warns once until saving works again.
 
 ### CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).
@@ -226,6 +233,9 @@ An empty `auto` track has zero width but the `gap` *before* it still applies, so
 
 ### `Tone.FeedbackDelay`'s `maxDelay` defaults to 1 second, and the native `DelayNode` clamps rather than errors
 `maxDelay` sizes the underlying delay line at construction and cannot be raised afterwards; a `delayTime` beyond it is silently clamped, so the echo plays at the wrong time with nothing reporting a problem. This became reachable with tempo-synced Echo (#560): a quarter note below 60 BPM exceeds 1 s, and essentia estimates down to 40 BPM (1.5 s). Every `FeedbackDelay` in this app is constructed with an explicit `maxDelay: ECHO_MAX_DELAY_SECONDS` (`echoSync.ts`, 2 s — a quarter note at 30 BPM); `selectEchoDelaySeconds` clamps to the same constant, so the two can't drift apart.
+
+### Never make a `Tone.Channel` in an offline context
+Its solo registers in a static map by context, and disposing it leaves the context there, with the memory of the whole render. `renderMix` uses `Tone.PanVol`, which is a channel without solo. It must otherwise build a track as `MixerService` does: what changes the sound there belongs in both.
 
 ### `pointer-events: none` hides from pointers only
 A control behind an "hidden" overlay class that only sets `pointer-events: none` (e.g. the toolbar's `toolbar-sheet--hidden` while a content sheet is open) is still focusable and keyboard-activatable — Enter/Space on the focused button fires its `onClick`. Don't treat "behind an open sheet" as unreachable; state that must survive such activation needs its own guard (the stale-edit-focus bug fixed in the #488 tuning session). In e2e, `locator.evaluate((el) => el.click())` models this keyboard path through a pointer-blocked element.
@@ -255,7 +265,7 @@ A `.then()`/`.catch()` callback of a long-running background operation still run
 `postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
 
 ### An audio worklet must be imported with `?worker&url`
-`new URL('./X.ts', import.meta.url)` works in development, where Vite serves transpiled code, but `audioWorklet.addModule()` is not a pattern the bundler knows: a production build ships the file as raw TypeScript, which no browser loads. The fallbacks hid it, so both the recorder and the live analysis were broken on the deployed site only. Write `import url from './X?worker&url'`. `node scripts/check-worklets.mjs` checks the build output, also in CI. The same goes for any fallback: it must say in the console that it was taken.
+`new URL('./X.ts', import.meta.url)` works in development, where Vite serves transpiled code, but `audioWorklet.addModule()` is not a pattern the bundler knows: a production build ships the file as raw TypeScript, which no browser loads. The fallbacks hid it, so both the recorder and the live analysis were broken on the deployed site only. Write `import url from './X?worker&url'`. `node scripts/check-worklets.mjs` checks the build output, also in CI, and `node scripts/check-pitch-build.mjs` plays a shifted track in it, because the pitch library makes its worklet from its own source. The same goes for any fallback: it must say in the console that it was taken.
 
 ### An essentia.js `VectorFloat` return value must be `.delete()`d, or WASM heap memory leaks silently with no error
 essentia.js's `arrayToVector`/algorithm-call return fields typed `VectorFloat` (e.g. `RhythmExtractor2013`'s `ticks`/`estimates`/`bpmIntervals`, `OnsetRate`'s `onsets`) are embind-wrapped WASM-heap handles, not plain JS values — that's why `essentia.vectorToArray(...)` exists at all, to copy their contents into a real `Float32Array`. Letting a `VectorFloat` reference just go out of scope leaks its WASM-heap allocation for the rest of the session; the essentia instance itself is a `essentiaLoader.ts` module-level singleton reused across every call, and the worker holding it lives as long as the session, so a leak here compounds across every track a user uploads. Caught by `/code-review` on `RhythmAnalyser.ts` (spec 008 milestone 1, mawimbi#567) before it shipped: fixed by explicitly `.delete()`ing every vector handle created or returned from an algorithm call (the input signal vector *and* every `VectorFloat` field of the result, including ones never read into the caller's output — `estimates`/`bpmIntervals` are discarded but still allocated) inside a `try`/`finally`. Any future essentia.js algorithm call that receives or returns a `VectorFloat`/`VectorVectorFloat` needs the same explicit deletion, checked deliberately rather than assumed safe because "it's just a return value."

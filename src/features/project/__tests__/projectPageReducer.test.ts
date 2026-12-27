@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_EFFECT_AMOUNTS } from '../../tracks/EffectsChain';
 import {
   ADD_TRACK,
   COLOR_PALETTE,
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  RESTORE_TRACK,
+  SET_INITIAL_VOLUME,
   SET_INSTRUMENT,
   SET_TRACK_TEMPO,
   SET_TRACK_ECHO_SYNC,
@@ -91,29 +94,60 @@ describe('projectReducer', () => {
     });
   });
 
-  describe('ADD_TRACK with restore', () => {
-    it('restores a track as-is', () => {
-      const state = createState([track1]);
-
-      const result = projectReducer(state, [
+  describe('ADD_TRACK', () => {
+    it('makes a complete record, with the volume it starts at', () => {
+      const result = projectReducer(createState([track1]), [
         ADD_TRACK,
-        { trackId: track2.trackId, restore: track2 },
+        { trackId: 'new', fileName: 'new.wav', volume: 40 },
       ]);
 
-      expect(result.tracks).toHaveLength(2);
-      expect(result.tracks[1]).toEqual(track2);
+      expect(result.tracks[1]).toEqual({
+        trackId: 'new',
+        fileName: 'new.wav',
+        color: COLOR_PALETTE[0],
+        index: 1,
+        startTime: 0,
+        volume: 40,
+        mute: false,
+        solo: false,
+        effects: DEFAULT_EFFECT_AMOUNTS,
+      });
     });
+  });
 
-    it('does not increment nextColorId or nextIndex', () => {
-      const state = createState([track1]);
+  describe('RESTORE_TRACK', () => {
+    it('puts a track back where it was, without using up a colour', () => {
+      const state = createState([track2, track3]);
 
       const result = projectReducer(state, [
-        ADD_TRACK,
-        { trackId: track2.trackId, restore: track2 },
+        RESTORE_TRACK,
+        { track: track1, position: 0 },
       ]);
 
+      expect(result.tracks).toEqual([
+        track1,
+        { ...track2, index: 1 },
+        { ...track3, index: 2 },
+      ]);
       expect(result.nextColorId).toBe(state.nextColorId);
       expect(result.nextIndex).toBe(state.nextIndex);
+    });
+  });
+
+  describe('SET_INITIAL_VOLUME', () => {
+    it('fills in a missing volume but never replaces one', () => {
+      const state = createState([track1, { ...track2, volume: 0 }]);
+
+      const result = [track1, track2].reduce(
+        (current, { trackId }) =>
+          projectReducer(current, [
+            SET_INITIAL_VOLUME,
+            { trackId, volume: 40 },
+          ]),
+        state,
+      );
+
+      expect(result.tracks.map((track) => track.volume)).toEqual([40, 0]);
     });
   });
 });
@@ -123,7 +157,7 @@ describe('reverseProjectAction', () => {
     const state = createState([track1]);
     const action: ProjectAction = [
       ADD_TRACK,
-      { trackId: 'track-1', fileName: 'drums.wav' },
+      { trackId: 'track-1', fileName: 'drums.wav', volume: 100 },
     ];
 
     const reverse = reverseProjectAction(state, action);
@@ -131,16 +165,13 @@ describe('reverseProjectAction', () => {
     expect(reverse).toEqual([DELETE_TRACK, { trackId: 'track-1' }]);
   });
 
-  it('reverses DELETE_TRACK to ADD_TRACK with restore', () => {
+  it('reverses DELETE_TRACK to RESTORE_TRACK at its position', () => {
     const state = createState([track1, track2]);
     const action: ProjectAction = [DELETE_TRACK, { trackId: 'track-2' }];
 
     const reverse = reverseProjectAction(state, action);
 
-    expect(reverse).toEqual([
-      ADD_TRACK,
-      { trackId: 'track-2', restore: track2 },
-    ]);
+    expect(reverse).toEqual([RESTORE_TRACK, { track: track2, position: 1 }]);
   });
 
   it('returns null for DELETE_TRACK when track not found', () => {
@@ -161,13 +192,13 @@ describe('reverseProjectAction', () => {
     expect(reverse).toEqual([MOVE_TRACK, { fromIndex: 2, toIndex: 0 }]);
   });
 
-  it('returns null for RENAME_PROJECT', () => {
+  it('reverses RENAME_PROJECT to the previous title', () => {
     const state = createState();
     const action: ProjectAction = [RENAME_PROJECT, { title: 'New Title' }];
 
     const reverse = reverseProjectAction(state, action);
 
-    expect(reverse).toBeNull();
+    expect(reverse).toEqual([RENAME_PROJECT, { title: 'Test Project' }]);
   });
 
   it('returns null for unknown actions', () => {

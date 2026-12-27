@@ -6,11 +6,11 @@ import { resetAllSignals } from '../../tracks/__tests__/testUtils';
 import {
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
-  type ProjectAction,
 } from '../../project/projectPageReducer';
+import type ProjectHistory from '../../project/ProjectHistory';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
 import { type EchoSubdivision } from '../../tracks/echoSync';
-import { ProjectDispatch } from '../../project/useProjectDispatch';
+import { ProjectEdit } from '../../project/useProjectEdit';
 import { useEffectControls } from '../useEffectControls';
 import * as previewOverlayRegistry from '../../analysis/previewOverlayRegistry';
 
@@ -26,14 +26,10 @@ afterEach(() => {
 
 describe('useEffectControls', () => {
   describe('updateAmount', () => {
-    it('writes the effect signal without dispatching', () => {
-      const dispatch = vi.fn();
+    it('writes the effect signal without committing', () => {
+      const edit = vi.fn();
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { result } = renderHook(() => useEffectControls('track-1'), {
         wrapper,
@@ -42,19 +38,15 @@ describe('useEffectControls', () => {
       result.current.updateAmount('space', 40);
 
       expect(trackService.getSignals('track-1')!.effects.space.value).toBe(40);
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
     });
   });
 
   describe('commitAmount', () => {
-    it('dispatches SET_TRACK_EFFECT with the committed amount', () => {
-      const dispatch = vi.fn();
+    it('commits SET_TRACK_EFFECT with the committed amount', () => {
+      const edit = vi.fn();
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { result } = renderHook(() => useEffectControls('track-1'), {
         wrapper,
@@ -62,9 +54,11 @@ describe('useEffectControls', () => {
 
       result.current.commitAmount('echo', 65);
 
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_EFFECT,
-        { trackId: 'track-1', effectId: 'echo', amount: 65 },
+      expect(edit).toHaveBeenCalledWith([
+        [
+          SET_TRACK_EFFECT,
+          { trackId: 'track-1', effectId: 'echo', amount: 65 },
+        ],
       ]);
     });
 
@@ -76,14 +70,10 @@ describe('useEffectControls', () => {
     // indefinitely. commitAmount must clear it directly, regardless of
     // whether the committed amount actually changed anything.
     it('clears the live preview overlay directly, even when committing back to the original amount', () => {
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { result } = renderHook(() => useEffectControls('track-1'), {
         wrapper,
@@ -124,13 +114,9 @@ describe('useEffectControls', () => {
     // silently lose the live change — see CLAUDE.md's Radix onValueCommit
     // gotcha.
     it('commits a live but uncommitted amount on unmount', () => {
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { result, unmount } = renderHook(
         () => useEffectControls('track-1'),
@@ -140,20 +126,18 @@ describe('useEffectControls', () => {
       result.current.updateAmount('tone', 33);
       unmount();
 
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_EFFECT,
-        { trackId: 'track-1', effectId: 'tone', amount: 33 },
+      expect(edit).toHaveBeenCalledWith([
+        [
+          SET_TRACK_EFFECT,
+          { trackId: 'track-1', effectId: 'tone', amount: 33 },
+        ],
       ]);
     });
 
-    it('does not re-dispatch on unmount once the amount was already committed', () => {
-      const dispatch = vi.fn();
+    it('does not commit again on unmount once the amount was already committed', () => {
+      const edit = vi.fn();
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { result, unmount } = renderHook(
         () => useEffectControls('track-1'),
@@ -162,20 +146,16 @@ describe('useEffectControls', () => {
 
       result.current.updateAmount('tone', 33);
       result.current.commitAmount('tone', 33);
-      dispatch.mockClear();
+      edit.mockClear();
       unmount();
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
     });
 
-    it('does not dispatch on unmount when no amount was ever touched', () => {
-      const dispatch = vi.fn();
+    it('does not commit on unmount when no amount was ever touched', () => {
+      const edit = vi.fn();
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { unmount } = renderHook(() => useEffectControls('track-1'), {
         wrapper,
@@ -183,18 +163,14 @@ describe('useEffectControls', () => {
 
       unmount();
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
     });
 
     it('clears the live preview overlay when it commits a dirty amount on unmount', () => {
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { result, unmount } = renderHook(
         () => useEffectControls('track-1'),
@@ -209,14 +185,10 @@ describe('useEffectControls', () => {
     });
 
     it('does not clear the live preview overlay on unmount when nothing was dirty', () => {
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
       const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ProjectDispatch.Provider,
-          { value: dispatch },
-          children,
-        );
+        React.createElement(ProjectEdit.Provider, { value: edit }, children);
 
       const { unmount } = renderHook(() => useEffectControls('track-1'), {
         wrapper,
@@ -236,38 +208,36 @@ describe('useEffectControls', () => {
 describe('useEffectControls echo sync', () => {
   const CONFIDENT_TEMPO = { bpm: 120, confidence: 3.77 };
 
-  function renderWithDispatch(
-    dispatch: React.Dispatch<ProjectAction>,
+  function renderWithEdit(
+    edit: ProjectHistory['edit'],
     tempo?: { bpm: number; confidence: number },
     subdivision?: EchoSubdivision,
   ) {
     const wrapper = ({ children }: { children: React.ReactNode }) =>
-      React.createElement(
-        ProjectDispatch.Provider,
-        { value: dispatch },
-        children,
-      );
+      React.createElement(ProjectEdit.Provider, { value: edit }, children);
     return renderHook(() => useEffectControls('track-1', tempo, subdivision), {
       wrapper,
     });
   }
 
-  it('dispatches exactly once per tap', () => {
-    const dispatch = vi.fn();
-    const { result } = renderWithDispatch(dispatch, CONFIDENT_TEMPO);
+  it('commits exactly once per tap', () => {
+    const edit = vi.fn();
+    const { result } = renderWithEdit(edit, CONFIDENT_TEMPO);
 
     result.current.setEchoSubdivision('dottedEighth');
 
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(dispatch).toHaveBeenCalledWith([
-      SET_TRACK_ECHO_SYNC,
-      { trackId: 'track-1', subdivision: 'dottedEighth' },
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(edit).toHaveBeenCalledWith([
+      [
+        SET_TRACK_ECHO_SYNC,
+        { trackId: 'track-1', subdivision: 'dottedEighth' },
+      ],
     ]);
   });
 
   it('resolves the tap against the track tempo for the live chain', () => {
-    const dispatch = vi.fn();
-    const { result } = renderWithDispatch(dispatch, CONFIDENT_TEMPO);
+    const edit = vi.fn();
+    const { result } = renderWithEdit(edit, CONFIDENT_TEMPO);
 
     result.current.setEchoSubdivision('eighth');
 
@@ -278,15 +248,14 @@ describe('useEffectControls echo sync', () => {
   });
 
   it('turns sync off, restoring the fixed delay', () => {
-    const dispatch = vi.fn();
-    const { result } = renderWithDispatch(dispatch, CONFIDENT_TEMPO, 'quarter');
+    const edit = vi.fn();
+    const { result } = renderWithEdit(edit, CONFIDENT_TEMPO, 'quarter');
 
     result.current.setEchoSubdivision(null);
 
     expect(trackService.getSignals('track-1')!.echoSync.value).toBeNull();
-    expect(dispatch).toHaveBeenCalledWith([
-      SET_TRACK_ECHO_SYNC,
-      { trackId: 'track-1', subdivision: null },
+    expect(edit).toHaveBeenCalledWith([
+      [SET_TRACK_ECHO_SYNC, { trackId: 'track-1', subdivision: null }],
     ]);
   });
 
@@ -294,8 +263,8 @@ describe('useEffectControls echo sync', () => {
   // has to agree: nothing reaches the audio engine that the badge above it
   // would deny exists (one gate, kb/decisions.md 2026-07-25).
   it('resolves to no sync when the tempo is not confident enough', () => {
-    const dispatch = vi.fn();
-    const { result } = renderWithDispatch(dispatch, {
+    const edit = vi.fn();
+    const { result } = renderWithEdit(edit, {
       bpm: 120,
       confidence: MIN_TEMPO_CONFIDENCE - 0.01,
     });
@@ -309,8 +278,8 @@ describe('useEffectControls echo sync', () => {
   // previews the sound at a delay time the track isn't playing.
   it('passes the current sync to the live preview during an echo drag', () => {
     const requestSpy = vi.spyOn(previewOverlayRegistry, 'requestTrackPreview');
-    const dispatch = vi.fn();
-    const { result } = renderWithDispatch(dispatch, CONFIDENT_TEMPO, 'quarter');
+    const edit = vi.fn();
+    const { result } = renderWithEdit(edit, CONFIDENT_TEMPO, 'quarter');
 
     result.current.updateAmount('echo', 70);
 

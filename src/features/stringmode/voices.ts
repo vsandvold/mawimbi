@@ -51,6 +51,18 @@ export function voiceGain(index: number): number {
   return index === 0 ? 1 : 0.5;
 }
 
+/** The notes of a track that is played `semitones` higher or lower. */
+export function transposeNotes(
+  notes: readonly NoteLike[],
+  semitones: number,
+): readonly NoteLike[] {
+  if (semitones === 0) return notes;
+  return notes.map((note) => ({
+    ...note,
+    midiNote: note.midiNote + semitones,
+  }));
+}
+
 /** MIDI pitch of a note at a time, bend included. */
 export function notePitchAt(note: NoteLike, time: number): number {
   const bends = note.pitchBends;

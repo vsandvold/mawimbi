@@ -1,4 +1,5 @@
 import type TrackAnalysisCache from './features/analysis/TrackAnalysisCache';
+import type ProjectHistory from './features/project/ProjectHistory';
 import type PlaybackService from './features/playback/PlaybackService';
 import type { StageState } from './features/stringmode/FlowStage';
 import type { hasActivePreviewOverlay } from './features/analysis/previewOverlayRegistry';
@@ -39,6 +40,9 @@ declare global {
      * `stringMode` (spec 010, M3) reports the last picture String mode drew:
      * its time, parameters and layers. Present only while it is mounted,
      * which makes it the test for "String mode is the view" as well.
+     *
+     * `project` (spec 011) edits the open project without touching a control.
+     * Present only while a project is open.
      */
     __mawimbi?: {
       trackAnalysis: Pick<
@@ -51,6 +55,9 @@ declare global {
       >;
       previewOverlay: { hasOverlay: typeof hasActivePreviewOverlay };
       debugGetGlobalContextName: () => string;
+      project?: Pick<ProjectHistory, 'getState' | 'edit' | 'undo' | 'redo'> & {
+        exportMix: () => Promise<void>;
+      };
       stringMode?: { getState: () => StageState };
     };
   }

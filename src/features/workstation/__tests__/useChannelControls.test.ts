@@ -8,18 +8,18 @@ import {
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_VOLUME,
 } from '../../project/projectPageReducer';
-import { ProjectDispatch } from '../../project/useProjectDispatch';
+import { ProjectEdit } from '../../project/useProjectEdit';
 import { useChannelControls } from '../useChannelControls';
 
 const trackService = AudioService.getInstance().trackService;
 
-function withDispatch(dispatch: (action: unknown) => void) {
+function withEdit(edit: (action: unknown) => void) {
   return ({ children }: { children: React.ReactNode }) =>
     React.createElement(
-      ProjectDispatch.Provider,
-      // The context type is React.Dispatch<ProjectAction>; tests only
+      ProjectEdit.Provider,
+      // The context type is ProjectHistory['edit']; tests only
       // assert on the calls, so a loosely-typed spy is fine here.
-      { value: dispatch as never },
+      { value: edit as never },
       children,
     );
 }
@@ -73,126 +73,121 @@ describe('useChannelControls', () => {
       expect(getFocusedTracks()).not.toContain('track-1');
     });
 
-    it('does not dispatch', () => {
-      const dispatch = vi.fn();
+    it('does not commit', () => {
+      const edit = vi.fn();
       const { result } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withDispatch(dispatch),
+        wrapper: withEdit(edit),
       });
 
       result.current.updateVolume(80);
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
     });
   });
 
   describe('commitVolume', () => {
-    it('dispatches SET_TRACK_VOLUME with the committed value', () => {
-      const dispatch = vi.fn();
+    it('commits SET_TRACK_VOLUME with the committed value', () => {
+      const edit = vi.fn();
       const { result } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withDispatch(dispatch),
+        wrapper: withEdit(edit),
       });
 
       result.current.commitVolume(65);
 
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_VOLUME,
-        { trackId: 'track-1', volume: 65 },
+      expect(edit).toHaveBeenCalledWith([
+        [SET_TRACK_VOLUME, { trackId: 'track-1', volume: 65 }],
       ]);
     });
   });
 
   describe('uncommitted-drag safety net', () => {
     it('commits a live but uncommitted volume on unmount', () => {
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const { result, unmount } = renderHook(
         () => useChannelControls('track-1'),
-        { wrapper: withDispatch(dispatch) },
+        { wrapper: withEdit(edit) },
       );
 
       result.current.updateVolume(33);
       unmount();
 
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_VOLUME,
-        { trackId: 'track-1', volume: 33 },
+      expect(edit).toHaveBeenCalledWith([
+        [SET_TRACK_VOLUME, { trackId: 'track-1', volume: 33 }],
       ]);
     });
 
-    it('does not re-dispatch on unmount once the volume was already committed', () => {
-      const dispatch = vi.fn();
+    it('does not commit again on unmount once the volume was already committed', () => {
+      const edit = vi.fn();
       const { result, unmount } = renderHook(
         () => useChannelControls('track-1'),
-        { wrapper: withDispatch(dispatch) },
+        { wrapper: withEdit(edit) },
       );
 
       result.current.updateVolume(33);
       result.current.commitVolume(33);
-      dispatch.mockClear();
+      edit.mockClear();
       unmount();
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
     });
 
-    it('does not dispatch on unmount when volume was never touched', () => {
-      const dispatch = vi.fn();
+    it('does not commit on unmount when volume was never touched', () => {
+      const edit = vi.fn();
       const { unmount } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withDispatch(dispatch),
+        wrapper: withEdit(edit),
       });
 
       unmount();
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
     });
   });
 
   describe('cycleState', () => {
-    it('dispatches a single SET_TRACK_MUTE_SOLO when cycling from on to solo', () => {
-      const dispatch = vi.fn();
+    it('commits a single SET_TRACK_MUTE_SOLO when cycling from on to solo', () => {
+      const edit = vi.fn();
       const { result } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withDispatch(dispatch),
+        wrapper: withEdit(edit),
       });
 
       result.current.cycleState();
 
-      expect(dispatch).toHaveBeenCalledTimes(1);
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_MUTE_SOLO,
-        { trackId: 'track-1', mute: false, solo: true },
+      expect(edit).toHaveBeenCalledTimes(1);
+      expect(edit).toHaveBeenCalledWith([
+        [SET_TRACK_MUTE_SOLO, { trackId: 'track-1', mute: false, solo: true }],
       ]);
     });
 
-    // A single dispatch covering both fields — not two separate ones — so
+    // A single edit covering both fields — not two separate ones — so
     // one click is one undo-stack entry (the bug code review caught: two
     // dispatches meant two undos were needed to reverse one click).
-    it('dispatches a single SET_TRACK_MUTE_SOLO when cycling from solo to mute', () => {
+    it('commits a single SET_TRACK_MUTE_SOLO when cycling from solo to mute', () => {
       trackService.getSignals('track-1')!.solo.value = true;
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const { result } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withDispatch(dispatch),
+        wrapper: withEdit(edit),
       });
 
       result.current.cycleState();
 
-      expect(dispatch).toHaveBeenCalledTimes(1);
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_MUTE_SOLO,
-        { trackId: 'track-1', mute: true, solo: false },
+      expect(edit).toHaveBeenCalledTimes(1);
+      expect(edit).toHaveBeenCalledWith([
+        [SET_TRACK_MUTE_SOLO, { trackId: 'track-1', mute: true, solo: false }],
       ]);
     });
 
-    it('dispatches a single SET_TRACK_MUTE_SOLO when cycling from mute to on', () => {
+    it('commits a single SET_TRACK_MUTE_SOLO when cycling from mute to on', () => {
       trackService.getSignals('track-1')!.mute.value = true;
-      const dispatch = vi.fn();
+      const edit = vi.fn();
       const { result } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withDispatch(dispatch),
+        wrapper: withEdit(edit),
       });
 
       result.current.cycleState();
 
-      expect(dispatch).toHaveBeenCalledTimes(1);
-      expect(dispatch).toHaveBeenCalledWith([
-        SET_TRACK_MUTE_SOLO,
-        { trackId: 'track-1', mute: false, solo: false },
+      expect(edit).toHaveBeenCalledTimes(1);
+      expect(edit).toHaveBeenCalledWith([
+        [SET_TRACK_MUTE_SOLO, { trackId: 'track-1', mute: false, solo: false }],
       ]);
     });
   });

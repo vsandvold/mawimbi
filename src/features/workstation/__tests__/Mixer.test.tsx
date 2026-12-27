@@ -12,10 +12,10 @@ import Mixer from '../Mixer';
 
 const trackService = AudioService.getInstance().trackService;
 
-const mockProjectDispatch = vi.fn();
+const mockProjectEdit = vi.fn();
 
-vi.mock('../../project/useProjectDispatch', () => ({
-  default: () => mockProjectDispatch,
+vi.mock('../../project/useProjectEdit', () => ({
+  default: () => mockProjectEdit,
 }));
 
 vi.mock('../../classification/useClassificationService', () => ({

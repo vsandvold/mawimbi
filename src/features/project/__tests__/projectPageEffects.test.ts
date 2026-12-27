@@ -25,7 +25,11 @@ import {
   useProjectTeardown,
   useUploadFile,
 } from '../projectPageEffects';
-import { type ProjectState } from '../projectPageReducer';
+import {
+  ADD_TRACK,
+  SET_INITIAL_VOLUME,
+  type ProjectState,
+} from '../projectPageReducer';
 import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
 import { type Track } from '../../tracks/types';
 
@@ -223,8 +227,70 @@ describe('useAutoSave', () => {
   });
 });
 
-const mockCreateTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
-const mockRestoreTrack = vi.fn().mockResolvedValue({ trackId: 'track-1' });
+describe('useAutoSave, when the project cannot be stored', () => {
+  const FULL =
+    'Your changes are not saved. Storage is full. Export your mix or delete a project.';
+  const change = (title: string) => ({ state: createProjectState({ title }) });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns once, and says when saving works again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const save = vi
+      .spyOn(storage, 'saveProject')
+      .mockRejectedValue(new DOMException('', 'QuotaExceededError'));
+    const { rerender } = renderHook(({ state }) => useAutoSave(state), {
+      initialProps: change('A'),
+    });
+
+    rerender(change('B'));
+    await settle();
+    rerender(change('C'));
+    await settle();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(mockMessage).toHaveBeenCalledOnce();
+    const [text, options] = mockMessage.mock.calls[0];
+    expect(text).toBe(FULL);
+    expect(options).toMatchObject({ type: 'warning', isLasting: true });
+
+    save.mockResolvedValue(undefined);
+    rerender(change('D'));
+    await settle();
+    // In place of the warning, which would no longer be true.
+    expect(mockMessage).toHaveBeenCalledTimes(2);
+    expect(mockMessage).toHaveBeenLastCalledWith(
+      'Your changes are saved again.',
+      { type: 'success', key: options.key },
+    );
+
+    save.mockRejectedValue(new Error('disk broken'));
+    rerender(change('E'));
+    await settle();
+    expect(mockMessage).toHaveBeenLastCalledWith(
+      'Your changes are not saved. Storing failed.',
+      options,
+    );
+  });
+
+  it('says nothing when saving works', async () => {
+    const save = vi.spyOn(storage, 'saveProject');
+    const { rerender } = renderHook(({ state }) => useAutoSave(state), {
+      initialProps: change('A'),
+    });
+    rerender(change('B'));
+    await settle();
+    expect(save).toHaveBeenCalledOnce();
+    expect(mockMessage).not.toHaveBeenCalled();
+  });
+});
+
+const mockCreateTrack = vi
+  .fn()
+  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40 });
+const mockRestoreTrack = vi
+  .fn()
+  .mockResolvedValue({ trackId: 'track-1', initialVolume: 40 });
 
 vi.mock('../../tracks/useTrackService', () => ({
   useTrackService: () => ({
@@ -249,7 +315,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack()];
     saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     expect(result.current).toBe(true);
   });
@@ -258,7 +324,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack()];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -273,7 +339,7 @@ describe('useRestoreAudio', () => {
     await saveAudioData('track-1', new ArrayBuffer(16));
     await saveAudioData('track-2', new ArrayBuffer(32));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -307,7 +373,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1', instrument: 'drums' })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -326,7 +392,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1' })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -339,7 +405,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1', startTime: 3.5 })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -358,7 +424,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack({ trackId: 'track-1', effects })];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -378,7 +444,7 @@ describe('useRestoreAudio', () => {
     ];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -392,11 +458,28 @@ describe('useRestoreAudio', () => {
     );
   });
 
+  it('gives a volume to a track that was saved without one, and only then', async () => {
+    const tracks = [
+      createTrack({ trackId: 'track-1' }),
+      createTrack({ trackId: 'track-2', index: 1, volume: 0 }),
+    ];
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    await saveAudioData('track-2', new ArrayBuffer(16));
+    const dispatch = vi.fn();
+
+    const { result } = renderHook(() => useRestoreAudio(tracks, dispatch));
+
+    await waitFor(() => expect(result.current).toBe(false));
+    expect(dispatch.mock.calls).toEqual([
+      [[SET_INITIAL_VOLUME, { trackId: 'track-1', volume: 40 }]],
+    ]);
+  });
+
   it('skips tracks with missing audio data', async () => {
     const tracks = [createTrack({ trackId: 'track-1' })];
     // No audio data saved for track-1
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -406,7 +489,7 @@ describe('useRestoreAudio', () => {
   });
 
   it('returns false immediately when no tracks exist', async () => {
-    const { result } = renderHook(() => useRestoreAudio([]));
+    const { result } = renderHook(() => useRestoreAudio([], vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -418,7 +501,7 @@ describe('useRestoreAudio', () => {
     const tracks = [createTrack()];
     await saveAudioData('track-1', new ArrayBuffer(16));
 
-    const { result } = renderHook(() => useRestoreAudio(tracks));
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
 
     await waitFor(() => {
       expect(result.current).toBe(false);
@@ -580,6 +663,38 @@ describe('useStoredTrackData', () => {
     expect(Boolean(await loadAudioData('track-1'))).toBe(isKept);
   });
 
+  it('warns when a redone upload cannot be stored, and keeps the audio for the next try', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const restore = vi
+      .spyOn(storage, 'restoreTrackData')
+      .mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'));
+    await saveAudioData('track-1', new ArrayBuffer(16));
+    const tracks = [createTrack({ trackId: 'track-1' })];
+    const { rerender } = renderHook(
+      ({ tracks }) => useStoredTrackData(tracks),
+      { initialProps: { tracks } },
+    );
+
+    rerender({ tracks: [] });
+    rerender({ tracks });
+    await waitFor(() =>
+      expect(mockMessage).toHaveBeenCalledExactlyOnceWith(
+        'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
+        expect.objectContaining({ type: 'warning', isLasting: true }),
+      ),
+    );
+    expect(await loadAudioData('track-1')).toBeNull();
+
+    // There is nothing stored to read this time, only what was held.
+    rerender({ tracks: [] });
+    rerender({ tracks });
+    await waitFor(async () =>
+      expect((await loadAudioData('track-1'))?.byteLength).toBe(16),
+    );
+    expect(restore).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
+
   it('drops the lyrics, even those still being written', () => {
     const { rerender } = renderHook(
       ({ tracks }) => useStoredTrackData(tracks),
@@ -663,6 +778,10 @@ describe('useUploadFile', () => {
     result.current(file);
 
     await waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
+    expect(dispatch).toHaveBeenCalledWith([
+      ADD_TRACK,
+      { trackId: 'track-1', fileName: 'drums.wav', volume: 40 },
+    ]);
   });
 
   it('reports success only once the audio is stored', async () => {
@@ -684,11 +803,11 @@ describe('useUploadFile', () => {
   it.each([
     {
       error: new DOMException('', 'QuotaExceededError'),
-      text: 'drums.wav is not saved. Storage is full. Delete a project.',
+      text: 'drums.wav is not saved. Storage is full. Export your mix or delete a project.',
     },
     {
       error: new Error('disk broken'),
-      text: 'drums.wav is not saved. Storing it failed.',
+      text: 'drums.wav is not saved. Storing failed.',
     },
   ])('keeps the track and warns: "$text"', async ({ error, text }) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});

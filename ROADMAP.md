@@ -4,6 +4,8 @@ Mawimbi grows in two directions: an agent that edits the project when you ask ("
 
 This page holds the direction and the order of phases, nothing else. Plans are specs in `specs/`, work and its status are GitHub issues, reasons are in `kb/`. A phase gets its spec before any code. The roadmap is reviewed at the end of each phase.
 
+Phase 1 is built (2026-12-26, `specs/011-editing-foundation.md`). What only ears or a phone can judge is in #646 and #647. The review changed no phase; the results of both can still move memory work (#180) forward from phase 3.
+
 ## Phases
 
 | Phase | What it adds | Done when |
