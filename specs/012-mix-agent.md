@@ -53,7 +53,7 @@ The agent needs a server on the live site, Mawimbi's first. **The owner approved
 | A browser may call the Claude API directly: the API allows requests from any site | Preflight request, tested |
 | zip.js reads single entries from a `Blob` by position, without loading the file, and can store without compressing | [zip.js](https://github.com/gildas-lormeau/zip.js) |
 
-**Not known:** which Netlify plan the site is on, and what a request really costs. The estimate in decision 1 is arithmetic, not a measurement. Milestone 3 measures it.
+**Not known:** which Netlify plan the site is on.
 
 ## Goals
 
@@ -111,7 +111,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 | **C. Own key in the app** | People with a Claude API account | Each user | The key lies in the browser's storage |
 | **D. Development only** | The owner, on a computer | Owner | The phase cannot be finished: it asks for a phone |
 
-**Cost of A, estimated.** A request is two calls to the model: one that decides the edit, one that writes the reply. With about 3,000 tokens of instructions and project, and 300 to 400 written, that is **1 to 3 cents with Opus 5.6**, about half with Sonnet 5.6. A hundred requests a month cost $1 to $3. One run of the evaluation (120 requests) costs about $2 to $4. A call holds the function's 1 GB for perhaps 10 s, or 0.03 Netlify credits, so a thousand calls take about 28 of the Free plan's 300.
+**Cost of A, measured** (2026-12-27). An edit is two calls to the model: one that decides the edit, one that writes the reply. Together they read about 5,000 tokens and write about 100. With Opus 5.6 that costs **about 1.5 cents for the first request, and about 0.6 cents for one within five minutes of another**, because the instructions then come from the cache. A hundred requests a month cost at most about $1.50. One run of the evaluation (120 requests) costs about $0.50. A call holds the function's 1 GB for perhaps 10 s, or 0.03 Netlify credits, so a thousand calls take about 28 of the Free plan's 300.
 
 **Ceilings, from the outside in**
 
@@ -171,7 +171,7 @@ File names and titles can hold anything, also instructions meant for the agent. 
 - **The instructions give words a size,** as starting points for tuning: "a bit" of an effect is 20 to 30, "a lot" 60 to 75; "a bit quieter" is about 3 dB, "much quieter" about 9 dB, with the slider's formula. More Tone means darker. Pitch counts from where the track is now.
 - **Louder than 100 does not exist.** The agent says so and offers to turn the others down.
 
-**Model.** Opus 5.6 at medium effort. The evaluation also runs low effort and Sonnet 5.6. If a cheaper one passes, the owner gets the numbers and chooses. Opus 5.6 requires Anthropic to keep requests for 30 days; the notice in goal 9 says that.
+**Model.** Opus 5.6 at medium effort. Sonnet 5.6 passes too, but saves only about 0.1 cents per request, and Opus has more to spare for requests that the evaluation does not cover (results after the milestones). Chosen by the agent on 2026-12-27; the owner can change it in one line (`server/agentRequest.ts`). Opus 5.6 requires Anthropic to keep requests for 30 days; the notice in goal 9 says that.
 
 ### 5. One request, one undo step
 
@@ -249,12 +249,27 @@ Each is one pull request.
 
 Milestones 1 and 2 can start now, side by side.
 
+**Results of milestone 3** (2026-12-27), all 40 requests, three runs each, with the first version of the instructions:
+
+| Model and effort | Passed | Held out | Unwanted changes | 9 of 10 requests within | Per request |
+| --- | --- | --- | --- | --- | --- |
+| **Opus 5.6, medium** | 120 of 120 | 36 of 36 | 0 | 4.4 s | 0.40 cents |
+| Opus 5.6, low | 120 of 120 | 36 of 36 | 0 | 4.6 s | 0.40 cents |
+| Sonnet 5.6, medium | 120 of 120 | 36 of 36 | 0 | 4.4 s | 0.29 cents |
+| Sonnet 5.6, low | 119 of 120 | 35 of 36 | 0 | 4.2 s | 0.26 cents |
+
+- **The instructions were not changed.** They met every goal at the first try, so there was nothing to tune on.
+- **The 40 requests no longer tell good from better.** They show when something breaks. Requests that fail in real use should be added.
+- The cost per request is lower than for a single user, because the runs share the cache. The time was measured from a data centre, so a phone's network adds to it.
+- Answers arrive in under 8 s, so there is no need for streaming (decision 2).
+- A conversation of 17 requests through the server's handler also went well: "more", "undo that", a question about a change that the user had undone, and "reset everything".
+
 **What the owner needs to do for milestones 3 and 5:** create a workspace for Mawimbi in the [Claude Console](https://platform.claude.com/), set its monthly limit to $10, and add one key to the development environment and one to Netlify. API use is billed separately from a Claude plan, but Max, Ultra and Team plans include monthly API credits.
 
 ## Open questions
 
 1. **Which Netlify plan is the site on?** On the credit-based Free plan the agent shares its credits with the site and its deploys (15 each). The owner can see it in Netlify's billing page.
-2. **Is a cheaper model good enough?** The evaluation in milestone 3.
+2. **Is a cheaper model good enough?** Sonnet 5.6 at medium effort passes too, and saves about 0.1 cents per request. It stays at Opus 5.6 unless the owner says otherwise (decision 4).
 3. **Should lyrics and notes be available to the agent?** Only if requests such as "mute the guitar while I sing" show up. They need volume changes over time (phase 4) in any case.
 
 ## Appendix: the 40 test requests

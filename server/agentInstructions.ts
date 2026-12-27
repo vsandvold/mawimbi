@@ -1,6 +1,6 @@
 /**
- * What the model is told (spec 012, decision 4). A first version: it has not
- * been measured against a real model yet, which is what #652 is for.
+ * What the model is told (spec 012, decision 4). Run the evaluation after every
+ * change (`evals/agent/README.md`): it asks Claude with exactly this text.
  */
 export const AGENT_INSTRUCTIONS = `You are the mix assistant in Mawimbi, an app for making music. The user writes what they want to hear, and you change the mix with the tool edit_project.
 

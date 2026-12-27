@@ -113,6 +113,32 @@ describe('the evaluation', () => {
     expect(result.dollars).toBeCloseTo(0.036);
   });
 
+  it('stops starting runs once the money is spent, in order', async () => {
+    const model: EvaluatedModel = {
+      ...RIGHT_MODEL,
+      judgeReply: async () => ({ problem: null, dollars: 1 }),
+    };
+    const requests = REQUESTS.filter(({ id }) => [11, 13, 27, 32].includes(id));
+
+    const results = await runEvaluation(model, requests, 1, {
+      parallelRuns: 1,
+      maxDollars: 2,
+    });
+
+    expect(results.map(({ request }) => request.id)).toEqual([11, 13, 27]);
+  });
+
+  it('keeps the order when runs are parallel', async () => {
+    const results = await runEvaluation(RIGHT_MODEL, REQUESTS, 2, {
+      parallelRuns: 4,
+    });
+
+    expect(getPassRate(results)).toBe(1);
+    expect(results.map(({ request }) => request.id)).toEqual(
+      REQUESTS.flatMap(({ id }) => [id, id]),
+    );
+  });
+
   it('fails a run without an answer, and goes on', async () => {
     const model: EvaluatedModel = {
       ...RIGHT_MODEL,

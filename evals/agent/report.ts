@@ -17,7 +17,7 @@ export function formatReport(modelName: string, results: RunResult[]): string {
     `- Used for tuning: ${formatPassed(others)}`,
     `- Held out: ${formatPassed(heldOut)}`,
     `- Changed something when nothing should change: ${unwanted.length} (target: 0)`,
-    `- Cost: $${sum(results, 'dollars').toFixed(2)}`,
+    `- Cost: $${sum(results, 'dollars').toFixed(2)}, and $${sum(results, 'judgeDollars').toFixed(2)} for judging replies`,
     `- Nine of ten runs took at most ${getPercentile(seconds, 0.9).toFixed(1)} s`,
     '',
     '| # | Request | Passed | Calls | Tokens in | Tokens out | Cost | Seconds |',
@@ -102,7 +102,12 @@ const formatTurns = ({ request }: RunResult) =>
 const quote = (text: string) => JSON.stringify(text);
 
 type NumericKey =
-  'calls' | 'inputTokens' | 'outputTokens' | 'dollars' | 'seconds';
+  | 'calls'
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'dollars'
+  | 'judgeDollars'
+  | 'seconds';
 
 function sum(results: RunResult[], key: NumericKey): number {
   return results.reduce((total, result) => total + result[key], 0);

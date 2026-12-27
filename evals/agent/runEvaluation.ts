@@ -19,6 +19,29 @@ export type EvaluatedModel = {
   price: Price;
   /** A real model has no use for the request, a scripted one looks it up. */
   createTransport(request: TestRequest): AgentTransport;
+  /** For replies that a pattern cannot judge. Scripted models need none. */
+  judgeReply?: ReplyJudge;
+};
+
+export type ReplyVerdict = {
+  /** Why the reply is wrong, or `null` */
+  problem: string | null;
+  dollars: number;
+};
+
+export type ReplyJudge = (exchange: {
+  said: string;
+  reply: string;
+  /** Whether the project was changed, so that a false claim is noticed */
+  wasChanged: boolean;
+  criterion: string;
+}) => Promise<ReplyVerdict>;
+
+export type EvaluationLimits = {
+  /** How many runs are under way at the same time */
+  parallelRuns?: number;
+  /** No run starts once this much is spent. */
+  maxDollars?: number;
 };
 
 export type RunResult = {
@@ -32,21 +55,36 @@ export type RunResult = {
   inputTokens: number;
   outputTokens: number;
   dollars: number;
+  /** What judging the reply cost. The agent itself does not cost this. */
+  judgeDollars: number;
   seconds: number;
 };
 
+/** Fewer results than runs that were asked for mean that the money ran out. */
 export async function runEvaluation(
   model: EvaluatedModel,
   requests: TestRequest[],
   runsPerRequest: number,
+  { parallelRuns = 1, maxDollars = Infinity }: EvaluationLimits = {},
 ): Promise<RunResult[]> {
+  const queue = requests
+    .flatMap((request) => Array<TestRequest>(runsPerRequest).fill(request))
+    .entries();
   const results: RunResult[] = [];
-  for (const request of requests) {
-    for (let run = 0; run < runsPerRequest; run++) {
-      results.push(await runRequest(model, request));
+  let dollars = 0;
+
+  // All workers take from the same queue.
+  const work = async () => {
+    for (const [index, request] of queue) {
+      const result = await runRequest(model, request);
+      results[index] = result;
+      dollars += result.dollars + result.judgeDollars;
+      if (dollars >= maxDollars) return;
     }
-  }
-  return results;
+  };
+  await Promise.all(Array.from({ length: parallelRuns }, work));
+  // Without the gaps of runs that never started
+  return results.filter(Boolean);
 }
 
 async function runRequest(
@@ -60,11 +98,13 @@ async function runRequest(
   const problems: string[] = [];
   let hasUnwantedChange = false;
   let reply = '';
+  let wasChanged = false;
 
   const start = performance.now();
   for (const { say, expected } of request.turns) {
     const before = project.getState();
     const outcome = await session.request(say);
+    wasChanged = outcome.changes.length > 0;
     const projectProblems = judgeProject(before, project.getState(), expected);
     problems.push(...projectProblems, ...checkUndo(project, before));
     if (expected === 'unchanged' && projectProblems.length > 0) {
@@ -83,6 +123,8 @@ async function runRequest(
   for (const pattern of request.mentions ?? []) {
     if (!pattern.test(reply)) problems.push(`the reply lacks ${pattern}`);
   }
+  const verdict = await judge(model, request, reply, wasChanged);
+  if (verdict.problem !== null) problems.push(verdict.problem);
   return {
     request,
     problems,
@@ -90,8 +132,23 @@ async function runRequest(
     reply,
     calls: usages.length,
     ...sumUsage(usages, model.price),
+    judgeDollars: verdict.dollars,
     seconds,
   };
+}
+
+async function judge(
+  { judgeReply }: EvaluatedModel,
+  { turns, checkByHand }: TestRequest,
+  reply: string,
+  wasChanged: boolean,
+): Promise<ReplyVerdict> {
+  // A run without a reply has failed already.
+  if (!judgeReply || !checkByHand || reply === '') {
+    return { problem: null, dollars: 0 };
+  }
+  const { say: said } = turns[turns.length - 1];
+  return judgeReply({ said, reply, wasChanged, criterion: checkByHand });
 }
 
 function meter(
@@ -122,7 +179,15 @@ function checkUndo(
 
 const TOKENS_PER_PRICE = 1_000_000;
 
-function sumUsage(usages: Beta.BetaUsage[], price: Price) {
+type Usage = Pick<
+  Beta.BetaUsage,
+  | 'input_tokens'
+  | 'output_tokens'
+  | 'cache_read_input_tokens'
+  | 'cache_creation_input_tokens'
+>;
+
+export function sumUsage(usages: Usage[], price: Price) {
   let inputTokens = 0;
   let outputTokens = 0;
   let dollars = 0;

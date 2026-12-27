@@ -115,7 +115,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 | `home/` | HomePage, ProjectList, StorageUsage, useOpenProjectFile |
 | `settings/` | SettingsPage |
 
-`server/` holds what runs outside the browser: `agentHandler.ts` (a web-standard request handler that holds the key, checks the access code and calls Claude) and `agentInstructions.ts`. In development Vite serves it (`agentDevServer.ts`). It needs `ANTHROPIC_API_KEY` and `AGENT_ACCESS_CODES` (separated by commas) in the environment or `.env.local`. Tests use a scripted answer and need neither.
+`server/` holds what runs outside the browser: `agentHandler.ts` (a web-standard request handler that holds the key, checks the access code and calls Claude), `agentRequest.ts` (model, effort and tool, shared with the evaluation) and `agentInstructions.ts`. In development Vite serves it (`agentDevServer.ts`). It needs `ANTHROPIC_API_KEY` and `AGENT_ACCESS_CODES` (separated by commas) in the environment or `.env.local`. Tests use a scripted answer and need neither.
 
 When adding a feature, create a new directory under `features/` and co-locate everything. Cross-feature imports use relative paths (`../../playback/PlaybackService`).
 
