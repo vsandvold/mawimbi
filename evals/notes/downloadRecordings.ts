@@ -3,7 +3,9 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import {
+  configure,
   HttpRangeReader,
   TextWriter,
   Uint8ArrayWriter,
@@ -23,6 +25,9 @@ const DRUMS = `${ZENODO}/7544164/files/IDMT-SMT-DRUMS-V2.zip/content`;
 
 /** Zenodo refuses programs that do not say what they are. */
 const HEADERS: [string, string][] = [['User-Agent', 'notes-evaluation/1.0']];
+
+const ATTEMPTS = 5;
+const PAUSE_MS = 3000;
 
 /** These are in `recordings/`. */
 const VOCADITO_IN_REPOSITORY = [1, 5, 8, 12, 17, 22, 28, 34];
@@ -57,6 +62,9 @@ const DRUM_LOOPS = [
   'WaveDrum02_46',
   'WaveDrum02_51',
 ];
+
+// Each chunk is a request, and the usual 64 KB make hundreds.
+configure({ chunkSize: 8 * 1024 * 1024 });
 
 const recordings: Record<string, { material: Material; notes: WrittenNote[] }> =
   {};
@@ -146,21 +154,37 @@ async function getDrums() {
 /** Reads only the files that are asked for, not the whole archive. */
 async function openZip(url: string) {
   const reader = new ZipReader(new HttpRangeReader(url, { headers: HEADERS }));
-  const entries = await reader.getEntries();
+  const entries = await retry(() => reader.getEntries());
   const find = (name: string): FileEntry => {
     const entry = entries.find(({ filename }) => filename === name);
     if (!entry || entry.directory) throw new Error(`No ${name} in ${url}`);
     return entry;
   };
   return {
-    readText: (name: string) => find(name).getData(new TextWriter()),
+    readText: (name: string) =>
+      retry(() => find(name).getData(new TextWriter())),
     async save(name: string, saveAs: string) {
       const file = path.join(FOLDER, `${saveAs}.wav`);
       if (existsSync(file)) return;
-      writeFileSync(file, await find(name).getData(new Uint8ArrayWriter()));
+      const bytes = await retry(() =>
+        find(name).getData(new Uint8ArrayWriter()),
+      );
+      writeFileSync(file, bytes);
       console.log(saveAs);
     },
   };
+}
+
+/** Zenodo sometimes takes too long to answer. */
+async function retry<T>(load: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await load();
+    } catch (error) {
+      if (attempt === ATTEMPTS) throw error;
+      await setTimeout(attempt * PAUSE_MS);
+    }
+  }
 }
 
 function readEvents(xml: string): WrittenNote[] {
