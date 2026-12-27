@@ -8,6 +8,7 @@
 # testing
 /coverage
 /evals/agent/results/
+/evals/notes/downloads/
 /e2e/test-results/
 /playwright-report/
 # throwaway verification specs (see CLAUDE.md's E2E Tests section)

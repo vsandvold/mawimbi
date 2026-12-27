@@ -15,9 +15,11 @@ import { type Track } from '../tracks/types';
 import {
   checkAmount,
   checkBoolean,
+  checkBoundaries,
   checkOneOf,
   checkSemitones,
   checkTitle,
+  checkUnit,
   isObject,
 } from './checkEdit';
 import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
@@ -85,6 +87,8 @@ function parseTrack(track: unknown): FileTrack {
       ifGiven(mute, (value) => checkBoolean('mute', value)) ??
       ifGiven(solo, (value) => checkBoolean('solo', value)) ??
       ifGiven(pitchSemitones, checkSemitones) ??
+      ifGiven(track.unit, checkUnit) ??
+      ifGiven(track.boundaries, checkBoundaries) ??
       ifGiven(instrument, (value) =>
         checkOneOf('instrument', value, INSTRUMENT_LABELS),
       ) ??
@@ -95,7 +99,7 @@ function parseTrack(track: unknown): FileTrack {
       ifGiven(track.effects, checkEffects),
   );
   const known = track as FileTrack;
-  const { color, tempo, effects } = known;
+  const { color, tempo, effects, boundaries } = known;
   return withoutUndefined({
     audio: known.audio,
     fileName: known.fileName,
@@ -106,6 +110,11 @@ function parseTrack(track: unknown): FileTrack {
     mute: known.mute,
     solo: known.solo,
     pitchSemitones: known.pitchSemitones,
+    unit: known.unit,
+    boundaries: boundaries && {
+      split: boundaries.split,
+      joined: boundaries.joined,
+    },
     instrument: known.instrument,
     echoSync: known.echoSync,
     tempo: tempo && { bpm: tempo.bpm, confidence: tempo.confidence },

@@ -14,20 +14,6 @@ vi.mock('@spotify/basic-pitch', () => ({
       model: mockModel,
     };
   }),
-  outputToNotesPoly: vi.fn().mockReturnValue([
-    {
-      startFrame: 0,
-      durationFrames: 20,
-      pitchMidi: 60,
-      amplitude: 0.8,
-    },
-    {
-      startFrame: 30,
-      durationFrames: 15,
-      pitchMidi: 64,
-      amplitude: 0.7,
-    },
-  ]),
   addPitchBendsToNoteEvents: vi.fn().mockImplementation((_, notes) =>
     notes.map(
       (
@@ -56,6 +42,17 @@ vi.mock('@spotify/basic-pitch', () => ({
   ]),
 }));
 
+const mockDecodeNotes = vi.fn<(output: unknown, options: unknown) => object[]>(
+  () => [
+    { startFrame: 0, durationFrames: 20, pitchMidi: 60, amplitude: 0.8 },
+    { startFrame: 30, durationFrames: 15, pitchMidi: 64, amplitude: 0.7 },
+  ],
+);
+vi.mock('../decodeNotes', () => ({
+  decodeNotes: (output: unknown, options: unknown) =>
+    mockDecodeNotes(output, options),
+}));
+
 import {
   extractMelody,
   resampleLinear,
@@ -63,6 +60,7 @@ import {
   MODEL_SAMPLE_RATE,
   TIME_RESOLUTION,
 } from '../MelodyExtractor';
+import { type DecodeOptions } from '../decodeNotes';
 
 // ---------------------------------------------------------------------------
 // resampleLinear
@@ -218,7 +216,29 @@ describe('extractMelody', () => {
     const signal = new Float32Array(44100);
     const result = await extractMelody(signal, 44100);
 
-    // Should still produce notes (mocked outputToNotesPoly always returns 2)
     expect(result.notes.length).toBeGreaterThan(0);
+    const [output] = mockDecodeNotes.mock.calls[0];
+    expect(output).toEqual({
+      frames: [
+        [0.5, 0.9],
+        [0.3, 0.6],
+      ],
+      onsets: [
+        [0.1, 0.8],
+        [0.4, 0.2],
+      ],
+    });
+  });
+
+  it('looks for the sure notes as well', async () => {
+    const result = await extractMelody(new Float32Array(44100), 44100);
+
+    expect(result.strictNotes).toHaveLength(2);
+    const [[, all], [, strict]] = mockDecodeNotes.mock.calls as [
+      unknown,
+      DecodeOptions,
+    ][];
+    expect(strict.onsetThreshold).toBeGreaterThan(all.onsetThreshold);
+    expect(strict.minFrames).toBeGreaterThan(all.minFrames);
   });
 });
