@@ -64,7 +64,7 @@ Finding notes works well in some material and poorly in other (see Measured). Th
 | --- | --- |
 | **A recording that is cut and not moved can sound exactly as before, but not by itself.** | Noise with four cuts that do not fall on whole samples: the error is only 13 dB below the signal. With 200 cuts on whole samples, 16 (44.1 kHz) and 19 (48 kHz) samples were still wrong, by rounding. With each piece asked to be a tenth to half a sample shorter: none |
 | **`Tone.Player` gets fades wrong when playback starts inside one.** | Fade-in of 4 s, playback from 2 s: level 0.25 after one second instead of 0.75. It starts the fade anew |
-| **Many clips cost nothing to start.** | 500 clips are scheduled in 9 ms. They share the recording's memory |
+| **Many clips cost little, but not all at once.** | 500 clips are scheduled in 9 ms and share the recording's memory. 2,000 that all wait to begin let the sound run at 0.44 of its speed (measured in milestone 3) |
 | **Beats are within 3 ms on a steady click,** and 8 beats within 4 ms of their true length. At the start of a click that speeds up, the first three are 64, 40 and 20 ms late. | `findBeats` on two fixtures |
 | **Eight stereo tracks of four minutes: about 790 MB when a project is reopened, over 2,200 MB while they are analysed for the first time.** The sound itself is 646 MB (calculated). | Private memory of the page's process, at 44.1 kHz. The first opening was still rising when it was stopped after 100 s, so its peak is higher |
 
@@ -172,17 +172,17 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 ### 1. A track has a list of clips that point into its recording
 
-> **Decision:** `Track.clips?: Clip[]`, where a clip is `{ id, start, offset, length, fadeIn?, fadeOut?, gain?, semitones?, stretch? }`: where it is in the song, where it begins in the recording, how long it is, and what was changed about it. Clips are ordered by their beginning. They may overlap, and then both sound, so that a note moved close to another does not cut it off. Without the field, the track is its whole recording at `startTime`, as today.
+> **Decision:** `Track.clips?: Clip[]`, where a clip is `{ id, start, offset, length, fadeIn?, fadeOut?, gainDb?, semitones?, stretch? }`: where it is in the song, where it begins in the recording, how long it is, and what was changed about it. Clips are ordered by their beginning. They may overlap, and then both sound, so that a note moved close to another does not cut it off. Without the field, the track is its whole recording at `startTime`, as today.
 > **Rationale:** An optional field needs no storage upgrade, and a track that nobody cuts stays exactly what it is. Sound, notes, beats and lyrics stay stored once, by track.
 > **Dissent:** _Architect_ would separate recordings from tracks in the storage now, since phase 4 needs several per track. Rejected for now: until then every recording would have exactly one track. Phase 4 can add an optional `recordingId` to the clip, with the track's own as default. _Adversary_: two ways to say the same (`startTime`, `clips`) invite bugs. So one function, `getClips(track)`, answers for both, and nothing else reads `startTime` for the position of sound.
 
 - **The project learns how long a recording is.** `Track.duration` comes with `ADD_TRACK`. Tracks saved before get it when their sound is loaded, as they do for the volume. Without it, a cut could not be checked.
-- **Limits:** a clip is at least 50 ms long, and a track has at most 2,000, since notes make more pieces than parts do. 500 are measured; milestone 3 measures 2,000.
+- **Limits:** a clip is at least 50 ms long, and a track has at most 2,000, since notes make more pieces than parts do. Milestone 3 measured 2,000.
 - **An empty list is allowed.** The track is then silent and stays.
 
 ### 2. Clips are scheduled, not rendered
 
-> **Decision:** One function, `playClips(context, recording, clips, output, position, when)`, starts all clips from a position in the song, on any context. Live playback calls it when the transport starts, export calls it once. It takes over from `Tone.Player`, inside `TrackPlayer`.
+> **Decision:** One function, `playClips(context, recording, clips, output, position, when)`, plays the clips from a position in the song, on any context. It starts only what begins in the next 4 seconds, and is asked for more once per second, live and in the export (milestone 3 measured why). It takes over from `Tone.Player`, inside `TrackPlayer`.
 > **Rationale:** All clips share one recording in memory. Playback and export cannot differ, because they are the same code. Fades are calculated for the position at which playback starts, which `Tone.Player` does not do.
 > **Dissent:** _Simplicity_ prefers to write the arranged track into one new buffer: nothing after it would have to change, and joins would be right by construction. It costs a second copy of every arranged track, about 80 MB for four minutes, and a third with pitch. Memory is this phase's scarcest thing.
 
@@ -273,7 +273,7 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 ### 8. Storage and project file
 
 - **Stored projects:** two optional fields, no new version of the database.
-- **Project files:** a file with clips has format version 2, because today's Mawimbi would play it wrongly without noticing. A project without clips is still written as version 1. The new version reads both, and a version 2 file joins the fixtures that may never be changed.
+- **Project files:** a file with clips has format version 2 (and 3 once a clip can have a pitch or length of its own, which version 2 would drop), because today's Mawimbi would play it wrongly without noticing. A project without clips is still written as version 1. The new version reads both, and a version 2 file joins the fixtures that may never be changed.
 - **The recording is saved whole,** also when most of it is cut away. Goal 1 needs it.
 
 ### 9. Effects: whole tracks as today, less than a track as an option
