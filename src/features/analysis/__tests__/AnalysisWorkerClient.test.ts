@@ -19,6 +19,9 @@ class FakeWorker {
   }
 }
 
+const requestsTo = (worker: FakeWorker) =>
+  worker.postMessage.mock.calls.map(([request]) => request);
+
 const melody = { notes: [] } as never;
 const samples = new Float32Array(4410);
 const audioBuffer = {
@@ -39,12 +42,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('gives every request its own answer, whatever their order', async () => {
+it('answers the other requests while notes are looked for', async () => {
   const client = new AnalysisWorkerClient();
   const first = client.extractMelody(audioBuffer);
   const second = client.extractRhythm(audioBuffer);
   const [worker] = FakeWorker.started;
-  const [a, b] = worker.postMessage.mock.calls.map(([request]) => request);
+  const [a, b] = requestsTo(worker);
   expect([a.kind, b.kind]).toEqual(['melody', 'rhythm']);
 
   const rhythm = { bpm: 120 } as never;
@@ -53,6 +56,40 @@ it('gives every request its own answer, whatever their order', async () => {
   await expect(first).resolves.toBe(melody);
   await expect(second).resolves.toBe(rhythm);
   expect(FakeWorker.started).toHaveLength(1);
+});
+
+it.each(['extractMelody', 'extractRhythm'] as const)(
+  'copies a recording for %s only when the worker is free for it',
+  async (method) => {
+    const client = new AnalysisWorkerClient();
+    const copy = vi.spyOn(samples, 'slice');
+    const requests = [1, 2, 3].map(() => client[method](audioBuffer));
+    const [worker] = FakeWorker.started;
+    expect(copy).toHaveBeenCalledTimes(1);
+
+    worker.answer({ id: 0, type: 'result', data: melody });
+    await vi.waitFor(() => expect(requestsTo(worker)).toHaveLength(2));
+    expect(copy).toHaveBeenCalledTimes(2);
+
+    // A failed one does not stop the rest.
+    worker.answer({ id: 1, type: 'error', message: 'too short' });
+    await expect(requests[1]).rejects.toThrow('too short');
+    await vi.waitFor(() => expect(requestsTo(worker)).toHaveLength(3));
+    worker.answer({ id: 2, type: 'result', data: melody });
+    await expect(requests[2]).resolves.toBe(melody);
+  },
+);
+
+it('goes on with a new worker when one crashes with requests waiting', async () => {
+  const client = new AnalysisWorkerClient();
+  const lost = client.extractRhythm(audioBuffer);
+  const waiting = client.extractRhythm(audioBuffer);
+  FakeWorker.started[0].onerror({});
+  await expect(lost).rejects.toThrow('crashed');
+
+  await vi.waitFor(() => expect(FakeWorker.started).toHaveLength(2));
+  FakeWorker.started[1].answer({ id: 1, type: 'result', data: melody });
+  await expect(waiting).resolves.toBe(melody);
 });
 
 it('transfers a copy, because the player needs the original', () => {

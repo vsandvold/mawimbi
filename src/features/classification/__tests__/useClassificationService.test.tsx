@@ -62,7 +62,7 @@ afterEach(() => {
   service.reset();
 });
 
-it('re-renders when classification transitions from idle to classifying', () => {
+it('re-renders when classification transitions from idle to classifying', async () => {
   const { getByTestId } = render(
     <ClassificationDisplay trackId="react-test-1" />,
   );
@@ -77,6 +77,18 @@ it('re-renders when classification transitions from idle to classifying', () => 
   });
 
   expect(getByTestId('state').textContent).toBe('classifying');
+
+  // The service is shared, and the next test waits for its worker.
+  await act(async () => {
+    mockWorker.onmessage!({
+      data: {
+        id: lastPostedMessageId(),
+        type: 'result',
+        label: 'piano',
+        score: 0.5,
+      },
+    } as MessageEvent);
+  });
 });
 
 it('re-renders when classification transitions from classifying to done', async () => {

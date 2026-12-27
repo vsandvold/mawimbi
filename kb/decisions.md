@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-27 — Work on recordings waits its turn outside the worker
+
+**Decision:** The analysis and the recognition of instruments send one recording at a time to their worker (`JobQueue`). Looking for notes has a queue of its own.
+**Why:** every request copied its recording at the moment of asking. Measured with `scripts/measure-memory.mjs` in headless Chromium, eight stereo tracks of four minutes, opened for the first time: 5,247 MB at the highest before, 2,055 MB after, and no slower. Opening the project again is unchanged (about 1,070 MB while loading, 780 MB after), of which 646 MB is sound.
+**What it repaired besides:** with several new tracks at once, no instrument was recognised (0 of 8, now 8 of 8), because the ONNX sessions were asked while they were busy.
+**Why two queues for the analysis:** notes take longest, and the worker answers other requests while it looks for them. In one queue, the picture of a new track would wait for the notes of all tracks before it. The price is a second copy.
+**Not measured:** phones (#647), and the notes of the long tracks, which take too long without a graphics card.
+**Source:** issue #180.
+
 ## 2026-12-27 — The agent's sign-in speaks to Netlify Identity directly, and fails closed
 
 **Decision:** `signIn.ts` (browser) and `server/identity.ts` (function) call Identity's own addresses. The function asks Identity about the token and about its settings with every request, and lets nobody in while registration is open.

@@ -11,6 +11,7 @@
 // Signal ownership and per-track caching remain on the main thread.
 
 import { signal, type ReadonlySignal } from '@preact/signals-react';
+import JobQueue from '../../shared/JobQueue';
 import type { TrackId } from '../tracks/types';
 import type { WorkerMessage, ClassifyResponse } from './classification.worker';
 import {
@@ -71,6 +72,7 @@ const MEL_BANDS = 96;
 const VOICE_CLASS_INDEX = 1;
 const VOICE_THRESHOLD = 0.5;
 
+/** Views into the recording, not copies: many can wait at once. */
 type AudioExcerpt = {
   channelData: Float32Array[];
   sampleRate: number;
@@ -114,6 +116,9 @@ class InstrumentClassificationService {
   private workerFailed = false;
   private nextMessageId = 0;
   private pendingRequests = new Map<number, PendingRequest>();
+  // One at a time: the worker gets a copy of the recording, and an ONNX
+  // session that is asked again before it has answered fails.
+  private queue = new JobQueue();
 
   // Main-thread fallback state
   private classifier: Classifier | null = null;
@@ -223,7 +228,7 @@ class InstrumentClassificationService {
     console.log(`[classification] Classifying track ${trackId}`);
 
     try {
-      const rawResult = await this.runInference(excerpt);
+      const rawResult = await this.queue.run(() => this.runInference(excerpt));
       return this.applyResult(trackId, rawResult);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
@@ -645,7 +650,9 @@ function trimSilence(audioBuffer: AudioBuffer): AudioExcerpt {
   const trimmedLength = trimEnd - trimStart;
   const channelData: Float32Array[] = [];
   for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
-    channelData.push(audioBuffer.getChannelData(ch).slice(trimStart, trimEnd));
+    channelData.push(
+      audioBuffer.getChannelData(ch).subarray(trimStart, trimEnd),
+    );
   }
   return { channelData, sampleRate, length: trimmedLength };
 }
