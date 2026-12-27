@@ -6,7 +6,12 @@ import {
   uploadAudioFile,
   type WavSegment,
 } from './fixtures';
-import { getOutputLevelBySide, listenToOutput } from './helpers/soundOutput';
+import { seedProject } from './helpers/seedProject';
+import {
+  getOutputLevelBySide,
+  getOutputWidth,
+  listenToOutput,
+} from './helpers/soundOutput';
 import { expectTracks } from './helpers/stringMode';
 import type { Page } from '@playwright/test';
 
@@ -24,6 +29,11 @@ const MONO_LEVEL = 0.2;
 const MAX_DB_OFF = 0.2;
 /** 40 dB below the tone that belongs on that side. */
 const MAX_CROSSTALK = 0.002;
+/** Holds the note at `LEFT_HZ`. */
+const CHORD_MIDIS = [45, 52, 57, 61, 64, 69, 76, 81];
+const AUDIBLE = 0.01;
+const MAX_MONO_WIDTH = 0.001;
+const MIN_SPACE_WIDTH = 0.1;
 
 const tone = (frequencyHz: number): WavSegment[] => [
   { kind: 'tone', seconds: TONE_SECONDS, frequencyHz },
@@ -80,3 +90,31 @@ for (const [name, makeFile] of [
     await expectMonoLevel(page, LEFT_HZ, 'right');
   });
 }
+
+test('the reverb of a mono file is heard on both sides, not in the middle', async ({
+  page,
+}) => {
+  const dry = { crush: 0, tone: 0, echo: 0, space: 0 };
+  // The reverb is random, so a single tone could land in the middle by chance.
+  const file = makeWavFixture([
+    { kind: 'note', seconds: TONE_SECONDS, midis: CHORD_MIDIS },
+  ]);
+  const measureWidth = async (space: number) => {
+    await seedProject(page, {
+      id: 'space',
+      title: 'Space',
+      tracks: [{ file, effects: { ...dry, space } }],
+    });
+    await page.goto('/project/space');
+    await expectTracks(page, 1);
+    await page.getByTitle('Play').click();
+    await expect
+      .poll(async () => (await getOutputLevelBySide(page, LEFT_HZ)).left)
+      .toBeGreaterThan(AUDIBLE);
+    return getOutputWidth(page);
+  };
+
+  await listenToOutput(page);
+  expect(await measureWidth(0)).toBeLessThan(MAX_MONO_WIDTH);
+  expect(await measureWidth(100)).toBeGreaterThan(MIN_SPACE_WIDTH);
+});
