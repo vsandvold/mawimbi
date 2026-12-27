@@ -24,7 +24,7 @@ These hold until the owner decides otherwise.
 - **Seeing time (phase 3) starts from an earlier idea of the owner's:** the full mix as a strip on top, the focused track expanded below, and its clips edited there. The strip that shows the whole song while scrubbing is a first piece of it. The idea dates from before String mode, so prototypes come first and are compared side by side.
 - **Panning needs a place in the picture.** String mode has none for stereo position, so the phase 4 spec settles that before the control is built.
 - **Punch-in waits for clips.** #525 and #526 record over the original audio. With clips, punch-in is a new clip on top and the old take stays.
-- **The agent has one small server.** Calling Claude from the live site needs a place to hold the key: a Netlify function behind an access code, limited to $10 a month (owner, 2026-12-27; spec 012). Any further server part needs its own approval.
+- **The agent has one small server.** Calling Claude from the live site needs a place to hold the key: a Netlify function behind a sign-in for invited people (OAuth), limited to $10 a month (owner, 2026-12-27; spec 012). Any further server part needs its own approval.
 - **Storage is local, plus project files.** The project file comes in phase 2 (owner, 2026-12-26), because Safari may delete projects that are not visited. Accounts and cloud storage are phase 5 at the earliest.
 
 ## Earlier plans
