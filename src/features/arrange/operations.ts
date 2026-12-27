@@ -37,20 +37,26 @@ export function removeNotes(
   return changeNotes(clips, spans, () => null, recording, newId);
 }
 
-/** Puts back what was recorded there, where it was and as it was. */
+/**
+ * Puts back what was recorded there, as it was. What is heard goes back to
+ * where it was recorded, and what was taken out to where it is missing.
+ */
 export function restoreNotes(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
   recording: Recording,
   newId: NewId = createId,
 ): Clip[] | null {
-  const home = spans.map((span) => ({
-    ...span,
-    shift: recording.homeShift,
-    stretch: 1,
-  }));
-  const others = cutAtSpans(clips, home, newId).filter(
-    (clip) => !isPieceOf(clip, home),
+  const home = unique(
+    spans.map((span) => ({
+      ...span,
+      shift: span.isRemoved ? span.shift : recording.homeShift,
+      stretch: 1,
+    })),
+  );
+  const replaced = [...spans, ...home];
+  const others = cutAtSpans(clips, replaced, newId).filter(
+    (clip) => !isPieceOf(clip, replaced),
   );
   const restored = home.map(({ from, to, shift }) => ({
     id: newId(),
@@ -163,6 +169,17 @@ export function limitMove(
   return Math.max(seconds, -Math.max(0, Math.min(...starts)));
 }
 
+function unique(spans: NoteSpan[]): NoteSpan[] {
+  return spans.filter(
+    (span, i) =>
+      !spans
+        .slice(0, i)
+        .some(
+          (other) => other.from === span.from && isSamePlacement(other, span),
+        ),
+  );
+}
+
 function changeNotes(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
@@ -181,7 +198,7 @@ function changeNotes(
  * So that each piece is inside one of the spans or outside all of them. Inside,
  * also at `cuts`.
  */
-function cutAtSpans(
+export function cutAtSpans(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
   newId: NewId,
@@ -256,7 +273,7 @@ function withLength(clip: Clip, ratio: number, begin: number): Clip {
   return changed;
 }
 
-function tidy(clips: Clip[], recording: Recording): Clip[] | null {
+export function tidy(clips: Clip[], recording: Recording): Clip[] | null {
   const inOrder = [...clips].sort((a, b) => a.start - b.start);
   const joined = joinClips(inOrder, JOIN_TOLERANCE_S);
   return isUntouched(joined, recording) ? null : joined;
@@ -282,6 +299,6 @@ function isUntouched(
 
 const NO_CLIP: Clip = { id: '', start: 0, offset: 0, length: 0 };
 
-function createId(): string {
+export function createId(): string {
   return crypto.randomUUID();
 }

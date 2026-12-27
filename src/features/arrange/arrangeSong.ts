@@ -1,0 +1,101 @@
+// What one does to a part of the song (spec 013, decision 3): all tracks at
+// once, and time is taken out or put in, so the song gets shorter or longer.
+
+import { type Clip } from '../tracks/clips';
+import {
+  arrangeParts,
+  type Part,
+  type Span,
+  type Stretch,
+  type Timing,
+  WHOLE_NOTE_BEATS,
+} from './arrangeParts';
+import { type NewId } from './operations';
+
+/** For each track in the order given, `null` for one that is as recorded. */
+export type ArrangedClips = (Clip[] | null)[];
+
+export function removeTime(
+  parts: readonly Part[],
+  { start, end }: Span,
+  timing: Timing,
+  newId?: NewId,
+): ArrangedClips {
+  const stretches = [
+    { start: 0, end: start, at: 0 },
+    { start: end, end: Infinity, at: start },
+  ];
+  return arrangeParts(parts, stretches, timing, newId);
+}
+
+/** So many times more, right after itself. */
+export function repeatTime(
+  parts: readonly Part[],
+  span: Span,
+  times: number,
+  timing: Timing,
+  newId?: NewId,
+): ArrangedClips {
+  const { end } = span;
+  const length = end - span.start;
+  const copies = Array.from({ length: times }, (_, i) =>
+    take(span, end + i * length),
+  );
+  const stretches = [
+    { start: 0, end, at: 0, ringBeats: WHOLE_NOTE_BEATS },
+    ...copies,
+    { start: end, end: Infinity, at: end + times * length },
+  ];
+  return arrangeParts(parts, stretches, timing, newId);
+}
+
+/** What was after `to` comes after the copy. */
+export function copyTime(
+  parts: readonly Part[],
+  span: Span,
+  to: number,
+  timing: Timing,
+  newId?: NewId,
+): ArrangedClips {
+  const stretches = [
+    { start: 0, end: to, at: 0 },
+    take(span, to),
+    { start: to, end: Infinity, at: to + span.end - span.start },
+  ];
+  return arrangeParts(parts, stretches, timing, newId);
+}
+
+/**
+ * `to` is where it goes in the song as it is. What is between closes up. Inside
+ * the span, nothing changes.
+ */
+export function moveTime(
+  parts: readonly Part[],
+  span: Span,
+  to: number,
+  timing: Timing,
+  newId?: NewId,
+): ArrangedClips {
+  const { start, end } = span;
+  const length = end - start;
+  const target = to > start && to < end ? start : to;
+  const isEarlier = target <= start;
+  const stretches = isEarlier
+    ? [
+        { start: 0, end: target, at: 0 },
+        take(span, target),
+        { start: target, end: start, at: target + length },
+        { start: end, end: Infinity, at: end },
+      ]
+    : [
+        { start: 0, end: start, at: 0 },
+        { start: end, end: target, at: start },
+        take(span, target - length),
+        { start: target, end: Infinity, at: target },
+      ];
+  return arrangeParts(parts, stretches, timing, newId);
+}
+
+function take(span: Span, at: number): Stretch {
+  return { ...span, at, ringBeats: WHOLE_NOTE_BEATS };
+}

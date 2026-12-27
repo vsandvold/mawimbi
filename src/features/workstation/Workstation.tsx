@@ -105,14 +105,14 @@ const Workstation = (props: WorkstationProps) => {
   useTempoSync(tracks);
   useTotalTime(tracks);
   useKeepTrackInFocus(tracks);
-  const beats = useBeats(tracks);
+  const { beats, grid } = useBeats(tracks);
 
   const handleCountInComplete = useCallback(() => {
     setIsCountingIn(false);
     setIsRecording(true);
   }, []);
 
-  const countInBeat = useCountIn(isCountingIn, beats, handleCountInComplete);
+  const countInBeat = useCountIn(isCountingIn, grid, handleCountInComplete);
   useMicrophone(isRecording);
   const handleToggleMonitoring = useToggleMonitoring();
 
@@ -302,7 +302,7 @@ const Workstation = (props: WorkstationProps) => {
         onSeekTo={handleSeekTo}
         onShowEffects={toggleEffects}
         tracks={tracks}
-        beats={beats}
+        beats={grid}
         undo={undo}
         redo={redo}
         canUndo={canUndo}

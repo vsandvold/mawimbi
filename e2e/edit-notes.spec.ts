@@ -8,14 +8,22 @@ import {
   makeWavFixture,
   test,
 } from './fixtures';
+import {
+  button,
+  expectReachable,
+  expectSame,
+  expectSelected,
+  exportSound,
+  getLargestStep,
+  isPlaying,
+  levelIn,
+  openSheet,
+  type Sound,
+  tap,
+} from './helpers/editSheet';
 import { swipeTimeline } from './helpers/gestures';
 import { getEngineTime } from './helpers/mawimbiBridge';
-import {
-  cut,
-  getLevelAt,
-  getPeak,
-  getTuningCents,
-} from './helpers/measureSound';
+import { cut, getTuningCents } from './helpers/measureSound';
 import {
   openFreshPage,
   openProjectFile,
@@ -30,7 +38,6 @@ import {
   scrubTo,
   waitForRibbons,
 } from './helpers/stringMode';
-import { catchWavDownload } from './helpers/wavFile';
 
 const PROJECT = { id: 'edit-notes', title: 'Edit notes' };
 const PHONE = { width: 360, height: 640 };
@@ -212,20 +219,7 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
     await openSheet(page);
     for (const width of ['Note', 'Phrase', 'Section', 'Track']) {
       await tap(page, width);
-      const buttons = page.locator(
-        '.edit-sheet button, .edit-sheet__history button, .track-switcher button',
-      );
-      for (const button of await buttons.all()) {
-        const box = (await button.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
-        expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
-        const isCut = await button.evaluate(
-          (element) => element.scrollWidth > element.clientWidth,
-        );
-        expect(isCut).toBe(false);
-      }
+      await expectReachable(page);
     }
   });
 }
@@ -542,8 +536,6 @@ test.describe('changing tracks right of the beam', () => {
   }
 });
 
-type Sound = { samples: Float32Array; sampleRate: number };
-
 /** A melody over a tone that is held, with known notes and beats. */
 async function openMelody(page: Page): Promise<void> {
   const silence = { kind: 'silence' as const, seconds: PAUSE_S };
@@ -587,23 +579,10 @@ async function openMelody(page: Page): Promise<void> {
   await waitForRibbons(page, 2);
 }
 
-async function openSheet(page: Page): Promise<void> {
-  await page.getByTitle('Edit notes').click();
-  await expect(page.locator('.edit-sheet')).toBeVisible();
-}
-
 async function selectNote(page: Page, index: number): Promise<void> {
   await scrubTo(page, noteStart(index) + START_S);
   if (!(await page.locator('.edit-sheet').isVisible())) await openSheet(page);
   await expectSelected(page, `Note ${index + 1} of 12`);
-}
-
-async function tap(page: Page, name: string): Promise<void> {
-  await button(page, name).click();
-}
-
-function button(page: Page, name: string) {
-  return page.locator('.edit-sheet').getByRole('button', { name, exact: true });
 }
 
 /** On a phone, the menu is above the toolbar when that is pulled up. */
@@ -615,10 +594,6 @@ async function saveFromToolbar(page: Page): Promise<string> {
   await page.mouse.move(box.x + box.width / 2, box.y - 60, { steps: 5 });
   await page.mouse.up();
   return saveProjectFile(page);
-}
-
-async function expectSelected(page: Page, name: string): Promise<void> {
-  await expect(page.locator('.edit-sheet__name')).toHaveText(name);
 }
 
 /** To a pixel of the strip, where a note is some 15 wide. */
@@ -648,10 +623,6 @@ async function readOpacities(page: Page): Promise<number[]> {
   return [0, 1].map(
     (lane) => layers.find((layer) => layer.lane === lane)!.opacity,
   );
-}
-
-function isPlaying(page: Page): Promise<boolean> {
-  return page.getByTitle('Pause').isVisible();
 }
 
 function getTrack(page: Page) {
@@ -706,25 +677,6 @@ async function exportMelody(page: Page): Promise<Sound> {
   return exportSound(page);
 }
 
-async function exportSound(page: Page): Promise<Sound> {
-  const { wav } = await catchWavDownload(page, () =>
-    page.evaluate(() => window.__mawimbi!.project!.exportMix()),
-  );
-  return { samples: wav.channels[0], sampleRate: wav.sampleRate };
-}
-
-function levelIn(
-  { samples, sampleRate }: Sound,
-  [from, to]: [number, number],
-  frequencyHz: number,
-): number {
-  return getLevelAt(
-    cut(samples, sampleRate, from, to),
-    sampleRate,
-    frequencyHz,
-  );
-}
-
 function expectInTune(
   { samples, sampleRate }: Sound,
   [from, to]: [number, number],
@@ -752,18 +704,4 @@ function expectSameLength(
   expect(Math.abs(levelAfter([end - 0.09, end - 0.04]))).toBeLessThan(2);
   // The library lets a sound die away over half of its window.
   expect(levelAfter([end + 0.1, end + 0.2])).toBeLessThan(-40);
-}
-
-function expectSame(a: Sound, b: Sound, from: number, to: number): void {
-  const [x, y] = [a, b].map(({ samples, sampleRate }) =>
-    cut(samples, sampleRate, from, to),
-  );
-  const difference = x.map((sample, i) => sample - y[i]);
-  // An exported file is rounded to 16 bits.
-  expect(getPeak(difference)).toBeLessThan(2 / 32768);
-}
-
-/** A click is a jump from one sample to the next. */
-function getLargestStep({ samples }: Sound): number {
-  return getPeak(samples.subarray(1).map((sample, i) => sample - samples[i]));
 }

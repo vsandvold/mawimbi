@@ -14,7 +14,9 @@ export function useSelectionLight({ scene, updates }: FlowEngine): void {
     let shownLane = NO_LANE;
     const update = () => {
       const selected = getSelectedNotes();
-      const track = selected && scene.getTrack(selected.trackId);
+      const track = selected?.trackId
+        ? scene.getTrack(selected.trackId)
+        : undefined;
       const lane = track?.lane ?? NO_LANE;
       if (selected === shown && lane === shownLane) return;
       shown = selected;
