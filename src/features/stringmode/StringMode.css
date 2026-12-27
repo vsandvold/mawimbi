@@ -69,3 +69,90 @@
   border-radius: 1px;
   background: rgba(255, 255, 255, 0.95);
 }
+
+.overview-strip__frame {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  /* A single note of a long song is narrower than a pixel */
+  min-width: 3px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Over the scroller, which would take the taps */
+.track-switcher {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Its swipe is handled by JS */
+  touch-action: none;
+  pointer-events: none;
+}
+
+.track-switcher__arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.track-switcher__arrow:disabled {
+  color: rgba(255, 255, 255, 0.15);
+  cursor: default;
+}
+
+.track-switcher__dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px 4px;
+}
+
+.track-switcher__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0.55;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+
+.track-switcher__dot--current {
+  transform: scale(1.7);
+  opacity: 1;
+}
+
+.removed-note {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.removed-note__outline {
+  position: absolute;
+  width: 72px;
+  height: 22px;
+  margin-top: -11px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.7);
+  border-radius: 11px;
+}

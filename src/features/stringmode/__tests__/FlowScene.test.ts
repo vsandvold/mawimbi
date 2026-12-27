@@ -62,4 +62,26 @@ describe('FlowScene', () => {
     scene.setTrack('a', track());
     expect(scene.layers).toHaveLength(1);
   });
+
+  it('is lit for a while without another content', () => {
+    const scene = new FlowScene();
+    scene.setTrack('a', track());
+    const { version, contentVersion } = scene;
+    scene.setLight((_, opacity) => opacity / 3);
+    expect(scene.layers[0].opacity).toBeCloseTo(0.3);
+    expect(scene.getLayersAtRest()[0].opacity).toBe(0.9);
+    expect(scene.version).toBeGreaterThan(version);
+    expect(scene.contentVersion).toBe(contentVersion);
+    scene.setLight(null);
+    expect(scene.layers[0].opacity).toBe(0.9);
+  });
+
+  it('tells of a new selection, and only then', () => {
+    const scene = new FlowScene();
+    const { version } = scene;
+    scene.setSelection(null);
+    expect(scene.version).toBe(version);
+    scene.setSelection({ lane: 0, start: 1, end: 2 });
+    expect(scene.version).toBeGreaterThan(version);
+  });
 });

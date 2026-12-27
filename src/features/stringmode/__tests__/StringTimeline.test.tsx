@@ -7,14 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AudioService from '../../audio/AudioService';
 import { resetAllSignals } from '../../tracks/__tests__/testUtils';
 import {
-  enterEditMode,
-  getActiveEditTrackId,
-} from '../../workstation/editModeSignals';
+  getTrackInFocus,
+  setTrackInFocus,
+} from '../../workstation/trackInFocus';
 import StringTimeline, { type StringTimelineHandle } from '../StringTimeline';
 
 const { playbackService, recordingService } = AudioService.getInstance();
 
 const PIXELS_PER_SECOND = 200;
+const VISIBLE_HEIGHT = 200;
 const VISIBLE_WIDTH = 500;
 /** Longer than the pause that ends a gesture, and a frame. */
 const PAST_DEBOUNCE_MS = 250;
@@ -71,7 +72,8 @@ describe('the position', () => {
     playbackService.seekTo(2.5);
     const { phantom } = mount({ playing: true });
     act(() => playbackService.pause());
-    expect(phantom.scrollLeft).toBe(2.5 * PIXELS_PER_SECOND);
+    // Where the engine is, see above.
+    expect(phantom.scrollLeft).toBe(PIXELS_PER_SECOND);
     act(() => playbackService.rewind());
     expect(phantom.scrollLeft).toBe(0);
   });
@@ -94,7 +96,7 @@ describe('the position', () => {
   });
 
   it('is put right again after a swipe between tracks', () => {
-    enterEditMode('track-1');
+    setTrackInFocus('track-1');
     const { phantom } = mount();
     drag(phantom, { from: [0, 100], to: [2, 70] });
     phantom.scrollLeft = 700;
@@ -228,45 +230,75 @@ describe('a pinch (G5)', () => {
   });
 });
 
-describe('a swipe in edit mode', () => {
+describe('a swipe across time', () => {
   it.each([
-    ['up', 'newer', 'track-1', -30, 'track-2'],
-    ['down', 'older', 'track-2', 30, 'track-1'],
+    ['up', 'newer', 'track-1', -60, 'track-2'],
+    ['down', 'older', 'track-2', 60, 'track-1'],
   ])('%s goes to the %s track', (_, __, from, distance, to) => {
-    enterEditMode(from);
+    setTrackInFocus(from);
     const { phantom } = mount({ playing: true });
-    drag(phantom, { from: [0, 100], to: [2, 100 + distance] });
+    drag(phantom, { from: [450, 100], to: [452, 100 + distance] });
     fireEvent.click(phantom);
-    expect(getActiveEditTrackId()).toBe(to);
+    expect(getTrackInFocus()).toBe(to);
     expect(playbackService.isPlaying).toBe(true);
   });
 
+  it('does nothing left of the beam, not even scrub', () => {
+    setTrackInFocus('track-1');
+    const { phantom } = mount({ playing: true });
+    drag(phantom, { from: [250, 100], to: [252, 20] });
+    fireEvent.click(phantom);
+    expect(getTrackInFocus()).toBe('track-1');
+    expect(playbackService.isPlaying).toBe(true);
+  });
+
+  it('does nothing if the browser takes it away', () => {
+    setTrackInFocus('track-1');
+    const { phantom } = mount();
+    fireEvent.pointerDown(phantom, { clientX: 450, clientY: 100 });
+    fireEvent.pointerMove(phantom, { clientX: 450, clientY: 20 });
+    fireEvent.pointerCancel(phantom);
+    expect(getTrackInFocus()).toBe('track-1');
+  });
+
+  it('is locked while a take is recorded', () => {
+    setTrackInFocus('track-1');
+    startRecording();
+    const { phantom } = mount();
+    drag(phantom, { from: [450, 100], to: [450, 20] });
+    expect(getTrackInFocus()).toBe('track-1');
+  });
+
   it('along time still scrubs', () => {
-    enterEditMode('track-1');
+    setTrackInFocus('track-1');
     const { phantom } = mount({ playing: true });
     drag(phantom, { from: [0, 0], to: [20, 2] });
     expect(playbackService.isPlaying).toBe(false);
-    expect(getActiveEditTrackId()).toBe('track-1');
+    expect(getTrackInFocus()).toBe('track-1');
   });
 
   it('survives the touch of a second finger', () => {
-    enterEditMode('track-1');
+    setTrackInFocus('track-1');
     const { phantom } = mount();
-    fireEvent.pointerDown(phantom, { clientX: 0, clientY: 100, pointerId: 1 });
-    fireEvent.pointerMove(phantom, { clientX: 2, clientY: 70, pointerId: 1 });
+    fireEvent.pointerDown(phantom, {
+      clientX: 450,
+      clientY: 100,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(phantom, { clientX: 450, clientY: 70, pointerId: 1 });
     fireEvent.pointerDown(phantom, { clientX: 9, clientY: 9, pointerId: 2 });
-    fireEvent.pointerMove(phantom, { clientX: 3, clientY: 40, pointerId: 1 });
+    fireEvent.pointerMove(phantom, { clientX: 450, clientY: 30, pointerId: 1 });
     fireEvent.pointerUp(phantom, { pointerId: 1 });
-    expect(getActiveEditTrackId()).toBe('track-2');
+    expect(getTrackInFocus()).toBe('track-2');
   });
 
   it('that goes nowhere is a tap', () => {
-    enterEditMode('track-1');
+    setTrackInFocus('track-1');
     const { phantom } = mount();
     drag(phantom, { from: [0, 0], to: [0, 0] });
     fireEvent.click(phantom);
     expect(playbackService.isPlaying).toBe(true);
-    expect(getActiveEditTrackId()).toBe('track-1');
+    expect(getTrackInFocus()).toBe('track-1');
   });
 });
 
@@ -343,6 +375,8 @@ function mount({
   width.mockReturnValue(VISIBLE_WIDTH + totalTime * PIXELS_PER_SECOND);
   const visible = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
   visible.mockReturnValue(VISIBLE_WIDTH);
+  const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+  box.mockReturnValue(new DOMRect(0, 0, VISIBLE_WIDTH, VISIBLE_HEIGHT));
 
   const { container } = render(
     <StringTimeline
@@ -352,6 +386,7 @@ function mount({
       onStopRecording={onStopRecording}
       pixelsPerSecond={PIXELS_PER_SECOND}
       recordingColor={tracks[0].color}
+      sheet={null}
       tracks={tracks}
     />,
   );

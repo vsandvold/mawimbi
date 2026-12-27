@@ -6,7 +6,11 @@ import {
   SHORT_AUDIO,
   LONG_AUDIO,
 } from './fixtures';
-import { expectStringMode, expectTracks, readTracks } from './helpers/stringMode';
+import {
+  expectStringMode,
+  expectTracks,
+  readTracks,
+} from './helpers/stringMode';
 
 test.describe('Audio file upload', () => {
   test('uploads audio files, displays tracks, and enables controls', async ({
@@ -90,10 +94,7 @@ test.describe('Playback controls', () => {
 
     const prePlaybackCount = await page.evaluate(() => {
       const connections = (
-        window as unknown as Record<
-          string,
-          Array<{ src: string; dst: string }>
-        >
+        window as unknown as Record<string, Array<{ src: string; dst: string }>>
       ).__audioConnections;
       return connections.filter(
         (c) => c.src === 'AudioBufferSourceNode' && c.dst === 'GainNode',
@@ -106,10 +107,7 @@ test.describe('Playback controls', () => {
 
     const postPlaybackCount = await page.evaluate(() => {
       const connections = (
-        window as unknown as Record<
-          string,
-          Array<{ src: string; dst: string }>
-        >
+        window as unknown as Record<string, Array<{ src: string; dst: string }>>
       ).__audioConnections;
       return connections.filter(
         (c) => c.src === 'AudioBufferSourceNode' && c.dst === 'GainNode',

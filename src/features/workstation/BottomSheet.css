@@ -54,6 +54,9 @@
   font-weight: 500;
   color: var(--foreground);
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bottom-sheet__close {

@@ -2,8 +2,8 @@ import { type Track } from '../tracks/types';
 
 /**
  * The tracks that the user wants to hear. Read from the project and not from
- * the mixer: while the effects drawer is open, the mixer plays muted tracks as
- * well (`TrackService.setEditFocus`).
+ * the mixer: while one listens to an edit alone, the mixer plays that track
+ * only (`TrackService.setAlone`).
  */
 export function getAudibleTracks(tracks: Track[]): Track[] {
   const hasSolo = tracks.some(({ solo }) => solo);

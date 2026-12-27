@@ -32,6 +32,9 @@ export type FlowLayer = {
   laneHigh: number;
 };
 
+/** What is lit: a part of one track, in seconds of the song. */
+export type FlowSelection = { lane: number; start: number; end: number };
+
 export type FlowView = { width: number; height: number; scale: number };
 
 /** One page of a line is one texture row: 25.6 s. */
@@ -40,6 +43,7 @@ const FRAMES_PER_ROW = 1024;
 const PAGES = 3;
 const FLOATS_PER_ROW = FRAMES_PER_ROW * 8;
 const INSTANCE_FLOATS = 12;
+const NO_LANE = -1;
 
 const VERTEX = `#version 300 es
 precision highp float;
@@ -53,6 +57,7 @@ uniform vec4 uMotion;      // damping, dispersion, pulse, focus
 uniform vec4 uShape;       // excursion, lanes, thickness, glow
 uniform vec4 uTone;        // lightMin, lightMax, chroma, focusGain
 uniform vec4 uPlace;       // burst px, echo, beam reach px, ripple
+uniform vec3 uSelection;   // lane or -1, from and to in s of the song
 layout(location=0) in vec4 aSeries;  // first row, frame count, hop, start
 layout(location=1) in vec4 aTrack;   // hue, gain, opacity, kind
 layout(location=2) in vec4 aLane;    // lane, lane count, low, high
@@ -150,6 +155,16 @@ vec3 oklch(float L, float C, float hue) {
   return mix(12.92 * rgb, 1.055 * pow(rgb, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, rgb));
 }
 
+// The selected sound keeps its hue, but glows nearly white.
+void light(float t) {
+  float lane = 1.0 - step(0.5, abs(aLane.x - uSelection.x));
+  float inside = smoothstep(uSelection.y - 0.01, uSelection.y, t)
+    * (1.0 - smoothstep(uSelection.z, uSelection.z + 0.01, t));
+  float amount = lane * inside;
+  vColor = mix(vColor, vec3(1.0), 0.45 * amount);
+  vCore = mix(vCore, vec3(1.0), 0.9 * amount);
+}
+
 void place(float x, float y) {
   gl_Position = vec4(x / uSize.x * 2.0 - 1.0, 1.0 - y / uSize.y * 2.0, 0.0, 1.0);
 }
@@ -203,6 +218,7 @@ void main() {
     vThread = 0.0;
     place(uString.x + edge * reach, y + side * tall);
     finish(kind, a.w, a.y, 1.0, clamp(b.xy, 0.0, 1.0));
+    if (kind < 4.5) light(uT);
     return;
   }
 
@@ -222,6 +238,7 @@ void main() {
     vFade = vec4(1.0, aTrack.z * hush, 1.0, 1.0);
     place(x, y + side * reach);
     finish(kind, a.w, loud, 1.0, clamp(b.xy, 0.0, 1.0));
+    light(uT);
     return;
   }
 
@@ -286,6 +303,7 @@ void main() {
   vThread = aTrack.z * hush * (right > 0.5 ? mix(uWire * (1.0 - q), 1.0, near) : 1.0);
   place(x, y + side * reach / cosine);
   finish(kind, a.w, loud, focus, clamp(b.xy, 0.0, 1.0));
+  if (right < 0.5) light(uT - delay);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -442,6 +460,7 @@ export type FlowRenderer = {
     params: FlowParams,
     view: FlowView,
     beats: readonly number[],
+    selection: FlowSelection | null,
   ): void;
   dispose(): void;
 };
@@ -591,7 +610,7 @@ export function createFlowRenderer(
     refresh(layer) {
       loaded.fill(-1, layer * PAGES, (layer + 1) * PAGES);
     },
-    render(T, p, view, beats) {
+    render(T, p, view, beats, selection) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);
       if (canvas.width !== width || canvas.height !== height) {
@@ -625,6 +644,12 @@ export function createFlowRenderer(
         gl.uniform1i(at.uData, 0);
         gl.uniform2f(at.uSize, view.width, view.height);
         gl.uniform1f(at.uT, T);
+        gl.uniform3f(
+          at.uSelection,
+          selection?.lane ?? NO_LANE,
+          selection?.start ?? 0,
+          selection?.end ?? 0,
+        );
         gl.uniform1f(at.uColumns, columns);
         gl.uniform1f(at.uScale, view.scale);
         gl.uniform1f(at.uPitch, p.textureScale * unit);

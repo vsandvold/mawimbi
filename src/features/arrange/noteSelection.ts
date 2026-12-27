@@ -1,0 +1,110 @@
+// What is selected, and what is next to it (spec 013, N1 and N2). Always
+// worked out from the note at the beam, never kept.
+
+import { type Clip, getShift } from '../tracks/clips';
+import { type Recording } from './operations';
+import {
+  getNoteEnd,
+  getNoteStart,
+  type NoteSpan,
+  type PlacedNote,
+} from './placedNotes';
+
+export const SELECTION_WIDTHS = ['note', 'phrase', 'section', 'track'] as const;
+export type SelectionWidth = (typeof SELECTION_WIDTHS)[number];
+
+export type Extent = {
+  width: SelectionWidth;
+  /** Phrases in a section. */
+  phrases: number;
+};
+
+/** A time that was set to where a note begins must find that note. */
+const ROUNDING_S = 1e-4;
+/** Where the beam rests in a note: it is struck, and its pitch is seen. */
+const LANDING_S = 0.25;
+const LANDING_SHARE = 0.8;
+const BEFORE_NEXT_S = 0.01;
+
+/** The last note that has begun at `time`, or the first if none has. */
+export function findNoteAt(
+  notes: readonly PlacedNote[],
+  time: number,
+): PlacedNote | null {
+  const begun = notes.filter((note) => getNoteStart(note) <= time + ROUNDING_S);
+  return begun.at(-1) ?? notes[0] ?? null;
+}
+
+export function selectAround(
+  notes: readonly PlacedNote[],
+  current: PlacedNote,
+  { width, phrases }: Extent,
+): PlacedNote[] {
+  if (width === 'note') return [current];
+  if (width === 'track') return [...notes];
+  const first = current.event.phrase;
+  const last = width === 'phrase' ? first : first + phrases - 1;
+  return notes.filter(
+    ({ event }) => event.phrase >= first && event.phrase <= last,
+  );
+}
+
+/** Where ‹ and › go: to the next note, or to the first one of a phrase. */
+export function findNeighbour(
+  notes: readonly PlacedNote[],
+  current: PlacedNote,
+  width: SelectionWidth,
+  step: -1 | 1,
+): PlacedNote | null {
+  if (width === 'track') return null;
+  if (width === 'note') return notes[notes.indexOf(current) + step] ?? null;
+  const target = current.event.phrase + step;
+  return notes.find(({ event }) => event.phrase === target) ?? null;
+}
+
+/** Where the beam stops to show a note, in the song. */
+export function getLanding(
+  notes: readonly PlacedNote[],
+  note: PlacedNote,
+): number {
+  const start = getNoteStart(note);
+  const next = notes
+    .map(getNoteStart)
+    .find((other) => other > start + ROUNDING_S);
+  const inside = Math.min(
+    LANDING_S,
+    LANDING_SHARE * (getNoteEnd(note) - start),
+  );
+  const latest = (next ?? Infinity) - BEFORE_NEXT_S;
+  return Math.max(start, Math.min(start + inside, latest));
+}
+
+/**
+ * What an edit of the selection is about. That of the whole track includes what
+ * comes before its first note, and works without knowing any note.
+ */
+export function getSpans(
+  selected: readonly PlacedNote[],
+  width: SelectionWidth,
+  clips: readonly Clip[],
+  { duration, homeShift }: Recording,
+): readonly NoteSpan[] {
+  if (width !== 'track') return selected;
+  const shifts = new Set([homeShift, ...clips.map(getShift)]);
+  return [...shifts].map((shift) => ({ from: 0, to: duration, shift }));
+}
+
+/** From the first beginning to the last end, in the song. */
+export function getSelectionSpan(selected: readonly PlacedNote[]): {
+  start: number;
+  end: number;
+} {
+  return {
+    start: Math.min(...selected.map(getNoteStart)),
+    end: Math.max(...selected.map(getNoteEnd)),
+  };
+}
+
+export function countPhrases(notes: readonly PlacedNote[]): number {
+  return 1 + Math.max(-1, ...notes.map(({ event }) => event.phrase));
+}

@@ -13,11 +13,13 @@ const PINCH_INITIAL_HALF_DISTANCE_PX = 40;
 
 type TouchPoint = { x: number; y: number };
 
-async function getPhantomCenter(page: Page): Promise<TouchPoint> {
+const getPhantomCenter = (page: Page) => getPhantomPoint(page, 0.5);
+
+async function getPhantomPoint(page: Page, at: number): Promise<TouchPoint> {
   const box = await page.locator('.scrubber__phantom').boundingBox();
   if (!box) throw new Error('Phantom scroller not visible');
   return {
-    x: Math.round(box.x + box.width / 2),
+    x: Math.round(box.x + box.width * at),
     y: Math.round(box.y + box.height / 2),
   };
 }
@@ -67,12 +69,19 @@ export async function touchTap(page: Page, holdMs: number): Promise<void> {
  * that axis. `swipeTimeline`/`swipeTimelineHorizontal` below are thin,
  * axis-specific wrappers so call sites keep a plain `(page, delta)` shape.
  */
+type AxisOptions = {
+  /** Where along the width it begins, as a share. */
+  at?: number;
+  beforeRelease?: () => Promise<void>;
+};
+
 async function swipeTimelineAxis(
   page: Page,
   axis: 'x' | 'y',
   delta: number,
+  { at = 0.5, beforeRelease }: AxisOptions = {},
 ): Promise<void> {
-  const start = await getPhantomCenter(page);
+  const start = await getPhantomPoint(page, at);
   const end = { ...start, [axis]: start[axis] - delta };
 
   await withTouchSession(page, async (client) => {
@@ -95,6 +104,7 @@ async function swipeTimelineAxis(
       });
     }
 
+    await beforeRelease?.();
     await page.waitForTimeout(GESTURE_STEP_MS);
     await client.send('Input.dispatchTouchEvent', {
       type: 'touchEnd',
@@ -103,12 +113,29 @@ async function swipeTimelineAxis(
   });
 }
 
+/** Shares of the width: well right of the beam, and well left of it. */
+const SWIPE_AT = { right: 0.85, left: 0.4 };
+
+type SwipeOptions = {
+  side?: keyof typeof SWIPE_AT;
+  /** Holds the finger still before it lifts, so that it is no flick. */
+  beforeRelease?: () => Promise<void>;
+};
+
 /**
- * Simulates a vertical touch-swipe, across time. It cycles the active track in
- * edit mode and does nothing otherwise. Positive `deltaY` moves the finger up.
+ * Simulates a vertical touch-swipe, across time. Right of the beam it changes
+ * the track in focus, left of it nothing. Positive `deltaY` moves the finger
+ * up.
  */
-export async function swipeTimeline(page: Page, deltaY: number): Promise<void> {
-  await swipeTimelineAxis(page, 'y', deltaY);
+export async function swipeTimeline(
+  page: Page,
+  deltaY: number,
+  { side = 'right', beforeRelease }: SwipeOptions = {},
+): Promise<void> {
+  await swipeTimelineAxis(page, 'y', deltaY, {
+    at: SWIPE_AT[side],
+    beforeRelease,
+  });
 }
 
 /**
@@ -168,4 +195,3 @@ export async function pinchTimeline(page: Page, scale: number): Promise<void> {
     });
   });
 }
-

@@ -438,6 +438,17 @@ describe('PlaybackService', () => {
       expect(service.getHeardTime()).toBeCloseTo(4.8);
     });
 
+    it('is where a pause stays, so nothing is skipped unheard', () => {
+      service.play();
+      Tone.getTransport().seconds = 5;
+      service.setTransportTime(5);
+      service.pause();
+
+      expect(Tone.getTransport().seconds).toBeCloseTo(5 - DELAY);
+      expect(service.transportTime).toBeCloseTo(5 - DELAY);
+      expect(service.getHeardTime()).toBeCloseTo(5 - DELAY);
+    });
+
     it('is the position itself while stopped or paused', () => {
       service.seekTo(5);
       expect(service.getHeardTime()).toBe(5);

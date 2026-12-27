@@ -1,10 +1,9 @@
 import { vi, type MockInstance } from 'vitest';
 import * as Tone from 'tone';
 import { mockTrack } from '../../../testUtils';
-import { STEREO_GAIN_DB } from '../channelVolume';
 import MixerService from '../MixerService';
 import TrackPlayer from '../TrackPlayer';
-import TrackService, { EDIT_FOCUS_DIM_DB } from '../TrackService';
+import TrackService from '../TrackService';
 import { type Track } from '../types';
 
 function mockAudioBuffer(overrides: Partial<AudioBuffer> = {}): AudioBuffer {
@@ -283,131 +282,51 @@ describe('TrackService', () => {
     });
   });
 
-  describe('setEditFocus (edit-mode audio)', () => {
-    // The mocked audio buffer sits exactly at the normalization target
-    // (RMS 0.2), so initialVolume is 100 and the synced channel volume is
-    // the stereo gain alone — taking that off leaves the dim offset.
-    const lastRampDb = (toneChannel: {
-      volume: { rampTo: ReturnType<typeof vi.fn> };
-    }) => toneChannel.volume.rampTo.mock.lastCall?.[0] - STEREO_GAIN_DB;
-
-    it('bypasses channel mute while edit focus is active and restores it on exit', async () => {
-      const { trackId } = await service.createTrack(new ArrayBuffer(8));
-      service.getSignals(trackId)!.mute.value = true;
-      expect(service.retrieveChannel(trackId)!.mute).toBe(true);
-
-      service.setEditFocus(trackId);
-      expect(service.retrieveChannel(trackId)!.mute).toBe(false);
-
-      service.setEditFocus(null);
-      expect(service.retrieveChannel(trackId)!.mute).toBe(true);
-    });
-
-    it('bypasses channel solo while edit focus is active and restores it on exit', async () => {
-      const { trackId } = await service.createTrack(new ArrayBuffer(8));
-      service.getSignals(trackId)!.solo.value = true;
-      expect(service.retrieveChannel(trackId)!.solo).toBe(true);
-
-      service.setEditFocus(trackId);
-      expect(service.retrieveChannel(trackId)!.solo).toBe(false);
-
-      service.setEditFocus(null);
-      expect(service.retrieveChannel(trackId)!.solo).toBe(true);
-    });
-
-    it('keeps the user mute/solo signals untouched while bypassed', async () => {
-      const { trackId } = await service.createTrack(new ArrayBuffer(8));
-      const signals = service.getSignals(trackId)!;
-      signals.mute.value = true;
-      signals.solo.value = true;
-
-      service.setEditFocus(trackId);
-
-      expect(signals.mute.value).toBe(true);
-      expect(signals.solo.value).toBe(true);
-    });
-
-    it('keeps a mute toggled mid-edit bypassed until exit', async () => {
-      const { trackId } = await service.createTrack(new ArrayBuffer(8));
-      service.setEditFocus(trackId);
-
-      service.getSignals(trackId)!.mute.value = true;
-      expect(service.retrieveChannel(trackId)!.mute).toBe(false);
-
-      service.setEditFocus(null);
-      expect(service.retrieveChannel(trackId)!.mute).toBe(true);
-    });
-
-    it('dims only background channels while edit focus is active', async () => {
-      await service.createTrack(new ArrayBuffer(8));
-      const second = await service.createTrack(new ArrayBuffer(8));
-      const firstTone = vi.mocked(Tone.Channel).mock.results[0].value;
-      const secondTone = vi.mocked(Tone.Channel).mock.results[1].value;
-
-      service.setEditFocus(second.trackId);
-
-      expect(lastRampDb(firstTone)).toBeCloseTo(EDIT_FOCUS_DIM_DB, 5);
-      expect(lastRampDb(secondTone)).toBeCloseTo(0, 5);
-    });
-
-    it('moves the dim when the focus cycles to another track', async () => {
+  describe('setAlone', () => {
+    it('lets only one track be heard, even a muted one', async () => {
       const first = await service.createTrack(new ArrayBuffer(8));
       const second = await service.createTrack(new ArrayBuffer(8));
-      const firstTone = vi.mocked(Tone.Channel).mock.results[0].value;
-      const secondTone = vi.mocked(Tone.Channel).mock.results[1].value;
+      service.getSignals(second.trackId)!.mute.value = true;
+      service.getSignals(first.trackId)!.solo.value = true;
 
-      service.setEditFocus(second.trackId);
-      service.setEditFocus(first.trackId);
-
-      expect(lastRampDb(firstTone)).toBeCloseTo(0, 5);
-      expect(lastRampDb(secondTone)).toBeCloseTo(EDIT_FOCUS_DIM_DB, 5);
+      service.setAlone(second.trackId);
+      expect(getChannelStates(first, second)).toEqual([
+        { mute: true, solo: false },
+        { mute: false, solo: false },
+      ]);
     });
 
-    it('restores background volume when edit focus exits', async () => {
-      await service.createTrack(new ArrayBuffer(8));
-      const second = await service.createTrack(new ArrayBuffer(8));
-      const firstTone = vi.mocked(Tone.Channel).mock.results[0].value;
-
-      service.setEditFocus(second.trackId);
-      service.setEditFocus(null);
-
-      expect(lastRampDb(firstTone)).toBeCloseTo(0, 5);
-    });
-
-    it('lands the dim before the mute bypass releases a muted channel (no pop)', async () => {
+    it('gives back the mix as it was, with what changed meanwhile', async () => {
       const first = await service.createTrack(new ArrayBuffer(8));
       const second = await service.createTrack(new ArrayBuffer(8));
-      const firstTone = vi.mocked(Tone.Channel).mock.results[0].value;
-      service.getSignals(first.trackId)!.mute.value = true;
+      service.getSignals(first.trackId)!.solo.value = true;
 
-      service.setEditFocus(second.trackId);
-
-      // The dim must be applied as an instant snap while the channel is
-      // still muted — a ramp would let the freshly un-muted channel play
-      // up to 12 dB above its dimmed level for the ramp duration.
-      expect(firstTone.mute).toBe(false);
-      expect(firstTone.volume.value).toBeCloseTo(
-        EDIT_FOCUS_DIM_DB + STEREO_GAIN_DB,
-        5,
-      );
+      service.setAlone(second.trackId);
+      service.getSignals(second.trackId)!.mute.value = true;
+      service.setAlone(null);
+      expect(getChannelStates(first, second)).toEqual([
+        { mute: false, solo: true },
+        { mute: true, solo: false },
+      ]);
     });
 
-    it('applies the bypass and dim to a channel recreated mid-edit', async () => {
-      const { trackId } = await service.createTrack(new ArrayBuffer(8));
-      const second = await service.createTrack(new ArrayBuffer(8));
-      service.getSignals(trackId)!.mute.value = true;
-      service.setEditFocus(second.trackId);
+    it('does not touch the volume', async () => {
+      const first = await service.createTrack(new ArrayBuffer(8));
+      await service.createTrack(new ArrayBuffer(8));
+      const { rampTo } = vi.mocked(Tone.Channel).mock.results[1].value.volume;
+      const callsBefore = rampTo.mock.calls.length;
 
-      service.disposeSignals(trackId);
-      service.deleteChannel(trackId);
-      service.createSignals(trackId, 100);
-      service.getSignals(trackId)!.mute.value = true;
-      service.recreateChannel(trackId);
-
-      const recreatedTone = vi.mocked(Tone.Channel).mock.results[2].value;
-      expect(service.retrieveChannel(trackId)!.mute).toBe(false);
-      expect(lastRampDb(recreatedTone)).toBeCloseTo(EDIT_FOCUS_DIM_DB, 5);
+      service.setAlone(first.trackId);
+      service.setAlone(null);
+      expect(rampTo).toHaveBeenCalledTimes(callsBefore);
     });
+
+    function getChannelStates(...tracks: { trackId: string }[]) {
+      return tracks.map(({ trackId }) => {
+        const { mute, solo } = service.retrieveChannel(trackId)!;
+        return { mute, solo };
+      });
+    }
   });
 
   describe('createTrack', () => {

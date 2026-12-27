@@ -1,0 +1,132 @@
+.edit-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 8px;
+}
+
+/* Side by side where the screen is wide and low, as a phone that is turned */
+@media (max-height: 424px) {
+  .edit-sheet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
+}
+
+.edit-sheet__row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.edit-sheet__button {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  /* Quick taps must not zoom the page. */
+  touch-action: manipulation;
+}
+
+.edit-sheet__button svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.edit-sheet__button--icon {
+  flex: 0 0 44px;
+}
+
+.edit-sheet__button--icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.edit-sheet__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.edit-sheet__button[aria-pressed='true'] {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+.edit-sheet__alone {
+  flex: 0 0 52px;
+}
+
+.edit-sheet__widths {
+  gap: 0;
+}
+
+.edit-sheet__widths .edit-sheet__button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+
+.edit-sheet__widths .edit-sheet__button:first-child {
+  margin-left: 0;
+  border-radius: 8px 0 0 8px;
+}
+
+.edit-sheet__widths .edit-sheet__button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.edit-sheet__selection {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.edit-sheet__name,
+.edit-sheet__detail {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-sheet__name {
+  font-size: 14px;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.edit-sheet__detail {
+  min-height: 1.3em;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.edit-sheet__history {
+  display: flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.edit-sheet__history .edit-sheet__button {
+  border: none;
+  background: transparent;
+}

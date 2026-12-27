@@ -8,7 +8,7 @@ const HUE_CIRCLE = 360;
 /**
  * Loudness factor of a track's fader. The normalization belongs to it: the
  * fader starts where the two cancel out and the track sounds as recorded.
- * The dimming of edit mode does not. That already shows as opacity.
+ * The dimming by the effects sheet does not. That already shows as opacity.
  */
 export function faderGain(volume: number, normalizationGainDb: number): number {
   return loudnessFactor(sliderToDb(volume) + normalizationGainDb);

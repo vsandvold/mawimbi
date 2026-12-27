@@ -1,5 +1,5 @@
-// How strongly each track shows, and why: edit mode, mixer focus, mute and the
-// reorder drag (spec 010, decision 10).
+// How strongly each track shows, and why: an open sheet, mixer focus, mute and
+// the reorder drag (spec 010, decision 10).
 
 import { type Track, type TrackId } from '../tracks/types';
 
@@ -22,37 +22,46 @@ export const TIER_OPACITY: Record<TimelineTrackTier, number> = {
   'edit-background': 0.5,
 };
 
+/** A sheet that is about the track in focus. */
+export type FocusSheet = 'effects' | 'edit' | null;
+
+type TimelineFocus = {
+  mutedTracks: TrackId[];
+  /** Touched in the mixer. */
+  focusedTracks: TrackId[];
+  dragTargetTrackId: TrackId | null;
+  /** Set as long as the sheet is open. */
+  editedTrackId: TrackId | null;
+  sheet: FocusSheet;
+};
+
 export function getTimelineTrackTier(
-  track: Track,
-  mutedTracks: TrackId[],
-  focusedTracks: TrackId[],
-  dragTargetTrackId: TrackId | null,
-  activeEditTrackId: TrackId | null,
+  { trackId }: Track,
+  {
+    mutedTracks,
+    focusedTracks,
+    dragTargetTrackId,
+    editedTrackId,
+    sheet,
+  }: TimelineFocus,
 ): TimelineTrackTier {
-  // Edit mode replaces focus and mute entirely (spec 004,
-  // Goal 1) — every track stays visible while cycling the active layer.
-  // Muting is temporarily bypassed sonically as well (TrackService's edit
-  // focus), so a muted track renders dimmed like any other background
-  // track rather than hidden.
-  if (activeEditTrackId !== null) {
-    return track.trackId === activeEditTrackId
-      ? 'edit-active'
-      : 'edit-background';
-  }
+  const isEdited = sheet !== null && trackId === editedTrackId;
+  if (isEdited && sheet === 'effects') return 'edit-active';
 
   // Lift wins over mute, but only for the track actually being
   // manipulated: touching or dragging a muted channel reveals its track
-  // for the interaction (same principle as edit mode) — otherwise the
-  // timeline dims with nothing lifted to explain it. A track merely
-  // passed over during someone else's drag isn't being interacted with,
-  // so a muted one stays hidden rather than flickering into view for
-  // each row the drag transits.
-  if (focusedTracks.includes(track.trackId)) return 'foreground';
-  if (mutedTracks.includes(track.trackId)) return 'muted';
+  // for the interaction — otherwise the timeline dims with nothing lifted
+  // to explain it. A track merely passed over during someone else's drag
+  // isn't being interacted with, so a muted one stays hidden rather than
+  // flickering into view for each row the drag transits.
+  if (focusedTracks.includes(trackId)) return 'foreground';
+  // What is edited has to be seen, also while it is silent.
+  if (mutedTracks.includes(trackId) && !isEdited) return 'muted';
+  if (sheet === 'effects') return 'edit-background';
   // Reorder drag's live "over" target — an intermediate lift between
   // foreground and background so the pending-swap preview reads as
   // moving between tracks, not a single static highlight for the whole
   // drag (the dragged track alone would fully occlude a same-tier swap).
-  if (track.trackId === dragTargetTrackId) return 'drag-target';
+  if (trackId === dragTargetTrackId) return 'drag-target';
   return focusedTracks.length > 0 ? 'background' : 'base';
 }

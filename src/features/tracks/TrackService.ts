@@ -74,13 +74,6 @@ export type TrackPersistedControls = {
   clips?: Clip[];
 };
 
-// Sonic counterpart of edit mode's visual background dim (spec 004):
-// non-active tracks drop by this much so the edited track reads as the
-// foreground of one mix without silencing its context (edit mode never
-// auto-solos). Ear-tuning belongs to the on-device QA pass, like the
-// effect-macro curves.
-export const EDIT_FOCUS_DIM_DB = -12;
-
 class TrackService {
   private readonly mixer: MixerService;
 
@@ -112,10 +105,8 @@ class TrackService {
   // store's membership (e.g. mutedTracks) know to re-evaluate.
   private storeVersion = signal(0);
 
-  // Mirrors the workstation's edit mode into the audio engine (see
-  // setEditFocus). Private so the channel-sync effects are the only
-  // consumers; the workstation drives it through the setter.
-  private readonly _editFocusTrackId = signal<TrackId | null>(null);
+  // See setAlone.
+  private readonly _aloneTrackId = signal<TrackId | null>(null);
 
   constructor(context: Context) {
     this.context = context;
@@ -148,15 +139,13 @@ class TrackService {
     return this._mutedTracks.value;
   }
 
-  // --- Edit-mode audio focus ---
+  // --- One track alone ---
 
-  // While a track is focused for editing, muting and solo are bypassed at
-  // the channel level and every other track is dimmed by
-  // EDIT_FOCUS_DIM_DB, so the edited track is always audible over a
-  // quieter mix. The user's mute/solo/volume signals are never touched —
-  // clearing the focus (null) restores the mix exactly as it was.
-  setEditFocus(trackId: TrackId | null): void {
-    this._editFocusTrackId.value = trackId;
+  // For listening to an edit. Only this track is heard, also if it is muted,
+  // until `null` brings back the mix. What the user has set in the mixer is
+  // not touched.
+  setAlone(trackId: TrackId | null): void {
+    this._aloneTrackId.value = trackId;
   }
 
   // --- Lifecycle hooks ---
@@ -497,27 +486,18 @@ class TrackService {
   ): void {
     const disposers: Array<() => void> = [];
 
-    // Registered first so the channel has a slider volume before the edit
-    // effect below can apply a dim (setDimGainDb is a no-op until then).
     disposers.push(
       effect(() => {
         channel.volume = signals.volume.value;
       }),
     );
 
-    // One effect for dim + mute/solo bypass so their order is fixed: the
-    // dim lands (as a snap, while the channel is still muted) before the
-    // mute bypass releases — split effects would leave that ordering to
-    // the signal library. The bypass acts at the channel level only; the
-    // user's signals stay untouched, so exiting edit mode restores them.
     disposers.push(
       effect(() => {
-        const editFocus = this._editFocusTrackId.value;
-        const isEditFocusActive = editFocus !== null;
-        const isDimmed = isEditFocusActive && editFocus !== trackId;
-        channel.setDimGainDb(isDimmed ? EDIT_FOCUS_DIM_DB : 0);
-        channel.mute = isEditFocusActive ? false : signals.mute.value;
-        channel.solo = isEditFocusActive ? false : signals.solo.value;
+        const alone = this._aloneTrackId.value;
+        const isMix = alone === null;
+        channel.mute = isMix ? signals.mute.value : alone !== trackId;
+        channel.solo = isMix && signals.solo.value;
       }),
     );
 

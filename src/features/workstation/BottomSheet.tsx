@@ -30,6 +30,8 @@ type BottomSheetProps = {
   onHeightChange: (height: number) => void;
   title?: string;
   showClose?: boolean;
+  /** Buttons beside the one to close it. */
+  actions?: ReactNode;
   snapPoints?: number[];
   /** Opening height, for content that needs less than usual. */
   snapPoint?: number;
@@ -46,6 +48,7 @@ const BottomSheet = ({
   onHeightChange,
   title,
   showClose = true,
+  actions,
   snapPoints: customSnapPoints,
   snapPoint = SNAP_POINT_PX,
   smallSnapPoint = SNAP_POINT_SMALL_PX,
@@ -144,6 +147,7 @@ const BottomSheet = ({
           <div className="bottom-sheet__title-row">
             {title && <h2 className="bottom-sheet__title">{title}</h2>}
             {!title && <div className="bottom-sheet__title" />}
+            {actions}
             {showClose && (
               <Button
                 variant="ghost"
