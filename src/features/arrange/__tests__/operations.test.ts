@@ -10,6 +10,7 @@ import {
   removeNotes,
   restoreNotes,
 } from '../operations';
+import { getSpans } from '../noteSelection';
 import { getNoteEnd, type PlacedNote, placeNotes } from '../placedNotes';
 
 const DURATION = 4;
@@ -240,7 +241,7 @@ it('gives valid clips after any sequence of edits', () => {
       if (next) expect(checkClips(next, DURATION)).toBeNull();
       clips = next ?? whole();
     }
-    const all = placeNotes(events, clips, DURATION, 1);
+    const all = getSpans([], 'track', clips, RECORDING);
     clips = restoreNotes(clips, all, RECORDING) ?? whole();
     const isHeard = placeNotes(events, clips, DURATION, 1).every(
       (placed) => !placed.isRemoved,

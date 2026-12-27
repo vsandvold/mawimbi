@@ -33,9 +33,9 @@ beforeEach(() => {
 
 it('has no beats until the analysis arrives, then has them in project time', () => {
   const { result } = renderHook(() => useBeats([track]));
-  expect(result.current).toEqual([]);
+  expect(result.current.beats).toEqual([]);
   act(() => service.trackAnalysis.setRhythm('drums', rhythm));
-  const misses = result.current.map((beat) => Math.abs(beat - 9));
+  const misses = result.current.beats.map((beat) => Math.abs(beat - 9));
   expect(Math.min(...misses)).toBeLessThan(0.001);
 });
 
@@ -44,19 +44,22 @@ it('keeps its array until the beats change', () => {
   const { result, rerender } = renderHook(({ tracks }) => useBeats(tracks), {
     initialProps: { tracks: [track] },
   });
-  const before = result.current;
+  const before = result.current.beats;
   expect(before.length).toBeGreaterThan(0);
   rerender({ tracks: [{ ...track, volume: 50 }] });
-  expect(result.current).toBe(before);
+  expect(result.current.beats).toBe(before);
   rerender({ tracks: [{ ...track, mute: true }] });
-  expect(result.current).toEqual([]);
+  expect(result.current.beats).toEqual([]);
 });
 
 it('follows the clips of its track', () => {
   service.trackAnalysis.setRhythm('drums', rhythm);
   const clips = [{ id: 'a', start: 2, offset: 4.9, length: 1 }];
   const { result } = renderHook(() => useBeats([{ ...track, clips }]));
-  expect(result.current).toHaveLength(2);
-  expect(result.current[0]).toBeCloseTo(2.1, 2);
-  expect(result.current[1]).toBeCloseTo(2.6, 2);
+  expect(result.current.beats).toHaveLength(2);
+  expect(result.current.beats[0]).toBeCloseTo(2.1, 2);
+  expect(result.current.beats[1]).toBeCloseTo(2.6, 2);
+  // The beat of the song is there before its track and after it.
+  expect(result.current.grid[0]).toBeCloseTo(0.1, 2);
+  expect(result.current.grid.at(-1)).toBeCloseTo(3.1, 2);
 });

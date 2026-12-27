@@ -2,6 +2,7 @@
 // worked out from the note at the beam, never kept.
 
 import { type Clip, getPlacement, type Placement } from '../tracks/clips';
+import { getCut, type Span, type Timing } from './arrangeParts';
 import { type Recording } from './operations';
 import {
   getNoteEnd,
@@ -10,11 +11,13 @@ import {
   type PlacedNote,
 } from './placedNotes';
 
-export const SELECTION_WIDTHS = ['note', 'phrase', 'section', 'track'] as const;
-export type SelectionWidth = (typeof SELECTION_WIDTHS)[number];
+/** Of one track. */
+export type TrackWidth = 'note' | 'phrase' | 'section' | 'track';
+/** Or of all of them. */
+export type SelectionWidth = TrackWidth | 'song';
 
 export type Extent = {
-  width: SelectionWidth;
+  width: TrackWidth;
   /** Phrases in a section. */
   phrases: number;
 };
@@ -42,24 +45,36 @@ export function selectAround(
 ): PlacedNote[] {
   if (width === 'note') return [current];
   if (width === 'track') return [...notes];
-  const first = current.event.phrase;
+  const first = current.phrase;
   const last = width === 'phrase' ? first : first + phrases - 1;
-  return notes.filter(
-    ({ event }) => event.phrase >= first && event.phrase <= last,
-  );
+  return notes.filter(({ phrase }) => phrase >= first && phrase <= last);
+}
+
+/** Those that a cut on both beats would leave between them. */
+export function selectBetween(
+  notes: readonly PlacedNote[],
+  { start, end }: Span,
+  timing: Timing,
+): PlacedNote[] {
+  const from = getCut(notes, start, timing);
+  const to = getCut(notes, end, timing);
+  return notes.filter((note) => {
+    const time = getNoteStart(note);
+    return time > from && time <= to;
+  });
 }
 
 /** Where ‹ and › go: to the next note, or to the first one of a phrase. */
 export function findNeighbour(
   notes: readonly PlacedNote[],
   current: PlacedNote,
-  width: SelectionWidth,
+  width: TrackWidth,
   step: -1 | 1,
 ): PlacedNote | null {
   if (width === 'track') return null;
   if (width === 'note') return notes[notes.indexOf(current) + step] ?? null;
-  const target = current.event.phrase + step;
-  return notes.find(({ event }) => event.phrase === target) ?? null;
+  const target = current.phrase + step;
+  return notes.find(({ phrase }) => phrase === target) ?? null;
 }
 
 /** Where the beam stops to show a note, in the song. */
@@ -85,7 +100,7 @@ export function getLanding(
  */
 export function getSpans(
   selected: readonly PlacedNote[],
-  width: SelectionWidth,
+  width: TrackWidth,
   clips: readonly Clip[],
   { duration, homeShift }: Recording,
 ): readonly NoteSpan[] {
@@ -113,5 +128,5 @@ export function getSelectionSpan(selected: readonly PlacedNote[]): {
 }
 
 export function countPhrases(notes: readonly PlacedNote[]): number {
-  return 1 + Math.max(-1, ...notes.map(({ event }) => event.phrase));
+  return 1 + Math.max(-1, ...notes.map(({ phrase }) => phrase));
 }

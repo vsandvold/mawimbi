@@ -10,7 +10,7 @@ export type SeedNote = { midi: number; start: number; seconds: number };
 const CERTAIN = 0.9;
 const TIME_RESOLUTION = 0.0116;
 
-/** `beatSeconds` apart, from the first moment to `seconds`. */
+/** Beats are `beatSeconds` apart, from `firstBeat` to `seconds`. */
 export async function seedAnalysis(
   page: Page,
   trackId: string,
@@ -18,7 +18,13 @@ export async function seedAnalysis(
     notes,
     beatSeconds,
     seconds,
-  }: { notes: SeedNote[]; beatSeconds: number; seconds: number },
+    firstBeat = 0,
+  }: {
+    notes: SeedNote[];
+    beatSeconds: number;
+    seconds: number;
+    firstBeat?: number;
+  },
 ): Promise<void> {
   const melodyNotes = notes.map(({ midi, start, seconds }) => ({
     midiNote: midi,
@@ -28,7 +34,7 @@ export async function seedAnalysis(
   }));
   const ticks = Array.from(
     { length: Math.floor(seconds / beatSeconds) },
-    (_, i) => i * beatSeconds,
+    (_, i) => firstBeat + i * beatSeconds,
   );
   await page.evaluate(
     async ({ trackId, melodyNotes, timeResolution, rhythm }) => {

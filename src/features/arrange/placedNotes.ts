@@ -3,6 +3,8 @@
 // is played, so each edit of the clips is seen here without a new analysis.
 
 import { type NoteEvent } from '../notes/events';
+import { findGaps } from './findGaps';
+import { numberSongPhrases } from './songPhrases';
 import {
   type Clip,
   getPlacement,
@@ -15,28 +17,34 @@ export type PlacedNote = Placement & {
   event: NoteEvent;
   /** Its place among all of the recording, from 0. Edits do not change it. */
   index: number;
+  /** Its phrase, counted from 0 in the order of the song. */
+  phrase: number;
   /** What belongs to it, in seconds of the recording: up to the next one. */
   from: number;
   to: number;
-  /** Whether it is silent. It is then where it was recorded. */
+  /** Whether it is silent. It is then where it would be heard. */
   isRemoved: boolean;
   gainDb: number;
   semitones: number;
 };
 
-export type NoteSpan = Placement & Pick<PlacedNote, 'from' | 'to'>;
+export type NoteSpan = Placement &
+  Pick<PlacedNote, 'from' | 'to'> &
+  Partial<Pick<PlacedNote, 'isRemoved'>>;
 
 /**
  * A note is cut this long before it begins. The fade of the piece before ends
  * where the note begins, and that of the note itself is over by then.
  */
-const CUT_LEAD_S = 0.01;
+export const CUT_LEAD_S = 0.01;
 const SAME_SHIFT_S = 0.001;
 const SAME_STRETCH = 1e-6;
+/** Two notes this close together are heard as one. */
+const SAME_PLACE_S = 0.05;
 
 /**
- * Every note as often as it is heard, and those that are not heard once, in
- * the order of the song. `homeShift` is where the recording was placed.
+ * Every note as often as it is heard, and those that were taken out, in the
+ * order of the song. `homeShift` is where the recording was placed.
  */
 export function placeNotes(
   events: readonly NoteEvent[],
@@ -44,31 +52,44 @@ export function placeNotes(
   duration: number,
   homeShift: number,
 ): PlacedNote[] {
-  return findSpans(events, duration)
-    .flatMap((span) => {
-      const { start } = span.event;
-      const heard = clips.filter(
+  const spans = findSpans(events, duration);
+  const heard = spans.map((span) => {
+    const { start } = span.event;
+    return clips
+      .filter(
         (clip) =>
           clip.offset <= start &&
           clip.offset + clip.length > start + CUT_LEAD_S,
-      );
-      if (heard.length === 0) {
-        const home = { shift: homeShift, stretch: 1 };
-        return [{ ...span, ...home, isRemoved: true, gainDb: 0, semitones: 0 }];
-      }
-      return heard.map((clip) => ({
+      )
+      .map((clip) => ({
         ...span,
         ...getPlacement(clip),
         isRemoved: false,
         gainDb: clip.gainDb ?? 0,
         semitones: clip.semitones ?? 0,
       }));
-    })
+  });
+  const gaps = findGaps(
+    heard.map((notes) => notes.map(getDisplacement)),
+    homeShift,
+  );
+  const removed = gaps.map(({ index, shift }) => ({
+    ...spans[index],
+    shift,
+    stretch: 1,
+    isRemoved: true,
+    gainDb: 0,
+    semitones: 0,
+  }));
+  const placed = [...heard.flat(), ...removed]
+    // What would be before the song was taken out of it for good.
+    .filter((note) => getNoteStart(note) > -SAME_SHIFT_S)
     .sort((a, b) => getNoteStart(a) - getNoteStart(b));
+  return numberSongPhrases(withoutCovered(placed));
 }
 
 /** In the song. */
-export function getNoteStart(note: PlacedNote): number {
+export function getNoteStart(note: Placement & { event: NoteEvent }): number {
   return toSongTime(note, note.event.start);
 }
 
@@ -110,4 +131,50 @@ function findSpans(events: readonly NoteEvent[], duration: number) {
       to: next ? next.start - CUT_LEAD_S : duration,
     };
   });
+}
+
+/**
+ * Without the removed notes that something else took the place of, such as the
+ * copies of a phrase. Between those, one would step to notes that nobody
+ * misses.
+ */
+function withoutCovered(notes: Omit<PlacedNote, 'phrase'>[]) {
+  const covered = new Set<Omit<PlacedNote, 'phrase'>>();
+  for (let first = 0; first < notes.length; first++) {
+    if (!notes[first].isRemoved) continue;
+    let end = first;
+    while (notes[end + 1]?.isRemoved) end++;
+    const isForeign = (note: Omit<PlacedNote, 'phrase'> | undefined) =>
+      note !== undefined &&
+      Math.abs(getDisplacement(note) - notes[first].shift) >= SAME_SHIFT_S;
+    if (isForeign(notes[first - 1]) && isForeign(notes[end + 1])) {
+      const { shift } = notes[first];
+      const { phrase } = notes[first].event;
+      for (const note of notes) {
+        const isSameGap =
+          note.isRemoved &&
+          note.shift === shift &&
+          note.event.phrase === phrase;
+        if (isSameGap) covered.add(note);
+      }
+    }
+    first = end;
+  }
+  const heard = notes.filter((note) => !note.isRemoved);
+  // A note that was only moved may lie on top of one that is still missed.
+  const copies = heard.filter((note) =>
+    heard.some((other) => other !== note && other.index === note.index),
+  );
+  const isReplaced = (note: Omit<PlacedNote, 'phrase'>) =>
+    note.isRemoved &&
+    copies.some(
+      (other) =>
+        Math.abs(getNoteStart(other) - getNoteStart(note)) < SAME_PLACE_S,
+    );
+  return notes.filter((note) => !covered.has(note) && !isReplaced(note));
+}
+
+/** How much later than in the recording it begins. */
+function getDisplacement(note: Placement & { event: NoteEvent }): number {
+  return getNoteStart(note) - note.event.start;
 }

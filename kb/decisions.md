@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-27 — An arrangement is a list of stretches, and each track is cut at its own notes
+
+**Decision:** Every edit of the whole song (`arrangeSong.ts`) says which stretches of the song follow each other. `arrangeParts` lays each track out by them. Repeat, move, copy and remove are then the same thing, and stretches that follow each other as before are joined, so what is not cut stays as recorded.
+**A track is cut at its own note nearest to the beat,** if one is within a quarter of a beat, otherwise 10 ms ahead of the beat. Copies are placed by the beat, not by the cut, so players stay as far apart as they were. If a note would then begin before the song does, all tracks begin that much later.
+**A held note rings on for at most a beat, and what is left of a note whose beginning was taken out goes too.** Except when it lasts more than four beats longer: a pad is no note that ends, and it would leave a hole. The number is a choice, not measured by ear.
+**Two lists of beats.** The picture lights up only on beats that are heard. Edits and the count-in use a grid that goes on through silence. The grid leaves out a beat when the song ends within 30 ms after the last, because beats are found about 13 ms early and a loop would otherwise get one beat too many.
+**A fade over several clips goes in steps of volume,** because a clip can only fade to silence. The last eighth is one piece that fades by itself.
+**Drums are counted in beats in a section,** not in phrases: a loop is one long phrase.
+**Removed notes are found from their neighbours** (`findGaps.ts`), because a clip that is gone does not say where it was. Where time was taken out, or a copy took the place of a note, nothing is missing.
+**Source:** `specs/013-clips-and-arranging.md`, milestone 7; issue #672.
+
 ## 2026-12-27 — A changed note is rendered for itself, and keeps its attack
 
 **Decision:** A clip can have `semitones` and `stretch`. `TrackPieces` renders each such clip alone, from the original recording, and `playClips` plays the result in its place, live and in the export.
@@ -26,7 +37,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **A removed note goes back to where it was recorded,** also if it had been moved. Its clip is gone, and with it where it was. Undo knows.
 **A half step of the beat per tap** for earlier and later: the rhythm stays, and two taps make a beat.
 **Whole selections are cut at every note,** and joined again where nothing differs, so that a phrase moved there and back leaves no trace.
-**Left for #672:** a note held over from before a cut that rings on (spec 013, decision 0). In one recording it cannot ring on under a note that is removed, only across time that is taken out.
+**Left for #672 (built there, see above):** a note held over from before a cut that rings on (spec 013, decision 0). In one recording it cannot ring on under a note that is removed, only across time that is taken out.
 **Source:** `specs/013-clips-and-arranging.md`, milestone 5; issue #670.
 
 ## 2026-12-27 — The picture is made from arranged percepts, not from arranged lines
@@ -37,7 +48,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Where two pieces sound together, the louder one is drawn.** Their notes are all there.
 **A word is shown where its middle is heard,** so a cut through it neither doubles nor loses it.
 **Cost:** for ten minutes in 2,000 pieces with 2,000 notes, about 80 ms more per edit in the worker (Node, on a busy machine), on top of about 250 ms for the lines themselves.
-**Left for #672:** beats that go on where their track is cut out. Until then there is no beat in such a gap, and a count-in there counts at the distance of the beats around it.
+**Left for #672 (built there, see above):** beats that go on where their track is cut out. Until then there is no beat in such a gap, and a count-in there counts at the distance of the beats around it.
 **Source:** `specs/013-clips-and-arranging.md`, decision 5; issue #669.
 
 ## 2026-12-27 — Clips are scheduled a few seconds ahead, by the same code live and in the export

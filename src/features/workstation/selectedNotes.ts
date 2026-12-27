@@ -5,7 +5,8 @@ import { signal } from '@preact/signals-react';
 import { type TrackId } from '../tracks/types';
 
 export type SelectedNotes = {
-  trackId: TrackId;
+  /** `null` if it is a part of the whole song. */
+  trackId: TrackId | null;
   /** In seconds of the song. */
   start: number;
   end: number;

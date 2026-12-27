@@ -1,14 +1,23 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { getTiming, type Timing } from '../arrange/arrangeParts';
 import { findSplit } from '../arrange/findSplit';
 import {
   countPhrases,
-  type Extent,
   findNeighbour,
   findNoteAt,
   getLanding,
   getSelectionSpan,
   getSpans,
   selectAround,
+  selectBetween,
+  type TrackWidth,
 } from '../arrange/noteSelection';
 import {
   changeGain,
@@ -26,6 +35,12 @@ import {
   placeNotes,
 } from '../arrange/placedNotes';
 import {
+  type BeatSpan,
+  getBeatLength,
+  getBeatSpan,
+  getMoveOnBeat,
+} from '../arrange/songBeats';
+import {
   type Boundaries,
   joinToPrevious,
   NO_CORRECTIONS,
@@ -41,28 +56,29 @@ import {
   SET_TRACK_PITCH,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import { type Clip, getClipEnd, isRendered } from '../tracks/clips';
+import { type Clip, getClipEnd } from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
-import { useTrackService } from '../tracks/useTrackService';
 import useMessage from '../../shared/message';
 import { setSelectedNotes } from './selectedNotes';
 import { useAudition } from './useAudition';
+import { useIsHeard } from './useIsHeard';
+import { useTrackArranging } from './useTrackArranging';
 
 const GAIN_STEP_DB = 3;
 /** Four of them double it. */
 const LENGTH_STEP = 2 ** (1 / 4);
 /** Off the beat and back on it. */
-const MOVE_BEATS = 0.5;
+const MOVE_HALF_BEATS = 1;
+/** To put right what was played a little early or late. */
+const FINE_MOVE_S = 0.02;
+/** A sixteenth note ahead of a beat is not meant to be on it. */
+const NOT_YET_S = 0.05;
 const LEAD_IN_BEATS = 2;
 const TAIL_BEATS = 1;
 /** Of a long selection, only its beginning is played. */
 const MAX_AUDITION_BEATS = 16;
-/** Where no beat was found. */
-const DEFAULT_BEAT_S = 0.5;
-/** How many beats say how long one is. */
-const NEARBY_BEATS = 8;
 const MESSAGE_KEY = 'edit-notes';
 const NO_NOTE = -1;
 
@@ -81,7 +97,12 @@ type Pin = {
 type NoteEditingOptions = {
   track: Track;
   beats: readonly number[];
-  extent: Extent;
+  width: TrackWidth;
+  /** In a section. */
+  phrases: number;
+  /** Hits have no phrases that one hears, so a section of them is this long. */
+  sectionBeats: number;
+  isOnBeat: boolean;
   isAlone: boolean;
   onSeekTo: (time: number) => void;
 };
@@ -93,12 +114,14 @@ type NoteEditingOptions = {
 export function useNoteEditing({
   track,
   beats,
-  extent,
+  width,
+  phrases,
+  sectionBeats,
+  isOnBeat,
   isAlone,
   onSeekTo,
 }: NoteEditingOptions) {
   const { trackId, startTime: homeShift, duration = 0 } = track;
-  const { width } = extent;
   const playback = usePlaybackService();
   const edit = useProjectEdit();
   const message = useMessage();
@@ -123,10 +146,17 @@ export function useNoteEditing({
     return note ? notes.indexOf(note) : NO_NOTE;
   });
   const current = notes[currentIndex] ?? null;
-  const selected = useMemo(
-    () => (current ? selectAround(notes, current, extent) : []),
-    [notes, current, extent],
+  const isInBeats = width === 'section' && unit === 'hit' && beats.length > 1;
+  const select = useCallback(
+    (from: PlacedNote | null) => {
+      if (!from) return [];
+      return isInBeats
+        ? selectBetween(notes, ...getSection(beats, from, sectionBeats))
+        : selectAround(notes, from, { width, phrases });
+    },
+    [notes, width, phrases, isInBeats, beats, sectionBeats],
   );
+  const selected = useMemo(() => select(current), [select, current]);
   const spans = getSpans(selected, width, clips, recording);
   const isRemoved =
     width === 'track'
@@ -138,7 +168,7 @@ export function useNoteEditing({
     const landing = note && width !== 'track' ? getLanding(notes, note) : time;
     const span =
       note && width !== 'track'
-        ? getSelectionSpan(selectAround(notes, note, extent))
+        ? getSelectionSpan(select(note))
         : { start: time, end: Infinity };
     const beat = getBeatLength(beats, span.start);
     if (note) setPin(toPin(note, landing));
@@ -154,7 +184,8 @@ export function useNoteEditing({
   };
 
   const semitones = track.pitchSemitones ?? ORIGINAL_PITCH;
-  const isHeard = useIsHeard(trackId, clips, semitones);
+  const heardTracks = useMemo(() => [track], [track]);
+  const isHeard = useIsHeard(heardTracks);
 
   // Every edit is heard, and so is its undo, once its sound is there.
   const knownRef = useRef({ clips, notes, semitones });
@@ -171,25 +202,49 @@ export function useNoteEditing({
     listenRef.current(notes, note);
   }, [clips, notes, current, semitones, isHeard]);
 
-  useSelectedNotes({
-    trackId,
-    selected,
-    whole: width === 'track' ? getClipsSpan(clips, recording) : null,
-    isLit: isAuditioning || !playback.isPlaying,
-    semitones,
-  });
-
   const currentStart = current ? getNoteStart(current) : 0;
-  /** `start` is where the current note then begins. */
-  const editClips = (next: Clip[] | null, start = currentStart) => {
+  /** `start` is where `note` then begins, which stays selected. */
+  const editClips = (
+    next: Clip[] | null,
+    start = currentStart,
+    note = current,
+  ) => {
     const result = edit([[SET_TRACK_CLIPS, { trackId, clips: next }]]);
     if (!result.ok) {
       message(result.reason, { type: 'error', key: MESSAGE_KEY });
-    } else if (result.changed && current) {
+    } else if (result.changed && note) {
       const { transportTime: time } = playback;
-      setPin({ eventStart: current.event.start, start, time });
+      setPin({ eventStart: note.event.start, start, time });
     }
   };
+
+  const whole = getClipsSpan(clips, recording);
+  const arranging = useTrackArranging({
+    part: { clips, notes, recording },
+    selection: { notes: selected, spans },
+    span:
+      width === 'track' || selected.length === 0
+        ? whole
+        : getSelectionSpan(selected),
+    width,
+    counted:
+      isInBeats && current ? getSection(beats, current, sectionBeats)[0] : null,
+    beats,
+    isOnBeat,
+    onEdit: (next, shift, { notes: [first] }) =>
+      editClips(next, first && getNoteStart(first) + shift, first),
+    onSeekTo,
+  });
+  const { placing } = arranging;
+
+  useSelectedNotes({
+    trackId,
+    selected,
+    // To show where it would go.
+    whole: placing?.span ?? (width === 'track' ? whole : null),
+    isLit: isAuditioning || !playback.isPlaying,
+    semitones,
+  });
   const home = (current?.event.start ?? 0) + homeShift;
 
   const editBoundaries = (next: Boundaries | null, refusal: string) => {
@@ -231,8 +286,10 @@ export function useNoteEditing({
     );
 
   const move = (direction: -1 | 1) => {
-    const start = current ? getNoteStart(current) : playback.transportTime;
-    const step = direction * MOVE_BEATS * getBeatLength(beats, start);
+    const start = selected[0] ? getNoteStart(selected[0]) : whole.start;
+    const step = isOnBeat
+      ? getMoveOnBeat(beats, start, direction * MOVE_HALF_BEATS)
+      : direction * FINE_MOVE_S;
     const moved = limitMove(clips, spans, step);
     if (moved === 0) {
       message('It is at the beginning already', {
@@ -245,8 +302,19 @@ export function useNoteEditing({
     editClips(next, currentStart + moved);
   };
 
+  const findNext = (direction: -1 | 1) => {
+    if (!current) return null;
+    return isInBeats
+      ? findOnBeat(notes, beats, current, direction)
+      : findNeighbour(notes, current, width, direction);
+  };
+
   const step = (direction: -1 | 1) => {
-    const note = current && findNeighbour(notes, current, width, direction);
+    if (placing) {
+      arranging.stepPlace(direction);
+      return;
+    }
+    const note = findNext(direction);
     if (!note) return;
     const landing = getLanding(notes, note);
     playback.pause();
@@ -294,11 +362,17 @@ export function useNoteEditing({
         ? [semitones]
         : getValues(parts, ({ semitones = 0 }) => semitones),
     stretches: getValues(parts, ({ stretch = 1 }) => stretch),
-    noteCount: events?.length ?? 0,
+    noteNumber: currentIndex + 1,
+    noteCount: notes.length,
     phraseCount: countPhrases(notes),
+    /** Of a section that is counted in beats, or null. */
+    beatCount:
+      isInBeats && current
+        ? getSection(beats, current, sectionBeats)[0].count
+        : null,
+    arranging,
     canStep: (direction: -1 | 1) =>
-      current !== null &&
-      findNeighbour(notes, current, width, direction) !== null,
+      placing !== null || findNext(direction) !== null,
     step,
     listen: () => listen(notes, current),
     remove: () => editClips(removeNotes(clips, spans, recording), home),
@@ -363,21 +437,6 @@ function useSelectedNotes({
   useLayoutEffect(() => () => setSelectedNotes(null), []);
 }
 
-/** Whether what was asked for last is what plays. */
-function useIsHeard(
-  trackId: string,
-  clips: Clip[],
-  semitones: number,
-): boolean {
-  const { getPitchState, getPiecesState } = useTrackService();
-  const pitch = getPitchState(trackId);
-  const pieces = getPiecesState(trackId);
-  const hasPitch =
-    !pitch || pitch.status === 'failed' || pitch.sound?.semitones === semitones;
-  const hasClips = pieces?.clips === clips || !clips.some(isRendered);
-  return hasPitch && hasClips && pieces?.status !== 'rendering';
-}
-
 function toPin(note: PlacedNote, time: number): Pin {
   return { eventStart: note.event.start, start: getNoteStart(note), time };
 }
@@ -425,17 +484,31 @@ function getClipsSpan(
   };
 }
 
-/** Around `time`, in seconds. */
-function getBeatLength(beats: readonly number[], time: number): number {
-  const next = beats.findIndex((beat) => beat > time);
-  const last = next === -1 ? beats.length : next;
-  const nearby = beats.slice(
-    Math.max(0, last - NEARBY_BEATS),
-    last + NEARBY_BEATS,
-  );
-  const lengths = nearby
-    .slice(1)
-    .map((beat, i) => beat - nearby[i])
-    .sort((a, b) => a - b);
-  return lengths[lengths.length >> 1] ?? DEFAULT_BEAT_S;
+/** The beats from the one that a hit is on, and how exactly it has to be. */
+function getSection(
+  beats: readonly number[],
+  hit: PlacedNote,
+  count: number,
+): [BeatSpan, Timing] {
+  const start = getNoteStart(hit);
+  const timing = getTiming(getBeatLength(beats, start), true);
+  // One that is a little early is meant to be on the beat.
+  return [getBeatSpan(beats, start + timing.snap - NOT_YET_S, count), timing];
+}
+
+/** The first hit on a later beat, or on the last beat before that has one. */
+function findOnBeat(
+  notes: readonly PlacedNote[],
+  beats: readonly number[],
+  current: PlacedNote,
+  direction: -1 | 1,
+): PlacedNote | null {
+  const getBeat = (note: PlacedNote) => getSection(beats, note, 1)[0].start;
+  const beat = getBeat(current);
+  if (direction === 1)
+    return notes.find((note) => getBeat(note) > beat) ?? null;
+  const last = notes.findLast((note) => getBeat(note) < beat);
+  return last
+    ? (notes.find((note) => getBeat(note) === getBeat(last)) ?? null)
+    : null;
 }
