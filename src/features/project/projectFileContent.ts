@@ -7,6 +7,9 @@
 // Version 2 has clips (spec 013, decision 8). A Mawimbi from before them would
 // play the whole recording without noticing, so it must not open such a file.
 // A project without clips is still written as version 1.
+//
+// Version 3 has clips at another pitch or length (spec 013, N5). A Mawimbi that
+// knows only version 2 would leave both out. The same rule holds.
 
 import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import {
@@ -14,7 +17,7 @@ import {
   EFFECT_ORDER,
   type EffectAmounts,
 } from '../tracks/EffectsChain';
-import { type Clip } from '../tracks/clips';
+import { type Clip, isRendered } from '../tracks/clips';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { type Track } from '../tracks/types';
 import { checkClips } from './checkClips';
@@ -32,7 +35,8 @@ import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 
 const FORMAT = 'mawimbi-project';
 const VERSION_WITHOUT_CLIPS = 1;
-const VERSION = 2;
+const VERSION_WITHOUT_NOTE_SOUNDS = 2;
+const VERSION = 3;
 const MAX_COLOR = 255;
 
 /** The ids are left out, because opening gives new ones. */
@@ -49,10 +53,17 @@ export type FileProject = Omit<ProjectState, 'id' | 'tracks'> & {
 export class ProjectFileError extends Error {}
 
 export function formatContent(project: FileProject): string {
-  const hasClips = project.tracks.some(({ clips }) => clips !== undefined);
-  const version = hasClips ? VERSION : VERSION_WITHOUT_CLIPS;
-  const content = { format: FORMAT, version, ...project };
+  const content = { format: FORMAT, version: getVersion(project), ...project };
   return JSON.stringify(content, null, 2);
+}
+
+/** The oldest that plays it right. */
+function getVersion({ tracks }: FileProject): number {
+  const clips = tracks.flatMap((track) => track.clips ?? []);
+  if (clips.some(isRendered)) return VERSION;
+  return tracks.some((track) => track.clips !== undefined)
+    ? VERSION_WITHOUT_NOTE_SOUNDS
+    : VERSION_WITHOUT_CLIPS;
 }
 
 /** Takes nothing about `text` for granted, and leaves out what it does not know. */
@@ -137,7 +148,8 @@ function parseTrack(track: unknown): FileTrack {
 }
 
 function pickClip(clip: Clip): Clip {
-  const { id, start, offset, length, fadeIn, fadeOut, gainDb } = clip;
+  const { id, start, offset, length, ...rest } = clip;
+  const { fadeIn, fadeOut, gainDb, semitones, stretch } = rest;
   return withoutUndefined({
     id,
     start,
@@ -146,6 +158,8 @@ function pickClip(clip: Clip): Clip {
     fadeIn,
     fadeOut,
     gainDb,
+    semitones,
+    stretch,
   });
 }
 

@@ -1,5 +1,6 @@
 // Plays the clips of a track, live and in the export (spec 013, decision 2).
-// All of them share the one recording in memory.
+// All of them share the one recording in memory, but for those at another pitch
+// or length, which bring a rendered piece.
 //
 // Clips are not all started at once: a browser goes through every source that
 // is still to come for each 3 ms of sound. 2,000 of them took more than twice
@@ -22,6 +23,13 @@ const EXCHANGE_FADE_SECONDS = 0.02;
  */
 const LENGTH_MARGIN_SAMPLES = 0.25;
 
+/** What clips are played of. A piece that is missing is silent. */
+export type ClipSound = {
+  recording: AudioBuffer;
+  /** By `getPieceKey`. */
+  pieces: ReadonlyMap<string, AudioBuffer>;
+};
+
 type Voice = {
   key: string;
   segment: Segment;
@@ -38,13 +46,13 @@ type Voice = {
  */
 export function playClips(
   context: Tone.BaseContext,
-  recording: AudioBuffer,
+  sound: ClipSound,
   clips: Clip[],
   output: Tone.ToneAudioNode,
   position: number,
   when: number,
 ): ClipPlayback {
-  return new ClipPlayback(context, recording, clips, output, position, when);
+  return new ClipPlayback(context, sound, clips, output, position, when);
 }
 
 export class ClipPlayback {
@@ -61,7 +69,7 @@ export class ClipPlayback {
 
   constructor(
     private readonly context: Tone.BaseContext,
-    private recording: AudioBuffer,
+    private sound: ClipSound,
     clips: Clip[],
     private readonly output: Tone.ToneAudioNode,
     position: number,
@@ -70,7 +78,7 @@ export class ClipPlayback {
     this.sampleRate = context.sampleRate;
     this.earliest = Math.round(position * this.sampleRate);
     this.origin = Math.round(when * this.sampleRate) - this.earliest;
-    this.segments = this.toSegments(recording, clips);
+    this.segments = this.toSegments(sound, clips);
     this.schedule(when);
     this.isJoinFaded = true;
   }
@@ -93,9 +101,8 @@ export class ClipPlayback {
    * Plays another sound or other clips from `when` on. What stays the same is
    * not touched, the rest is crossfaded.
    */
-  exchange(recording: AudioBuffer, clips: Clip[], when: number): void {
-    const isSameRecording = recording === this.recording;
-    this.recording = recording;
+  exchange(sound: ClipSound, clips: Clip[], when: number): void {
+    this.sound = sound;
 
     const playing = new Map<string, Voice[]>();
     for (const voice of this.voices) {
@@ -103,10 +110,11 @@ export class ClipPlayback {
       playing.set(voice.key, [...same, voice]);
     }
     const kept = new Set<Voice>();
-    this.segments = this.toSegments(recording, clips).filter((segment) => {
-      const voice = isSameRecording && playing.get(getKey(segment))?.pop();
-      if (voice) kept.add(voice);
-      return !voice;
+    this.segments = this.toSegments(sound, clips).filter((segment) => {
+      const voice = playing.get(getKey(segment))?.pop();
+      if (voice?.source.buffer !== this.getBuffer(segment)) return true;
+      kept.add(voice!);
+      return false;
     });
     this.nextIndex = 0;
 
@@ -127,9 +135,16 @@ export class ClipPlayback {
     this.nextIndex = 0;
   }
 
-  private toSegments(recording: AudioBuffer, clips: Clip[]): Segment[] {
+  private toSegments({ recording }: ClipSound, clips: Clip[]): Segment[] {
     const length = Math.round(recording.duration * this.sampleRate);
-    return toSegments(clips, length, this.sampleRate);
+    return toSegments(clips, length, this.sampleRate).filter(
+      (segment) => this.getBuffer(segment) !== undefined,
+    );
+  }
+
+  private getBuffer({ piece }: Segment): AudioBuffer | undefined {
+    const { recording, pieces } = this.sound;
+    return piece === undefined ? recording : pieces.get(piece);
   }
 
   private toPosition(time: number): number {
@@ -154,7 +169,7 @@ export class ClipPlayback {
     ].filter(({ from, to }) => from !== to);
 
     const source = this.context.createBufferSource();
-    source.buffer = this.recording;
+    source.buffer = this.getBuffer(segment)!;
     const gain = this.context.createGain();
     const voice: Voice = {
       key: getKey(segment),
@@ -227,8 +242,8 @@ export class ClipPlayback {
 }
 
 function getKey(segment: Segment): string {
-  const { start, offset, length, fadeIn, fadeOut, gain } = segment;
-  return [start, offset, length, fadeIn, fadeOut, gain].join();
+  const { start, offset, length, fadeIn, fadeOut, gain, piece } = segment;
+  return [start, offset, length, fadeIn, fadeOut, gain, piece].join();
 }
 
 /** Rises, or falls, from silence at `from` to the full level at `to`. */

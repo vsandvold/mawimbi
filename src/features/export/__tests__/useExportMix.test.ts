@@ -21,7 +21,7 @@ vi.mock('../saveFile', async (original) => ({
 }));
 
 const trackService = {
-  whenPitchReady: vi.fn(),
+  whenSoundReady: vi.fn(),
   retrieveSound: vi.fn(),
   retrieveNormalizationGainDb: vi.fn(),
 };
@@ -50,7 +50,7 @@ const mount = () => renderHook(() => useExportMix(() => state));
 
 beforeEach(() => {
   setTracks({ volume: 100 });
-  trackService.whenPitchReady.mockResolvedValue(undefined);
+  trackService.whenSoundReady.mockResolvedValue(undefined);
   trackService.retrieveSound.mockReturnValue(sound);
   trackService.retrieveNormalizationGainDb.mockReturnValue(3);
   recordingService.isTransportLocked.mockReturnValue(false);
@@ -65,7 +65,7 @@ it('renders the audible tracks as they are set, and saves the file', async () =>
   expect(renderMix).toHaveBeenCalledExactlyOnceWith(
     [
       expect.objectContaining({
-        audioBuffer: sound,
+        sound,
         clips: [expect.objectContaining({ start: 2, offset: 0 })],
         volumeDb: 3 + STEREO_GAIN_DB,
         echoSync: null,
@@ -117,12 +117,12 @@ it('does not start during a recording', async () => {
 });
 
 it('takes along what is edited while it waits for a pitch', async () => {
-  trackService.whenPitchReady.mockImplementationOnce(async () => {
+  trackService.whenSoundReady.mockImplementationOnce(async () => {
     setTracks({ startTime: 5 });
   });
   const { result } = mount();
   await act(() => result.current.exportMix());
-  expect(trackService.whenPitchReady).toHaveBeenCalledTimes(2);
+  expect(trackService.whenSoundReady).toHaveBeenCalledTimes(2);
   expect(vi.mocked(renderMix).mock.calls[0][0][0].clips[0].start).toBe(5);
 });
 

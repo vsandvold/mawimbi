@@ -57,6 +57,16 @@ describe('buildTrackLines', () => {
     expect(laneHigh).toBeCloseTo(67);
   });
 
+  it('widens the lane for a note that is shifted out of it', () => {
+    const high = { ...WHOLE, semitones: 12 };
+    const { laneLow, laneHigh } = buildTrackLines(
+      { features: heldTone(80, 60), notes: [], clips: [high] },
+      PEAK,
+    );
+    expect(laneLow).toBeLessThan(60);
+    expect(laneHigh).toBeGreaterThan(72);
+  });
+
   it('shows the previewed seconds and leaves the others', () => {
     const features = heldTone(200, 60);
     const preview = { features: heldTone(40, 72), startSeconds: 2 };

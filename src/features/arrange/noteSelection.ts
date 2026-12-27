@@ -1,7 +1,7 @@
 // What is selected, and what is next to it (spec 013, N1 and N2). Always
 // worked out from the note at the beam, never kept.
 
-import { type Clip, getShift } from '../tracks/clips';
+import { type Clip, getPlacement, type Placement } from '../tracks/clips';
 import { type Recording } from './operations';
 import {
   getNoteEnd,
@@ -90,8 +90,15 @@ export function getSpans(
   { duration, homeShift }: Recording,
 ): readonly NoteSpan[] {
   if (width !== 'track') return selected;
-  const shifts = new Set([homeShift, ...clips.map(getShift)]);
-  return [...shifts].map((shift) => ({ from: 0, to: duration, shift }));
+  const placements: Placement[] = [
+    { shift: homeShift, stretch: 1 },
+    ...clips.map(getPlacement),
+  ];
+  return placements.map((placement) => ({
+    ...placement,
+    from: 0,
+    to: duration,
+  }));
 }
 
 /** From the first beginning to the last end, in the song. */

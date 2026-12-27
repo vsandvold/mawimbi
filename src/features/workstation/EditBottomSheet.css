@@ -5,15 +5,6 @@
   padding: 4px 12px 8px;
 }
 
-/* Side by side where the screen is wide and low, as a phone that is turned */
-@media (max-height: 424px) {
-  .edit-sheet {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 16px;
-  }
-}
-
 .edit-sheet__row {
   display: flex;
   align-items: stretch;
@@ -129,4 +120,36 @@
 .edit-sheet__history .edit-sheet__button {
   border: none;
   background: transparent;
+}
+
+/*
+ * Side by side where the screen is wide and low, as a phone that is turned.
+ * What is selected fills one row, what to do with it the other: three, four and
+ * four buttons, all of the same width.
+ */
+@media (max-height: 424px) {
+  .edit-sheet {
+    display: grid;
+    grid-template-columns: 3fr 2.5fr 1.5fr 4fr;
+    column-gap: 8px;
+  }
+
+  .edit-sheet__row {
+    gap: 4px;
+  }
+
+  .edit-sheet__row:nth-child(-n + 2),
+  .edit-sheet__row:nth-child(4) {
+    grid-column: span 2;
+  }
+
+  .edit-sheet__widths {
+    gap: 0;
+  }
+
+  .edit-sheet__row:nth-child(n + 3) .edit-sheet__button {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+  }
 }

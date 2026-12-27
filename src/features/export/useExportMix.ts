@@ -45,7 +45,7 @@ export const useExportMix = (getState: () => ProjectState) => {
     setIsExporting(true);
     message('Exporting the mix', { type: 'loading', key: MESSAGE_KEY });
     try {
-      const { title, tracks } = await waitForPitch(getState, trackService);
+      const { title, tracks } = await waitForSound(getState, trackService);
       const mixTracks = toMixTracks(tracks, trackService);
       if (isClosedRef.current) return;
       if (mixTracks.length === 0) {
@@ -79,8 +79,8 @@ export const useExportMix = (getState: () => ProjectState) => {
   return { exportMix, isExporting };
 };
 
-/** The project once every track in the mix has the pitch that was set. */
-async function waitForPitch(
+/** The project once every track in the mix sounds as it was set to. */
+async function waitForSound(
   getState: () => ProjectState,
   trackService: TrackService,
 ): Promise<ProjectState> {
@@ -89,7 +89,7 @@ async function waitForPitch(
     // An edit reaches the tracks' sound with the next render of the page.
     await new Promise((resolve) => setTimeout(resolve));
     state = getState();
-    await trackService.whenPitchReady(
+    await trackService.whenSoundReady(
       getAudibleTracks(state.tracks).map(({ trackId }) => trackId),
     );
   } while (state !== getState());
@@ -99,11 +99,11 @@ async function waitForPitch(
 /** A track whose sound could not be loaded is left out, as in playback. */
 function toMixTracks(tracks: Track[], trackService: TrackService): MixTrack[] {
   return getAudibleTracks(tracks).flatMap((track) => {
-    const audioBuffer = trackService.retrieveSound(track.trackId);
+    const sound = trackService.retrieveSound(track.trackId);
     const clips = getClips(track);
-    if (!audioBuffer || clips.length === 0) return [];
+    if (!sound || clips.length === 0) return [];
     return {
-      audioBuffer,
+      sound,
       clips,
       volumeDb: getChannelVolumeDb(
         track.volume ?? DEFAULT_VOLUME,

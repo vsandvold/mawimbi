@@ -4,9 +4,10 @@
 // one is ready. Only the original and one shifted sound are ever held: three
 // minutes of stereo take about 70 MB (spec 011, decision 4).
 
-import { signal, type ReadonlySignal } from '@preact/signals-react';
+import { batch, signal, type ReadonlySignal } from '@preact/signals-react';
 import { ORIGINAL_PITCH } from './pitch';
 import renderPitch from './renderPitch';
+import { renderQueue } from './renderQueue';
 
 /** Quick taps are rendered once. */
 export const PITCH_DEBOUNCE_MS = 400;
@@ -22,10 +23,6 @@ export type PitchState = {
   sound: TrackSound | null;
   status: 'ready' | 'rendering' | 'failed';
 };
-
-// One render at a time, over all tracks, so that a project with many shifted
-// tracks does not need the memory for all of them at once.
-let lastRender: Promise<unknown> = Promise.resolve();
 
 class TrackPitch {
   readonly state: ReadonlySignal<PitchState>;
@@ -86,12 +83,10 @@ class TrackPitch {
   private async render(request: number): Promise<void> {
     const { semitones, original } = this;
     const isVoid = () => request !== this.requestCount;
-    const rendering = lastRender.then(() =>
-      isVoid() ? null : renderPitch(original.audioBuffer, semitones),
-    );
-    lastRender = rendering.catch(() => {});
     try {
-      const audioBuffer = await rendering;
+      const audioBuffer = await renderQueue.run(async () =>
+        isVoid() ? null : renderPitch(original.audioBuffer, semitones),
+      );
       if (!audioBuffer || isVoid()) return;
       this.finish({ audioBuffer, semitones }, 'ready');
     } catch (error) {
@@ -103,8 +98,12 @@ class TrackPitch {
 
   private finish(sound: TrackSound, status: 'ready' | 'failed'): void {
     const hasChanged = sound !== this._state.value.sound;
-    this._state.value = { sound, status };
-    if (hasChanged) this.onSound(sound.audioBuffer);
+    // Notes of the track may have to follow. Whoever waits for its sound must
+    // not see it as ready in between.
+    batch(() => {
+      this._state.value = { sound, status };
+      if (hasChanged) this.onSound(sound.audioBuffer);
+    });
   }
 }
 

@@ -72,7 +72,8 @@ export const RESTING_LINES: TrackLines = {
 
 /**
  * What kind of lines a track has, and where its lane is, is decided by the
- * whole recording. An edit must not change how the rest of the track looks.
+ * whole recording. An edit must not change how the rest of the track looks,
+ * unless a note is shifted out of the lane.
  */
 export function buildTrackLines(
   sound: TrackSound,
@@ -112,7 +113,7 @@ export function buildTrackLines(
     }
     parts.push({ line, kind: RIBBON, share });
   });
-  return { parts, startTime, ...laneRange(recording) };
+  return { parts, startTime, ...laneRange([recording, features]) };
 }
 
 /**
@@ -139,14 +140,17 @@ export function patchFeatures(
   return patched;
 }
 
-function laneRange({ pitch, tonalness }: PerceptualFeatures) {
+/** A note that was shifted beyond the others still has to be in the picture. */
+function laneRange(sounds: PerceptualFeatures[]) {
   let low = Infinity;
   let high = -Infinity;
-  pitch.forEach((midi, i) => {
-    if (!Number.isFinite(midi) || tonalness[i] < LANE_MIN_TONALNESS) return;
-    low = Math.min(low, midi);
-    high = Math.max(high, midi);
-  });
+  for (const { pitch, tonalness } of sounds) {
+    pitch.forEach((midi, i) => {
+      if (!Number.isFinite(midi) || tonalness[i] < LANE_MIN_TONALNESS) return;
+      low = Math.min(low, midi);
+      high = Math.max(high, midi);
+    });
+  }
   if (!Number.isFinite(low)) return FULL_AXIS;
   const middle = (low + high) / 2;
   const half = Math.max(LANE_MIN_HALF_RANGE, (high - low) / 2 + LANE_MARGIN);

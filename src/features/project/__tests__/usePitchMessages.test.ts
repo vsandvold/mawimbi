@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
+import { type PiecesState } from '../../tracks/TrackPieces';
 import { type PitchState } from '../../tracks/TrackPitch';
 import { usePitchMessages } from '../projectPageEffects';
 
@@ -12,8 +13,12 @@ vi.mock('../../../shared/message', () => ({
 }));
 
 let state: PitchState;
+let pieces: Partial<PiecesState>;
 vi.mock('../../tracks/useTrackService', () => ({
-  useTrackService: () => ({ getPitchState: () => state }),
+  useTrackService: () => ({
+    getPitchState: () => state,
+    getPiecesState: () => pieces,
+  }),
 }));
 
 const sound = { audioBuffer: {} as AudioBuffer, semitones: 0 };
@@ -26,6 +31,7 @@ const mount = () => renderHook(() => usePitchMessages([mockTrack()]));
 
 beforeEach(() => {
   state = ready;
+  pieces = { status: 'ready', isIncomplete: false };
 });
 
 it('says nothing while a change is rendered', () => {
@@ -68,4 +74,22 @@ it('reports each failure once', () => {
   state = failed;
   rerender();
   expect(message).toHaveBeenCalledTimes(2);
+});
+
+it('says the same of single notes', () => {
+  pieces = { status: 'rendering', isIncomplete: true };
+  const { rerender } = mount();
+  expect(message).toHaveBeenCalledExactlyOnceWith(
+    expect.any(String),
+    expect.objectContaining({ type: 'loading' }),
+  );
+  pieces = { status: 'failed', isIncomplete: false };
+  rerender();
+  rerender();
+  expect(dismiss).toHaveBeenCalledOnce();
+  expect(message).toHaveBeenCalledTimes(2);
+  expect(message).toHaveBeenLastCalledWith(
+    'Could not change a note of test.wav. It plays as recorded.',
+    expect.objectContaining({ type: 'error' }),
+  );
 });

@@ -12,6 +12,8 @@ import {
 } from '../arrange/noteSelection';
 import {
   changeGain,
+  changeLength,
+  changePitch,
   limitMove,
   moveNotes,
   type Recording,
@@ -19,9 +21,7 @@ import {
   restoreNotes,
 } from '../arrange/operations';
 import {
-  getNoteEnd,
   getNoteStart,
-  isSameShift,
   type PlacedNote,
   placeNotes,
 } from '../arrange/placedNotes';
@@ -38,17 +38,21 @@ import { usePlaybackService } from '../playback/usePlaybackService';
 import {
   SET_TRACK_BOUNDARIES,
   SET_TRACK_CLIPS,
+  SET_TRACK_PITCH,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import { type Clip, getClipEnd } from '../tracks/clips';
+import { type Clip, getClipEnd, isRendered } from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
+import { useTrackService } from '../tracks/useTrackService';
 import useMessage from '../../shared/message';
 import { setSelectedNotes } from './selectedNotes';
 import { useAudition } from './useAudition';
 
 const GAIN_STEP_DB = 3;
+/** Four of them double it. */
+const LENGTH_STEP = 2 ** (1 / 4);
 /** Off the beat and back on it. */
 const MOVE_BEATS = 0.5;
 const LEAD_IN_BEATS = 2;
@@ -66,7 +70,13 @@ const NO_NOTE = -1;
  * A note that stays selected while the beam moves through others, or rests
  * where another one begins at the same time.
  */
-type Pin = Pick<PlacedNote, 'shift'> & { eventStart: number; time: number };
+type Pin = {
+  eventStart: number;
+  /** Where the note begins in the song. */
+  start: number;
+  /** Where the beam rests. */
+  time: number;
+};
 
 type NoteEditingOptions = {
   track: Track;
@@ -143,36 +153,44 @@ export function useNoteEditing({
     });
   };
 
-  // Every edit is heard, and so is its undo.
-  const knownRef = useRef({ clips, notes });
+  const semitones = track.pitchSemitones ?? ORIGINAL_PITCH;
+  const isHeard = useIsHeard(trackId, clips, semitones);
+
+  // Every edit is heard, and so is its undo, once its sound is there.
+  const knownRef = useRef({ clips, notes, semitones });
   const listenRef = useRef(listen);
   listenRef.current = listen;
   useEffect(() => {
+    if (!isHeard) return;
     const before = knownRef.current;
-    knownRef.current = { clips, notes };
-    if (before.clips === clips) return;
+    knownRef.current = { clips, notes, semitones };
+    if (before.clips === clips && before.semitones === semitones) return;
     const changed = findChanged(before.notes, notes);
     const isCurrent = changed.some(({ index }) => index === current?.index);
     const note = isCurrent ? current : (changed[0] ?? current);
     listenRef.current(notes, note);
-  }, [clips, notes, current]);
+  }, [clips, notes, current, semitones, isHeard]);
 
   useSelectedNotes({
     trackId,
     selected,
     whole: width === 'track' ? getClipsSpan(clips, recording) : null,
     isLit: isAuditioning || !playback.isPlaying,
-    semitones: track.pitchSemitones ?? ORIGINAL_PITCH,
+    semitones,
   });
 
-  const editClips = (next: Clip[] | null, shift = current?.shift) => {
+  const currentStart = current ? getNoteStart(current) : 0;
+  /** `start` is where the current note then begins. */
+  const editClips = (next: Clip[] | null, start = currentStart) => {
     const result = edit([[SET_TRACK_CLIPS, { trackId, clips: next }]]);
     if (!result.ok) {
       message(result.reason, { type: 'error', key: MESSAGE_KEY });
-    } else if (result.changed && current && shift !== undefined) {
-      setPin(toPin({ ...current, shift }, playback.transportTime));
+    } else if (result.changed && current) {
+      const { transportTime: time } = playback;
+      setPin({ eventStart: current.event.start, start, time });
     }
   };
+  const home = (current?.event.start ?? 0) + homeShift;
 
   const editBoundaries = (next: Boundaries | null, refusal: string) => {
     if (!next) {
@@ -189,6 +207,29 @@ export function useNoteEditing({
   const changeVolume = (changeDb: number) =>
     editClips(changeGain(clips, spans, changeDb, recording));
 
+  const shiftPitch = (step: -1 | 1) => {
+    if (width !== 'track') {
+      editClips(changePitch(clips, spans, step, recording));
+      return;
+    }
+    // One render for all of it, and the same setting as in the effects sheet.
+    const result = edit([
+      [SET_TRACK_PITCH, { trackId, semitones: semitones + step }],
+    ]);
+    if (!result.ok) message(result.reason, { type: 'error', key: MESSAGE_KEY });
+  };
+
+  const changeDuration = (ratio: number) =>
+    editClips(
+      changeLength(
+        clips,
+        spans,
+        ratio,
+        recording,
+        notes.map(({ from }) => from),
+      ),
+    );
+
   const move = (direction: -1 | 1) => {
     const start = current ? getNoteStart(current) : playback.transportTime;
     const step = direction * MOVE_BEATS * getBeatLength(beats, start);
@@ -201,7 +242,7 @@ export function useNoteEditing({
       return;
     }
     const next = moveNotes(clips, spans, moved, recording);
-    editClips(next, current ? current.shift + moved : undefined);
+    editClips(next, currentStart + moved);
   };
 
   const step = (direction: -1 | 1) => {
@@ -219,8 +260,8 @@ export function useNoteEditing({
   const split = () => {
     const percepts = analysis?.percepts;
     if (!current || !percepts) return;
-    const { event, shift } = current;
-    const time = findSplit(percepts, event.start, getNoteEnd(current) - shift);
+    const { event, to } = current;
+    const time = findSplit(percepts, event.start, Math.min(event.end, to));
     editBoundaries(
       time === null ? null : splitAt(corrections, beginnings, time),
       `This ${unit} is too short to split`,
@@ -236,6 +277,7 @@ export function useNoteEditing({
     );
   };
 
+  const parts: readonly Part[] = width === 'track' ? clips : selected;
   return {
     unit,
     current,
@@ -243,7 +285,15 @@ export function useNoteEditing({
     isRemoved,
     isSearching: events === null || isRefining,
     isEditable: duration > 0 && (width === 'track' || current !== null),
-    gains: getGains(width === 'track' ? clips : selected),
+    // A hit has no pitch, and no length that one could change.
+    isTunable: unit !== null && unit !== 'hit',
+    isRendering: !isHeard,
+    gains: getValues(parts, ({ gainDb = 0 }) => gainDb),
+    pitches:
+      width === 'track'
+        ? [semitones]
+        : getValues(parts, ({ semitones = 0 }) => semitones),
+    stretches: getValues(parts, ({ stretch = 1 }) => stretch),
     noteCount: events?.length ?? 0,
     phraseCount: countPhrases(notes),
     canStep: (direction: -1 | 1) =>
@@ -251,10 +301,14 @@ export function useNoteEditing({
       findNeighbour(notes, current, width, direction) !== null,
     step,
     listen: () => listen(notes, current),
-    remove: () => editClips(removeNotes(clips, spans, recording), homeShift),
-    restore: () => editClips(restoreNotes(clips, spans, recording), homeShift),
+    remove: () => editClips(removeNotes(clips, spans, recording), home),
+    restore: () => editClips(restoreNotes(clips, spans, recording), home),
     soften: () => changeVolume(-GAIN_STEP_DB),
     strengthen: () => changeVolume(GAIN_STEP_DB),
+    lower: () => shiftPitch(-1),
+    higher: () => shiftPitch(1),
+    shorten: () => changeDuration(1 / LENGTH_STEP),
+    lengthen: () => changeDuration(LENGTH_STEP),
     moveEarlier: () => move(-1),
     moveLater: () => move(1),
     split,
@@ -309,25 +363,53 @@ function useSelectedNotes({
   useLayoutEffect(() => () => setSelectedNotes(null), []);
 }
 
-function toPin({ event, shift }: PlacedNote, time: number): Pin {
-  return { eventStart: event.start, shift, time };
+/** Whether what was asked for last is what plays. */
+function useIsHeard(
+  trackId: string,
+  clips: Clip[],
+  semitones: number,
+): boolean {
+  const { getPitchState, getPiecesState } = useTrackService();
+  const pitch = getPitchState(trackId);
+  const pieces = getPiecesState(trackId);
+  const hasPitch =
+    !pitch || pitch.status === 'failed' || pitch.sound?.semitones === semitones;
+  const hasClips = pieces?.clips === clips || !clips.some(isRendered);
+  return hasPitch && hasClips && pieces?.status !== 'rendering';
+}
+
+function toPin(note: PlacedNote, time: number): Pin {
+  return { eventStart: note.event.start, start: getNoteStart(note), time };
 }
 
 /** An undo may have moved it back. Then it is still the same note. */
 function findPinned(notes: PlacedNote[], pin: Pin): PlacedNote | null {
-  const same = notes.filter(({ event }) => event.start === pin.eventStart);
-  return same.find((note) => isSameShift(note.shift, pin.shift)) ?? same[0];
+  const distance = (note: PlacedNote) =>
+    Math.abs(getNoteStart(note) - pin.start);
+  return (
+    notes
+      .filter(({ event }) => event.start === pin.eventStart)
+      .sort((a, b) => distance(a) - distance(b))[0] ?? null
+  );
 }
 
 function findChanged(before: PlacedNote[], after: PlacedNote[]): PlacedNote[] {
-  const describe = ({ index, shift, isRemoved, gainDb }: PlacedNote) =>
-    `${index} ${shift.toFixed(3)} ${isRemoved} ${gainDb}`;
+  const describe = (note: PlacedNote) => {
+    const { index, shift, stretch, isRemoved, gainDb, semitones } = note;
+    const times = `${shift.toFixed(3)} ${stretch.toFixed(3)}`;
+    return `${index} ${times} ${isRemoved} ${gainDb} ${semitones}`;
+  };
   const known = new Set(before.map(describe));
   return after.filter((note) => !known.has(describe(note)));
 }
 
-function getGains(parts: readonly { gainDb?: number }[]): number[] {
-  return [...new Set(parts.map(({ gainDb }) => gainDb ?? 0))];
+type Part = Pick<Clip, 'gainDb' | 'semitones' | 'stretch'>;
+
+function getValues(
+  parts: readonly Part[],
+  getValue: (part: Part) => number,
+): number[] {
+  return [...new Set(parts.map(getValue))];
 }
 
 /** Where the track is heard, or would be if it were not silent. */

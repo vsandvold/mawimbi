@@ -39,6 +39,8 @@ const FULL_TRACK: Required<Track> = {
       fadeIn: 0.5,
       fadeOut: 10,
       gainDb: -3,
+      semitones: 2,
+      stretch: 1.25,
     } satisfies Required<Clip>,
   ],
   effects: { crush: 1, tone: 20.5, echo: 30, space: 100 },
@@ -126,13 +128,19 @@ it('brings back every setting and the uploaded files, with new ids', async () =>
   expect(new Uint8Array(await load(take))).toEqual(WAV);
 });
 
-it('needs a newer Mawimbi only when there are clips', async () => {
+it('needs a Mawimbi that is as new as its clips, and not newer', async () => {
   const versionOf = async (tracks: Track[]) => {
     const files = await unzip(await save({ ...PROJECT, tracks }));
     const content = new TextDecoder().decode(files.get('project.json'));
     return JSON.parse(content).version;
   };
-  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(2);
+  const [cut] = FULL_TRACK.clips;
+  const versionWith = (change: Partial<Clip>) =>
+    versionOf([PLAIN_TRACK, { ...FULL_TRACK, clips: [{ ...cut, ...change }] }]);
+  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(3);
+  expect(await versionWith({ semitones: -1 })).toBe(3);
+  expect(await versionWith({ stretch: 0.5 })).toBe(3);
+  expect(await versionWith({ gainDb: -3 })).toBe(2);
   expect(await versionOf([{ ...FULL_TRACK, clips: [] }])).toBe(2);
   expect(await versionOf([{ ...FULL_TRACK, clips: undefined }])).toBe(1);
 });
@@ -238,7 +246,7 @@ it.each<[string, () => Promise<Blob>, string]>([
     // Not even the title has to be where it is today.
     () =>
       saveChanged((content) => {
-        content.version = 3;
+        content.version = 4;
         delete content.title;
       }),
     'This file was made with a newer version of Mawimbi.',

@@ -4,14 +4,18 @@
 
 import {
   type Clip,
-  getClipEnd,
-  getShift,
+  getPlacement,
+  isRendered,
   joinClips,
   MAX_CLIP_GAIN_DB,
+  MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_CLIP_SECONDS,
+  MIN_STRETCH,
+  toSongTime,
 } from '../tracks/clips';
-import { isPieceOf, isSameShift, type NoteSpan } from './placedNotes';
+import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
+import { isPieceOf, isSamePlacement, type NoteSpan } from './placedNotes';
 
 /** The recording, and where it was placed in the song. */
 export type Recording = { duration: number; homeShift: number };
@@ -21,6 +25,8 @@ export type NewId = () => string;
 const JOIN_TOLERANCE_S = 1e-5;
 /** Notes can be exactly as far apart as a clip has to be long. */
 const ROUNDING_S = 1e-6;
+/** Longer and shorter again is as long as before. */
+const STRETCH_ROUNDING = 1e-9;
 
 export function removeNotes(
   clips: readonly Clip[],
@@ -31,14 +37,18 @@ export function removeNotes(
   return changeNotes(clips, spans, () => null, recording, newId);
 }
 
-/** Puts back what was recorded there, where it was and as loud as it was. */
+/** Puts back what was recorded there, where it was and as it was. */
 export function restoreNotes(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
   recording: Recording,
   newId: NewId = createId,
 ): Clip[] | null {
-  const home = spans.map((span) => ({ ...span, shift: recording.homeShift }));
+  const home = spans.map((span) => ({
+    ...span,
+    shift: recording.homeShift,
+    stretch: 1,
+  }));
   const others = cutAtSpans(clips, home, newId).filter(
     (clip) => !isPieceOf(clip, home),
   );
@@ -64,6 +74,55 @@ export function changeGain(
     (clip) => withGain(clip, (clip.gainDb ?? 0) + changeDb),
     recording,
     newId,
+  );
+}
+
+/** Higher if `semitones` is positive, on top of what the track has. */
+export function changePitch(
+  clips: readonly Clip[],
+  spans: readonly NoteSpan[],
+  semitones: number,
+  recording: Recording,
+  newId: NewId = createId,
+): Clip[] | null {
+  return changeNotes(
+    clips,
+    spans,
+    (clip) => withPitch(clip, (clip.semitones ?? 0) + semitones),
+    recording,
+    newId,
+  );
+}
+
+/**
+ * Makes notes `ratio` times as long, as far as all of them can be. They begin
+ * where they did, and several go on in the same proportions. Nothing else
+ * moves, so that the rest of the track stays with the band.
+ *
+ * `cuts` are times of the recording where notes begin. An attack is only kept
+ * at the beginning of a clip.
+ */
+export function changeLength(
+  clips: readonly Clip[],
+  spans: readonly NoteSpan[],
+  ratio: number,
+  recording: Recording,
+  cuts: readonly number[] = [],
+  newId: NewId = createId,
+): Clip[] | null {
+  const pieces = cutAtSpans(clips, spans, newId, cuts);
+  const changed = pieces.filter((clip) => isPieceOf(clip, spans));
+  const stretches = changed.map(({ stretch = 1 }) => stretch);
+  const limited = Math.min(
+    MAX_STRETCH / Math.max(...stretches),
+    Math.max(MIN_STRETCH / Math.min(...stretches), ratio),
+  );
+  const begin = Math.min(...changed.map(({ start }) => start));
+  return tidy(
+    pieces.map((clip) =>
+      changed.includes(clip) ? withLength(clip, limited, begin) : clip,
+    ),
+    recording,
   );
 }
 
@@ -94,12 +153,12 @@ export function limitMove(
   const starts = clips.flatMap((clip) =>
     spans
       .filter(
-        ({ from, to, shift }) =>
-          isSameShift(getShift(clip), shift) &&
-          clip.start < to + shift &&
-          getClipEnd(clip) > from + shift,
+        (span) =>
+          isSamePlacement(getPlacement(clip), span) &&
+          clip.offset < span.to &&
+          clip.offset + clip.length > span.from,
       )
-      .map(({ from, shift }) => Math.max(clip.start, from + shift)),
+      .map((span) => toSongTime(span, Math.max(clip.offset, span.from))),
   );
   return Math.max(seconds, -Math.max(0, Math.min(...starts)));
 }
@@ -118,17 +177,25 @@ function changeNotes(
   return tidy(changed, recording);
 }
 
-/** So that each piece is inside one of the spans or outside all of them. */
+/**
+ * So that each piece is inside one of the spans or outside all of them. Inside,
+ * also at `cuts`.
+ */
 function cutAtSpans(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
   newId: NewId,
+  cuts: readonly number[] = [],
 ): Clip[] {
   return clips.flatMap((clip) => {
-    const shift = getShift(clip);
+    const placement = getPlacement(clip);
     const edges = spans
-      .filter((span) => isSameShift(span.shift, shift))
-      .flatMap(({ from, to }) => [from, to]);
+      .filter((span) => isSamePlacement(span, placement))
+      .flatMap(({ from, to }) => [
+        from,
+        ...cuts.filter((cut) => cut > from && cut < to),
+        to,
+      ]);
     const pieces = [clip];
     for (const edge of [...new Set(edges)].sort((a, b) => a - b)) {
       pieces.push(...cutAt(pieces.pop()!, edge, newId));
@@ -144,16 +211,17 @@ function cutAt(clip: Clip, time: number, newId: NewId): Clip[] {
   const remaining = clip.length - length;
   const shortest = MIN_CLIP_SECONDS - ROUNDING_S;
   if (length < shortest || remaining < shortest) return [clip];
+  const { stretch = 1 } = clip;
   const left: Clip = { ...rest, length };
   const right: Clip = {
     ...rest,
     id: newId(),
-    start: clip.start + length,
+    start: clip.start + length * stretch,
     offset: time,
     length: remaining,
   };
-  if (fadeIn) left.fadeIn = Math.min(fadeIn, length);
-  if (fadeOut) right.fadeOut = Math.min(fadeOut, remaining);
+  if (fadeIn) left.fadeIn = Math.min(fadeIn, length * stretch);
+  if (fadeOut) right.fadeOut = Math.min(fadeOut, remaining * stretch);
   return [left, right];
 }
 
@@ -167,6 +235,27 @@ function withGain(clip: Clip, gainDb: number): Clip {
   return limited === 0 ? rest : { ...rest, gainDb: limited };
 }
 
+function withPitch(clip: Clip, semitones: number): Clip {
+  const { semitones: before, ...rest } = clip;
+  void before;
+  const limited = Math.min(MAX_SEMITONES, Math.max(MIN_SEMITONES, semitones));
+  return limited === 0 ? rest : { ...rest, semitones: limited };
+}
+
+/** Longer from `begin` on, which is a time in the song. */
+function withLength(clip: Clip, ratio: number, begin: number): Clip {
+  const { stretch: before = 1, fadeIn, fadeOut, ...rest } = clip;
+  const stretch = before * ratio;
+  const changed: Clip = {
+    ...rest,
+    start: begin + (clip.start - begin) * ratio,
+  };
+  if (fadeIn) changed.fadeIn = fadeIn * ratio;
+  if (fadeOut) changed.fadeOut = fadeOut * ratio;
+  if (Math.abs(stretch - 1) > STRETCH_ROUNDING) changed.stretch = stretch;
+  return changed;
+}
+
 function tidy(clips: Clip[], recording: Recording): Clip[] | null {
   const inOrder = [...clips].sort((a, b) => a.start - b.start);
   const joined = joinClips(inOrder, JOIN_TOLERANCE_S);
@@ -177,13 +266,15 @@ function isUntouched(
   clips: readonly Clip[],
   { duration, homeShift }: Recording,
 ): boolean {
-  const [{ start, offset, length, gainDb, fadeIn, fadeOut } = NO_CLIP] = clips;
+  const [clip = NO_CLIP] = clips;
+  const { start, offset, length, gainDb, fadeIn, fadeOut } = clip;
   return (
     clips.length === 1 &&
     offset < JOIN_TOLERANCE_S &&
     Math.abs(length - duration) < JOIN_TOLERANCE_S &&
     Math.abs(start - homeShift) < JOIN_TOLERANCE_S &&
     !gainDb &&
+    !isRendered(clip) &&
     !fadeIn &&
     !fadeOut
   );

@@ -76,6 +76,15 @@ function shiftPitch(
 const shiftedHz = (frequencyHz: number, semitones: number) =>
   frequencyHz * 2 ** (semitones / 12);
 
+// As an audio worklet, the library was stuck after about 125 (#671).
+test('renders as often as one likes', async ({ page }) => {
+  await page.goto('/');
+  const tone = readWavFile(
+    makeWavFixture([{ kind: 'tone', seconds: 0.1, frequencyHz: TONE_HZ }]),
+  );
+  for (let i = 0; i < 150; i++) await shiftPitch(page, tone, 1);
+});
+
 for (const semitones of SEMITONES) {
   test.describe(`${semitones} semitones`, () => {
     test.beforeEach(({ page }) => page.goto('/'));

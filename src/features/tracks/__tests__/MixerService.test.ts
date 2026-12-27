@@ -26,7 +26,7 @@ beforeEach(() => {
 
 describe('createChannel', () => {
   it('keeps both sides of a stereo file', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
 
     expect(Tone.Channel).toHaveBeenCalledWith({ channelCount: 2 });
   });
@@ -34,7 +34,7 @@ describe('createChannel', () => {
 
 describe('retrieveChannel', () => {
   it('returns the created channel', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
 
     const channel = mixer.retrieveChannel('track-1');
 
@@ -49,7 +49,7 @@ describe('retrieveChannel', () => {
 
 describe('deleteChannel', () => {
   it('removes the channel and disposes it', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
     const channel = mixer.retrieveChannel('track-1')!;
     const disposeSpy = vi.spyOn(channel, 'dispose');
 
@@ -71,8 +71,8 @@ describe('getMutedChannels', () => {
   });
 
   it('returns IDs of explicitly muted channels', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
-    mixer.createChannel('track-2', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
+    mixer.createChannel('track-2');
 
     const ch1 = mixer.retrieveChannel('track-1')!;
     ch1.mute = true;
@@ -81,9 +81,9 @@ describe('getMutedChannels', () => {
   });
 
   it('mutes non-solo channels when any channel is solo', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
-    mixer.createChannel('track-2', {} as AudioBuffer, []);
-    mixer.createChannel('track-3', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
+    mixer.createChannel('track-2');
+    mixer.createChannel('track-3');
 
     const ch2 = mixer.retrieveChannel('track-2')!;
     ch2.solo = true;
@@ -95,8 +95,8 @@ describe('getMutedChannels', () => {
   });
 
   it('includes muted solo channels as muted', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
-    mixer.createChannel('track-2', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
+    mixer.createChannel('track-2');
 
     const ch1 = mixer.retrieveChannel('track-1')!;
     ch1.solo = true;
@@ -110,8 +110,8 @@ describe('getMutedChannels', () => {
   });
 
   it('returns no muted channels when all are unmuted and none solo', () => {
-    mixer.createChannel('track-1', {} as AudioBuffer, []);
-    mixer.createChannel('track-2', {} as AudioBuffer, []);
+    mixer.createChannel('track-1');
+    mixer.createChannel('track-2');
 
     expect(mixer.getMutedChannels()).toEqual([]);
   });

@@ -3,7 +3,7 @@
 
 import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
 import { loudnessFactor } from '../stringmode/trackLook';
-import { type Clip } from '../tracks/clips';
+import { type Clip, getClipEnd } from '../tracks/clips';
 
 /** Rounding must not move an edge by a whole frame. */
 const ROUNDING = 1e-6;
@@ -45,13 +45,17 @@ export function arrangePercepts(
   // The louder one is what one follows where two sound together.
   const source = new Int32Array(count).fill(NOTHING);
   const loudness = new Float32Array(count);
-  for (const { clip, from, to, shift } of pieces) {
+  const semitones = new Float32Array(count);
+  for (const piece of pieces) {
+    const { clip, from, to } = piece;
     for (let i = from; i < to; i++) {
       const time = startTime + (i + 1) * hop - clip.start;
-      const loud = recording.loudness[i + shift] * getFactor(clip, time);
+      const frame = Math.min(getSourceFrame(piece, i), recording.count - 1);
+      const loud = recording.loudness[frame] * getFactor(clip, time);
       if (source[i] !== NOTHING && loud <= loudness[i]) continue;
-      source[i] = i + shift;
+      source[i] = frame;
       loudness[i] = loud;
+      semitones[i] = clip.semitones ?? 0;
     }
   }
 
@@ -59,11 +63,21 @@ export function arrangePercepts(
   for (const key of Object.keys(SILENT_FRAME) as Series[]) {
     arranged[key] = pick(recording[key], source, SILENT_FRAME[key]);
   }
+  for (const key of ['pitch', 'regionMidi'] as const) {
+    arranged[key].forEach((midi, i) => {
+      arranged[key][i] = midi + semitones[i];
+    });
+  }
   return { features: { ...arranged, loudness }, startTime };
 }
 
-/** Frame `i` of the song is frame `i + shift` of the recording. */
+/** `shift` is the frame of the recording that belongs to frame 0 of the song. */
 type Piece = { clip: Clip; from: number; to: number; shift: number };
+
+/** Which frame of the recording is seen at frame `i` of the song. */
+function getSourceFrame({ clip, shift }: Piece, i: number): number {
+  return shift + Math.round(i / (clip.stretch ?? 1));
+}
 
 /** A frame is about the moment at its end, as the analysis takes them. */
 function toPiece(
@@ -73,24 +87,28 @@ function toPiece(
 ): Piece {
   const toFrame = (time: number) =>
     Math.floor((time - startTime) / hop + ROUNDING);
-  const shift = Math.round((startTime - clip.start + clip.offset) / hop);
+  const { start, offset, stretch = 1 } = clip;
+  const shift = Math.round(((startTime - start) / stretch + offset) / hop);
   return {
     clip,
-    from: Math.max(toFrame(clip.start), -shift),
-    to: Math.min(toFrame(clip.start + clip.length), count - shift),
+    from: Math.max(toFrame(start), Math.ceil(-shift * stretch)),
+    to: Math.min(
+      toFrame(getClipEnd(clip)),
+      Math.ceil((count - shift) * stretch),
+    ),
     shift,
   };
 }
 
 /** By how much a clip is louder at a time after its beginning. */
 function getFactor(
-  { length, fadeIn = 0, fadeOut = 0, gainDb = 0 }: Clip,
+  { length, stretch = 1, fadeIn = 0, fadeOut = 0, gainDb = 0 }: Clip,
   time: number,
 ): number {
   const level = Math.min(
     1,
     fadeIn > 0 ? time / fadeIn : 1,
-    fadeOut > 0 ? (length - time) / fadeOut : 1,
+    fadeOut > 0 ? (length * stretch - time) / fadeOut : 1,
   );
   return loudnessFactor(gainDb + 20 * Math.log10(Math.max(0, level)));
 }
