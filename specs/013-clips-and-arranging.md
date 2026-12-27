@@ -248,7 +248,7 @@ One frame of the picture is 25 ms, so an edge can be drawn that much off. The so
 - **The strip frames the selection,** and shows the playhead. Its frame gets wider and narrower by one phrase, or by one beat, with buttons. On a phone, one point on the strip is about half a second of a three-minute song, too coarse to pick notes with a finger. So the strip shows, and the beam selects.
 - **Playing a selection** shows it bright as it passes the beam.
 - **Right of the beam is the place to change tracks** (owner, 2026-12-27). It is a quarter of the width, about 90 px on a phone, and holds no sound yet to be heard. Swiping up or down there brings the next track to light as far as the finger has moved, while the other dims. Let go early, and it goes back.
-- **Visible there, without a gesture:** a faint arrow at the top and at the bottom, 44 px each, and between them a dot for each track in its hue, the one in focus larger. They announce no notes, so the rule for this area holds.
+- **Visible there, without a gesture** (owner, 2026-12-27): a faint arrow at the top and at the bottom, 44 px each, and between them a dot for each track in its hue, the one in focus larger. They announce no notes, so the rule for this area holds.
 - **Left of the beam, nothing changes.** A sideways drag scrubs, wherever it begins. A swipe up or down there does nothing, so scrubbing can never change the track by accident. Today's track swipe of the effects sheet moves to the new place.
 - **One focus everywhere.** The mixer, the effects sheet and the edit sheet all act on the track in focus, and focus alone changes nothing one hears.
 - **After each edit the place is played again,** from two beats before, in the mix or alone.
