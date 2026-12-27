@@ -108,7 +108,7 @@ describe('handleAgentRequest', () => {
 
     const { model, system, tools, max_tokens } = received[0].body;
     expect(model).toBe('claude-opus-5-6');
-    expect(system).toContain('Mawimbi');
+    expect(JSON.stringify(system)).toContain('Mawimbi');
     expect(tools).toMatchObject([{ name: 'edit_project' }]);
     expect(max_tokens).toBe(8_000);
   });

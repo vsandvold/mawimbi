@@ -5,13 +5,22 @@
 ```bash
 npm run eval:agent                                  # scripted model that is always right
 AGENT_EVAL_MODEL=scripted-idle npm run eval:agent   # scripted model that does nothing
-AGENT_EVAL_RUNS=1 npm run eval:agent                # runs per request, 3 by default
+AGENT_EVAL_MODEL=opus-medium npm run eval:agent     # Claude. This costs money
 ```
+
+| Variable                 | Values                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `AGENT_EVAL_MODEL`       | `scripted-right` (default), `scripted-idle`, `opus-medium`, `opus-low`, `sonnet-medium`, `sonnet-low`                    |
+| `AGENT_EVAL_RUNS`        | Runs per request, 3 by default                                                                                           |
+| `AGENT_EVAL_SET`         | `all` (default), `tuning` (the 28 open requests), `held-out` (the other 12)                                              |
+| `AGENT_EVAL_MAX_DOLLARS` | No run starts once this much is spent, 3 by default                                                                      |
+| `MAWIMBI_CLAUDE_KEY`     | The Claude API key. `ANTHROPIC_API_KEY` works too, but not in cloud sessions of Claude Code, which hide it from commands |
 
 The report is printed and written to `results/` (not in git). It never fails the command: read the result.
 
-- **Requests marked H are held out.** Do not look at their details, at the end of the report, while tuning the instructions.
-- **Replies are only partly judged:** whether one asks or says no is listed for checking by hand.
+- **Requests marked H are held out.** Tune the instructions with `AGENT_EVAL_SET=tuning`, and run the others only to check.
+- **Replies are judged by a second model,** Sonnet 5.6, where a pattern cannot tell, for example whether one asks or says no. They are also listed for checking by hand.
+- **The instructions and settings are the server's own** (`server/agentRequest.ts`), so what is measured is what runs.
 - **It is not part of CI.** The scripted models are, in `__tests__/`.
 
-To evaluate another model, add an `EvaluatedModel` to the list in `agent.eval.ts`.
+To evaluate another model, add it to the list in `claudeModels.ts`.

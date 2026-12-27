@@ -9,11 +9,8 @@ import {
   type AgentServerError,
 } from '../src/features/agent/agentProtocol';
 import { type AgentAnswer } from '../src/features/agent/AgentTransport';
-import { EDIT_TOOL_DEFINITION } from '../src/features/agent/editToolDefinition';
-import { AGENT_INSTRUCTIONS } from './agentInstructions';
+import { askAgent, LIVE_AGENT_MODEL } from './agentRequest';
 
-const MODEL = 'claude-opus-5-6';
-const MAX_ANSWER_TOKENS = 8_000;
 const MAX_REQUEST_BYTES = 200_000;
 // Netlify stops the function after 60 s, and then nobody hears why.
 const TIMEOUT_MS = 55_000;
@@ -60,17 +57,7 @@ export async function handleAgentRequest(
     maxRetries: 0,
   });
   try {
-    const answer = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: MAX_ANSWER_TOKENS,
-      output_config: { effort: 'medium' },
-      cache_control: { type: 'ephemeral' },
-      system: AGENT_INSTRUCTIONS,
-      tools: [EDIT_TOOL_DEFINITION],
-      messages,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-    });
+    const answer = await askAgent(client, messages, LIVE_AGENT_MODEL);
     const { content, stop_reason, usage } = answer;
     log(String(stop_reason), usage);
     return Response.json({ content, stop_reason, usage } satisfies AgentAnswer);
