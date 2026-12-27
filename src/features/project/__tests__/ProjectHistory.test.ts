@@ -12,10 +12,12 @@ import {
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
+  SET_TRACK_ORDER,
   SET_TRACK_PITCH,
   SET_TRACK_TEMPO,
   SET_TRACK_VOLUME,
   type EditCommand,
+  type ProjectState,
 } from '../projectPageReducer';
 
 const START_VOLUME = 40;
@@ -152,6 +154,77 @@ describe('ProjectHistory', () => {
     });
   });
 
+  describe('edits of one request', () => {
+    it('are one step', () => {
+      const history = createOpenedProject('a', 'b', 'c');
+      const before = history.getState();
+
+      history.edit([setVolume('a', 80)], 'request');
+      history.edit(
+        [setVolume('a', 60), [SET_TRACK_ORDER, { trackIds: ['c', 'a', 'b'] }]],
+        'request',
+      );
+      const after = history.getState();
+      expect(getTrackIds(history)).toEqual(['c', 'a', 'b']);
+
+      history.undo();
+      expect(history.getState()).toEqual(before);
+      expect(history.canUndo).toBe(false);
+      history.redo();
+      expect(history.getState()).toEqual(after);
+      expect(history.canRedo).toBe(false);
+    });
+
+    it('do not join another request, or edits of the user', () => {
+      const history = createOpenedProject('a');
+
+      history.edit([setVolume('a', 50)]);
+      history.edit([setVolume('a', 60)], 'first');
+      history.edit([setVolume('a', 70)], 'second');
+      history.edit([setVolume('a', 80)]);
+
+      const volumes = [];
+      while (history.canUndo) {
+        history.undo();
+        volumes.push(history.getState().tracks[0].volume);
+      }
+      expect(volumes).toEqual([70, 60, 50, START_VOLUME]);
+    });
+
+    it('keep what the user did in between', () => {
+      const history = createOpenedProject('a', 'b');
+
+      history.edit([setVolume('a', 80)], 'request');
+      history.edit([setVolume('b', 10)]);
+      const afterUser = history.getState();
+      history.edit([setVolume('a', 90)], 'request');
+
+      history.undo();
+      expect(history.getState()).toEqual(afterUser);
+    });
+
+    it('do not join a step that was undone', () => {
+      const history = createOpenedProject('a');
+      history.edit([setVolume('a', 50)], 'earlier');
+      history.edit([setVolume('a', 80)], 'request');
+      history.undo();
+
+      history.edit([setVolume('a', 90)], 'request');
+      history.undo();
+
+      expect(history.getState().tracks[0].volume).toBe(50);
+    });
+
+    it('leave no step when they cancel each other out', () => {
+      const history = createOpenedProject('a');
+
+      history.edit([setVolume('a', 80)], 'request');
+      history.edit([setVolume('a', START_VOLUME)], 'request');
+
+      expect(history.canUndo).toBe(false);
+    });
+  });
+
   describe('undo and redo', () => {
     it('do nothing without a step', () => {
       const history = createOpenedProject('a');
@@ -239,6 +312,37 @@ describe('ProjectHistory', () => {
 
     // Seeded, so that a failure can be repeated.
     it.each(Array.from({ length: 50 }, (_, seed) => seed))(
+      'are exact for random requests and edits in between (seed %i)',
+      (seed) => {
+        const random = createRandom(seed);
+        const history = createOpenedProject('a', 'b', 'c', 'd');
+        // The state before each step, and the request that made the step
+        const steps: { before: ProjectState; requestId?: string }[] = [];
+        for (let i = 0; i < 30; i++) {
+          const requestId = [undefined, 'first', 'second'][random(3)];
+          const before = history.getState();
+          const result = history.edit([createRandomCommand(random)], requestId);
+          if (!result.ok || !result.changed) continue;
+
+          const latest = steps.at(-1);
+          const isJoined =
+            requestId !== undefined && latest?.requestId === requestId;
+          if (!isJoined) steps.push({ before, requestId });
+          else if (isEqual(latest.before, history.getState())) steps.pop();
+        }
+        const after = history.getState();
+
+        for (const { before } of steps.toReversed()) {
+          history.undo();
+          expect(history.getState()).toEqual(before);
+        }
+        expect(history.canUndo).toBe(false);
+        while (history.canRedo) history.redo();
+        expect(history.getState()).toEqual(after);
+      },
+    );
+
+    it.each(Array.from({ length: 50 }, (_, seed) => seed))(
       'are exact for random edits (seed %i)',
       (seed) => {
         const random = createRandom(seed);
@@ -272,6 +376,10 @@ describe('ProjectHistory', () => {
   });
 });
 
+function isEqual(a: ProjectState, b: ProjectState) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 type Random = (below: number) => number;
 
 function createRandom(seed: number): Random {
@@ -284,7 +392,12 @@ function createRandom(seed: number): Random {
 
 function createRandomCommand(random: Random): EditCommand {
   const trackId = 'abcd'[random(4)];
-  switch (random(9)) {
+  switch (random(10)) {
+    case 9:
+      return [
+        SET_TRACK_ORDER,
+        { trackIds: random(2) === 0 ? [...'dbca'] : [...'cadb'] },
+      ];
     case 0:
       return [MOVE_TRACK, { fromIndex: random(4), toIndex: random(4) }];
     case 1:
