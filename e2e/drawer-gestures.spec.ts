@@ -107,7 +107,9 @@ test('the zoom and the position stay when drawers and playback change', async ({
 });
 
 for (const [drawer, title] of Object.entries(DRAWERS)) {
-  test(`with ${drawer} open, a swipe goes through all tracks`, async ({
+  // Two tests, because each swipe takes seconds where the picture is drawn
+  // without a graphics card, and all of them together took more than 30.
+  test(`with ${drawer} open, swipes go down to the mix and back up`, async ({
     page,
   }) => {
     await page.getByTitle(title).click();
@@ -118,7 +120,14 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
     }
     await swipeTimeline(page, SWIPE_PX / 2);
     await expectFocus(page, 'track-0');
-    await swipeTimeline(page, SWIPE_PX / 2);
+    expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
+  });
+
+  test(`with ${drawer} open, a short swipe or one left of the beam changes no track`, async ({
+    page,
+  }) => {
+    await page.getByTitle(title).click();
+    await swipeTimeline(page, -SWIPE_PX / 2);
     await expectFocus(page, 'track-1');
     // Slow, and not far enough.
     await swipeTimeline(page, SWIPE_PX / 8, {
@@ -127,6 +136,8 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
     await expectFocus(page, 'track-1');
     await swipeTimeline(page, SWIPE_PX / 2, { side: 'left' });
     await expectFocus(page, 'track-1');
+    await swipeTimeline(page, SWIPE_PX / 2);
+    await expectFocus(page, 'track-2');
     expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
   });
 
