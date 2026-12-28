@@ -5,8 +5,8 @@
 import type { Page } from '@playwright/test';
 import { getLevelAt } from './measureSound';
 
-/** `mix` is both sides together, half of each. */
-type Tap = 'mix' | 'left' | 'right';
+/** `mix` is both sides together, half of each, and `apart` half of what differs. */
+type Tap = 'mix' | 'left' | 'right' | 'apart';
 type Listener = Record<Tap, AnalyserNode>;
 
 declare global {
@@ -40,7 +40,7 @@ export async function listenToOutput(page: Page): Promise<void> {
           bothSides.channelCount = 2;
           bothSides.channelCountMode = 'explicit';
           const splitter = this.context.createChannelSplitter(2);
-          const [mix, left, right] = [0, 1, 2].map(() => {
+          const [mix, left, right, apart] = [0, 1, 2, 3].map(() => {
             const analyser = this.context.createAnalyser();
             analyser.fftSize = 8192;
             return analyser;
@@ -49,8 +49,16 @@ export async function listenToOutput(page: Page): Promise<void> {
           connect.call(bothSides, splitter);
           connect.call(splitter, left, 0);
           connect.call(splitter, right, 1);
+          const halfLeft = this.context.createGain();
+          const minusHalfRight = this.context.createGain();
+          halfLeft.gain.value = 0.5;
+          minusHalfRight.gain.value = -0.5;
+          connect.call(splitter, halfLeft, 0);
+          connect.call(splitter, minusHalfRight, 1);
+          connect.call(halfLeft, apart);
+          connect.call(minusHalfRight, apart);
           input = bothSides;
-          listeners.push({ mix, left, right });
+          listeners.push({ mix, left, right, apart });
           byContext.set(this.context, input);
         }
         connect.call(this, input);
@@ -80,25 +88,23 @@ export async function getOutputLevelBySide(
   return { left, right };
 }
 
-/** Loudness of what differs between the sides, relative to what is alike. */
+/**
+ * Loudness of what differs between the sides, relative to what is alike. The
+ * difference is taken in the sound itself. Two analysers that are read one
+ * after the other hold different moments when the machine is busy, and then a
+ * mono sound looked wide.
+ */
 export async function getOutputWidth(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const { left, right } = window.__listeners!.find(
+    const { mix, apart } = window.__listeners!.find(
       ({ mix }) => mix.context.state === 'running',
     )!;
-    // Read without a pause in between, so that both hold the same moment.
-    const [l, r] = [left, right].map((analyser) => {
+    const [loudnessApart, loudnessAlike] = [apart, mix].map((analyser) => {
       const samples = new Float32Array(analyser.fftSize);
       analyser.getFloatTimeDomainData(samples);
-      return samples;
+      return Math.hypot(...samples);
     });
-    let apart = 0;
-    let alike = 0;
-    for (let i = 0; i < l.length; i++) {
-      apart += (l[i] - r[i]) ** 2;
-      alike += (l[i] + r[i]) ** 2;
-    }
-    return Math.sqrt(apart / alike);
+    return loudnessApart / loudnessAlike;
   });
 }
 

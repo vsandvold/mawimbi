@@ -61,6 +61,11 @@ it.each([
     'edit-active',
   ],
   [
+    'stays as it is for the effects of the whole mix',
+    { editedTrackId: null, sheet: 'effects' },
+    'base',
+  ],
+  [
     'steps back for the one whose effects are changed',
     { editedTrackId: 'other', sheet: 'effects' },
     'edit-background',

@@ -374,9 +374,12 @@ test.describe('String mode: tracks', () => {
 
     await page.getByTitle('Previous track').click();
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+    // The whole mix is below the first track.
+    await page.getByTitle('The whole mix').click();
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
     await expect(page.getByTitle('Previous track')).toBeDisabled();
     await swipeTimeline(page, -SWIPE_PX / 2);
-    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });
 
   test('with the effects open, a tap plays, and a drag scrubs', async ({

@@ -106,6 +106,7 @@ test('a project sounds the same in a browser that has never seen it', async ({
   await installAudioContextSpy(page);
   await seedProject(page, {
     ...PROJECT,
+    mixEffects: { ...dry, tone: 5 },
     tracks: [
       {
         file: makeWavFixture(plucks(GUITAR_HZ)),
@@ -500,6 +501,37 @@ test('a file of version 3 opens and sounds as it did', async ({ page }) => {
   }
   expect(levelAt(mix, GUITAR_HZ, 0.2)).toBeLessThan(ABSENT);
   expect(levelAt(mix, SHIFTED_VOCALS_HZ, 3.1)).toBeLessThan(ABSENT);
+});
+
+/** As above: files with effects on the whole mix have version 4. */
+test('a file of version 4 opens and sounds as it did', async ({ page }) => {
+  await openProjectFile(page, path.join(FIXTURES_DIR, 'project-v4.mawimbi'));
+  await expectTracks(page, 3);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings).toMatchObject({
+    title: 'Version 4',
+    mixEffects: { crush: 20, tone: 45, echo: 50, space: 0 },
+  });
+  expect(tracks).toMatchObject([
+    { fileName: 'guitar.wav', effects: { echo: 30 } },
+    { fileName: 'cymbal.wav', startTime: 1.5 },
+    { fileName: 'vocals.wav', clips: [{ start: 3, semitones: 3 }] },
+  ]);
+
+  const mix = await exportMix(page);
+  const higherHz = VOCALS_HZ * 2 ** (3 / 12);
+  const recorded: [name: string, hz: number, from: number, level: number][] = [
+    ['guitar', GUITAR_HZ, 0.05, 0.1775],
+    ['echoes of the guitar', GUITAR_HZ, 0.8, 0.0424],
+    ['cymbal', 3000, 1.55, 0.0846],
+    ['vocals', higherHz, 3.05, 0.1589],
+    ['echo of the mix after its end', higherHz, 3.7, 0.0844],
+  ];
+  for (const [name, hz, from, level] of recorded) {
+    const dbOff = 20 * Math.log10(levelAt(mix, hz, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
 });
 
 async function deleteFromList(page: Page, project: Locator) {

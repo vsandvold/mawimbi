@@ -1,6 +1,7 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
+import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type Track } from '../tracks/types';
 import { type TranscriptionSegment } from '../transcription/types';
 
@@ -30,6 +31,7 @@ export type StoredProject = {
   id: string;
   title: string;
   tracks: Track[];
+  mixEffects?: EffectAmounts;
   nextColorId: number;
   nextIndex: number;
   createdAt: number;

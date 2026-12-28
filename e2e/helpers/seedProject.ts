@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'fs';
 import type { Page } from '@playwright/test';
+import type { EffectAmounts } from '../../src/features/tracks/EffectsChain';
 import type { Track } from '../../src/features/tracks/types';
 
 type SeedTrack = Partial<Omit<Track, 'trackId' | 'index'>> & {
@@ -11,14 +12,21 @@ type SeedTrack = Partial<Omit<Track, 'trackId' | 'index'>> & {
   file: string;
 };
 
+type SeedProject = {
+  id: string;
+  title: string;
+  tracks: SeedTrack[];
+  mixEffects?: EffectAmounts;
+};
+
 /** Track ids are `track-0`, `track-1` and so on. Leaves the page at home. */
 export async function seedProject(
   page: Page,
-  { id, title, tracks }: { id: string; title: string; tracks: SeedTrack[] },
+  { id, title, tracks, mixEffects }: SeedProject,
 ): Promise<void> {
   await page.goto('/');
   await page.evaluate(
-    async ({ id, title, tracks }) => {
+    async ({ id, title, tracks, mixEffects }) => {
       const modulePath = '/src/features/storage/ProjectStorageService.ts';
       const storage: typeof import('../../src/features/storage/ProjectStorageService') =
         await import(/* @vite-ignore */ modulePath);
@@ -39,6 +47,7 @@ export async function seedProject(
           trackId: `track-${index}`,
           index,
         })),
+        mixEffects,
         nextColorId: 0,
         nextIndex: tracks.length,
         createdAt: now,
@@ -52,6 +61,7 @@ export async function seedProject(
         track,
         audio: readFileSync(file).toString('base64'),
       })),
+      mixEffects,
     },
   );
 }

@@ -1,28 +1,31 @@
 import classNames from 'classnames';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '../../shared/ui/button';
 import { Slider } from '../../shared/ui/slider';
-import {
-  formatBpm,
-  selectConfidentTempo,
-  type TrackTempo,
-} from '../rhythm/tempo';
+import { formatBpm, selectConfidentTempo } from '../rhythm/tempo';
 import {
   EFFECT_ORDER,
   MAX_EFFECT_AMOUNT,
   MIN_EFFECT_AMOUNT,
+  type EffectAmounts,
   type EffectId,
 } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS, type EchoSubdivision } from '../tracks/echoSync';
-import { type Track, type TrackId } from '../tracks/types';
+import { type Track } from '../tracks/types';
 import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import {
   getInstrumentDisplayName,
   getInstrumentIcon,
 } from '../classification/instrumentIcons';
 import { useEffectControls } from './useEffectControls';
-import { stepFocus } from '../selection/trackInFocus';
+import { useMixEffectControls } from './useMixEffectControls';
+import {
+  type FocusStop,
+  getNeighbourStop,
+  stepFocus,
+  WHOLE_MIX,
+} from '../selection/trackInFocus';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
@@ -61,105 +64,147 @@ type EffectsBottomSheetContentProps = {
 const EffectsBottomSheetContent = ({
   tracks,
 }: EffectsBottomSheetContentProps) => {
-  const { trackInFocus } = useTrackInFocus();
-  const trackIds = useMemo(
-    () => tracks.map((track) => track.trackId),
-    [tracks],
-  );
-  const activeIndex = tracks.findIndex(
-    (track) => track.trackId === trackInFocus,
-  );
-  const activeTrack = tracks[activeIndex];
+  const { trackInFocus, isMixInFocus } = useTrackInFocus();
+  const activeTrack = tracks.find(({ trackId }) => trackId === trackInFocus);
 
   if (!activeTrack) return null;
-
-  const { r, g, b } = activeTrack.color;
-  // Absent, not disabled, when the estimate isn't trustworthy: a track with
-  // no confident tempo shows nothing rather than a greyed-out mystery (spec
-  // 007 Decision 4). Showing the number when there *is* one also keeps an
-  // octave error (2×/½×, endemic to tempo estimators) visible.
-  const tempo = selectConfidentTempo(activeTrack.tempo);
 
   return (
     <div className="effects-bottom-sheet">
       <div className="effects-bottom-sheet__header">
-        <div className="effects-bottom-sheet__identity">
-          <span
-            className="effects-bottom-sheet__color"
-            style={{ backgroundColor: `rgb(${r},${g},${b})` }}
-          />
-          <span
-            className="effects-bottom-sheet__instrument"
-            title={
-              activeTrack.instrument
-                ? getInstrumentDisplayName(activeTrack.instrument)
-                : undefined
-            }
-          >
-            {getInstrumentIcon(activeTrack.instrument)}
-          </span>
-          <span className="effects-bottom-sheet__filename">
-            {activeTrack.fileName}
-          </span>
-          {tempo && (
-            <span
-              className="effects-bottom-sheet__tempo"
-              title="Estimated tempo"
-            >
-              {formatBpm(tempo.bpm)}
+        {isMixInFocus ? (
+          <div className="effects-bottom-sheet__identity">
+            <span className="effects-bottom-sheet__color effects-bottom-sheet__color--mix" />
+            <span className="effects-bottom-sheet__filename">
+              The whole mix
             </span>
-          )}
-        </div>
-        <div className="effects-bottom-sheet__nav">
-          <Button
-            variant="outline"
-            size="icon"
-            title="Previous track"
-            onClick={() => stepFocus(trackIds, 'previous')}
-            disabled={activeIndex <= 0}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            title="Next track"
-            onClick={() => stepFocus(trackIds, 'next')}
-            disabled={activeIndex >= trackIds.length - 1}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
+          </div>
+        ) : (
+          <TrackIdentity track={activeTrack} />
+        )}
+        <StopButtons tracks={tracks} />
       </div>
-      <EffectSliders
-        trackId={activeTrack.trackId}
-        tempo={activeTrack.tempo}
-        echoSubdivision={activeTrack.echoSync}
-      />
+      {isMixInFocus ? (
+        <MixEffects />
+      ) : (
+        <TrackEffects key={activeTrack.trackId} track={activeTrack} />
+      )}
     </div>
   );
 };
 
+const TrackIdentity = ({ track }: { track: Track }) => {
+  const { r, g, b } = track.color;
+  // Absent, not disabled, when the estimate isn't trustworthy: a track with
+  // no confident tempo shows nothing rather than a greyed-out mystery (spec
+  // 007 Decision 4). Showing the number when there *is* one also keeps an
+  // octave error (2×/½×, endemic to tempo estimators) visible.
+  const tempo = selectConfidentTempo(track.tempo);
+  return (
+    <div className="effects-bottom-sheet__identity">
+      <span
+        className="effects-bottom-sheet__color"
+        style={{ backgroundColor: `rgb(${r},${g},${b})` }}
+      />
+      <span
+        className="effects-bottom-sheet__instrument"
+        title={
+          track.instrument
+            ? getInstrumentDisplayName(track.instrument)
+            : undefined
+        }
+      >
+        {getInstrumentIcon(track.instrument)}
+      </span>
+      <span className="effects-bottom-sheet__filename">{track.fileName}</span>
+      {tempo && (
+        <span className="effects-bottom-sheet__tempo" title="Estimated tempo">
+          {formatBpm(tempo.bpm)}
+        </span>
+      )}
+    </div>
+  );
+};
+
+/** Goes through the same as a swipe right of the beam: the mix, and each track. */
+const StopButtons = ({ tracks }: { tracks: Track[] }) => {
+  const stops: FocusStop[] = [
+    WHOLE_MIX,
+    ...tracks.map(({ trackId }) => trackId),
+  ];
+  const previous = getNeighbourStop(stops, 'previous');
+  return (
+    <div className="effects-bottom-sheet__nav">
+      <Button
+        variant="outline"
+        size="icon"
+        title={previous === WHOLE_MIX ? 'The whole mix' : 'Previous track'}
+        onClick={() => stepFocus(stops, 'previous')}
+        disabled={previous === null}
+      >
+        <ChevronLeft />
+      </Button>
+      <Button
+        variant="outline"
+        size="icon"
+        title="Next track"
+        onClick={() => stepFocus(stops, 'next')}
+        disabled={getNeighbourStop(stops, 'next') === null}
+      >
+        <ChevronRight />
+      </Button>
+    </div>
+  );
+};
+
+const MixEffects = () => <EffectSliders {...useMixEffectControls()} />;
+
+const TrackEffects = ({ track }: { track: Track }) => {
+  const { trackId, tempo, echoSync } = track;
+  const { setEchoSubdivision, endDrag, ...controls } = useEffectControls(
+    trackId,
+    tempo,
+    echoSync,
+  );
+  return (
+    <EffectSliders
+      {...controls}
+      onDragEnd={endDrag}
+      // Same gate as the BPM badge above — no confident tempo means the
+      // subdivision control is *absent*, not disabled: there is nothing to
+      // sync to, and a dead control would be a mystery rather than an
+      // explanation (spec 007 Goal 5).
+      echoControl={
+        selectConfidentTempo(tempo) && (
+          <EchoSubdivisions
+            selected={echoSync ?? null}
+            onSelect={setEchoSubdivision}
+          />
+        )
+      }
+    />
+  );
+};
+
 type EffectSlidersProps = {
-  trackId: TrackId;
-  tempo: TrackTempo | undefined;
-  echoSubdivision: EchoSubdivision | undefined;
+  amounts: EffectAmounts;
+  updateAmount: (effectId: EffectId, amount: number) => void;
+  commitAmount: (effectId: EffectId, amount: number) => void;
+  onDragEnd?: () => void;
+  /** Shares the row of Echo. */
+  echoControl?: ReactNode;
 };
 
 const EffectSliders = ({
-  trackId,
-  tempo,
-  echoSubdivision,
+  amounts,
+  updateAmount,
+  commitAmount,
+  onDragEnd,
+  echoControl = null,
 }: EffectSlidersProps) => {
-  const { amounts, updateAmount, commitAmount, setEchoSubdivision, endDrag } =
-    useEffectControls(trackId, tempo, echoSubdivision);
-  // Same gate as the BPM badge above — no confident tempo means the
-  // subdivision control is *absent*, not disabled: there is nothing to sync
-  // to, and a dead control would be a mystery rather than an explanation
-  // (spec 007 Goal 5).
-  const isConfident = selectConfidentTempo(tempo) !== null;
+  const canShowSync = echoControl !== null;
   const [isDragging, setIsDragging] = useState(false);
-  const [canSync, setCanSync] = useState(isConfident);
+  const [canSync, setCanSync] = useState(canShowSync);
 
   // Mounting the control narrows the Echo slider, and Radix caches the
   // slider's bounding rect at slide *start*, clearing it only at slide end —
@@ -172,8 +217,8 @@ const EffectSliders = ({
   // the control appears a fraction of a second later than it could have
   // (`/code-review` on PR #582).
   useEffect(() => {
-    if (!isDragging) setCanSync(isConfident);
-  }, [isConfident, isDragging]);
+    if (!isDragging) setCanSync(canShowSync);
+  }, [canShowSync, isDragging]);
 
   const isSyncRow = (effectId: EffectId) => effectId === 'echo' && canSync;
 
@@ -186,7 +231,7 @@ const EffectSliders = ({
 
   const finishDrag = () => {
     setIsDragging(false);
-    endDrag();
+    onDragEnd?.();
   };
 
   return (
@@ -231,12 +276,7 @@ const EffectSliders = ({
             onValueChange={(values) => updateAmount(effectId, values[0])}
             onValueCommit={(values) => commitAmount(effectId, values[0])}
           />
-          {isSyncRow(effectId) && (
-            <EchoSubdivisions
-              selected={echoSubdivision ?? null}
-              onSelect={setEchoSubdivision}
-            />
-          )}
+          {isSyncRow(effectId) && echoControl}
         </div>
       ))}
     </div>

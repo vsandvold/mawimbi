@@ -82,10 +82,13 @@ class TrackService {
   // --- Private signals (only the service writes these) ---
 
   private readonly _mutedTracks: ReadonlySignal<TrackId[]>;
+  private readonly _mixEffects = signal<EffectAmounts>(DEFAULT_EFFECT_AMOUNTS);
 
   // --- Narrow channel for reactive consumers (hooks) ---
 
   readonly signals: {
+    /** As they sound now, also while a slider is dragged. */
+    readonly mixEffects: ReadonlySignal<EffectAmounts>;
     readonly mutedTracks: ReadonlySignal<TrackId[]>;
     readonly pitch: (
       trackId: TrackId,
@@ -130,6 +133,7 @@ class TrackService {
       });
     });
     this.signals = {
+      mixEffects: this._mixEffects,
       mutedTracks: this._mutedTracks,
       pitch: (trackId) => {
         // A track that comes back by undo has a new one.
@@ -147,6 +151,17 @@ class TrackService {
 
   get mutedTracks(): TrackId[] {
     return this._mutedTracks.value;
+  }
+
+  get mixEffects(): EffectAmounts {
+    return this._mixEffects.value;
+  }
+
+  // --- Effects of the whole mix ---
+
+  setMixEffects(amounts: EffectAmounts): void {
+    this._mixEffects.value = amounts;
+    this.mixer.setMixEffects(amounts);
   }
 
   // --- One track alone ---
@@ -474,6 +489,8 @@ class TrackService {
     for (const pieces of this.pieces.values()) pieces.cancel();
     this.pieces.clear();
     this.mixer.deleteAllChannels();
+    this.mixer.resetMixEffects();
+    this._mixEffects.value = DEFAULT_EFFECT_AMOUNTS;
     this.audioSourceRepository.clear();
     this.storeVersion.value++;
   }

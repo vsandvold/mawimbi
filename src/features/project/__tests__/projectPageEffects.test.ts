@@ -199,6 +199,28 @@ describe('useAutoSave', () => {
     });
   });
 
+  it('keeps the effects of the whole mix, and forgets them when they are off', async () => {
+    const mixEffects = { crush: 0, tone: 0, echo: 30, space: 0 };
+    const load = async () => {
+      const { result, unmount } = renderHook(() => useLoadProject('test-id'));
+      await waitFor(() => expect(result.current.project).not.toBeNull());
+      unmount();
+      return result.current.project!;
+    };
+    await saveProject(createStoredProject());
+    const { rerender } = renderHook(({ state }) => useAutoSave(state), {
+      initialProps: { state: createProjectState() },
+    });
+    rerender({ state: createProjectState({ mixEffects }) });
+    await waitFor(async () =>
+      expect((await load()).mixEffects).toEqual(mixEffects),
+    );
+    rerender({ state: createProjectState() });
+    await waitFor(async () =>
+      expect((await load()).mixEffects).toBeUndefined(),
+    );
+  });
+
   it('preserves createdAt from the original stored project', async () => {
     const stored = createStoredProject({ createdAt: 1000 });
     await saveProject(stored);

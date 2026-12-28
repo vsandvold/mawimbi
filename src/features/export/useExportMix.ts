@@ -45,7 +45,10 @@ export const useExportMix = (getState: () => ProjectState) => {
     setIsExporting(true);
     message('Exporting the mix', { type: 'loading', key: MESSAGE_KEY });
     try {
-      const { title, tracks } = await waitForSound(getState, trackService);
+      const { title, tracks, mixEffects } = await waitForSound(
+        getState,
+        trackService,
+      );
       const mixTracks = toMixTracks(tracks, trackService);
       if (isClosedRef.current) return;
       if (mixTracks.length === 0) {
@@ -56,7 +59,11 @@ export const useExportMix = (getState: () => ProjectState) => {
         return;
       }
       const { sampleRate } = Tone.getContext();
-      const mix = await renderMix(mixTracks, sampleRate);
+      const mix = await renderMix(
+        mixTracks,
+        mixEffects ?? DEFAULT_EFFECT_AMOUNTS,
+        sampleRate,
+      );
       if (isClosedRef.current) return;
 
       const fileName = toFileName(title, WAV_EXTENSION);

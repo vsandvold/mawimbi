@@ -1,6 +1,8 @@
 import {
+  dismissFullscreenOverlay,
   expect,
   test,
+  swipeTimeline,
   uploadAudioFile,
   CLICK_120BPM_AUDIO,
   LONG_AUDIO,
@@ -23,8 +25,8 @@ function measureFit(page: Page) {
       available: content.clientHeight,
       needed: inner.scrollHeight,
       lastRowBottom: document
-        .querySelector('.effects-bottom-sheet__effect:last-child')!
-        .getBoundingClientRect().bottom,
+        .querySelector('.effects-bottom-sheet')!
+        .lastElementChild!.getBoundingClientRect().bottom,
       contentBottom: content.getBoundingClientRect().bottom,
     };
   });
@@ -144,5 +146,62 @@ test.describe('Tempo-synced Echo', () => {
       'aria-pressed',
       'false',
     );
+  });
+});
+
+/** Effects on the whole mix (spec 014, goal 11). */
+test.describe('The whole mix', () => {
+  test.use({ viewport: PHONE_VIEWPORT, hasTouch: true });
+
+  const echoSlider = (page: Page) =>
+    page.getByRole('slider', { name: 'Echo amount' });
+
+  /** Touches it in the middle, which sets it to about half. */
+  async function setEchoToHalf(page: Page) {
+    const track = page
+      .locator('.effects-bottom-sheet__effect', { has: echoSlider(page) })
+      .locator('[data-slot="slider"]');
+    await track.click();
+  }
+
+  const readEcho = async (page: Page) =>
+    Number(await echoSlider(page).getAttribute('aria-valuenow'));
+
+  test('a swipe goes to it, and its sliders are saved apart from the track', async ({
+    page,
+  }) => {
+    await page.goto('/project/test-id');
+    await uploadAudioFile(page, LONG_AUDIO);
+    await expectTracks(page);
+    await dismissFullscreenOverlay(page);
+    await openEffectsDrawer(page);
+
+    await swipeTimeline(page, -100);
+    await expect(page.getByText('The whole mix')).toBeVisible();
+    const fit = await measureFit(page);
+    expect(fit.needed).toBeLessThanOrEqual(fit.available);
+    expect(await readEcho(page)).toBe(0);
+    await setEchoToHalf(page);
+    expect(Math.abs((await readEcho(page)) - 50)).toBeLessThan(5);
+
+    await page.getByTitle('Next track').click();
+    expect(await readEcho(page)).toBe(0);
+    await page.getByTitle('The whole mix').click();
+    expect(Math.abs((await readEcho(page)) - 50)).toBeLessThan(5);
+
+    // Behind the drawer, only the keyboard reaches it.
+    const undo = page.getByTitle('Undo');
+    await undo.evaluate((el) => (el as HTMLElement).click());
+    await expect.poll(() => readEcho(page)).toBe(0);
+    const redo = page.getByTitle('Redo');
+    await redo.evaluate((el) => (el as HTMLElement).click());
+    await expect.poll(() => readEcho(page)).toBeGreaterThan(45);
+
+    await page.reload();
+    await expectTracks(page);
+    await dismissFullscreenOverlay(page);
+    await openEffectsDrawer(page);
+    await page.getByTitle('The whole mix').click();
+    expect(Math.abs((await readEcho(page)) - 50)).toBeLessThan(5);
   });
 });

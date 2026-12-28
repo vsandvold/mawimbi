@@ -28,6 +28,9 @@ export function useTrackService() {
     get mutedTracks(): TrackId[] {
       return service.signals.mutedTracks.value;
     },
+    get mixEffects(): EffectAmounts {
+      return service.signals.mixEffects.value;
+    },
     get focusedTracks(): TrackId[] {
       return focusSignals.focusedTracks.value;
     },
@@ -47,6 +50,8 @@ export function useTrackService() {
     focusTrack,
     unfocusTrack,
     setAlone: (trackId: TrackId | null) => service.setAlone(trackId),
+
+    setMixEffects: (amounts: EffectAmounts) => service.setMixEffects(amounts),
 
     // --- Track creation ---
 

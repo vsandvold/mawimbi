@@ -1,5 +1,11 @@
 import { type Clip } from '../tracks/clips';
-import { DEFAULT_EFFECT_AMOUNTS, type EffectId } from '../tracks/EffectsChain';
+import {
+  DEFAULT_EFFECT_AMOUNTS,
+  EFFECT_ORDER,
+  type EffectAmounts,
+  type EffectId,
+  MIN_EFFECT_AMOUNT,
+} from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type InstrumentLabel } from '../classification/instrumentLabels';
@@ -25,6 +31,8 @@ export type ProjectState = {
   nextIndex: number;
   title: string;
   tracks: Track[];
+  // Of the whole mix, on top of those of the tracks. Absent while all are off.
+  mixEffects?: EffectAmounts;
 };
 
 type AddTrackPayload = {
@@ -102,6 +110,11 @@ type SetTrackEffectPayload = {
   amount: number;
 };
 
+type SetMixEffectPayload = {
+  effectId: EffectId;
+  amount: number;
+};
+
 // Tempo-synced Echo (spec 007 Goal 5, #560). `null` turns sync off — back
 // to the fixed delay. One dispatch per tap of the subdivision control, so a
 // gesture is one undo step.
@@ -152,6 +165,7 @@ export type EditCommand =
   | [typeof MOVE_TRACK, MoveTrackPayload]
   | [typeof SET_TRACK_ORDER, SetTrackOrderPayload]
   | [typeof SET_TRACK_EFFECT, SetTrackEffectPayload]
+  | [typeof SET_MIX_EFFECT, SetMixEffectPayload]
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
   | [typeof SET_TRACK_PITCH, SetTrackPitchPayload]
   | [typeof SET_TRACK_CLIPS, SetTrackClipsPayload]
@@ -191,6 +205,7 @@ export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
 export const SET_TRACK_DURATION = 'SET_TRACK_DURATION';
 export const SET_TRACK_CLIPS = 'SET_TRACK_CLIPS';
 export const SET_TRACK_EFFECT = 'SET_TRACK_EFFECT';
+export const SET_MIX_EFFECT = 'SET_MIX_EFFECT';
 export const SET_TRACK_ECHO_SYNC = 'SET_TRACK_ECHO_SYNC';
 export const SET_TRACK_PITCH = 'SET_TRACK_PITCH';
 export const SET_TRACK_UNIT = 'SET_TRACK_UNIT';
@@ -236,6 +251,8 @@ export function projectReducer(
       return setTrackClips(state, action[1]);
     case SET_TRACK_EFFECT:
       return setTrackEffect(state, action[1]);
+    case SET_MIX_EFFECT:
+      return setMixEffect(state, action[1]);
     case SET_TRACK_ECHO_SYNC:
       return setTrackEchoSync(state, action[1]);
     case SET_TRACK_PITCH:
@@ -288,6 +305,11 @@ export function reverseProjectAction(
       const previousAmount =
         track.effects?.[effectId] ?? DEFAULT_EFFECT_AMOUNTS[effectId];
       return [SET_TRACK_EFFECT, { trackId, effectId, amount: previousAmount }];
+    }
+    case SET_MIX_EFFECT: {
+      const { effectId } = action[1];
+      const { mixEffects = DEFAULT_EFFECT_AMOUNTS } = state;
+      return [SET_MIX_EFFECT, { effectId, amount: mixEffects[effectId] }];
     }
     case SET_TRACK_ECHO_SYNC: {
       const { trackId } = action[1];
@@ -516,6 +538,15 @@ function setTrackEffect(
         : track,
     ),
   };
+}
+
+function setMixEffect(
+  { mixEffects = DEFAULT_EFFECT_AMOUNTS, ...state }: ProjectState,
+  { effectId, amount }: SetMixEffectPayload,
+): ProjectState {
+  const changed = { ...mixEffects, [effectId]: amount };
+  const isOff = EFFECT_ORDER.every((id) => changed[id] === MIN_EFFECT_AMOUNT);
+  return isOff ? state : { ...state, mixEffects: changed };
 }
 
 function setTrackEchoSync(

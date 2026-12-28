@@ -1,12 +1,19 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
-import { SET_TRACK_ECHO_SYNC } from '../../project/projectPageReducer';
+import {
+  SET_MIX_EFFECT,
+  SET_TRACK_ECHO_SYNC,
+} from '../../project/projectPageReducer';
 import { type Track, type TrackId } from '../../tracks/types';
 import EffectsBottomSheet from '../EffectsBottomSheet';
-import { setTrackInFocus } from '../../selection/trackInFocus';
+import {
+  getTrackInFocus,
+  isMixInFocus,
+  setTrackInFocus,
+} from '../../selection/trackInFocus';
 
 vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({ children }: { children: React.ReactNode }) => (
@@ -221,5 +228,37 @@ describe('Echo subdivision control', () => {
     expect(mockEdit).toHaveBeenCalledWith([
       [SET_TRACK_ECHO_SYNC, { trackId: 'track-1', subdivision: null }],
     ]);
+  });
+});
+
+describe('The whole mix', () => {
+  const goToMix = () => userEvent.click(screen.getByTitle('The whole mix'));
+  const getEcho = () => screen.getByRole('slider', { name: 'Echo amount' });
+
+  it('is the stop before the first track', async () => {
+    renderDrawer([mockTrack({ trackId: 'track-1' })]);
+    await goToMix();
+    expect(isMixInFocus()).toBe(true);
+    expect(screen.getByText('The whole mix')).toBeInTheDocument();
+    expect(screen.getByTitle('Previous track')).toBeDisabled();
+
+    await userEvent.click(screen.getByTitle('Next track'));
+    expect(isMixInFocus()).toBe(false);
+    expect(getTrackInFocus()).toBe('track-1');
+  });
+
+  it('gets the change of a slider, and no track does', async () => {
+    renderDrawer([mockTrack({ trackId: 'track-1' })]);
+    await goToMix();
+    act(() => getEcho().focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(getEcho()).toHaveAttribute('aria-valuenow', '1');
+    expect(mockEdit).toHaveBeenCalledExactlyOnceWith([
+      [SET_MIX_EFFECT, { effectId: 'echo', amount: 1 }],
+    ]);
+    await userEvent.click(screen.getByTitle('Next track'));
+    expect(getEcho()).toHaveAttribute('aria-valuenow', '0');
+    // It was saved already.
+    expect(mockEdit).toHaveBeenCalledOnce();
   });
 });

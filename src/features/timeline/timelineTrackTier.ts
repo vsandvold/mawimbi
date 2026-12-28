@@ -30,7 +30,7 @@ type TimelineFocus = {
   /** Touched in the mixer. */
   focusedTracks: TrackId[];
   dragTargetTrackId: TrackId | null;
-  /** Set as long as the sheet is open. */
+  /** Set as long as the sheet is open, but for the whole mix. */
   editedTrackId: TrackId | null;
   sheet: FocusSheet;
 };
@@ -57,7 +57,8 @@ export function getTimelineTrackTier(
   if (focusedTracks.includes(trackId)) return 'foreground';
   // What is edited has to be seen, also while it is silent.
   if (mutedTracks.includes(trackId) && !isEdited) return 'muted';
-  if (sheet === 'effects') return 'edit-background';
+  const isOtherEdited = sheet !== null && editedTrackId !== null;
+  if (isOtherEdited && sheet === 'effects') return 'edit-background';
   // Reorder drag's live "over" target — an intermediate lift between
   // foreground and background so the pending-swap preview reads as
   // moving between tracks, not a single static highlight for the whole

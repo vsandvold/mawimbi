@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
 import { createInitialState } from '../../project/projectPageReducer';
+import { DEFAULT_EFFECT_AMOUNTS } from '../../tracks/EffectsChain';
 import { STEREO_GAIN_DB } from '../../tracks/channelVolume';
 import { type Track } from '../../tracks/types';
 import renderMix, { type Mix } from '../renderMix';
@@ -49,6 +50,7 @@ const setTracks = (...tracks: Partial<Track>[]) => {
 const mount = () => renderHook(() => useExportMix(() => state));
 
 beforeEach(() => {
+  state = createInitialState('project');
   setTracks({ volume: 100 });
   trackService.whenSoundReady.mockResolvedValue(undefined);
   trackService.retrieveSound.mockReturnValue(sound);
@@ -71,6 +73,7 @@ it('renders the audible tracks as they are set, and saves the file', async () =>
         echoSync: null,
       }),
     ],
+    DEFAULT_EFFECT_AMOUNTS,
     44100,
   );
   expect(saveFile).toHaveBeenCalledExactlyOnceWith(
@@ -132,6 +135,19 @@ it('takes the clips of a track, and leaves out one that has none left', async ()
   await act(() => result.current.exportMix());
   expect(renderMix).toHaveBeenCalledExactlyOnceWith(
     [expect.objectContaining({ clips: [clip] })],
+    DEFAULT_EFFECT_AMOUNTS,
+    44100,
+  );
+});
+
+it('takes the effects of the whole mix', async () => {
+  const mixEffects = { crush: 0, tone: 20, echo: 0, space: 40 };
+  state = { ...state, mixEffects };
+  const { result } = mount();
+  await act(() => result.current.exportMix());
+  expect(renderMix).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    mixEffects,
     44100,
   );
 });
