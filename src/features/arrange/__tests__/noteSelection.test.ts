@@ -3,12 +3,10 @@ import { type NoteEvent } from '../../notes/events';
 import {
   countPhrases,
   findNoteAgain,
-  findNeighbour,
   findNoteAt,
   getLanding,
   getSelectionSpan,
   getAddress,
-  selectAround,
   selectBetween,
 } from '../noteSelection';
 import { placeNotes } from '../placedNotes';
@@ -47,17 +45,6 @@ describe('the note at the beam', () => {
   });
 });
 
-it.each([
-  ['note', 1, [1]],
-  ['phrase', 1, [0, 1]],
-  ['section', 2, [0, 1, 2, 3]],
-  ['section', 9, [0, 1, 2, 3, 4]],
-  ['track', 1, [0, 1, 2, 3, 4]],
-] as const)('%s of %s', (width, phrases, expected) => {
-  const selected = selectAround(NOTES, NOTES[1], { width, phrases });
-  expect(indices(selected)).toEqual(expected);
-});
-
 it('selects between two beats, also from the very beginning', () => {
   const events = [0, 1, 2].map((start) => ({ ...EVENTS[0], start }));
   const notes = placeNotes(events, [CLIP], 10, 0);
@@ -79,15 +66,6 @@ it('finds a note again after it was moved, and the nearest of two', () => {
     start: 22,
   });
   expect(found?.shift).toBe(20);
-});
-
-it('steps from note to note, and otherwise from phrase to phrase', () => {
-  expect(findNeighbour(NOTES, NOTES[1], 'note', 1)?.index).toBe(2);
-  expect(findNeighbour(NOTES, NOTES[0], 'note', -1)).toBeNull();
-  expect(findNeighbour(NOTES, NOTES[1], 'phrase', 1)?.index).toBe(2);
-  expect(findNeighbour(NOTES, NOTES[3], 'section', -1)?.index).toBe(0);
-  expect(findNeighbour(NOTES, NOTES[4], 'phrase', 1)).toBeNull();
-  expect(findNeighbour(NOTES, NOTES[1], 'track', 1)).toBeNull();
 });
 
 it('spans from the first beginning to the last end', () => {

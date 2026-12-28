@@ -1,24 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { getTiming, type Timing } from '../arrange/arrangeParts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { findSplit } from '../arrange/findSplit';
 import {
-  countPhrases,
-  findNeighbour,
   findNoteAgain,
   findNoteAt,
   getAddress,
-  getLanding,
   getSelectionSpan,
   getSpans,
-  selectAround,
-  selectBetween,
   type NoteAddress,
   type TrackWidth,
 } from '../arrange/noteSelection';
@@ -37,12 +24,7 @@ import {
   type PlacedNote,
   placeNotes,
 } from '../arrange/placedNotes';
-import {
-  type BeatSpan,
-  getBeatLength,
-  getBeatSpan,
-  getMoveOnBeat,
-} from '../arrange/songBeats';
+import { getBeatLength, getMoveOnBeat } from '../arrange/songBeats';
 import {
   type Boundaries,
   joinToPrevious,
@@ -65,7 +47,26 @@ import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
+import {
+  chooseExtent,
+  type Extent,
+  findNearestPart,
+  findSectionShift,
+  getPhrases,
+  getSections,
+  getTrackParts,
+  getTrackRest,
+  getTrackViews,
+  type Grid,
+  SECTION_BEATS,
+  toPart,
+  toView,
+  type TrackPart,
+} from '../selection/parts';
 import { setSelectedNotes } from '../selection/selectedNotes';
+import { getExtent } from '../selection/extent';
+import { useExtent } from '../selection/useExtent';
+import { usePartFinder } from '../selection/usePartFinder';
 import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
 import { useTrackArranging } from './useTrackArranging';
@@ -77,8 +78,6 @@ const LENGTH_STEP = 2 ** (1 / 4);
 const MOVE_HALF_BEATS = 1;
 /** To put right what was played a little early or late. */
 const FINE_MOVE_S = 0.02;
-/** A sixteenth note ahead of a beat is not meant to be on it. */
-const NOT_YET_S = 0.05;
 const LEAD_IN_BEATS = 2;
 const TAIL_BEATS = 1;
 /** Of a long selection, only its beginning is played. */
@@ -87,10 +86,14 @@ const MESSAGE_KEY = 'edit-notes';
 const NO_NOTE = -1;
 
 /**
- * A note that stays selected while the beam moves through others, or rests
- * where another one begins at the same time.
+ * What stays selected while the beam moves through other notes, or rests where
+ * another one begins at the same time, and after an edit that moved it.
  */
-type Pin = NoteAddress & {
+type Pin = {
+  current: NoteAddress;
+  /** All that is selected, as long as `extent` is what it was. */
+  notes: NoteAddress[];
+  extent: Extent;
   /** Where the beam rests. */
   time: number;
 };
@@ -98,38 +101,34 @@ type Pin = NoteAddress & {
 type NoteEditingOptions = {
   track: Track;
   beats: readonly number[];
-  width: TrackWidth;
-  /** In a section. */
-  phrases: number;
-  /** Hits have no phrases that one hears, so a section of them is this long. */
-  sectionBeats: number;
   isOnBeat: boolean;
   isAlone: boolean;
-  onSeekTo: (time: number) => void;
+  /** With `history`, it also shows that many seconds of what was heard. */
+  onGoTo: (time: number, history?: number) => void;
 };
 
 /**
  * What the edit sheet shows and does (spec 013, N1 to N4). The selection
- * follows from where the beam is, and every edit is played.
+ * follows from where the beam is and how far one has zoomed out (spec 014),
+ * and every edit is played.
  */
 export function useNoteEditing({
   track,
   beats,
-  width,
-  phrases,
-  sectionBeats,
   isOnBeat,
   isAlone,
-  onSeekTo,
+  onGoTo,
 }: NoteEditingOptions) {
   const { trackId, startTime: homeShift, duration = 0 } = track;
   const playback = usePlaybackService();
   const edit = useProjectEdit();
   const message = useMessage();
-  const { isAuditioning, audition } = useAudition(onSeekTo);
+  const { isAuditioning, audition } = useAudition(onGoTo);
   const { events, unit, analysis } = useNoteEvents(track);
   const isRefining = useFinerNotes(trackId, analysis?.melody);
   const clips = useClips(track);
+  const { extent, sectionShift, setExtent, shiftSections } = useExtent();
+  const { width } = extent;
   const [pin, setPin] = useState<Pin | null>(null);
 
   const recording = useMemo<Recording>(
@@ -143,36 +142,85 @@ export function useNoteEditing({
   const currentIndex = usePlaybackPosition((time) => {
     const isPinned = pin && (isAuditioning || pin.time === time);
     const note =
-      (isPinned && findNoteAgain(notes, pin)) || findNoteAt(notes, time);
+      (isPinned && findNoteAgain(notes, pin.current)) ||
+      findNoteAt(notes, time);
     return note ? notes.indexOf(note) : NO_NOTE;
   });
   const current = notes[currentIndex] ?? null;
-  const isInBeats = width === 'section' && unit === 'hit' && beats.length > 1;
-  const select = useCallback(
-    (from: PlacedNote | null) => {
-      if (!from) return [];
-      return isInBeats
-        ? selectBetween(notes, ...getSection(beats, from, sectionBeats))
-        : selectAround(notes, from, { width, phrases });
-    },
-    [notes, width, phrases, isInBeats, beats, sectionBeats],
+  const isPinned =
+    usePlaybackPosition((time) =>
+      pin && (isAuditioning || pin.time === time) ? 1 : 0,
+    ) === 1;
+
+  const grid = useMemo<Grid>(
+    () => ({ beats, shift: sectionShift }),
+    [beats, sectionShift],
   );
-  const selected = useMemo(() => select(current), [select, current]);
+  const phrases = useMemo(
+    () => getPhrases(notes, unit, grid),
+    [notes, unit, grid],
+  );
+  const parts = useMemo(
+    () => getTrackParts(notes, phrases, extent, grid),
+    [notes, phrases, extent, grid],
+  );
+  const part = useMemo(() => findPartOf(parts, current), [parts, current]);
+  const selected = useMemo(() => {
+    const kept =
+      isPinned && pin?.extent === extent
+        ? pin.notes.flatMap((address) => findNoteAgain(notes, address) ?? [])
+        : [];
+    return kept.length > 0 ? [...new Set(kept)] : (part?.notes ?? []);
+  }, [isPinned, pin, extent, notes, part]);
   const spans = getSpans(selected, width, clips, recording);
   const isRemoved =
-    width === 'track'
+    width === 'all'
       ? clips.length === 0
       : selected.every((note) => note.isRemoved);
 
-  const listen = (notes: PlacedNote[], note: PlacedNote | null) => {
-    const time = playback.transportTime;
-    const landing = note && width !== 'track' ? getLanding(notes, note) : time;
-    const span =
-      note && width !== 'track'
-        ? getSelectionSpan(select(note))
-        : { start: time, end: Infinity };
+  const pinTo = (part: PlacedNote[], time: number, extentThen = extent) => {
+    const addresses = part.map(getAddress);
+    setPin({
+      current: addresses.at(-1)!,
+      notes: addresses,
+      extent: extentThen,
+      time,
+    });
+  };
+
+  /** While a part is played, the beam moves, but it comes back to here. */
+  const landingRef = useRef(0);
+  const getRestingTime = () =>
+    isAuditioning ? landingRef.current : playback.transportTime;
+
+  /**
+   * An edit that makes a phrase longer does not move the view. It moves only
+   * if something else would be selected otherwise.
+   */
+  const getLandingOn = (part: PlacedNote[]) => {
+    const time = getRestingTime();
+    const atBeam = findNoteAt(notes, time);
+    const isShown = width !== 'note' && atBeam && part.includes(atBeam);
+    return isShown ? time : getTrackRest(notes, toPart(part), width);
+  };
+
+  const listen = (note: PlacedNote | null) => {
+    const time = getRestingTime();
+    const isAll = width === 'all';
+    const heard =
+      note === null || isAll
+        ? []
+        : selected.includes(note)
+          ? selected
+          : findPartOf(parts, note)!.notes;
+    const isPart = heard.length > 0;
+    const landing = isPart ? getLandingOn(heard) : time;
+    const span = isPart
+      ? getSelectionSpan(heard)
+      : { start: time, end: Infinity };
     const beat = getBeatLength(beats, span.start);
-    if (note) setPin(toPin(note, landing));
+    landingRef.current = landing;
+    if (isPart) pinTo(heard, landing);
     audition({
       aloneTrackId: isAlone ? trackId : null,
       from: Math.max(0, span.start - LEAD_IN_BEATS * beat),
@@ -200,22 +248,31 @@ export function useNoteEditing({
     const changed = findChanged(before.notes, notes);
     const isCurrent = changed.some(({ index }) => index === current?.index);
     const note = isCurrent ? current : (changed[0] ?? current);
-    listenRef.current(notes, note);
+    listenRef.current(note);
   }, [clips, notes, current, semitones, isHeard]);
 
-  const currentStart = current ? getNoteStart(current) : 0;
-  /** `start` is where `note` then begins, which stays selected. */
+  /** `toStart` is where a note then begins. All of them stay selected. */
   const editClips = (
     next: Clip[] | null,
-    start = currentStart,
-    note = current,
+    toStart: (note: PlacedNote) => number = getNoteStart,
+    edited: readonly PlacedNote[] = selected,
   ) => {
     const result = edit([[SET_TRACK_CLIPS, { trackId, clips: next }]]);
     if (!result.ok) {
       message(result.reason, { type: 'error', key: MESSAGE_KEY });
-    } else if (result.changed && note) {
+    } else if (result.changed && edited.length > 0) {
+      const addresses = edited.map((note) => ({
+        eventStart: note.event.start,
+        start: toStart(note),
+      }));
       const { transportTime: time } = playback;
-      setPin({ eventStart: note.event.start, start, time });
+      const index = current ? edited.indexOf(current) : -1;
+      setPin({
+        current: addresses.at(index)!,
+        notes: addresses,
+        extent,
+        time,
+      });
     }
   };
 
@@ -224,17 +281,16 @@ export function useNoteEditing({
     part: { clips, notes, recording },
     selection: { notes: selected, spans },
     span:
-      width === 'track' || selected.length === 0
+      width === 'all' || selected.length === 0
         ? whole
         : getSelectionSpan(selected),
     width,
-    counted:
-      isInBeats && current ? getSection(beats, current, sectionBeats)[0] : null,
+    counted: part?.counted ?? null,
     beats,
     isOnBeat,
-    onEdit: (next, shift, { notes: [first] }) =>
-      editClips(next, first && getNoteStart(first) + shift, first),
-    onSeekTo,
+    onEdit: (next, shift, { notes: edited }) =>
+      editClips(next, (note) => getNoteStart(note) + shift, edited),
+    onSeekTo: onGoTo,
   });
   const { placing } = arranging;
 
@@ -242,26 +298,26 @@ export function useNoteEditing({
     trackId,
     selected,
     // To show where it would go.
-    whole: placing?.span ?? (width === 'track' ? whole : null),
+    whole: placing?.span ?? (width === 'all' ? whole : null),
     isLit: isAuditioning || !playback.isPlaying,
     semitones,
   });
   useLayoutEffect(() => {
-    if (width === 'track') keepSelection({ kind: 'track', trackId });
+    if (width === 'all') keepSelection({ kind: 'track', trackId });
     else if (selected.length === 0) keepSelection(null);
     else {
       const addresses = selected.map(getAddress);
       keepSelection({ kind: 'notes', trackId, notes: addresses });
     }
   }, [trackId, width, selected]);
-  const home = (current?.event.start ?? 0) + homeShift;
+  const getHome = ({ event }: PlacedNote) => event.start + homeShift;
 
   const editBoundaries = (next: Boundaries | null, refusal: string) => {
     if (!next) {
       message(refusal, { type: 'info', key: MESSAGE_KEY });
       return;
     }
-    if (current) setPin(toPin(current, playback.transportTime));
+    if (current) pinTo([current], playback.transportTime);
     const result = edit([
       [SET_TRACK_BOUNDARIES, { trackId, boundaries: next }],
     ]);
@@ -272,7 +328,7 @@ export function useNoteEditing({
     editClips(changeGain(clips, spans, changeDb, recording));
 
   const shiftPitch = (step: -1 | 1) => {
-    if (width !== 'track') {
+    if (width !== 'all') {
       editClips(changePitch(clips, spans, step, recording));
       return;
     }
@@ -283,7 +339,9 @@ export function useNoteEditing({
     if (!result.ok) message(result.reason, { type: 'error', key: MESSAGE_KEY });
   };
 
-  const changeDuration = (ratio: number) =>
+  const changeDuration = (ratio: number) => {
+    const [first] = selected;
+    const begin = first ? getNoteStart(first) : 0;
     editClips(
       changeLength(
         clips,
@@ -292,7 +350,9 @@ export function useNoteEditing({
         recording,
         notes.map(({ from }) => from),
       ),
+      (note) => begin + (getNoteStart(note) - begin) * ratio,
     );
+  };
 
   const move = (direction: -1 | 1) => {
     const start = selected[0] ? getNoteStart(selected[0]) : whole.start;
@@ -308,14 +368,35 @@ export function useNoteEditing({
       return;
     }
     const next = moveNotes(clips, spans, moved, recording);
-    editClips(next, currentStart + moved);
+    editClips(next, (note) => getNoteStart(note) + moved);
   };
 
-  const findNext = (direction: -1 | 1) => {
-    if (!current) return null;
-    return isInBeats
-      ? findOnBeat(notes, beats, current, direction)
-      : findNeighbour(notes, current, width, direction);
+  const sections = useMemo(
+    () =>
+      getSections(
+        phrases,
+        grid,
+        width === 'section' ? extent.beats : SECTION_BEATS,
+      ),
+    [phrases, grid, width, extent],
+  );
+
+  const goTo = (target: TrackPart, then: Extent = extent, history?: number) => {
+    const rest = getTrackRest(notes, target, then.width);
+    playback.pause();
+    pinTo(target.notes, rest, then);
+    onGoTo(rest, history);
+  };
+
+  const findShift = (direction: -1 | 1) =>
+    part && findSectionShift(part, phrases, beats, direction);
+
+  const canStep = (direction: -1 | 1) => {
+    if (placing) return true;
+    if (width === 'all' || !part) return false;
+    return width === 'section'
+      ? findShift(direction) !== null
+      : parts[parts.indexOf(part) + direction] !== undefined;
   };
 
   const step = (direction: -1 | 1) => {
@@ -323,13 +404,60 @@ export function useNoteEditing({
       arranging.stepPlace(direction);
       return;
     }
-    const note = findNext(direction);
-    if (!note) return;
-    const landing = getLanding(notes, note);
-    playback.pause();
-    setPin(toPin(note, landing));
-    onSeekTo(landing);
+    if (!part || !canStep(direction)) return;
+    if (width !== 'section') {
+      goTo(parts[parts.indexOf(part) + direction]);
+      return;
+    }
+    // A swipe moves on by a whole section. This moves where they begin.
+    const shift = findShift(direction)!;
+    const moved = getSections(phrases, { beats, shift }, extent.beats);
+    const first = part.first + direction;
+    const target = part.counted
+      ? findNearestPart(moved, beats[shift], getCountedStart)
+      : moved.find((section) => section.first === first);
+    shiftSections(shift);
+    if (target) goTo(target);
   };
+
+  const getViews = () =>
+    getTrackViews(notes, phrases, current, grid, {
+      time: playback.transportTime,
+      totalTime: playback.totalTime,
+    });
+
+  /** A tap on the path: goes to the part of that kind at the beam. */
+  const select = (nextWidth: TrackWidth) => {
+    const next =
+      nextWidth === width ? extent : { width: nextWidth, beats: SECTION_BEATS };
+    const view = getViews().find((view) => view.width === next.width) ?? null;
+    const target = findPartOf(
+      getTrackParts(notes, phrases, next, grid),
+      current,
+    );
+    setExtent(next);
+    if (next.width === 'all' || !target) {
+      playback.pause();
+      onGoTo(playback.transportTime, view?.seconds);
+    } else {
+      const seconds = next.width === 'note' ? view?.seconds : toView(target);
+      goTo(target, getExtent(), seconds);
+    }
+  };
+
+  usePartFinder({
+    findRest: (time) => {
+      if (width === 'all' || placing) return null;
+      const target = findNearestPart(parts, time, (part) =>
+        width === 'note' ? part.start : part.end,
+      );
+      if (!target) return null;
+      const rest = getTrackRest(notes, target, width);
+      pinTo(target.notes, rest);
+      return rest;
+    },
+    onZoom: (history) => setExtent(chooseExtent(getViews(), history)),
+  });
 
   const beginnings = (events ?? []).map(({ start }) => start);
   const corrections = track.boundaries ?? NO_CORRECTIONS;
@@ -354,38 +482,44 @@ export function useNoteEditing({
     );
   };
 
-  const parts: readonly Part[] = width === 'track' ? clips : selected;
+  const pieces: readonly Piece[] = width === 'all' ? clips : selected;
   return {
     unit,
     current,
     selected,
     isRemoved,
     isSearching: events === null || isRefining,
-    isEditable: duration > 0 && (width === 'track' || current !== null),
+    isEditable: duration > 0 && (width === 'all' || current !== null),
     // A hit has no pitch, and no length that one could change.
     isTunable: unit !== null && unit !== 'hit',
     isRendering: !isHeard,
-    gains: getValues(parts, ({ gainDb = 0 }) => gainDb),
+    gains: getValues(pieces, ({ gainDb = 0 }) => gainDb),
     pitches:
-      width === 'track'
+      width === 'all'
         ? [semitones]
-        : getValues(parts, ({ semitones = 0 }) => semitones),
-    stretches: getValues(parts, ({ stretch = 1 }) => stretch),
+        : getValues(pieces, ({ semitones = 0 }) => semitones),
+    stretches: getValues(pieces, ({ stretch = 1 }) => stretch),
     noteNumber: currentIndex + 1,
     noteCount: notes.length,
-    phraseCount: countPhrases(notes),
-    /** Of a section that is counted in beats, or null. */
-    beatCount:
-      isInBeats && current
-        ? getSection(beats, current, sectionBeats)[0].count
-        : null,
+    extent,
+    /** The kinds of part that the beam is in, and which one of each. */
+    place: {
+      note: currentIndex + 1,
+      phrase: findIndexOf(phrases, current) + 1,
+      section: findIndexOf(sections, current) + 1,
+    },
+    phraseCount: phrases.length,
+    /** From the first to the last phrase, from 0. */
+    phrases: part && { first: part.first, last: part.last },
+    /** Of a part that is counted in beats, or null. */
+    beatCount: part?.counted?.count ?? null,
+    select,
     arranging,
-    canStep: (direction: -1 | 1) =>
-      placing !== null || findNext(direction) !== null,
+    canStep,
     step,
-    listen: () => listen(notes, current),
-    remove: () => editClips(removeNotes(clips, spans, recording), home),
-    restore: () => editClips(restoreNotes(clips, spans, recording), home),
+    listen: () => listen(current),
+    remove: () => editClips(removeNotes(clips, spans, recording), getHome),
+    restore: () => editClips(restoreNotes(clips, spans, recording), getHome),
     soften: () => changeVolume(-GAIN_STEP_DB),
     strengthen: () => changeVolume(GAIN_STEP_DB),
     lower: () => shiftPitch(-1),
@@ -446,8 +580,22 @@ function useSelectedNotes({
   useLayoutEffect(() => () => setSelectedNotes(null), []);
 }
 
-function toPin(note: PlacedNote, time: number): Pin {
-  return { ...getAddress(note), time };
+function findPartOf(
+  parts: readonly TrackPart[],
+  note: PlacedNote | null,
+): TrackPart | null {
+  return parts[findIndexOf(parts, note)] ?? null;
+}
+
+function findIndexOf(
+  parts: readonly TrackPart[],
+  note: PlacedNote | null,
+): number {
+  return note ? parts.findIndex(({ notes }) => notes.includes(note)) : NO_NOTE;
+}
+
+function getCountedStart({ start, counted }: TrackPart): number {
+  return counted?.start ?? start;
 }
 
 function findChanged(before: PlacedNote[], after: PlacedNote[]): PlacedNote[] {
@@ -460,11 +608,11 @@ function findChanged(before: PlacedNote[], after: PlacedNote[]): PlacedNote[] {
   return after.filter((note) => !known.has(describe(note)));
 }
 
-type Part = Pick<Clip, 'gainDb' | 'semitones' | 'stretch'>;
+type Piece = Pick<Clip, 'gainDb' | 'semitones' | 'stretch'>;
 
 function getValues(
-  parts: readonly Part[],
-  getValue: (part: Part) => number,
+  parts: readonly Piece[],
+  getValue: (piece: Piece) => number,
 ): number[] {
   return [...new Set(parts.map(getValue))];
 }
@@ -480,33 +628,4 @@ function getClipsSpan(
     start: Math.min(...clips.map(({ start }) => start)),
     end: Math.max(...clips.map(getClipEnd)),
   };
-}
-
-/** The beats from the one that a hit is on, and how exactly it has to be. */
-function getSection(
-  beats: readonly number[],
-  hit: PlacedNote,
-  count: number,
-): [BeatSpan, Timing] {
-  const start = getNoteStart(hit);
-  const timing = getTiming(getBeatLength(beats, start), true);
-  // One that is a little early is meant to be on the beat.
-  return [getBeatSpan(beats, start + timing.snap - NOT_YET_S, count), timing];
-}
-
-/** The first hit on a later beat, or on the last beat before that has one. */
-function findOnBeat(
-  notes: readonly PlacedNote[],
-  beats: readonly number[],
-  current: PlacedNote,
-  direction: -1 | 1,
-): PlacedNote | null {
-  const getBeat = (note: PlacedNote) => getSection(beats, note, 1)[0].start;
-  const beat = getBeat(current);
-  if (direction === 1)
-    return notes.find((note) => getBeat(note) > beat) ?? null;
-  const last = notes.findLast((note) => getBeat(note) < beat);
-  return last
-    ? (notes.find((note) => getBeat(note) === getBeat(last)) ?? null)
-    : null;
 }

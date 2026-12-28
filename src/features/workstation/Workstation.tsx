@@ -210,6 +210,17 @@ const Workstation = (props: WorkstationProps) => {
     [],
   );
 
+  /** After a tap that asked for another place, which the picture glides to. */
+  const handleGoTo = useCallback(
+    (time: number, history?: number) => {
+      if (timelineRef.current) timelineRef.current.glideTo(time, history);
+      else playback.seekTo(time);
+    },
+    // playback is a stable ref from context
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   // Show the timeline when tracks exist or when recording is active.
   // Use the recording state machine signal (not local state) so the
   // timeline stays visible during the async stop-recording transition
@@ -306,7 +317,7 @@ const Workstation = (props: WorkstationProps) => {
         isOpen={isEditOpen}
         onOpenChange={handleEditOpenChange}
         onHeightChange={handleContentSheetHeightChange}
-        onSeekTo={handleSeekTo}
+        onGoTo={handleGoTo}
         onShowEffects={toggleEffects}
         tracks={tracks}
         beats={grid}

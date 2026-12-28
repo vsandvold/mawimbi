@@ -136,6 +136,11 @@
     opacity 0.2s ease-out;
 }
 
+/* A ring around all of them, rather than one more */
+.track-switcher__dot--mix {
+  border: 1.5px solid #fff;
+}
+
 .track-switcher__dot--current {
   transform: scale(1.7);
   opacity: 1;

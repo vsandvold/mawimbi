@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — What the picture shows is what is selected
+
+**Decision:** The edit sheet has no buttons for the width of a selection. The zoom chooses it (spec 014, step 3): the part whose length is nearest to what is in view. Below the tracks, the whole mix is one more stop.
+**Found while building:**
+- **Hits and very long phrases are counted.** A drum loop has no pauses, so the phrases found in it were the whole song. Hits, and phrases longer than a section, are cut into 8 beats on the grid.
+- **Swipes come to rest only while it is quiet.** While playing, and with a wheel, nothing snaps: the position is on its way anyway.
+- **All of the mix cannot be removed, copied or moved,** only a section of it. All of a track can.
+- **A section of the mix is framed in the song strip, but not lit on the ribbons,** because all of them would be.
+**Confirmed by the owner:** the way of selecting, in the prototype. The four points above are not.
+**Source:** `specs/014-editing-by-touch.md`, issue #699.
+
 ## 2026-12-28 — Features depend on each other in one direction, and lint checks it
 
 **Decision:** Features are sorted into layers (`FEATURE_LAYERS` in `eslint.config.js`). Each may use its own layer and those below. What stood in the way was moved, not rewritten. New are `storage/`, `selection/` and `timeline/`, and `ProjectPage` is in `workstation/`, because it puts everything together.
@@ -87,6 +98,8 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Source:** `specs/013-clips-and-arranging.md`, milestone 6; issue #671.
 
 ## 2026-12-27 — The selected note is where the beam is, and one track is in focus
+
+**Partly superseded** by "What the picture shows is what is selected" above: the beam still says which note, but the zoom says how much around it, and swiping between tracks needs an open drawer.
 
 **Decision:** The edit sheet (`EditBottomSheet`, `useNoteEditing`) has no selection of its own: it is the last note that began at the position of the transport. Edit mode is gone. In its place, one track is in focus as long as a project is open (`trackInFocus.ts`), for the effects and the edit sheet alike, and a swipe right of the beam or the arrows there change it at any time.
 **Pausing now goes back to what was heard.** The transport runs ahead of the speaker, and more so with wireless headphones. Without this, a pause selected a note that nobody had heard yet, and went on after it.

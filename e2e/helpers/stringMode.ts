@@ -127,13 +127,21 @@ export async function seekAndDraw(page: Page, time: number): Promise<void> {
 /** Scrolls there as a trackpad does, and waits for the seek to land. */
 export async function scrubTo(page: Page, time: number): Promise<void> {
   const phantom = page.locator('.scrubber__phantom');
-  const position = await phantom.evaluate((el) => el.scrollLeft);
+  const { position, zoom } = await phantom.evaluate((el) => ({
+    position: el.scrollLeft,
+    zoom:
+      (el.scrollWidth - el.clientWidth) / window.__mawimbi!.playback.totalTime,
+  }));
   await phantom.hover();
-  await page.mouse.wheel(time * DEFAULT_ZOOM - position, 0);
-  await expect.poll(() => getEngineTime(page)).toBeCloseTo(time, 2);
-  await expect
-    .poll(() => readStage(page).then((stage) => stage.time))
-    .toBeCloseTo(time, 2);
+  await page.mouse.wheel(time * zoom - position, 0);
+  // Zoomed out, a pixel is more than that.
+  const precision = Math.max(0.005, 1.5 / zoom);
+  const expectThere = (getTime: () => Promise<number>) =>
+    expect
+      .poll(async () => Math.abs((await getTime()) - time))
+      .toBeLessThan(precision);
+  await expectThere(() => getEngineTime(page));
+  await expectThere(() => readStage(page).then((stage) => stage.time));
 }
 
 /** What each track shows, in the order of the tracks. */

@@ -6,10 +6,11 @@ import type { Page, Route } from '@playwright/test';
 import { expect, makeWavFixture, test, type WavSegment } from './fixtures';
 import {
   expectSelected,
+  goToMix,
   exportSound,
   levelIn,
   openSheet as openEditSheet,
-  tap,
+  select as selectPart,
 } from './helpers/editSheet';
 import { cut, getLevelAt } from './helpers/measureSound';
 import { seedAnalysis } from './helpers/seedAnalysis';
@@ -19,7 +20,7 @@ import {
   listenToOutput,
   recordOutput,
 } from './helpers/soundOutput';
-import { expectTracks } from './helpers/stringMode';
+import { expectTracks, scrubTo } from './helpers/stringMode';
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -272,13 +273,15 @@ test('a new pitch is heard while playing, and gone after one tap, also after a r
   await expectVocalsAt(page, VOCALS_HZ, SHIFTED_VOCALS_HZ);
 });
 
-const PART_S = 2;
+/** Fast, so that a section is short. */
+const BEAT_S = 0.25;
+const PART_S = 16 * BEAT_S;
 /** An onset is found this much early, and the app puts it right. */
 const ONSET_LEAD_S = 0.013;
 /** Four parts, each with a tone of its own. */
 const PARTS_HZ = [440, 660, 880, 1100];
 
-/** A song of 8 seconds in which every part can be told from the others. */
+/** A song of four sections, in which every part can be told from the others. */
 async function openSong(page: Page) {
   await storeSession(page);
   const tones = PARTS_HZ.map((frequencyHz): WavSegment => {
@@ -293,7 +296,9 @@ async function openSong(page: Page) {
         instrument: 'guitar',
         volume: 90,
         effects: dry,
-        tempo: { bpm: 120, confidence: 4 },
+        tempo: { bpm: 60 / BEAT_S, confidence: 4 },
+        // So few notes for so many beats would be taken for hits.
+        unit: 'note',
       },
     ],
   });
@@ -303,7 +308,7 @@ async function openSong(page: Page) {
       start: i * PART_S,
       seconds: 0.9 * PART_S,
     })),
-    beatSeconds: 0.5,
+    beatSeconds: BEAT_S,
     seconds: PARTS_HZ.length * PART_S,
     firstBeat: -ONSET_LEAD_S,
   });
@@ -346,18 +351,18 @@ test('"repeat this part" is heard, and gone after one tap', async ({
   );
   await openSong(page);
   await openEditSheet(page);
-  await tap(page, 'Song');
-  await tap(page, 'Half');
-  await page.getByTitle('Next beat').click({ clickCount: 4, delay: 50 });
-  await expectSelected(page, '0:02.0 – 0:04.0');
+  await goToMix(page);
+  await scrubTo(page, PART_S + 0.1);
+  await selectPart(page, 'Section');
+  await expectSelected(page, '0:04.0 – 0:08.0');
   await page.getByRole('button', { name: 'Close' }).click();
 
   // The selection stays when its sheet is gone.
   await openSheet(page);
-  await expect(sheet(page)).toContainText('Selected: 0:02.0 to 0:04.0');
+  await expect(sheet(page)).toContainText('Selected: 0:04.0 to 0:08.0');
   await ask(page, 'Repeat this part');
   await expect(sheet(page)).toContainText('You hear it twice now.');
-  await expect(sheet(page)).toContainText('Guitar · Longer0:08 → 0:10');
+  await expect(sheet(page)).toContainText('Guitar · Longer0:16 → 0:20');
   await expect(inSheet(page, 'Undo')).toBeInViewport({ ratio: 1 });
   await expectParts(page, [0, 1, 1, 2, 3]);
 
@@ -366,8 +371,8 @@ test('"repeat this part" is heard, and gone after one tap', async ({
   const project = JSON.parse(content[0].text.replace(/<.?project>/g, ''));
   expect(project.selection).toEqual({
     track: 'song',
-    from: { second: 2, beat: 5 },
-    to: { second: 4, beat: 9 },
+    from: { second: 4, beat: 17 },
+    to: { second: 8, beat: 33 },
   });
   // Notes, but far too short for a sound.
   expect(project.tracksFromTopToBottom[0].noteCount).toBe(PARTS_HZ.length);

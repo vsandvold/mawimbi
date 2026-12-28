@@ -13,11 +13,13 @@ export function createHorizontalScroller(
 ): TimelineScroller {
   let ownPosition = 0;
   let askedPosition = 0;
+  let asked = { time: 0, pixelsPerSecond: 0 };
   return {
     moveTo: (time, pixelsPerSecond) => {
       const phantom = phantomRef.current;
       if (!phantom) return;
       askedPosition = time * pixelsPerSecond;
+      asked = { time, pixelsPerSecond };
       const position = Math.trunc(askedPosition);
       if (phantom.scrollLeft !== position) phantom.scrollLeft = position;
       ownPosition = phantom.scrollLeft; // the browser may have cut it off
@@ -28,6 +30,12 @@ export function createHorizontalScroller(
       // Safari reports positions beyond the ends while it bounces.
       const end = phantom.scrollWidth - phantom.clientWidth;
       const position = Math.min(Math.max(phantom.scrollLeft, 0), end);
+      // Zoomed out, a pixel can be a second. Where nobody has moved it, the
+      // time that was asked for is the exact one.
+      const isUnmoved =
+        phantom.scrollLeft === Math.trunc(askedPosition) &&
+        asked.pixelsPerSecond === pixelsPerSecond;
+      if (isUnmoved) return asked.time;
       return position / pixelsPerSecond;
     },
     isAtEnd: () => {

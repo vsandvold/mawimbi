@@ -1,12 +1,18 @@
 import {
   type CSSProperties,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
-import { setWidestZoom } from '../timeline/zoomSignals';
+import { getPartFinder } from '../selection/partFinder';
+import {
+  isZoomedByHand,
+  setHistoryInView,
+  setWidestZoom,
+} from '../timeline/zoomSignals';
 import { useZoom } from '../timeline/useZoom';
 import { FlowStage } from './FlowStage';
 import {
@@ -48,6 +54,15 @@ const StringStage = ({ style, params, ...props }: StringStageProps) => {
     () => lookBack(params, pixelsPerSecond, width),
     [params, pixelsPerSecond, width],
   );
+  const lastZoomRef = useRef(pixelsPerSecond);
+  useLayoutEffect(() => {
+    const history = historyOf(shownParams);
+    setHistoryInView(history);
+    // Another width shows more or less as well, but nobody asked for that.
+    const isZoomed = lastZoomRef.current !== pixelsPerSecond;
+    lastZoomRef.current = pixelsPerSecond;
+    if (isZoomed && isZoomedByHand()) getPartFinder()?.onZoom(history);
+  }, [shownParams, pixelsPerSecond]);
   const { totalTime } = usePlaybackService();
   useEffect(() => {
     if (width === 0 || totalTime === 0) return;

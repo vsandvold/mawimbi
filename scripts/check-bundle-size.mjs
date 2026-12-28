@@ -9,8 +9,9 @@ const ASSETS = 'dist/assets';
 // 22 until finding notes no longer pulled code of the picture into the first
 // chunk. It is in this one now, and both together are as large as before.
 // 24 until the picture could zoom out to the whole song (spec 014), which is
-// about 1 KB of renderer.
-const LIMIT_KB = 26;
+// about 1 KB of renderer. 26 until the zoom selected (spec 014, step 3): the
+// mix as a stop, coming to rest at a part, and gliding to one.
+const LIMIT_KB = 28;
 
 const files = readdirSync(ASSETS).filter((name) =>
   /^StringTimeline-.*\.(js|css)$/.test(name),

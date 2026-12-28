@@ -10,10 +10,8 @@ import {
   Copy,
   Magnet,
   Merge,
-  Minus,
   MoveHorizontal,
   Play,
-  Plus,
   Repeat,
   Scissors,
   SlidersHorizontal,
@@ -25,7 +23,7 @@ import {
   Volume1,
   Volume2,
 } from 'lucide-react';
-import { type SelectionWidth, type TrackWidth } from '../arrange/noteSelection';
+import { type TrackWidth } from '../arrange/noteSelection';
 import { type PlacedNote } from '../arrange/placedNotes';
 import { type EventUnit } from '../tracks/eventUnit';
 import { getPitchName } from '../notes/pitchName';
@@ -38,13 +36,11 @@ import {
 import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
-import EditWidths from './EditWidths';
+import EditPath from './EditPath';
 import { formatPosition } from '../../shared/formatPosition';
 import PlacingControls from './PlacingControls';
 import { useNoteEditing } from './useNoteEditing';
 
-const MIN_SECTION_PHRASES = 2;
-const MIN_SECTION_BEATS = 1;
 /** Two or three names say what a chord is. More do not fit. */
 const MAX_PITCH_NAMES = 3;
 
@@ -59,15 +55,11 @@ type Page = 'sound' | 'arrange';
 
 /** What stays when another track comes into focus. */
 export type NoteSettings = {
-  phrases: number;
-  sectionBeats: number;
   isAlone: boolean;
   page: Page;
 };
 
 export const DEFAULT_NOTE_SETTINGS: NoteSettings = {
-  phrases: 4,
-  sectionBeats: 8,
   isAlone: false,
   page: 'sound',
 };
@@ -75,11 +67,9 @@ export const DEFAULT_NOTE_SETTINGS: NoteSettings = {
 type NoteControlsProps = {
   track: Track;
   beats: readonly number[];
-  width: TrackWidth;
-  onWidthChange: (width: SelectionWidth) => void;
   isOnBeat: boolean;
   onOnBeatChange: (isOnBeat: boolean) => void;
-  onSeekTo: (time: number) => void;
+  onGoTo: (time: number, history?: number) => void;
   onShowEffects: () => void;
   settings: NoteSettings;
   onSettingsChange: (settings: NoteSettings) => void;
@@ -89,40 +79,31 @@ type NoteControlsProps = {
 const NoteControls = ({
   track,
   beats,
-  width,
-  onWidthChange,
   isOnBeat,
   onOnBeatChange,
-  onSeekTo,
+  onGoTo,
   onShowEffects,
   settings,
   onSettingsChange,
 }: NoteControlsProps) => {
   const onChange = (change: Partial<NoteSettings>) =>
     onSettingsChange({ ...settings, ...change });
-  const { isAlone, page, sectionBeats } = settings;
+  const { isAlone, page } = settings;
   const editing = useNoteEditing({
     track,
     beats,
-    width,
-    phrases: settings.phrases,
-    sectionBeats,
     isOnBeat,
     isAlone,
-    onSeekTo,
+    onGoTo,
   });
-  const { isRemoved, isEditable, phraseCount, beatCount, current } = editing;
-  const { arranging } = editing;
+  const { isRemoved, isEditable, beatCount, place, arranging } = editing;
+  const { width } = editing.extent;
   const { placing } = arranging;
   const unitLabel = UNIT_LABELS[editing.unit ?? 'note'];
   const canChange = isEditable && !isRemoved;
 
-  // Counted from what is there, so that the first tap already does something.
-  const phrasesLeft = phraseCount - (current?.phrase ?? 0);
-  const phrases = Math.min(settings.phrases, phrasesLeft);
-  const isInBeats = beatCount !== null;
   const stepName =
-    placing || isInBeats
+    placing || (width === 'section' && beatCount !== null)
       ? 'beat'
       : width === 'note'
         ? unitLabel.toLowerCase()
@@ -130,19 +111,42 @@ const NoteControls = ({
 
   return (
     <div className="edit-sheet">
+      <EditPath
+        steps={[
+          { width: 'all', name: 'Track' },
+          { width: 'section', name: 'Section', number: place.section },
+          { width: 'phrase', name: 'Phrase', number: place.phrase },
+          { width: 'note', name: unitLabel, number: place.note },
+        ]}
+        selected={width}
+        onSelect={editing.select}
+        disabled={placing !== null}
+        previous={
+          <IconButton
+            title={`Previous ${stepName}`}
+            onClick={() => editing.step(-1)}
+            disabled={!editing.canStep(-1)}
+          >
+            <ChevronLeft />
+          </IconButton>
+        }
+        next={
+          <IconButton
+            title={`Next ${stepName}`}
+            onClick={() => editing.step(1)}
+            disabled={!editing.canStep(1)}
+          >
+            <ChevronRight />
+          </IconButton>
+        }
+      />
+
       <div className="edit-sheet__row">
-        <IconButton
-          title={`Previous ${stepName}`}
-          onClick={() => editing.step(-1)}
-          disabled={!editing.canStep(-1)}
-        >
-          <ChevronLeft />
-        </IconButton>
         <div className="edit-sheet__selection" role="status">
           <span className="edit-sheet__name">
             {placing
               ? `To ${formatPosition(placing.span.start)}`
-              : describeSelection(editing, width, phrases, unitLabel)}
+              : describeSelection(editing, unitLabel)}
           </span>
           <span className="edit-sheet__detail">
             {placing
@@ -150,13 +154,6 @@ const NoteControls = ({
               : describeState(editing, track)}
           </span>
         </div>
-        <IconButton
-          title={`Next ${stepName}`}
-          onClick={() => editing.step(1)}
-          disabled={!editing.canStep(1)}
-        >
-          <ChevronRight />
-        </IconButton>
         {!placing && (
           <>
             <IconButton
@@ -178,13 +175,6 @@ const NoteControls = ({
           </>
         )}
       </div>
-
-      <EditWidths
-        width={width}
-        onWidthChange={onWidthChange}
-        unitLabel={unitLabel}
-        disabled={placing !== null}
-      />
 
       {placing ? (
         <PlacingControls
@@ -241,41 +231,7 @@ const NoteControls = ({
                 />
               </>
             )}
-            {width === 'section' && !isInBeats && (
-              <>
-                <ActionButton
-                  label="Fewer"
-                  icon={<Minus />}
-                  onClick={() => onChange({ phrases: phrases - 1 })}
-                  disabled={phrases <= MIN_SECTION_PHRASES}
-                />
-                <ActionButton
-                  label="More"
-                  icon={<Plus />}
-                  onClick={() => onChange({ phrases: phrases + 1 })}
-                  disabled={phrases >= phrasesLeft}
-                />
-              </>
-            )}
-            {isInBeats && (
-              <>
-                <ActionButton
-                  label="Half"
-                  icon={<Minus />}
-                  onClick={() =>
-                    onChange({ sectionBeats: Math.floor(beatCount / 2) })
-                  }
-                  disabled={beatCount <= MIN_SECTION_BEATS}
-                />
-                <ActionButton
-                  label="Double"
-                  icon={<Plus />}
-                  onClick={() => onChange({ sectionBeats: beatCount * 2 })}
-                  disabled={beatCount < sectionBeats}
-                />
-              </>
-            )}
-            {width === 'track' && (
+            {width === 'all' && (
               <ActionButton
                 label="Effects"
                 icon={<SlidersHorizontal />}
@@ -387,7 +343,7 @@ const ArrangeRows = ({
           onClick={arranging.repeat}
           disabled={!canChange}
         />
-        {width === 'track' ? (
+        {width === 'all' ? (
           <>
             <ActionButton
               label="Begin here"
@@ -445,30 +401,19 @@ const ArrangeRows = ({
   );
 };
 
-function describeSelection(
-  {
-    current,
-    noteNumber,
-    noteCount,
-    phraseCount,
-    beatCount,
-    isSearching,
-  }: Editing,
-  width: TrackWidth,
-  phrases: number,
-  unitLabel: string,
-): string {
-  if (width === 'track') return 'Whole track';
-  if (!current) {
-    return isSearching ? 'Finding the notes…' : 'No notes found';
+function describeSelection(editing: Editing, unitLabel: string): string {
+  const { noteNumber, noteCount, phrases, phraseCount, beatCount } = editing;
+  const { width } = editing.extent;
+  if (width === 'all') return 'Whole track';
+  if (!phrases) {
+    return editing.isSearching ? 'Finding the notes…' : 'No notes found';
   }
   if (width === 'note') return `${unitLabel} ${noteNumber} of ${noteCount}`;
   if (beatCount !== null) {
     return beatCount === 1 ? '1 beat' : `${beatCount} beats`;
   }
-  const first = current.phrase + 1;
-  const last = Math.min(phraseCount, first + phrases - 1);
-  return width === 'phrase' || last === first
+  const [first, last] = [phrases.first + 1, phrases.last + 1];
+  return last === first
     ? `Phrase ${first} of ${phraseCount}`
     : `Phrases ${first}–${last} of ${phraseCount}`;
 }

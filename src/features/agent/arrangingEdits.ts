@@ -376,7 +376,7 @@ function findSongSpan(draft: SongDraft, what: unknown): Span {
 
 function toWholeTrack(draft: SongDraft, trackId: TrackId): Target {
   const { clips, notes, recording } = draft.getPart(trackId);
-  const spans = getSpans([], 'track', clips, recording);
+  const spans = getSpans([], 'all', clips, recording);
   const span = draft.getTrackSpan(trackId);
   return { kind: 'track', span, selection: { notes, spans } };
 }

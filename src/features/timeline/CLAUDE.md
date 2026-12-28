@@ -9,3 +9,7 @@ Adding _any_ `useState` whose setter fires from an effect in this hook (directly
 ## What the browser may do with a touch is fixed when the finger lands
 
 `touch-action` is read once, at the touch's start. With `pan-x`, the browser can take a finger away at any later moment to scroll, and what it held is dropped (`pointercancel`). So while Edit or Effects is open the timeline has `touch-action: none`, and `useDragScroll` moves it. Without a drawer the browser scrolls, with its own momentum. A change to one way of scrolling has to be tried with the other as well (`e2e/drawer-gestures.spec.ts`).
+
+## A scroll position is whole pixels, a rest is an exact time
+
+Zoomed out, a pixel is a second or more. Where a swipe comes to rest is therefore passed on as a time (`scroller.moveTo`), and `readTime` gives that very time back until somebody scrolls or zooms. Working it out from `scrollLeft` instead ends in the part beside the one that was meant.

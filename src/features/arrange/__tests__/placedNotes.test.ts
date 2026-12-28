@@ -4,7 +4,7 @@ import { type Clip } from '../../tracks/clips';
 import { getTiming, type Part } from '../arrangeParts';
 import { copyTime, removeTime, repeatTime } from '../arrangeSong';
 import { repeatNotes } from '../arrangeTrack';
-import { countPhrases, selectAround } from '../noteSelection';
+import { countPhrases } from '../noteSelection';
 import { moveNotes, removeNotes, restoreNotes } from '../operations';
 import { getNoteStart, placeNotes } from '../placedNotes';
 
@@ -25,10 +25,7 @@ describe('phrases of the song', () => {
     const clips = repeatTime([part()], { start: 0.5, end: 4.5 }, 1, TIMING)[0]!;
     const notes = place(clips);
     expect(countPhrases(notes)).toBe(4);
-    const second = selectAround(notes, notes[5], {
-      width: 'phrase',
-      phrases: 1,
-    });
+    const second = notes.filter(({ phrase }) => phrase === notes[5].phrase);
     expect(second.map(getNoteStart).map(round)).toEqual([4.5, 5.5, 6.5, 7.5]);
     expect(second.map(({ index }) => index)).toEqual([0, 1, 2, 3]);
   });

@@ -371,6 +371,14 @@ export function useTimelineScroll({
     debouncedSetTransportTime();
   };
 
+  /** For whoever moves the scroller in place of the user: the seek waits. */
+  const extendScrub = () => {
+    scrubStateRef.current = nextScrubState(scrubStateRef.current, {
+      type: 'lateMomentum',
+    });
+    debouncedSetTransportTime();
+  };
+
   // True from a user-initiated gesture until its debounced seek commits
   // (gestureActive or pendingSeek — see scrubGesture.ts). Geometry-change
   // resyncs must not fire in this window: they would snap the scroller back to
@@ -403,6 +411,9 @@ export function useTimelineScroll({
     handleTouchEnd,
     handleWheel,
     handleScroll,
+    extendScrub,
+    /** Whether playback goes on after the scrub. */
+    willResume: () => armedResumeEpochRef.current !== null,
     isUserScrubbing,
     syncScrollToTime,
   };

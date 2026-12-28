@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import { SCRUB_MOVEMENT_THRESHOLD_PX } from './scrubGesture';
 import { type Intent } from './timelineGesture';
+import { type TimelineScroller } from './useTimelineScroll';
 
 /** How long the momentum lasts: the distance is the speed times this. */
 const GLIDE_MS = 325;
@@ -9,6 +10,22 @@ const SPEED_WINDOW_MS = 80;
 /** Slower than this per ms, the finger had come to rest. */
 const MIN_GLIDE_SPEED = 0.05;
 const GLIDE_END_PX = 0.5;
+/** To a place that is known, however far it is. */
+const REST_MS = 260;
+
+type DragScrollOptions = {
+  phantomRef: RefObject<HTMLElement | null>;
+  isEnabled: boolean;
+  getIntent: () => Intent;
+  scroller: TimelineScroller;
+  pixelsPerSecond: number;
+  /** Where a scroll that would end at `time` rests, or null to let it be. */
+  findRest: (time: number) => number | null;
+  /** There is more to come, so the seek has to wait. */
+  onMoving: () => void;
+  /** Goes there at once. */
+  isReduced: boolean;
+};
 
 type Sample = { x: number; at: number };
 
@@ -17,13 +34,13 @@ type Sample = { x: number; at: number };
  *
  * What the browser may do with a touch is fixed when the finger lands. With
  * its own scrolling, it could take away a finger that holds something (spec
- * 014, decision 4). So there the browser scrolls nothing, and this does.
+ * 014, decision 4). So there the browser scrolls nothing, and this does. It
+ * also ends where a part is shown whole, if one is selected.
  */
-export function useDragScroll(
-  phantomRef: RefObject<HTMLElement | null>,
-  isEnabled: boolean,
-  getIntent: () => Intent,
-) {
+export function useDragScroll(options: DragScrollOptions) {
+  const { phantomRef, isEnabled, getIntent } = options;
+  const latestRef = useRef(options);
+  latestRef.current = options;
   const landedAtRef = useRef(0);
   const samplesRef = useRef<Sample[]>([]);
   // Less than a pixel can get lost with each step.
@@ -57,6 +74,27 @@ export function useDragScroll(
     glideRef.current = requestAnimationFrame(step);
   };
 
+  const restAt = (time: number) => {
+    const from = phantomRef.current?.scrollLeft ?? 0;
+    const startedAt = performance.now();
+    const duration = latestRef.current.isReduced ? 0 : REST_MS;
+    const step = (now: number) => {
+      const { scroller, pixelsPerSecond, onMoving } = latestRef.current;
+      const share =
+        duration > 0 ? Math.min(1, (now - startedAt) / duration) : 1;
+      if (share === 1) {
+        scroller.moveTo(time, pixelsPerSecond);
+      } else {
+        const left = (1 - Math.max(0, share)) ** 3;
+        const goal = time * pixelsPerSecond;
+        phantomRef.current!.scrollLeft = goal + (from - goal) * left;
+        glideRef.current = requestAnimationFrame(step);
+      }
+      onMoving();
+    };
+    glideRef.current = requestAnimationFrame(step);
+  };
+
   const handlePointerDown = (event: React.PointerEvent) => {
     stopGlide();
     landedAtRef.current = event.clientX;
@@ -78,8 +116,13 @@ export function useDragScroll(
     samplesRef.current = [];
     const isReleased = event.type === 'pointerup';
     if (!isEnabled || !isReleased || getIntent() !== 'scroll') return;
-    const speed = getSpeed(samples, event.timeStamp);
-    if (Math.abs(speed) > MIN_GLIDE_SPEED) glide(speed);
+    const { scroller, pixelsPerSecond, findRest } = options;
+    const measured = getSpeed(samples, event.timeStamp);
+    const speed = Math.abs(measured) > MIN_GLIDE_SPEED ? measured : 0;
+    const reached = scroller.readTime(pixelsPerSecond) ?? 0;
+    const rest = findRest(reached + (speed * GLIDE_MS) / pixelsPerSecond);
+    if (rest !== null) restAt(rest);
+    else if (speed !== 0) glide(speed);
   };
 
   return { handlePointerDown, handlePointerMove, handlePointerEnd };

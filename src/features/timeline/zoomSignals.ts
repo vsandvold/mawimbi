@@ -9,6 +9,8 @@ const ZOOM_STEP_FACTOR = 1.5;
 
 const _pixelsPerSecond = signal(DEFAULT_PIXELS_PER_SECOND);
 const _widestZoom = signal(MIN_PIXELS_PER_SECOND);
+const _history = signal(0);
+let isByHand = true;
 
 // Narrow channel for reactive consumers (hooks)
 export const signals = {
@@ -21,16 +23,38 @@ export function getPixelsPerSecond(): number {
   return _pixelsPerSecond.value;
 }
 
+/** Seconds of what was heard that the picture shows, as it was drawn last. */
+export function getHistoryInView(): number {
+  return _history.value;
+}
+
 export function zoomIn(): void {
-  _pixelsPerSecond.value = clampZoom(_pixelsPerSecond.value * ZOOM_STEP_FACTOR);
+  setZoom(_pixelsPerSecond.value * ZOOM_STEP_FACTOR);
 }
 
 export function zoomOut(): void {
-  _pixelsPerSecond.value = clampZoom(_pixelsPerSecond.value / ZOOM_STEP_FACTOR);
+  setZoom(_pixelsPerSecond.value / ZOOM_STEP_FACTOR);
 }
 
+/** By hand, which also chooses what is selected. */
 export function setZoom(value: number): void {
+  isByHand = true;
   _pixelsPerSecond.value = clampZoom(value);
+}
+
+/** On the way to something that is selected already. */
+export function followZoom(value: number): void {
+  isByHand = false;
+  _pixelsPerSecond.value = clampZoom(value);
+}
+
+export function isZoomedByHand(): boolean {
+  return isByHand;
+}
+
+/** Only the view knows, because it depends on its width. */
+export function setHistoryInView(seconds: number): void {
+  _history.value = seconds;
 }
 
 /**
@@ -44,6 +68,7 @@ export function setWidestZoom(pixelsPerSecond: number): void {
 export function resetZoom(): void {
   _pixelsPerSecond.value = DEFAULT_PIXELS_PER_SECOND;
   _widestZoom.value = MIN_PIXELS_PER_SECOND;
+  isByHand = true;
 }
 
 function clampZoom(value: number): number {

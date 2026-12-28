@@ -18,6 +18,7 @@ import {
   isPlaying,
   levelIn,
   openSheet,
+  select,
   type Sound,
   tap,
 } from './helpers/editSheet';
@@ -144,20 +145,21 @@ test.describe('the note at the beam', () => {
     await expect(page.locator('.overview-strip')).toHaveCSS('opacity', '1');
     await expectFrame(page, 0, NOTE_S);
 
-    await tap(page, 'Phrase');
+    await select(page, 'Phrase');
     await expectSelected(page, 'Phrase 1 of 3');
     await expectFrame(page, 0, 4 * NOTE_S);
     await page.getByTitle('Next phrase').click();
     await expectFrame(page, PHRASE_S, PHRASE_S + 4 * NOTE_S);
 
     await page.getByTitle('Previous phrase').click();
-    await tap(page, 'Section');
+    await select(page, 'Section');
     await expectSelected(page, 'Phrases 1–3 of 3');
-    await tap(page, 'Fewer');
-    await expectSelected(page, 'Phrases 1–2 of 3');
-    await expectFrame(page, 0, PHRASE_S + 4 * NOTE_S);
+    await expectFrame(page, 0, 2 * PHRASE_S + 4 * NOTE_S);
+    await page.getByTitle('Next phrase').click();
+    await expectSelected(page, 'Phrases 2–3 of 3');
+    await expectFrame(page, PHRASE_S, 2 * PHRASE_S + 4 * NOTE_S);
 
-    await tap(page, 'Track');
+    await select(page, 'Track');
     await expectSelected(page, 'Whole track');
     await expectFrame(page, 0, SECONDS);
 
@@ -218,7 +220,7 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
     await openMelody(page);
     await openSheet(page);
     for (const width of ['Note', 'Phrase', 'Section', 'Track']) {
-      await tap(page, width);
+      await select(page, width);
       await expectReachable(page);
     }
   });
@@ -251,6 +253,8 @@ test.describe('what is heard', () => {
   test('softer, louder and moved, it is only itself that changes', async ({
     page,
   }) => {
+    // Four exports take 28 s on a fast machine.
+    test.setTimeout(90_000);
     await openMelody(page);
     const before = await exportMelody(page);
     const hz = toHz(MIDIS[2]);
@@ -307,7 +311,8 @@ test.describe('what is heard', () => {
     await page.getByTitle('Close').click();
     await page.getByTitle('Play', { exact: true }).click();
     await expect
-      .poll(() => getOutputLevel(page, toHz(PAD_MIDI)))
+      // The song is over after a few seconds.
+      .poll(() => getOutputLevel(page, toHz(PAD_MIDI)), { intervals: [50] })
       .toBeGreaterThan(0.01);
   });
 });
@@ -382,7 +387,7 @@ test.describe('pitch and length', () => {
   }) => {
     await openMelody(page);
     await selectNote(page, 0);
-    await tap(page, 'Phrase');
+    await select(page, 'Phrase');
     await tap(page, 'Lower');
     await tap(page, 'Shorter');
     const ratio = 2 ** -0.25;
@@ -395,7 +400,7 @@ test.describe('pitch and length', () => {
     }
 
     await openSheet(page);
-    await tap(page, 'Track');
+    await select(page, 'Track');
     await tap(page, 'Higher');
     await expect
       .poll(() => getTrack(page).then((track) => track.pitchSemitones))
@@ -524,7 +529,11 @@ test.describe('changing tracks right of the beam', () => {
 
     await page.getByTitle('Track below').click();
     await expectFocus(page, PAD);
+    await page.getByTitle('Track below').click();
+    await expectFocus(page, 'mix');
     await expect(page.getByTitle('Track below')).toBeDisabled();
+    await page.getByTitle('Track above').click();
+    await expectFocus(page, PAD);
     await page.getByTitle('Track above').click();
     await expectFocus(page, MELODY);
     expect(await getEngineTime(page)).toBe(time);
@@ -697,7 +706,9 @@ function expectSameLength(
   const levelAfter = (span: [number, number]) =>
     db(levelIn(after, span, toHz(midiAfter)) / level);
   expect(Math.abs(levelAfter([begin + 0.01, begin + 0.06]))).toBeLessThan(2);
-  expect(Math.abs(levelAfter([end - 0.09, end - 0.04]))).toBeLessThan(2);
+  // Twice as long, it is 1.9 to 2.04 dB softer there, a little different each
+  // time it is rendered.
+  expect(Math.abs(levelAfter([end - 0.09, end - 0.04]))).toBeLessThan(2.5);
   // The library lets a sound die away over half of its window.
   expect(levelAfter([end + 0.1, end + 0.2])).toBeLessThan(-40);
 }

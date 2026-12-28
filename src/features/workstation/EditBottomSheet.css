@@ -67,21 +67,38 @@
   flex: 0 0 52px;
 }
 
-.edit-sheet__widths {
-  gap: 0;
+.edit-sheet__path {
+  display: flex;
+  flex: 1;
+  min-width: 0;
 }
 
-.edit-sheet__widths .edit-sheet__button {
-  border-radius: 0;
+/* As wide as their names, which can have a number */
+.edit-sheet__path .edit-sheet__button {
+  flex: 1 1 auto;
+  min-width: 44px;
   margin-left: -1px;
+  padding: 0 2px;
+  border-radius: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.edit-sheet__widths .edit-sheet__button:first-child {
+.edit-sheet__path .edit-sheet__step--within {
+  color: var(--foreground);
+}
+
+.edit-sheet__path .edit-sheet__button[aria-pressed='true'] {
+  color: var(--background);
+}
+
+.edit-sheet__path .edit-sheet__button:first-child {
   margin-left: 0;
   border-radius: 8px 0 0 8px;
 }
 
-.edit-sheet__widths .edit-sheet__button:last-child {
+.edit-sheet__path .edit-sheet__button:last-child {
   border-radius: 0 8px 8px 0;
 }
 
@@ -139,8 +156,13 @@
     padding-inline: 6px;
   }
 
-  .edit-sheet__row:nth-child(-n + 2) {
-    flex: 1 1 49%;
+  /* The path needs more than its half, because its names have numbers. */
+  .edit-sheet__row:first-child {
+    flex: 1 1 60%;
+  }
+
+  .edit-sheet__row:nth-child(2) {
+    flex: 1 1 37%;
   }
 
   .edit-sheet__row:first-child {
