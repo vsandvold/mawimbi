@@ -16,6 +16,10 @@ What is not obvious here, beside the general traps in the CLAUDE.md of the repos
 
 A part rests with its end at the beam, but 0.04 s before it (`getRest`), because at the end itself the next one is selected. Whatever moves the borders of parts (`shiftSections`, On beat) has to move the beam along, or the selection jumps to a neighbour. An edit is played when the clips have changed, not when a button is tapped, which is why undo is heard too. Which track it is about is `trackInFocus`: it lasts as long as the project is open, and changes nothing one hears.
 
+## A change that is dragged is not an edit until the finger lifts
+
+`usePartChanges` works out each value from the clips as they were when the drag began (`plan`), and only the picture shows it, through `clipsPreview`. So whatever reads `track.clips` while a finger is down gets the old ones. Everything that ends a drag without a release has to end in `revert`, and so does any change of the song from elsewhere: that is what `basis` is for. What a tap does goes the same way without the preview. `DrawerSlider` always ends a drag with `onCommit` or `onCancel`, unlike a Radix slider (below).
+
 ## CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).
