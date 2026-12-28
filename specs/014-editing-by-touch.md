@@ -1,8 +1,8 @@
 # 014 — Editing by touch: zoom to select, hold to change
 
-**Status:** Draft
+**Status:** Issues filed (approved by the owner 2026-12-28)
 **Date:** 2026-12-28
-**Issues:** (filled by /spec-to-issues)
+**Issues:** #696 (tracking), #697 to #705 (steps 1 to 9)
 
 ## Summary
 
