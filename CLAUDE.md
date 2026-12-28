@@ -65,7 +65,7 @@ Session defaults: **ground nontrivial work with `/kb read` before planning, and 
 - **Tailwind CSS 4** + **shadcn/ui** components (Radix primitives) in `src/shared/ui/`; dark theme default via `ThemeProvider` (`shared/hooks/useTheme.tsx`); toasts via **sonner** (wrapped by `shared/message.ts`)
 - **React Router 7** (library mode)
 - **@dnd-kit** for drag-and-drop track reordering in the Mixer
-- **ML**: `@huggingface/transformers` + `onnxruntime-web` + `essentia.js` (instrument classification), `@spotify/basic-pitch` (melody transcription), `@huggingface/transformers` Whisper (`onnx-community/whisper-base_timestamped`, lyrics transcription) — inference in Web Workers
+- **ML**: `onnxruntime-web` + `essentia.js` (instrument classification), `@spotify/basic-pitch` (melody transcription), `@huggingface/transformers` Whisper (`onnx-community/whisper-base_timestamped`, lyrics transcription) — inference in Web Workers
 - **idb** for IndexedDB persistence
 - **Vitest** + React Testing Library (unit), **Playwright** (e2e)
 - **Node 26 LTS** (see `.nvmrc`), **npm** as package manager
@@ -124,7 +124,7 @@ When adding a feature, create a new directory under `features/` and co-locate ev
 
 ### Design Principles
 
-- **Signal ownership.** Every signal has exactly one owning service or module. Only the owner writes to it. Signals are private; consumers use one of two channels:
+- **Signal ownership.** Every signal has exactly one owning service or module. Only the owner writes to it. Signals are private (one exception: `TrackService.getSignals()` hands out the writable per-track signals, which `useChannelControls` and `useEffectControls` write for live feedback, and `useTrackControlsSync` after undo/redo); consumers use one of two channels:
   - **Plain getters** (`service.playbackState`, `getPixelsPerSecond()`) — snapshot read, no subscription. For tests, workflows, event handlers.
   - **`signals` accessor** (`service.signals.playbackState`) — exposes a `ReadonlySignal` for reactive consumers. Only used inside bridge hooks that call `useSignals()`.
 - **Services as state machines.** Services define their own state, transitions, and guards, and silently reject invalid transitions. Callers use service functions (`play()`, `arm()`), never direct state manipulation.
@@ -136,13 +136,13 @@ When adding a feature, create a new directory under `features/` and co-locate ev
 
 **PlaybackService** (`features/playback/`) — Playback state machine: `stopped → playing ⇄ paused → stopped`. Signals: `playbackState`, `transportTime`, `totalTime`, `isPlaying`. API: `play()`, `pause()`, `stop()`, `togglePlayback()`, `rewind()`, `seekTo()`. Auto-rewinds when playing from the end of the timeline. `pause()` puts the position back to what was heard last, because the transport runs ahead of the speaker.
 
-**RecordingService** (`features/recording/`) — Recording state machine: `idle → armed → recording → idle`. Signals: `recordingState`, `isCountingIn`, `isRecording`. Encapsulates `MicrophoneService` (Tone.UserMedia wrapper) and `WorkletRecorder` (AudioWorklet PCM capture; falls back to `Tone.Recorder`, with a console warning, if worklet init fails). API: `arm()`, `disarm()`, `toggleArm()`, `startRecording()`, `stopRecording()`, `startCountIn()`, `stopCountIn()`, `isTransportLocked()`, `prepareMicrophone()`, `closeMicrophone()`, `getLoudness()`, `getMicrophoneSource()`. The `armed` state models the GarageBand workflow: arm, position, then play to record.
+**RecordingService** (`features/recording/`) — Recording state machine: `idle → armed → recording → idle`. Signals: `recordingState`, `isCountingIn`, `isRecording`, `isMonitoring`, `monitorVolume`. Encapsulates `MicrophoneService` (Tone.UserMedia wrapper) and `WorkletRecorder` (AudioWorklet PCM capture; falls back to `Tone.Recorder`, with a console warning, if worklet init fails). API: `arm()`, `disarm()`, `toggleArm()`, `startRecording()`, `stopRecording()`, `startCountIn()`, `stopCountIn()`, `isTransportLocked()`, `prepareMicrophone()`, `closeMicrophone()`, `getLoudness()`, `getMicrophoneSource()`, `enableMonitoring()`, `disableMonitoring()`, `setMonitorVolume()`, `startOverdubRecording()`, `stopOverdubRecording()`, `discardRecording()`, `createMagnitudeSource()`. The `armed` state models the GarageBand workflow: arm, position, then play to record.
 
-**TrackService** (`features/tracks/`) — Track creation/restoration, per-track `volume`/`mute`/`solo` signals (auto-synced to mixer channels via internal effects), computed `mutedTracks`. Encapsulates `MixerService` (Tone.Player + Tone.Channel chain per track). Loudness normalization on upload. `focusSignals.ts` (same directory) owns focused track IDs.
+**TrackService** (`features/tracks/`) — Track creation/restoration, per-track `volume`/`mute`/`solo` signals (auto-synced to mixer channels via internal effects), computed `mutedTracks`. Encapsulates `MixerService` (`TrackPlayer` → `EffectsChain` → `Tone.Channel` per track). Loudness normalization on upload. `focusSignals.ts` (same directory) owns focused track IDs.
 
-**AudioService** (`features/audio/`) — Singleton that bootstraps the Tone.js context and creates PlaybackService, RecordingService, TrackService, and TrackAnalysisCache. `AudioService.startAudio()` is invoked once by the `AudioStartup` component on mount; it waits for a user gesture to start the AudioContext. Don't call it elsewhere.
+**AudioService** (`features/audio/`) — Singleton that bootstraps the Tone.js context and creates PlaybackService, RecordingService, TrackService, InstrumentClassificationService, TranscriptionService, AnalysisWorkerClient and TrackAnalysisCache. `AudioService.startAudio()` is invoked once by the `AudioStartup` component on mount; it waits for a user gesture to start the AudioContext. Don't call it elsewhere.
 
-Audio flow: upload → decode `AudioBuffer` + create Blob URL → `TrackService.createTrack()` → `Tone.Transport` controls playback.
+Audio flow: upload → `TrackService.createTrack()` (decodes the `AudioBuffer`, creates the Blob URL) → `Tone.Transport` controls playback.
 
 ### State Management
 
@@ -157,20 +157,20 @@ React Router 7 (library mode) in `src/App.tsx`: Home (`/`), Project (`/project/:
 ## Non-Obvious Patterns
 
 ### Reducer actions are tuples
-Both project and workstation reducers use `[ACTION_TYPE, payload?]` tuples, **not** `{ type, payload }` objects:
+The project reducer uses `[ACTION_TYPE, payload?]` tuples, **not** `{ type, payload }` objects:
 ```ts
-dispatch(['ADD_TRACK', { trackId, fileName }]);
-dispatch(['MOVE_TRACK', { fromIndex, toIndex }]);
+dispatch(['ADD_TRACK', { trackId, fileName, duration, volume }]);
+edit([['MOVE_TRACK', { fromIndex, toIndex }]]);
 ```
 
 ### Mixer displays tracks in reverse order
-`Mixer.tsx` reverses the track array for visual stacking. Drag-and-drop indices are converted back before dispatching `MOVE_TRACK`, so callers always deal with logical (non-reversed) indices.
+`Mixer.tsx` reverses the track array for visual stacking. Drag-and-drop indices are converted back before editing with `MOVE_TRACK`, so callers always deal with logical (non-reversed) indices.
 
 ### @dnd-kit is PointerSensor only
 `Mixer.tsx` registers only `PointerSensor` (not `MouseSensor` or `TouchSensor`), intentionally, to unify pointer events across devices.
 
 ### Volume slider uses dB conversion
-Channel volume (slider 0–100) is converted to decibels inside `MixerService`: `20 * Math.log((value + 1) / 101)` — not in components. `MicrophoneService`'s monitor volume slider (spec 005) reuses the same formula, then `Tone.dbToGain()` to get the linear value `Tone.Gain`'s `gain` param expects (unlike a channel's volume, which is already a dB-unit param).
+Channel volume (slider 0–100) is converted to decibels by `sliderToDb` (`tracks/sliderDb.ts`): `20 * Math.log((value + 1) / 101)` — not in components. `getChannelVolumeDb` (`channelVolume.ts`) adds the normalization and stereo gain for `MixerService`. `MicrophoneService`'s monitor volume slider (spec 005) reuses the same formula, then `Tone.dbToGain()` to get the linear value `Tone.Gain`'s `gain` param expects (unlike a channel's volume, which is already a dB-unit param).
 
 ### Intentional dependency omissions in hooks
 Several `useEffect`/`useCallback` deps arrays intentionally omit stable refs (services, `dispatch`) with `eslint-disable-next-line react-hooks/exhaustive-deps` comments. Don't "fix" these — adding the deps causes spurious re-runs.
@@ -192,6 +192,10 @@ Low-latency mic capture needs echo cancellation/noise suppression/AGC off, mono,
 
 ### `Tone.BitCrusher`'s constructor options type omits `wet`, though the node has one
 Its two overloads are `(bits?: number)` and `(options?: Partial<BitCrusherWorkletOptions>)` — and `BitCrusherWorkletOptions` descends from `ToneAudioWorkletOptions`, *not* from `EffectOptions`, so `wet` is missing from the type even though `BitCrusher extends Effect` and the runtime constructor accepts it (`Effect`'s constructor reads `options.wet`). Passing `{ bits, wet, context }` is a `tsc` error, not a runtime one. Set it on the param instead — `crusher.wet.value = wet` — rather than casting the options object; both `EffectsChain.ensureNode` and `renderTrackOffline`'s `buildEffectsChain` do this (#558). Worth checking the declared option type before assuming any worklet-backed Tone effect takes the full `Effect` option set.
+
+### Check whether a new effect connects asynchronously before mapping its wet to 1.0
+
+`Tone.BitCrusher` passes no sound on its wet path until its worklet module has loaded, while the dry path is already turned down. At wet 1.0 the first activation in a session silences the track for a moment, which is why `CRUSH_MAX_WET` is 0.8 (`EffectsChain.ts`, PR #578).
 
 ### A track is a list of clips, and only `getClips(track)` says what plays when
 
@@ -259,7 +263,7 @@ IndexedDB writes fail when storage is full, and an unawaited one fails silently 
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).
 
 ### Global shortcuts must leave text fields alone
-`useKeypress` listens on the document, so without its check for `input` and `textarea`, a space typed in the agent's field started playback. Any new listener for keys on the document needs the same check.
+`useKeypress` listens for `keyup` on the window, so without its check for `input` and `textarea`, a space typed in the agent's field started playback. Any new global key listener needs the same check.
 
 ### Two single-class modifiers on the same element don't "compose" — the later-declared one wins
 When JS applies two modifier classes of equal specificity to one element (e.g. a "muted" and an "in the background" class, both setting `opacity`), CSS doesn't merge or prioritize by "logical" intent — whichever rule is declared later in the stylesheet wins outright for that property, regardless of which class name reads as more specific in the component. A combined selector (`.a.b { ... }`) has strictly higher specificity than either alone and wins independent of declaration order — use it whenever two modifier classes can legitimately land on the same element and one must dominate. Caught in code review before shipping (spec 004 milestone 2, #490).
@@ -317,7 +321,7 @@ A "have I already synced this?" check that compares incoming numbers against sto
 A `.then()`/`.catch()` callback of a long-running background operation still runs after the user has deleted the track it was working on. If it writes to IndexedDB then, it leaves a row that nothing ever deletes. Both places that save such results check first: `useTrackAnalysis` (`isDeleted()`: the cache entry is gone, mawimbi#540) and `TranscriptionService` (`isRemoved(trackId)`, #580). Any new job needs the same check, right before the write.
 
 ### A cached Transferable payload must be cloned before every `postMessage` transfer, or the cache corrupts itself after the first send
-`postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
+`postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls, as the app once did) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
 
 ### Basic Pitch fails at certain lengths unless silence is added
 TensorFlow.js joins the model's windows 16 at a time, and a group of one gives a shader that does not compile. One in 16 lengths above 26 s therefore gave no notes at all, with only an error in the console (#677). `avoidSingleWindow` in `MelodyExtractor.ts` adds silence there. Give sound to the model through `extractMelody` only, and check a new version of the library at 574,785 samples of 22,050 Hz.
@@ -359,7 +363,7 @@ When fixing a bug, always write a failing test that demonstrates the bug **befor
 Vitest + React Testing Library, jsdom environment. `setupTests.ts` globally provides:
 - A full mock of `tone` (transport, context with `rawContext`, node factories) — prevents Web Audio API initialization in jsdom
 - A `react-router-dom` partial mock: `useNavigate`, `useLocation`, `useParams`
-- Stubs for `ResizeObserver` and `HTMLCanvasElement.getContext`
+- Stubs for `ResizeObserver`, `setPointerCapture`, blob URLs and `matchMedia` (canvas `getContext` does not work in jsdom)
 
 `clearMocks: true` in `vite.config.ts` resets mock call counts between tests. `fake-indexeddb` is available for storage tests.
 
@@ -388,6 +392,8 @@ After implementation changes that affect the UI:
 2. If a visual regression test fails because the UI intentionally changed, update the snapshot: `npx playwright test e2e/visual.spec.ts -g "<test name>" --update-snapshots`
 3. Commit the updated snapshot(s) alongside your code changes
 
+When all e2e tests fail from one point on, search the log for `[WebServer]` first. Do not edit `src/` while they run: the development server reloads the page in the middle of a test. The remote environment's default Node is older than `.nvmrc`'s, so if something behaves differently here than in CI, run it on Node 26 first.
+
 **In a headless/sandboxed environment (no display — e.g. a Claude Code session):** always use `npm run test:e2e:list` (or pass `--reporter=list` explicitly) instead of the default `npm run test:e2e` / `npx playwright test`. `playwright.config.ts`'s `reporter: 'html'` auto-opens the report in a browser on failure whenever `CI` isn't set — harmless with a real display, but with no browser to open it hangs **indefinitely with no error output**, which is easy to mistake for a genuinely stuck test or app bug. Real CI is unaffected: GitHub Actions sets `CI=true`, which the html reporter's own `open` option already treats as `'never'`.
 
 **Iterating on a single spec quickly:** start the dev server once and reuse it across runs instead of paying Playwright's `webServer` startup cost on every invocation (`webServer.reuseExistingServer` is already configured to detect and reuse it):
@@ -397,7 +403,7 @@ until curl -sf http://localhost:5173 > /dev/null; do sleep 1; done
 npx playwright test e2e/your-spec.spec.ts --reporter=list
 ```
 
-**Touch gestures (swipe scrub, touch drag-reorder):** Playwright's mouse API cannot exercise touch paths — use CDP touch events (`Input.dispatchTouchEvent` via `page.context().newCDPSession`) in a `hasTouch: true` context. For @dnd-kit drags, a small (~5px) initial move activates the PointerSensor and movement must be stepped (~10 steps, ~16ms apart) or collision detection never fires (PRs #92, #97; helpers in `e2e/mixer-reorder.spec.ts` and `e2e/swipe-playback.spec.ts`).
+**Touch gestures (swipe scrub, touch drag-reorder):** Playwright's mouse API cannot exercise touch paths — use CDP touch events (`Input.dispatchTouchEvent` via `page.context().newCDPSession`) in a `hasTouch: true` context. For @dnd-kit drags, a small (~5px) initial move activates the PointerSensor and movement must be stepped (~10 steps, ~16ms apart) or collision detection never fires (PRs #92, #97; helpers in `e2e/mixer-reorder.spec.ts` and `e2e/helpers/gestures.ts`).
 
 **Custom pointer gestures (long-press, drag, swipe):** prefer `locator.dispatchEvent('pointerdown', {...})` over driving raw `page.mouse.move()/down()/up()` coordinates. Much of this app's UI is absolutely positioned (drawer-adjusted overlays), so an element's on-screen bounding box can land at unexpected — even off-viewport — coordinates depending on layout state; raw mouse coordinates can then silently miss the element with no error, while `dispatchEvent` targets it directly regardless of geometry.
 

@@ -1,6 +1,6 @@
 # 013 — Editing by note, and arranging
 
-**Status:** Issues filed
+**Status:** In progress
 **Date:** 2026-12-27 (approved by the owner the same day)
 **Issues:** tracking #666; milestones #180 (PR #665, memory), #667, #668, #669, #670, #671, #672, #673, #674; phone test #675
 

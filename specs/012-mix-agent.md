@@ -1,6 +1,6 @@
 # 012 — Mix agent: ask for a change, and keep a copy of the project
 
-**Status:** Issues filed
+**Status:** In progress
 **Date:** 2026-12-26
 **Issues:** #649 (tracking); milestones #650, #651, #652, #653, #654, #655, #656
 
