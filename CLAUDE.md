@@ -176,21 +176,7 @@ React Router 7 (library mode) in `src/App.tsx`: Home (`/`), Project (`/project/:
 
 ## Non-Obvious Patterns
 
-### Reducer actions are tuples
-The project reducer uses `[ACTION_TYPE, payload?]` tuples, **not** `{ type, payload }` objects:
-```ts
-dispatch(['ADD_TRACK', { trackId, fileName, duration, volume }]);
-edit([['MOVE_TRACK', { fromIndex, toIndex }]]);
-```
-
-### Mixer displays tracks in reverse order
-`Mixer.tsx` reverses the track array for visual stacking. Drag-and-drop indices are converted back before editing with `MOVE_TRACK`, so callers always deal with logical (non-reversed) indices.
-
-### @dnd-kit is PointerSensor only
-`Mixer.tsx` registers only `PointerSensor` (not `MouseSensor` or `TouchSensor`), intentionally, to unify pointer events across devices.
-
-### Volume slider uses dB conversion
-Channel volume (slider 0–100) is converted to decibels by `sliderToDb` (`tracks/sliderDb.ts`): `20 * Math.log((value + 1) / 101)` — not in components. `getChannelVolumeDb` (`channelVolume.ts`) adds the normalization and stereo gain for `MixerService`. `MicrophoneService`'s monitor volume slider (spec 005) reuses the same formula, then `Tone.dbToGain()` to get the linear value `Tone.Gain`'s `gain` param expects (unlike a channel's volume, which is already a dB-unit param).
+These concern several features. Traps of one feature are in a `CLAUDE.md` in its directory: `analysis/`, `classification/`, `export/`, `project/`, `recording/`, `rhythm/`, `storage/`, `stringmode/`, `timeline/`, `tracks/`, `transcription/`, `workstation/`. Claude Code loads that file when it opens a file there with its own tools, so if you work through the shell, read it yourself before you change anything in the directory. A new trap goes into the narrowest file that everybody who needs it will read.
 
 ### Intentional dependency omissions in hooks
 Several `useEffect`/`useCallback` deps arrays intentionally omit stable refs (services, `dispatch`) with `eslint-disable-next-line react-hooks/exhaustive-deps` comments. Don't "fix" these — adding the deps causes spurious re-runs.
@@ -204,19 +190,6 @@ A static Tone.js export binds to whatever context was active at *import* time; c
 ### `decodeAudioData` detaches the `ArrayBuffer` it's given
 Calling it consumes the buffer — persisting that same reference afterward silently writes empty bytes. Uploads once appeared to save to IndexedDB but restored as nothing (#260). Clone the buffer (`.slice(0)`) before decoding whenever the raw bytes are also stored elsewhere.
 
-### A disconnected Web Audio subgraph stops rendering entirely — its params and any buffered audio freeze mid-value
-Bypass-via-disconnect (the pattern spec 004's per-track effect chains use) means a node reconnecting from bypass still holds whatever wet/feedback values it had when it was disconnected, plus up to a delay line's worth of stale buffered audio. `EffectsChain` therefore *snaps* (never ramps) params on (re)activation — the node was silent going in, so there's no zipper-noise risk — which also instantly attenuates any stale delay-line replay down to the new amount (#492). Ramp only for changes made while the node is already live and connected.
-
-### `Tone.UserMedia.open()` hardcodes its `getUserMedia` constraints, with no override API
-Low-latency mic capture needs echo cancellation/noise suppression/AGC off, mono, and `latency: 0` — none of which `Tone.UserMedia.open()` exposes a way to set. `MicrophoneService` instead calls `navigator.mediaDevices.getUserMedia()` directly with those constraints and injects the resulting stream into `UserMedia`'s private `_stream`/`_mediaStream` fields (#219). Fragile across Tone upgrades by construction — recheck this workaround on every Tone version bump.
-
-### `Tone.BitCrusher`'s constructor options type omits `wet`, though the node has one
-Its two overloads are `(bits?: number)` and `(options?: Partial<BitCrusherWorkletOptions>)` — and `BitCrusherWorkletOptions` descends from `ToneAudioWorkletOptions`, *not* from `EffectOptions`, so `wet` is missing from the type even though `BitCrusher extends Effect` and the runtime constructor accepts it (`Effect`'s constructor reads `options.wet`). Passing `{ bits, wet, context }` is a `tsc` error, not a runtime one. Set it on the param instead — `crusher.wet.value = wet` — rather than casting the options object; both `EffectsChain.ensureNode` and `renderTrackOffline`'s `buildEffectsChain` do this (#558). Worth checking the declared option type before assuming any worklet-backed Tone effect takes the full `Effect` option set.
-
-### Check whether a new effect connects asynchronously before mapping its wet to 1.0
-
-`Tone.BitCrusher` passes no sound on its wet path until its worklet module has loaded, while the dry path is already turned down. At wet 1.0 the first activation in a session silences the track for a moment, which is why `CRUSH_MAX_WET` is 0.8 (`EffectsChain.ts`, PR #578).
-
 ### A track is a list of clips, and only `getClips(track)` says what plays when
 
 A clip is a piece of the recording at a place in the song (spec 013). Without `Track.clips`, the track is its whole recording at `startTime`. Do not read `startTime` to place sound. `playClips` plays the clips, live (`TrackPlayer`) and in the export (`renderMix`), so anything about how clips sound belongs there and nowhere else. A new field of a clip goes into `Clip`, `checkClips` and `pickClip`. If an older Mawimbi would play it wrongly, the project file needs a new version.
@@ -227,37 +200,6 @@ A clip is a piece of the recording at a place in the song (spec 013). Without `T
 
 Percepts, notes, onsets, beats and lyrics are stored for the whole recording and never change with an edit. Before they reach the screen, or a seek, they have to go through `features/arrange/` with the clips (`useClips(track)`, which keeps its array until they change). One moment of a recording can be heard twice or not at all, so adding an offset is not enough. Test data has to fit together as well: percepts that are longer than the track's `duration` are cut off there.
 
-### Do not render with an audio worklet that brings WebAssembly
-
-Chromium never gives back the memory of an offline context with one, not even after a garbage collection. After about 125 of them, `startRendering` no longer answered, so 125 taps on a pitch button ended all of it until a reload (#671). `pitch.worker.ts` therefore runs the processor of signalsmith-stretch in an ordinary worker, once for all renders, by standing in for the worklet's globals. It relies on how the library is built, so check it after an update (`e2e/track-pitch.spec.ts`, `scripts/check-pitch-build.mjs`).
-
-`schedule` of that library drops every change that is not older than the current time, which is 0 there. `renderPiece` therefore begins its first change at -1. With 0, the second one replaces it without a word, and the sound comes out early.
-
-### Never start all sources of a track at once
-
-Chromium goes through every source that is still to come for each 3 ms of sound. 2,000 of them let the sound fall to less than half speed, and an export of 1,000 took 20 times as long. `ClipPlayback.schedule` therefore starts only the next 4 seconds. Live, `TrackPlayer` calls it once a second on Tone's timer. In the export, the context is suspended once per second. That is why `renderMix` hands Tone a native `OfflineAudioContext`: Tone's own has no `suspend`.
-
-### What is scheduled too late begins late, but keeps its length
-
-A source with a start in the past begins as soon as it can, from its given offset. So the first clip came some milliseconds late and the later ones did not, which put them out of phase (measured). It happened because Tone tells of a start only when its timer runs next, after the page has drawn the press of play. So start the transport only with `startTransport`, which tells of it at once. If `TrackPlayer` is late all the same, it joins in where the transport is by then, so tracks and takes stay in step.
-
-### What pauses must stay connected for a moment
-
-A browser stops working on nodes that nothing plays into. A change of volume that was under way then stays where it was, for good: a track was 2 dB too loud after a pause right after the first play. `TrackPlayer` plays silence along until a second after it stops.
-
-### Set a gain's `value` as well, not only its first event
-
-`setValueAtTime(0, begin)` can take effect one sample after a source that starts at `begin`. Until then the gain is 1, so one sample came through at full level: a click, and only where the sound is not at zero there. `ClipPlayback.setLevels` sets both.
-
-### A track has two sounds: the original and what is heard
-`retrieveAudioBuffer` returns the original, which melody, rhythm, instrument, lyrics, gain and the fader are made from. `getPitchState(trackId).sound` is what plays now, and is `null` while a track that was loaded shifted is rendered. What shows the sound has to use the second.
-
-Notes with their own pitch or length are on top of that: `TrackPieces` renders each from the original, and `retrieveSound(trackId)` gives the recording and these pieces, which is what plays and is exported. An edit is only heard once its pieces are ready. Until then `getPiecesState(trackId).clips` are the ones from before, and `whenSoundReady` waits for them. A change that makes one of the two wait for the other has to be in one `batch`, or an export in between gets the old notes.
-
-### The selected note follows from the beam, and is never stored
-
-The edit sheet selects the last note that began at `transportTime`, so stopping, scrubbing and stepping all select, and nothing can disagree with the picture. Only while an edit is played, or where two notes begin together, `useNoteEditing` pins one. An edit is played when the clips have changed, not when a button is tapped, which is why undo is heard too. Which track it is about is `trackInFocus`: it lasts as long as the project is open, and changes nothing one hears.
-
 ### `transportTime` is not a clock
 The `transportTime` signal is written by the scrubber animation loop, which only runs while `playbackState === 'playing'` — it does not advance otherwise. At least four bugs came from trusting it outside playback (#130, #153, #211, #217). Code that needs the real position (recording elapsed time, workflows) must call `playback.getEngineTime()`; this is also why count-in always starts playback even with zero lead-in.
 
@@ -267,75 +209,11 @@ Tone adds up fractions, so at the beginning of the timeline, after a stop, it no
 ### React Compiler must stay disabled
 `babel-plugin-react-compiler` sits in devDependencies but is deliberately not wired into `vite.config.ts` — enabling it breaks `@preact/signals-react` reactivity (why: `kb/decisions.md`, 2026-02-22). Signal reactivity comes from `useSignals()` in bridge hooks instead; don't wire it in as a "modernization".
 
-### A React state update inside `useTimelineScroll` kills the timeline's signal subscriptions
-Adding *any* `useState` whose setter fires from an effect in this hook (directly, or via a hook it calls) once left the component around it no longer re-rendering on `playbackState` changes: the audio engine keeps responding while the component reads stale values, which is the #114 class. Even a bailed-out update (setting the same value) did it. It surfaces as unrelated-looking assertion failures (`isPlaying` still true), never as a reactivity error (#571). Every piece of state this hook needs is therefore held in refs; per-frame consumers derive what they need without React.
-
-### Unmounting the timeline must not stop a track's analysis
-`useTrackAnalysis` does more than feed the picture: it restores or runs the percepts, melody and rhythm of its track, and tempo, effects and persistence depend on that. Every track needs one mounted component that calls it, also when there is nothing to draw on (no WebGL2). That is `StringTrack`, which renders nothing (#614).
-
 ### Workers loading TF.js need the window polyfill first
 `src/shared/workerWindowPolyfill.ts` aliases `globalThis.window = self` and must stay the **first** import in any worker that loads `@spotify/basic-pitch` (see `analysis.worker.ts`) — TensorFlow.js references `window` in its setTimeout mechanism and throws `window is not defined` in worker scope otherwise (PR #394).
 
-### A new track counts as saved only after `useStoreTrackAudio` says so
-IndexedDB writes fail when storage is full, and an unawaited one fails silently (#632). Store the audio of a new track through this hook, which warns the user, and report success only if it returns true. A message that must be read is `isLasting`, with a key of its own: another message with the same key replaces it. Changes to the project itself are covered by `useAutoSave`, which warns once until saving works again.
-
-### CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
-A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).
-
 ### Global shortcuts must leave text fields alone
 `useKeypress` listens for `keyup` on the window, so without its check for `input` and `textarea`, a space typed in the agent's field started playback. Any new global key listener needs the same check.
-
-### Two single-class modifiers on the same element don't "compose" — the later-declared one wins
-When JS applies two modifier classes of equal specificity to one element (e.g. a "muted" and an "in the background" class, both setting `opacity`), CSS doesn't merge or prioritize by "logical" intent — whichever rule is declared later in the stylesheet wins outright for that property, regardless of which class name reads as more specific in the component. A combined selector (`.a.b { ... }`) has strictly higher specificity than either alone and wins independent of declaration order — use it whenever two modifier classes can legitimately land on the same element and one must dominate. Caught in code review before shipping (spec 004 milestone 2, #490).
-
-### Radix Slider's `onValueCommit` is not a release event
-It only fires when the *released* value differs from the value at drag-*start* (`@radix-ui/react-slider`'s `handleSlideEnd` compares against `valuesBeforeSlideStartRef`, not "did any movement happen") — press the thumb and release without moving, and it never fires (empirically confirmed across five release variants). The same comparison also means a **round-trip drag** — away from a value and back down to that exact value before releasing — never fires it either, even though the interaction clearly "changed the value" while in progress; this is not just the zero-movement case, and is easy to miss because nothing about the app's own code hints at it (confirmed only by reading Radix's source and reproducing with a real drag in the browser, not by unit tests — kb/verification.md). Never use it as the "end" edge of press-driven UI state (the stuck timeline-focus bug) or as the sole teardown trigger for anything that must always clear when a drag ends (the stuck live-preview-overlay bug, mawimbi#551, `EffectsBottomSheet.tsx`). Drive begin/end from the pointer lifecycle instead: `pointerdown` (primary button only — a right-click's pointerup is swallowed by the context menu) paired with `pointerup`/`pointercancel`/`lostpointercapture` on a wrapper (they bubble out of Radix's pointer capture), plus an unmount cleanup for the component disappearing mid-press. The pattern has two established instances: `useChannelControls.ts` + `Channel.tsx`'s `.channel__volume` wrapper (transient focus state), and `useEffectControls.ts`'s `endDrag` + `EffectsBottomSheet.tsx`'s `.effects-bottom-sheet__sliders` wrapper (tearing down the live preview overlay, mawimbi#551) — reach for the same wrapper-pointer-events shape for any new "must run when a slider drag ends" requirement, value-changed or not. When the value being committed is *persisted* state rather than a transient flag, pair the pointer-lifecycle end with a direct call from the value-changed commit handler too (don't rely on either alone) — `commitAmount` in `useEffectControls.ts` calls `clearTrackPreview` directly for the ordinary value-changed release, while `endDrag` covers the round-trip and any other release Radix doesn't consider a "commit." The same "interaction ends without an event" gap still applies when something *external* interrupts the drag (the drawer force-closing mid-press, e.g. arming for recording, or cycling to another track): `useEffectControls.ts`/`useChannelControls.ts` (#493 and its follow-up) cover this with a per-field dirty flag set on live update and cleared on commit, flushed to a dispatch from an unmount/track-change effect cleanup.
-
-### Radix Slider must be `value`-controlled, not `defaultValue`, once anything external can change its bound value
-`defaultValue` only seeds the initial render — Radix owns the thumb position internally after mount and ignores further `defaultValue` changes, even though a `value` *prop* passed on every render would update. This is invisible until something other than the user's own drag needs to move the slider: `Channel.tsx`'s volume fader shipped as `defaultValue={[volume]}` and worked fine because nothing but the user's own drag ever changed `volume` — until undo/redo needed to revert a committed volume change and the fader silently stayed put while the audio and every other read of the signal updated correctly (the signal write itself was never in question; only the rendered thumb position was stale). Switched to `value={[volume]}`; the round-trip (`onValueChange` → write the live signal → re-render via `@preact/signals-react`'s auto-tracking → fresh `value` prop) already works because the component re-renders reactively on the signal write, so controlling the slider costs nothing during a normal drag — it only matters for external updates. Any slider bound to a signal that undo/redo, restore, or another user's action can update out from under the current interaction needs to be controlled from the start.
-
-### Never put a `<button>` in a `<label>` that also holds a Radix control — the label forwards every click to it
-A `<label>` resolves its *control* to its first **labelable** descendant (`button`, `input`, `select`, `textarea`, …), and a click anywhere in the label that isn't interactive content fires a synthetic click on that control. Radix's slider root is a `<span role="slider">` — **not** interactive content and not labelable — so a label wrapping one is inert *until* a labelable element joins it, at which point every click and drag on the slider (and on the label's own text) silently activates that element. Shipped exactly once: the effects drawer's row was a `<label>`, and adding the Echo subdivision buttons made `label.control` the quarter-note button, so every Echo fader drag toggled tempo sync — changing the audible delay, adding an undo entry and kicking off an offline re-render (#560, `/code-review` on PR #582). The rows are plain `<div>`s now, which costs nothing: the label never associated with the slider anyway. **jsdom does not model this forwarding** (`element.click()` on the slider span does nothing), so it cannot be caught by unit tests behaviourally — assert the structure at unit level (`group.closest('label')` is null) and the behaviour in e2e. Reproduced in Chromium against a minimal `label > span[role=slider] + button` page before fixing.
-
-### A Radix Slider caches its bounding rect at slide start — any layout change mid-drag corrupts the mapping
-`SliderHorizontal` stores the slider's `ClientRect` in a ref on slide start and clears it only on slide end, so every pointer event for the rest of that gesture maps to a value through the *old* geometry. Anything that resizes the slider mid-drag — a sibling mounting next to it, a container reflow — silently skews the committed value with no error: the effects drawer's subdivision control appearing when a tempo estimate lands (tens of seconds after upload, i.e. while a user is plausibly already dragging) narrowed the Echo slider, and a release at the visible right end committed ~66 instead of 100 (#560, `/code-review` on PR #582). Hold layout that depends on async state until the gesture ends — `EffectsBottomSheet.tsx` latches the control's visibility off the same wrapper pointer lifecycle that drives `endDrag`.
-
-### A CSS Grid `auto` track does not collapse its gap when it holds nothing
-An empty `auto` track has zero width but the `gap` *before* it still applies, so declaring an extra column on a rule shared by several rows shortens the other rows' content by the gap and misaligns their right edges. Measured in Chromium while adding the Echo subdivision column to `.effects-bottom-sheet__effect`: `56px 1fr auto` gave the non-Echo sliders 280px ending at x=356, versus 292px ending at x=368 under `56px 1fr` (#560, `/code-review` on PR #582). Put the extra track on a modifier class scoped to the row that actually has the item (`.effects-bottom-sheet__effect--synced`).
-
-### `Tone.FeedbackDelay`'s `maxDelay` defaults to 1 second, and the native `DelayNode` clamps rather than errors
-`maxDelay` sizes the underlying delay line at construction and cannot be raised afterwards; a `delayTime` beyond it is silently clamped, so the echo plays at the wrong time with nothing reporting a problem. This became reachable with tempo-synced Echo (#560): a quarter note below 60 BPM exceeds 1 s, and essentia estimates down to 40 BPM (1.5 s). Every `FeedbackDelay` in this app is constructed with an explicit `maxDelay: ECHO_MAX_DELAY_SECONDS` (`echoSync.ts`, 2 s — a quarter note at 30 BPM); `selectEchoDelaySeconds` clamps to the same constant, so the two can't drift apart.
-
-### Never make a `Tone.Channel` in an offline context
-Its solo registers in a static map by context, and disposing it leaves the context there, with the memory of the whole render. `renderMix` uses `Tone.PanVol`, which is a channel without solo. It must otherwise build a track as `MixerService` does: what changes the sound there belongs in both.
-
-### `pointer-events: none` hides from pointers only
-A control behind an "hidden" overlay class that only sets `pointer-events: none` (e.g. the toolbar's `toolbar-sheet--hidden` while a content sheet is open) is still focusable and keyboard-activatable — Enter/Space on the focused button fires its `onClick`. Don't treat "behind an open sheet" as unreachable; state that must survive such activation needs its own guard (the stale-edit-focus bug fixed in the #488 tuning session). In e2e, `locator.evaluate((el) => el.click())` models this keyboard path through a pointer-blocked element.
-
-### A track's IndexedDB stores are one list (`TRACK_DATA_STORES`), not several hand-maintained ones
-`ProjectStorageService.ts`'s `deleteProject`, `deleteTrackData` (one track, most commonly undoing an upload) and `restoreTrackData` (redoing it) all work from one `TRACK_DATA_STORES` array. Before mawimbi#540 single-track deletion had its own list, which had already drifted: every deleted track orphaned a melody row. **When adding a persisted per-track store, add it to `TRACK_DATA_STORES`**, never a standalone delete at one call site.
-
-### Whatever is added to a track must also be read from a project file
-
-`parseTrack` (`projectFileContent.ts`) returns only the fields that it knows, so a new field of `Track` is saved in a project file but lost on opening until it is added there. `FULL_TRACK` in `projectFile.test.ts` is typed `Required<Track>` to make the compiler ask for it. The field must be optional: files saved by any earlier version have to open, and `e2e/fixtures/project-v1.mawimbi`, `project-v2.mawimbi`, `project-v3.mawimbi` and their tests may only be added to. What an older Mawimbi could not play correctly without knowing it needs a new format version instead.
-
-### An IndexedDB transaction ends while it waits for anything else
-As soon as it has no request pending, the browser commits it. Reading a file or decoding between two writes therefore breaks "all or nothing". `addProject` keeps its transaction busy with small reads until the sound of the next track is there. That is what lets it hold one track in memory at a time and still leave nothing behind when storage is full.
-
-### Undoing an upload deletes the track's rows, so redo must write them back
-The rows of a removed track are deleted at once. Redo brings the track back from memory, so it looks and sounds right, but without its rows it is empty and silent after the next reload: data loss that nothing reports. `deleteTrackData` therefore returns what it deleted, and `useStoredTrackData` (`projectPageEffects.ts`) holds it for the session and writes it back when the track returns. Its jobs run one after the other, because a quick undo and redo would otherwise overtake each other. Test persistence by reloading, not by looking at the page after redo.
-
-### A restore path must read each persisted row independently
-`useTrackAnalysis` loads a track's percepts, melody and rhythm rows together, but decides about each on its own. The rows are separate fire-and-forget writes, so any of them can be missing. An earlier version looked at the small rows only when the large one was present, and re-ran seconds of essentia (mawimbi#568) and Basic Pitch (#579) on every load, with nothing reporting a problem. A new per-track store needs its own independent read for the same reason: the restore path is the second half of adding a store, not a follow-up.
-
-### `restoreTrack` fires the same `onTrackCreated` hook `createTrack` does — anything hooked there re-runs on every page load
-`TrackService.createTrack` and `restoreTrack` both end with `this.onTrackCreated?.(trackId, audioBuffer)`, and `AudioService` hooks instrument classification to it. A restored track therefore re-ran the full essentia + ONNX pass on every reload to recompute a label already sitting on its track record, because the service's cache is in-memory only (there is no `classifications` store). The fix shape is a persisted-result short-circuit *seeded before* the restore, not a check inside the hook: `useRestoreAudio` calls `classificationService.hydrate(trackId, track.instrument)` before `restoreTrack`, and `classify()`'s existing `done` check does the rest (mawimbi#584). Any future per-track background job hooked to `onTrackCreated` needs the same treatment — the hook alone cannot tell a first upload from a reload, and nothing about the call site hints that it runs twice in a track's life.
-
-### Background results reach React only as new objects, through a subscription
-`InstrumentClassificationService` is signals-backed, so its results re-render the workstation by themselves. `TrackAnalysisCache` owns no signal: read it through `subscribe` (`useTrackAnalysis` does with `useSyncExternalStore`, `useTempoSync` with one read before subscribing, for data that landed first). Every setter stores a **new** object. A write in place looks to React like no change at all, and the result never reaches the screen although it is cached and saved (#559).
-
-### An idempotence guard written with `===` never terminates on `NaN`
-A "have I already synced this?" check that compares incoming numbers against stored ones (`useTempoSync`'s `track.tempo?.bpm === rhythm.bpm`) is always false for `NaN`, so a single non-finite value turns dispatch → re-render → dispatch into an unterminating loop — a frozen tab, not a wrong number. The guard is to reject non-finite input before the comparison, not to fix the comparison. Worth doing even when the producer looks safe: real essentia was probed on silence, DC, near-silence, a single click and a sub-second tone and never returned `NaN` (it returns finite values or throws `Empty vector input`), but the cost of the check is one line and the cost of being wrong is the whole tab (#559, `/code-review`).
 
 ### A background job's completion callback must check the entity still exists before writing back
 A `.then()`/`.catch()` callback of a long-running background operation still runs after the user has deleted the track it was working on. If it writes to IndexedDB then, it leaves a row that nothing ever deletes. Both places that save such results check first: `useTrackAnalysis` (`isDeleted()`: the cache entry is gone, mawimbi#540) and `TranscriptionService` (`isRemoved(trackId)`, #580). Any new job needs the same check, right before the write.
@@ -343,20 +221,11 @@ A `.then()`/`.catch()` callback of a long-running background operation still run
 ### A cached Transferable payload must be cloned before every `postMessage` transfer, or the cache corrupts itself after the first send
 `postMessage(msg, transferables)` detaches `transferables`' underlying `ArrayBuffer`s from the sender once sent — the arrays become zero-length. Caching an expensive-to-compute payload (e.g. a serialized CQT kernel, about 1M trig calls, as the app once did) and reusing the same arrays as the transfer list on a second call empties the cache entry itself, not just what was sent. Clone (`.slice()`) the cached arrays into fresh buffers on each send and transfer the clones, leaving the cache's own copy intact (#542).
 
-### Basic Pitch fails at certain lengths unless silence is added
-TensorFlow.js joins the model's windows 16 at a time, and a group of one gives a shader that does not compile. One in 16 lengths above 26 s therefore gave no notes at all, with only an error in the console (#677). `avoidSingleWindow` in `MelodyExtractor.ts` adds silence there. Give sound to the model through `extractMelody` only, and check a new version of the library at 574,785 samples of 22,050 Hz.
-
 ### A recording is copied for a worker only when the worker is free
 A copy is 85 MB for four minutes of stereo, and a worker holds every message that it has not come to yet. A project that opens with eight tracks asks for all of them at once. Both `AnalysisWorkerClient` and `InstrumentClassificationService` therefore make the copy inside a `JobQueue` (`src/shared/`), and what waits there holds only the `AudioBuffer`. The queue also keeps ONNX from being asked twice at once, which fails with "Session already started". `node scripts/measure-memory.mjs` (after a build) shows the difference.
 
 ### An audio worklet must be imported with `?worker&url`
 `new URL('./X.ts', import.meta.url)` works in development, where Vite serves transpiled code, but `audioWorklet.addModule()` is not a pattern the bundler knows: a production build ships the file as raw TypeScript, which no browser loads. The fallbacks hid it, so both the recorder and the live analysis were broken on the deployed site only. Write `import url from './X?worker&url'`. `node scripts/check-worklets.mjs` checks the build output, also in CI, and `node scripts/check-pitch-build.mjs` plays a shifted track in it, because the pitch library runs in a worker that stands in for a worklet. The same goes for any fallback: it must say in the console that it was taken.
-
-### An essentia.js `VectorFloat` return value must be `.delete()`d, or WASM heap memory leaks silently with no error
-essentia.js's `arrayToVector`/algorithm-call return fields typed `VectorFloat` (e.g. `RhythmExtractor2013`'s `ticks`/`estimates`/`bpmIntervals`, `OnsetRate`'s `onsets`) are embind-wrapped WASM-heap handles, not plain JS values — that's why `essentia.vectorToArray(...)` exists at all, to copy their contents into a real `Float32Array`. Letting a `VectorFloat` reference just go out of scope leaks its WASM-heap allocation for the rest of the session; the essentia instance itself is a `essentiaLoader.ts` module-level singleton reused across every call, and the worker holding it lives as long as the session, so a leak here compounds across every track a user uploads. Caught by `/code-review` on `RhythmAnalyser.ts` (spec 008 milestone 1, mawimbi#567) before it shipped: fixed by explicitly `.delete()`ing every vector handle created or returned from an algorithm call (the input signal vector *and* every `VectorFloat` field of the result, including ones never read into the caller's output — `estimates`/`bpmIntervals` are discarded but still allocated) inside a `try`/`finally`. Any future essentia.js algorithm call that receives or returns a `VectorFloat`/`VectorVectorFloat` needs the same explicit deletion, checked deliberately rather than assumed safe because "it's just a return value."
-
-### essentia's `FrameGenerator` drops silent frames
-It leaves them out without a word, so frame counts no longer match the time, and a sparse recording of ten seconds comes out as "too short" (with pure silence, it throws a raw C++ exception number). `essentia.js-model`'s feature extractor uses it. `melSpectrogram.ts` therefore cuts its own frames and calls only `TensorflowInputMusiCNN`; for normal audio the result is identical to the library's.
 
 ## Code Conventions
 
