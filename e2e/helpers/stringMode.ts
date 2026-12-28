@@ -396,3 +396,12 @@ export async function setZoom(
   }, pixelsPerSecond);
   await passFrames(page, 3);
 }
+
+export function readZoom(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const modulePath = '/src/features/timeline/zoomSignals.ts';
+    const zoom: typeof import('../../src/features/timeline/zoomSignals') =
+      await import(/* @vite-ignore */ modulePath);
+    return zoom.getPixelsPerSecond();
+  });
+}
