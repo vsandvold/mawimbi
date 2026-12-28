@@ -15,8 +15,9 @@ import {
 } from '../arrange/fades';
 import { getPart } from '../arrange/getPart';
 import {
-  findBeatIndex,
+  type BeatSpan,
   getBeatLength,
+  getBeatPosition,
   getBeatSpan,
 } from '../arrange/songBeats';
 import { useAudioService } from '../audio/useAudioService';
@@ -31,6 +32,20 @@ import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
 import {
+  chooseMixExtent,
+  type Extent,
+  findNearestPart,
+  findPartAt,
+  getMixSections,
+  getMixViews,
+  getRest,
+  type Grid,
+  SECTION_BEATS,
+  toView,
+} from '../selection/parts';
+import { useExtent } from '../selection/useExtent';
+import { usePartFinder } from '../selection/usePartFinder';
+import {
   type SelectedNotes,
   setSelectedNotes,
 } from '../selection/selectedNotes';
@@ -43,17 +58,22 @@ const LEAD_IN_BEATS = 2;
 const AFTER_CUT_BEATS = 4;
 const MAX_AUDITION_BEATS = 16;
 const MESSAGE_KEY = 'edit-song';
+const ROUNDING = 1e-6;
+
+/** Where an edit is heard, and what is selected afterwards. */
+type Cut = { hear: number; show: number };
+
+const at = (time: number): Cut => ({ hear: time, show: time });
 
 type SongEditingOptions = {
   tracks: Track[];
   beats: readonly number[];
   isOnBeat: boolean;
-  /** Of the part, in beats. */
-  length: number;
   /** What is about to be moved or copied, if anything is. */
   placing: SongPlacing | null;
   onPlacingChange: (placing: SongPlacing | null) => void;
-  onSeekTo: (time: number) => void;
+  /** With `history`, it also shows that many seconds of what was heard. */
+  onGoTo: (time: number, history?: number) => void;
 };
 
 export type SongPlacing = Span & { isCopy: boolean; tracks: Track[] };
@@ -63,38 +83,58 @@ export function useSongEditing({
   tracks,
   beats,
   isOnBeat,
-  length,
   placing: asked,
   onPlacingChange,
-  onSeekTo,
+  onGoTo,
 }: SongEditingOptions) {
   const playback = usePlaybackService();
   const edit = useProjectEdit();
   const message = useMessage();
   const getParts = useParts();
-  const { isAuditioning, audition } = useAudition(onSeekTo);
+  const { isAuditioning, audition } = useAudition(onGoTo);
+  const { extent, sectionShift, setExtent, shiftSections } = useExtent();
+  const isAll = extent.width === 'all';
   // An edit or an undo takes away what was to be placed.
   const placing =
     asked && isSameArrangement(asked.tracks, tracks) ? asked : null;
 
+  const grid = useMemo<Grid>(
+    () => ({
+      beats,
+      shift: isOnBeat ? Math.round(sectionShift) : sectionShift,
+    }),
+    [beats, isOnBeat, sectionShift],
+  );
+  const parts = useMemo<BeatSpan[]>(() => {
+    if (!isAll) return getMixSections(grid, extent.beats);
+    const [start, end] = [beats[0], beats.at(-1)!];
+    return [{ start, end, count: beats.length - 1 }];
+  }, [isAll, grid, beats, extent]);
+
   // While a cut is played, the beam moves, but not what is selected.
   const restRef = useRef(playback.transportTime);
-  const start = usePlaybackPosition((time) => {
-    const at = isAuditioning ? restRef.current : time;
-    if (isOnBeat) return getBeatSpan(beats, at, 1).start;
-    // Exact only at rest, or everything would be drawn anew for each frame.
-    return playback.isPlaying ? Math.floor(at / FINE_STEP_S) * FINE_STEP_S : at;
+  const index = usePlaybackPosition((time) =>
+    parts.indexOf(findPartAt(parts, isAuditioning ? restRef.current : time)!),
+  );
+  const part = parts[index];
+  const { start, end } = part;
+  // Exact only at rest, or everything would be drawn anew for each frame.
+  const placeTime = usePlaybackPosition((time) => {
+    if (!placing) return 0;
+    if (isOnBeat) return getBeatSpan(beats, time, 1).start;
+    return playback.isPlaying
+      ? Math.floor(time / FINE_STEP_S) * FINE_STEP_S
+      : time;
   });
-  const { totalTime } = playback;
   const beat = getBeatLength(beats, start);
-  const part = useMemo(() => {
-    if (isOnBeat) return getBeatSpan(beats, start, length);
-    const end = Math.min(totalTime, start + length * beat);
-    return { start, end, count: (end - start) / beat };
-  }, [beats, isOnBeat, start, length, beat, totalTime]);
   const timing = getTiming(beat, isOnBeat);
 
-  const listen = (span: Span, landing: number) => {
+  const getRestingTime = () =>
+    isAuditioning ? restRef.current : playback.transportTime;
+
+  /** Without `rest`, the beam goes back to where it was. */
+  const listen = (span: Span, rest: number | null) => {
+    const landing = rest ?? getRestingTime();
     restRef.current = landing;
     audition({
       aloneTrackId: null,
@@ -106,7 +146,7 @@ export function useSongEditing({
 
   // Every edit is heard where it was made, and so is its undo.
   const isHeard = useIsHeard(tracks);
-  const cutRef = useRef<number | null>(null);
+  const cutRef = useRef<Cut | null>(null);
   const knownRef = useRef(tracks);
   const listenRef = useRef(listen);
   listenRef.current = listen;
@@ -115,21 +155,22 @@ export function useSongEditing({
     const isSame = isSameArrangement(knownRef.current, tracks);
     knownRef.current = tracks;
     if (isSame) return;
-    const cut = cutRef.current ?? start;
+    const { hear, show } = cutRef.current ?? { hear: start, show: start };
     cutRef.current = null;
-    const end = cut + AFTER_CUT_BEATS * beat;
-    listenRef.current({ start: cut, end }, cut);
-  }, [tracks, isHeard, start, beat]);
+    const end = hear + AFTER_CUT_BEATS * beat;
+    const shown = isAll ? null : findPartAt(parts, show);
+    listenRef.current({ start: hear, end }, shown && getRest(shown));
+  }, [tracks, isHeard, start, beat, parts, isAll]);
 
-  useSelectedPart(placing ? toPlaced(placing, start) : part);
+  useSelectedPart(placing ? toPlaced(placing, placeTime) : part);
   const kept = placing ?? part;
   useLayoutEffect(
     () => keepSelection({ kind: 'song', start: kept.start, end: kept.end }),
     [kept.start, kept.end],
   );
 
-  /** `cut` is where one hears best what it did. */
-  const apply = (arrange: (parts: Part[]) => ArrangedClips, cut: number) => {
+  /** `cut` is where one hears best what it did, and then sees it. */
+  const apply = (arrange: (parts: Part[]) => ArrangedClips, cut: Cut) => {
     const isLoading = tracks.some(({ duration }) => duration === undefined);
     if (isLoading) {
       message('The tracks are still loading', {
@@ -149,14 +190,16 @@ export function useSongEditing({
     if (!result.ok || !result.changed) cutRef.current = null;
   };
 
-  const { end } = part;
-
   const remove = () => {
     // Nothing worth keeping is before the first beat.
     const isFirst = isOnBeat && start === beats[0];
     const span = { start: isFirst ? 0 : start, end };
-    apply((parts) => removeTime(parts, span, timing), span.start);
+    apply((parts) => removeTime(parts, span, timing), at(span.start));
   };
+
+  /** So that what was placed there is a part again. */
+  const beginSectionAt = (time: number) =>
+    shiftSections(getBeatPosition(beats, time));
 
   const place = () => {
     if (!placing) return;
@@ -164,29 +207,100 @@ export function useSongEditing({
     const seconds = placing.end - placing.start;
     onPlacingChange(null);
     if (isCopy) {
-      apply((parts) => copyTime(parts, placing, start, timing), start);
+      beginSectionAt(placeTime);
+      apply(
+        (parts) => copyTime(parts, placing, placeTime, timing),
+        at(placeTime),
+      );
       return;
     }
-    if (start >= placing.start && start <= placing.end) {
+    if (placeTime >= placing.start && placeTime <= placing.end) {
       message('It is there already', { type: 'info', key: MESSAGE_KEY });
       return;
     }
-    const begin = start > placing.start ? start - seconds : start;
-    apply((parts) => moveTime(parts, placing, start, timing), begin);
+    const isLater = placeTime > placing.start;
+    const begin = isLater ? placeTime - seconds : placeTime;
+    beginSectionAt(begin);
+    apply((parts) => moveTime(parts, placing, placeTime, timing), at(begin));
+  };
+
+  /** Where the part begins a step earlier or later, counted in beats. */
+  const findBegin = (direction: -1 | 1): number | null => {
+    const step = isOnBeat ? 1 : FINE_STEP_S / beat;
+    const begin = getBeatPosition(beats, start) + direction * step;
+    const isInside = begin > -ROUNDING && begin < beats.length - 1;
+    return isInside ? Math.max(0, begin) : null;
   };
 
   const step = (direction: -1 | 1) => {
-    const target = isOnBeat
-      ? beats[findBeatIndex(beats, start) + direction]
-      : Math.max(0, start + direction * FINE_STEP_S);
-    if (target === undefined) return;
     playback.pause();
-    onSeekTo(target);
+    if (placing) {
+      const position = getBeatPosition(beats, placeTime) + direction;
+      const target = isOnBeat
+        ? beats[Math.round(position)]
+        : Math.max(0, placeTime + direction * FINE_STEP_S);
+      if (target !== undefined) onGoTo(target);
+      return;
+    }
+    const begin = findBegin(direction);
+    if (begin !== null) moveBegin(begin);
   };
+
+  /** A swipe moves on by a whole section. This moves where they begin. */
+  const moveBegin = (begin: number) => {
+    shiftSections(begin);
+    const moved = getMixSections({ beats, shift: begin }, extent.beats);
+    const target = findNearestPart(moved, begin, (part) =>
+      getBeatPosition(beats, part.start),
+    )!;
+    onGoTo(getRest(target));
+  };
+
+  /** The same section, now beginning on a beat, stays the selected one. */
+  const alignToBeat = () => {
+    if (isAll || placing || playback.isPlaying) return;
+    moveBegin(Math.round(getBeatPosition(beats, start)));
+  };
+
+  const sections = useMemo(
+    () => getMixSections(grid, isAll ? SECTION_BEATS : extent.beats),
+    [grid, isAll, extent],
+  );
+
+  const getViews = () =>
+    getMixViews(grid, {
+      time: playback.transportTime,
+      totalTime: playback.totalTime,
+    });
+
+  /** A tap on the path: goes to the part of that kind at the beam. */
+  const select = (width: 'all' | 'section') => {
+    playback.pause();
+    if (width === 'all') {
+      setExtent({ width, beats: SECTION_BEATS });
+      onGoTo(playback.transportTime, getViews().at(-1)!.seconds);
+      return;
+    }
+    const next: Extent = isAll ? { width, beats: SECTION_BEATS } : extent;
+    const target = findPartAt(
+      getMixSections(grid, next.beats),
+      playback.transportTime,
+    )!;
+    setExtent(next);
+    onGoTo(getRest(target), toView(target));
+  };
+
+  usePartFinder({
+    findRest: (time) => {
+      if (isAll || placing) return null;
+      return getRest(findNearestPart(parts, time, ({ end }) => end)!);
+    },
+    onZoom: (history) => setExtent(chooseMixExtent(getViews(), history)),
+  });
 
   // Not read at the moment of an edit, but on every beat that passes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const parts = useMemo(() => getParts(tracks), [tracks]);
+  const tracksParts = useMemo(() => getParts(tracks), [tracks]);
 
   const toggleFade = (kind: FadeKind) =>
     apply(
@@ -194,34 +308,45 @@ export function useSongEditing({
         isFaded(parts, part, kind, timing)
           ? unfadeParts(parts, part, kind, timing)
           : fadeParts(parts, part, kind, timing),
-      kind === 'in' ? start : Math.max(start, end - AFTER_CUT_BEATS * beat),
+      {
+        hear:
+          kind === 'in' ? start : Math.max(start, end - AFTER_CUT_BEATS * beat),
+        show: start,
+      },
     );
 
   return {
     part,
     beat,
     placing,
-    placeTime: start,
+    placeTime,
+    isAll,
+    /** Which section the beam is in, whatever is selected. */
+    sectionNumber: sections.indexOf(findPartAt(sections, start)!) + 1,
+    select,
     isRendering: !isHeard,
     step,
+    alignToBeat,
     canStep: (direction: -1 | 1) =>
-      isOnBeat
-        ? isPartStart(beats, findBeatIndex(beats, start) + direction)
-        : direction === 1
-          ? start < totalTime
-          : start > 0,
+      placing !== null || (!isAll && findBegin(direction) !== null),
     listen: () => {
       const longest = start + MAX_AUDITION_BEATS * beat;
-      listen({ start, end: Math.min(end, longest) }, start);
+      listen(
+        { start, end: Math.min(end, longest) },
+        isAll ? null : getRest(part),
+      );
     },
     remove,
-    repeat: () => apply((parts) => repeatTime(parts, part, 1, timing), end),
+    repeat: () => {
+      if (!isAll) beginSectionAt(end);
+      apply((parts) => repeatTime(parts, part, 1, timing), at(end));
+    },
     startPlacing: (isCopy: boolean) =>
       onPlacingChange({ start, end, isCopy, tracks }),
     cancelPlacing: () => onPlacingChange(null),
     place,
-    isFadedIn: isFaded(parts, part, 'in', timing),
-    isFadedOut: isFaded(parts, part, 'out', timing),
+    isFadedIn: isFaded(tracksParts, part, 'in', timing),
+    isFadedOut: isFaded(tracksParts, part, 'out', timing),
     toggleFade,
   };
 }
@@ -250,11 +375,6 @@ function useSelectedPart({ start, end }: Span): void {
 
 function toPlaced({ start, end }: Span, at: number): Span {
   return { start: at, end: at + end - start };
-}
-
-function isPartStart(beats: readonly number[], index: number): boolean {
-  // The last beat is where the song ends.
-  return index >= 0 && index < beats.length - 1;
 }
 
 function isSameArrangement(a: Track[], b: Track[]): boolean {

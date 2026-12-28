@@ -160,6 +160,8 @@ export function reducedMotion(params: FlowParams): FlowParams {
 const IN_PROPORTION_PPS = 50;
 /** s of history within which the present gives way to what was before. */
 const PRESENT_FADES = { from: 1.5, to: 4.5 };
+/** Enough to be exact to a pixel. */
+const SEARCH_STEPS = 12;
 /** The look of a picture that is all about what was heard. */
 const PAST = { damping: 0.2, thickness: 18 };
 
@@ -204,6 +206,25 @@ export function lookBack(
 /** The zoom at which `width` pixels hold this many seconds of history. */
 export function zoomForHistory(seconds: number, width: number): number {
   return (STRING_MODE.now * width) / seconds;
+}
+
+/**
+ * The zoom at which the picture goes back this many seconds. Between the
+ * default zoom and full proportion the history bends, so it is searched for.
+ */
+export function zoomToSee(seconds: number, width: number): number {
+  const seenAt = (pixelsPerSecond: number) =>
+    historyOf(lookBack(STRING_MODE, pixelsPerSecond, width));
+  let [closer, wider] = [DEFAULT_PIXELS_PER_SECOND, IN_PROPORTION_PPS];
+  // Closer than by default, there is nothing more to see of a part.
+  if (seconds <= seenAt(closer)) return closer;
+  if (seconds >= seenAt(wider)) return zoomForHistory(seconds, width);
+  for (let i = 0; i < SEARCH_STEPS; i++) {
+    const middle = Math.sqrt(closer * wider);
+    if (seenAt(middle) > seconds) wider = middle;
+    else closer = middle;
+  }
+  return closer;
 }
 
 /**

@@ -241,7 +241,7 @@ it('gives valid clips after any sequence of edits', () => {
       if (next) expect(checkClips(next, DURATION)).toBeNull();
       clips = next ?? whole();
     }
-    const all = getSpans([], 'track', clips, RECORDING);
+    const all = getSpans([], 'all', clips, RECORDING);
     clips = restoreNotes(clips, all, RECORDING) ?? whole();
     const isHeard = placeNotes(events, clips, DURATION, 1).every(
       (placed) => !placed.isRemoved,

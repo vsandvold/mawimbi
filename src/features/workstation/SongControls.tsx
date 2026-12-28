@@ -11,74 +11,87 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useState } from 'react';
-import { type SelectionWidth } from '../arrange/noteSelection';
 import { type Track } from '../tracks/types';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
-import EditWidths from './EditWidths';
+import EditPath from './EditPath';
 import { formatPosition } from '../../shared/formatPosition';
 import PlacingControls from './PlacingControls';
-import { FINE_STEP_S } from './useTrackArranging';
 import { type SongPlacing, useSongEditing } from './useSongEditing';
-
-/** Rounding must not switch off a button that can still do something. */
-const ROUNDING = 1e-6;
 
 type SongControlsProps = {
   tracks: Track[];
-  /** In beats, also off the beat, where it need not be a whole number. */
-  length: number;
-  onLengthChange: (length: number) => void;
   beats: readonly number[];
   isOnBeat: boolean;
   onOnBeatChange: (isOnBeat: boolean) => void;
-  onWidthChange: (width: SelectionWidth) => void;
-  onSeekTo: (time: number) => void;
+  /** Whether one was found. `beats` are even ones otherwise. */
+  hasBeat: boolean;
+  onGoTo: (time: number, history?: number) => void;
 };
 
-/** Edits a part of the whole song, which begins at the beam. */
+/** Edits a section of the whole song, or all of it. */
 const SongControls = ({
   tracks,
-  length,
-  onLengthChange,
   beats,
   isOnBeat,
   onOnBeatChange,
-  onWidthChange,
-  onSeekTo,
+  hasBeat,
+  onGoTo,
 }: SongControlsProps) => {
   const [asked, setAsked] = useState<SongPlacing | null>(null);
   const editing = useSongEditing({
     tracks,
     beats,
     isOnBeat,
-    length,
     placing: asked,
     onPlacingChange: setAsked,
-    onSeekTo,
+    onGoTo,
   });
-  const { part, placing } = editing;
+  const { part, placing, isAll } = editing;
   const isEmpty = part.end <= part.start;
-  const smallest = isOnBeat ? 1 : FINE_STEP_S / editing.beat;
-  const isLongest = part.count < length - ROUNDING;
-  const changeLength = (next: number) =>
-    onLengthChange(Math.max(smallest, next));
   const common = {
     isOnBeat,
     onOnBeatChange,
-    hasBeat: beats.length > 1,
+    hasBeat,
   };
   const stepName = isOnBeat ? 'beat' : 'moment';
 
   return (
     <div className="edit-sheet">
+      <EditPath
+        steps={[
+          { width: 'all', name: 'Mix' },
+          {
+            width: 'section',
+            name: 'Section',
+            number: editing.sectionNumber,
+          },
+        ]}
+        selected={isAll ? 'all' : 'section'}
+        onSelect={(width) =>
+          editing.select(width === 'all' ? 'all' : 'section')
+        }
+        disabled={placing !== null}
+        previous={
+          <IconButton
+            title={`Previous ${stepName}`}
+            onClick={() => editing.step(-1)}
+            disabled={!editing.canStep(-1)}
+          >
+            <ChevronLeft />
+          </IconButton>
+        }
+        next={
+          <IconButton
+            title={`Next ${stepName}`}
+            onClick={() => editing.step(1)}
+            disabled={!editing.canStep(1)}
+          >
+            <ChevronRight />
+          </IconButton>
+        }
+      />
+
       <div className="edit-sheet__row">
-        <IconButton
-          title={`Previous ${stepName}`}
-          onClick={() => editing.step(-1)}
-          disabled={!editing.canStep(-1)}
-        >
-          <ChevronLeft />
-        </IconButton>
         <div className="edit-sheet__selection" role="status">
           <span className="edit-sheet__name">
             {placing
@@ -91,13 +104,6 @@ const SongControls = ({
               : describeLength(part, isOnBeat, editing.isRendering)}
           </span>
         </div>
-        <IconButton
-          title={`Next ${stepName}`}
-          onClick={() => editing.step(1)}
-          disabled={!editing.canStep(1)}
-        >
-          <ChevronRight />
-        </IconButton>
         {!placing && (
           <IconButton
             title="Hear it"
@@ -108,13 +114,6 @@ const SongControls = ({
           </IconButton>
         )}
       </div>
-
-      <EditWidths
-        width="song"
-        onWidthChange={onWidthChange}
-        unitLabel="Note"
-        disabled={placing !== null}
-      />
 
       {placing ? (
         <PlacingControls
@@ -130,7 +129,7 @@ const SongControls = ({
               label="Remove"
               icon={<Trash2 />}
               onClick={editing.remove}
-              disabled={isEmpty}
+              disabled={isEmpty || isAll}
             />
             <ActionButton
               label="Repeat"
@@ -142,43 +141,13 @@ const SongControls = ({
               label="Copy to"
               icon={<Copy />}
               onClick={() => editing.startPlacing(true)}
-              disabled={isEmpty}
+              disabled={isEmpty || isAll}
             />
             <ActionButton
               label="Move to"
               icon={<MoveHorizontal />}
               onClick={() => editing.startPlacing(false)}
-              disabled={isEmpty}
-            />
-          </div>
-          <div
-            className="edit-sheet__row"
-            role="group"
-            aria-label="Length of the part"
-          >
-            <ActionButton
-              label="Half"
-              onClick={() =>
-                changeLength(
-                  isOnBeat ? Math.floor(part.count / 2) : part.count / 2,
-                )
-              }
-              disabled={part.count <= smallest + ROUNDING}
-            />
-            <ActionButton
-              label={isOnBeat ? '− 1 beat' : '− 0.1 s'}
-              onClick={() => changeLength(part.count - smallest)}
-              disabled={part.count <= smallest + ROUNDING}
-            />
-            <ActionButton
-              label={isOnBeat ? '+ 1 beat' : '+ 0.1 s'}
-              onClick={() => changeLength(part.count + smallest)}
-              disabled={isLongest}
-            />
-            <ActionButton
-              label="Double"
-              onClick={() => changeLength(part.count * 2)}
-              disabled={isLongest}
+              disabled={isEmpty || isAll}
             />
           </div>
           <div className="edit-sheet__row">
@@ -200,8 +169,11 @@ const SongControls = ({
               label="On beat"
               icon={<Magnet />}
               isOn={isOnBeat}
-              onClick={() => onOnBeatChange(!isOnBeat)}
-              disabled={!common.hasBeat}
+              onClick={() => {
+                if (!isOnBeat) editing.alignToBeat();
+                onOnBeatChange(!isOnBeat);
+              }}
+              disabled={!hasBeat}
             />
           </div>
         </>

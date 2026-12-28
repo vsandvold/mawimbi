@@ -114,7 +114,7 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 > **Dissent:** _Product_: the owner spoke of one hierarchy. The path in the drawer still reads as one ("Solo · Section 2 · Phrase 5"), and the owner used the prototype built this way and liked it.
 
 - **Note and phrase** are those of spec 013. For drums and chords, the note is a hit or a chord.
-- **A section is 16 beats,** counted from the first beat of the song. In a track it holds the phrases that begin in it, so no phrase is cut. Zooming further out doubles it: 32 beats, then 64, then all. Without a known beat it is 4, 8, 16 phrases, and for the mix, stretches of 8 s and its doubles. This replaces today's Fewer, More, Half and Double.
+- **A section is 16 beats,** counted from the first beat of the song. In a track it holds the phrases that begin in it, so no phrase is cut. Drum hits, and phrases longer than a section, have no pauses to go by and are counted as phrases of 8 beats. Zooming further out doubles it: 32 beats, then 64, then all. Without a known beat it is 4, 8, 16 phrases, and for the mix, stretches of 8 s and its doubles. This replaces today's Fewer, More, Half and Double.
 - **Songs do not always begin their parts on beat 1.** The arrows in the drawer therefore move a section by one beat, or by one phrase in a track, while a swipe moves it by its own length.
 - **Close up, the mix means all of it.** A moment of the mix is not a part of its own.
 - **From track to track, the kind of part stays** (a phrase stays a phrase). To and from the mix, the zoom decides.

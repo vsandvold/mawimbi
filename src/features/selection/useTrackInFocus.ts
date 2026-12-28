@@ -1,13 +1,9 @@
 import { useSignals } from '@preact/signals-react/runtime';
 import { useEffect, useRef } from 'react';
 import { type Track, type TrackId } from '../tracks/types';
+import { resetExtent } from './extent';
 import { keepSelection } from './keptSelection';
-import {
-  getTrackInFocus,
-  setTrackInFocus,
-  signals,
-  stepTrackInFocus,
-} from './trackInFocus';
+import { getTrackInFocus, setTrackInFocus, signals } from './trackInFocus';
 
 /** React's access to the signal in `trackInFocus`. */
 export function useTrackInFocus() {
@@ -16,7 +12,9 @@ export function useTrackInFocus() {
     get trackInFocus(): TrackId | null {
       return signals.trackInFocus.value;
     },
-    stepTrackInFocus,
+    get isMixInFocus(): boolean {
+      return signals.isMixInFocus.value;
+    },
   };
 }
 
@@ -40,6 +38,7 @@ export function useKeepTrackInFocus(tracks: Track[]): void {
     () => () => {
       setTrackInFocus(null);
       keepSelection(null);
+      resetExtent();
     },
     [],
   );

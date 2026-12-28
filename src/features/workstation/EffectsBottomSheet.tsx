@@ -24,6 +24,7 @@ import {
 } from '../classification/instrumentIcons';
 import { useEffectControls } from './useEffectControls';
 import { usePitchControl } from './usePitchControl';
+import { stepFocus } from '../selection/trackInFocus';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
@@ -63,7 +64,7 @@ type EffectsBottomSheetContentProps = {
 const EffectsBottomSheetContent = ({
   tracks,
 }: EffectsBottomSheetContentProps) => {
-  const { trackInFocus, stepTrackInFocus } = useTrackInFocus();
+  const { trackInFocus } = useTrackInFocus();
   const trackIds = useMemo(
     () => tracks.map((track) => track.trackId),
     [tracks],
@@ -117,7 +118,7 @@ const EffectsBottomSheetContent = ({
             variant="outline"
             size="icon"
             title="Previous track"
-            onClick={() => stepTrackInFocus(trackIds, 'previous')}
+            onClick={() => stepFocus(trackIds, 'previous')}
             disabled={activeIndex <= 0}
           >
             <ChevronLeft />
@@ -126,7 +127,7 @@ const EffectsBottomSheetContent = ({
             variant="outline"
             size="icon"
             title="Next track"
-            onClick={() => stepTrackInFocus(trackIds, 'next')}
+            onClick={() => stepFocus(trackIds, 'next')}
             disabled={activeIndex >= trackIds.length - 1}
           >
             <ChevronRight />

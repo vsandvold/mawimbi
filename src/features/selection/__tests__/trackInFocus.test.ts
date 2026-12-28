@@ -2,10 +2,13 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mockTrack } from '../../../testUtils';
 import {
-  getNeighbourTrack,
+  getNeighbourStop,
+  getStopInFocus,
   getTrackInFocus,
   setTrackInFocus,
-  stepTrackInFocus,
+  isMixInFocus,
+  stepFocus,
+  WHOLE_MIX,
 } from '../trackInFocus';
 import { useKeepTrackInFocus } from '../useTrackInFocus';
 
@@ -22,14 +25,44 @@ describe('stepping', () => {
     ['gone', 'next', 'gone'],
   ] as const)('from %s to the %s is %s', (from, step, to) => {
     setTrackInFocus(from);
-    stepTrackInFocus(TRACK_IDS, step);
+    stepFocus(TRACK_IDS, step);
     expect(getTrackInFocus()).toBe(to);
   });
 
   it('knows that nothing comes after the ends', () => {
     setTrackInFocus('new');
-    expect(getNeighbourTrack(TRACK_IDS, 'next')).toBeNull();
-    expect(getNeighbourTrack(TRACK_IDS, 'previous')).toBe('middle');
+    expect(getNeighbourStop(TRACK_IDS, 'next')).toBeNull();
+    expect(getNeighbourStop(TRACK_IDS, 'previous')).toBe('middle');
+  });
+});
+
+describe('the whole mix', () => {
+  const STOPS = [WHOLE_MIX, ...TRACK_IDS] as const;
+
+  it('is below the oldest track, which stays the one in focus', () => {
+    setTrackInFocus('old');
+    stepFocus(STOPS, 'previous');
+    expect(getStopInFocus(STOPS)).toBe(WHOLE_MIX);
+    expect(getTrackInFocus()).toBe('old');
+    expect(getNeighbourStop(STOPS, 'previous')).toBeNull();
+    stepFocus(STOPS, 'next');
+    expect(isMixInFocus()).toBe(false);
+    expect(getTrackInFocus()).toBe('old');
+  });
+
+  it('is passed over where it is no stop', () => {
+    setTrackInFocus('old');
+    stepFocus(STOPS, 'previous');
+    expect(getStopInFocus(TRACK_IDS)).toBe('old');
+    stepFocus(TRACK_IDS, 'next');
+    expect(getStopInFocus(STOPS)).toBe('middle');
+  });
+
+  it('is left for a track that is added', () => {
+    setTrackInFocus('old');
+    stepFocus(STOPS, 'previous');
+    setTrackInFocus('newest');
+    expect(isMixInFocus()).toBe(false);
   });
 });
 

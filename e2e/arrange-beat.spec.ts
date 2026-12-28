@@ -9,7 +9,14 @@ import {
   makeWavFixture,
   test,
 } from './fixtures';
-import { exportSound, openSheet, type Sound, tap } from './helpers/editSheet';
+import {
+  exportSound,
+  goToMix,
+  openSheet,
+  select,
+  type Sound,
+  tap,
+} from './helpers/editSheet';
 import { waitForRhythm } from './helpers/mawimbiBridge';
 import { cut, getOnsetTimes, getPeak } from './helpers/measureSound';
 import { seedAnalysis } from './helpers/seedAnalysis';
@@ -18,13 +25,14 @@ import { expectTracks, scrubTo, waitForRibbons } from './helpers/stringMode';
 
 const PROJECT = { id: 'arrange-beat', title: 'Arrange beat' };
 const BEAT_S = 0.5;
-const PART_BEATS = 8;
+/** A section. */
+const PART_BEATS = 16;
 /** What `findBeats` takes an onset to be too early by. */
 const ONSET_LEAD_S = 0.013;
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
 
-test('8 beats of a click, three times in a row, as the beat was found', async ({
+test('16 beats of a click, three times in a row, as the beat was found', async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -37,20 +45,20 @@ test('8 beats of a click, three times in a row, as the beat was found', async ({
   const before = await exportSound(page);
 
   await openSheet(page);
-  await tap(page, 'Song');
-  await expect(page.getByTitle('Next beat')).toBeVisible();
+  await goToMix(page);
   const first = getOnsetTimes(before.samples, before.sampleRate)[0];
   await scrubTo(page, first + PART_BEATS * BEAT_S + 0.1);
+  await select(page, 'Section');
   await repeatTwice(page);
   await page.getByTitle('Close').click();
   const after = await exportSound(page);
   expectSteady(before, after, PART_BEATS);
 });
 
-test('8 beats of a groove, three times in a row, with a guitar that plays ahead', async ({
+test('16 beats of a groove, three times in a row, with a guitar that plays ahead', async ({
   page,
 }) => {
-  const beats = 32;
+  const beats = 48;
   const seconds = beats * BEAT_S;
   const drums = makeWavFixture(
     Array.from({ length: beats }, () => [
@@ -99,8 +107,9 @@ test('8 beats of a groove, three times in a row, with a guitar that plays ahead'
   const parts = await exportEach(page);
 
   await openSheet(page);
-  await tap(page, 'Song');
-  await scrubTo(page, 4 + 0.1);
+  await goToMix(page);
+  await scrubTo(page, PART_BEATS * BEAT_S + 0.1);
+  await select(page, 'Section');
   await repeatTwice(page);
   await page.getByTitle('Close').click();
   const arranged = await exportEach(page);
@@ -109,10 +118,12 @@ test('8 beats of a groove, three times in a row, with a guitar that plays ahead'
   expectSteady(parts[1], arranged[1], PART_BEATS - 1);
   // The two are as far apart as they were.
   const [hit, note] = arranged.map(
-    ({ samples, sampleRate }) => getOnsetTimes(samples, sampleRate)[20],
+    ({ samples, sampleRate }) =>
+      getOnsetTimes(samples, sampleRate)[2 * PART_BEATS + 4],
   );
   const [hitBefore, noteBefore] = parts.map(
-    ({ samples, sampleRate }) => getOnsetTimes(samples, sampleRate)[20],
+    ({ samples, sampleRate }) =>
+      getOnsetTimes(samples, sampleRate)[2 * PART_BEATS + 4],
   );
   expect(note - hit).toBeCloseTo(noteBefore - hitBefore, 2);
 });
@@ -175,7 +186,8 @@ function expectSteady(before: Sound, after: Sound, first: number): void {
   ];
   for (const [i, onset] of onsets.entries()) {
     const change = getAttack(after, onset) / getAttack(before, sources[i]);
-    expect(change).toBeGreaterThan(0.98);
+    // A cut fades in over 10 ms, and an onset is found to about one.
+    expect(change).toBeGreaterThan(0.92);
     expect(change).toBeLessThan(1.02);
   }
 }

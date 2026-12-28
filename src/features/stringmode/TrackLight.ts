@@ -1,4 +1,4 @@
-import { type TrackId } from '../tracks/types';
+import { type FocusStop, WHOLE_MIX } from '../selection/trackInFocus';
 import { type FlowScene } from './FlowScene';
 
 const LIT = 0.9;
@@ -10,15 +10,15 @@ const LINGER_MS = 700;
 /** The first movement already shows what is about to happen. */
 const FIRST_LIGHT = 4;
 
-type Target = { trackId: TrackId; until: number };
+type Target = { stop: FocusStop; until: number };
 
 /**
  * The light that goes from track to track with a swipe (spec 013, N6). At rest
  * it is gone, and every track looks as the mixer has it.
  */
 export class TrackLight {
-  /** How much of the light is on each track, 0 to 1. */
-  private weights = new Map<TrackId, number>();
+  /** How much of the light is on each track, 0 to 1. The mix has all of them. */
+  private weights = new Map<FocusStop, number>();
   /** How much there is of it at all, 0 to 1. */
   private amount = 0;
   private target: Target | null = null;
@@ -30,7 +30,7 @@ export class TrackLight {
   ) {}
 
   /** Under the finger, part of the way from one track to its neighbour. */
-  follow(from: TrackId, to: TrackId | null, progress: number): void {
+  follow(from: FocusStop, to: FocusStop | null, progress: number): void {
     const share = to === null ? 0 : progress;
     this.target = null;
     this.weights = new Map([[from, 1 - share]]);
@@ -40,19 +40,19 @@ export class TrackLight {
   }
 
   /** Goes the rest of the way by itself, stays a moment, and fades. */
-  settleOn(trackId: TrackId, now = performance.now()): void {
-    this.target = { trackId, until: now + SETTLE_MS + LINGER_MS };
+  settleOn(stop: FocusStop, now = performance.now()): void {
+    this.target = { stop, until: now + SETTLE_MS + LINGER_MS };
     this.lastAt = now;
   }
 
   /** Runs before each frame. */
   update(now = performance.now()): void {
     if (!this.target) return;
-    const { trackId, until } = this.target;
+    const { stop, until } = this.target;
     const step = this.isReduced() ? 1 : (now - this.lastAt) / SETTLE_MS;
     this.lastAt = now;
-    for (const id of new Set([...this.weights.keys(), trackId])) {
-      const goal = id === trackId ? 1 : 0;
+    for (const id of new Set<FocusStop>([...this.weights.keys(), stop])) {
+      const goal = id === stop ? 1 : 0;
       this.weights.set(id, approach(this.weights.get(id) ?? 0, goal, step));
     }
     this.amount = approach(this.amount, now < until ? 1 : 0, step);
@@ -68,7 +68,8 @@ export class TrackLight {
   private apply(): void {
     const { amount, weights } = this;
     this.scene.setLight((trackId, opacity) => {
-      const weight = weights.get(trackId) ?? 0;
+      const own = weights.get(trackId) ?? 0;
+      const weight = Math.min(1, own + (weights.get(WHOLE_MIX) ?? 0));
       const dimmed = Math.min(opacity, DIMMED);
       const lit = dimmed + (LIT - dimmed) * weight;
       return opacity + (lit - opacity) * amount;

@@ -25,7 +25,9 @@ import PhantomScroller from '../timeline/PhantomScroller';
 import { usePhantomHandlers } from '../timeline/usePhantomHandlers';
 import { useTimelineScroll } from '../timeline/useTimelineScroll';
 import ZoomControls from '../timeline/ZoomControls';
+import { getPartFinder } from '../selection/partFinder';
 import { getSelectedNotes } from '../selection/selectedNotes';
+import { type FocusStop, WHOLE_MIX } from '../selection/trackInFocus';
 import {
   type FocusSheet,
   getTimelineTrackTier,
@@ -44,12 +46,15 @@ import TrackSwitcher from './TrackSwitcher';
 import { useFlowEngine } from './useFlowEngine';
 import { useSelectionLight } from './useSelectionLight';
 import { useTrackSwitch } from './useTrackSwitch';
+import { useViewGlide } from './useViewGlide';
 import './StringMode.css';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 export type StringTimelineHandle = {
   syncScrollToTime: (time: number) => void;
+  /** Goes there, and is `history` seconds zoomed out in the end. */
+  glideTo: (time: number, history?: number) => void;
 };
 
 type StringTimelineProps = {
@@ -80,7 +85,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const playback = usePlaybackService();
     const recording = useRecordingService();
     const { mutedTracks, focusedTracks, dragTargetTrackId } = useTrackService();
-    const { trackInFocus } = useTrackInFocus();
+    const { trackInFocus, isMixInFocus } = useTrackInFocus();
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
     useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
@@ -95,18 +100,38 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
     // An open drawer brings its gestures, and they go with it (spec 014).
     const isDrawerOpen = sheet !== null;
+    // Effects are of one track, so far.
+    const canSelectMix = sheet === 'edit';
+    const stops = getStops(tracks, canSelectMix);
+    const isMixSelected = canSelectMix && isMixInFocus;
     const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
-      useTrackSwitch(tracks, engine, phantomRef, sheet, isReduced);
+      useTrackSwitch(stops, engine, phantomRef, sheet, isReduced);
     const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef);
-    const dragHandlers = useDragScroll(phantomRef, isDrawerOpen, getIntent);
     useSelectionLight(engine);
-    const { isUserScrubbing, syncScrollToTime, ...scrubHandlers } =
-      useTimelineScroll({
-        scroller,
-        pixelsPerSecond,
-        isPinchingRef,
-        isClaimedRef,
-      });
+    const {
+      isUserScrubbing,
+      syncScrollToTime,
+      extendScrub,
+      willResume,
+      ...scrubHandlers
+    } = useTimelineScroll({
+      scroller,
+      pixelsPerSecond,
+      isPinchingRef,
+      isClaimedRef,
+    });
+    const dragHandlers = useDragScroll({
+      phantomRef,
+      isEnabled: isDrawerOpen,
+      getIntent,
+      scroller,
+      pixelsPerSecond,
+      // What plays on goes past any part at once.
+      findRest: (time) =>
+        willResume() ? null : (getPartFinder()?.findRest(time) ?? null),
+      onMoving: extendScrub,
+      isReduced,
+    });
     const phantomHandlers = usePhantomHandlers({
       gestureHandlers,
       dragHandlers,
@@ -115,8 +140,6 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
       isUserScrubbing,
       onStopRecording,
     });
-    useImperativeHandle(ref, () => ({ syncScrollToTime }), [syncScrollToTime]);
-
     // A longer or shorter project moves the end of the scroller. The browser
     // may have cut the position off meanwhile (spec 002, C7).
     const { totalTime } = playback;
@@ -135,6 +158,13 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
       if (recording.isCountingIn) return playback.transportTime;
       return playback.getHeardTime();
     };
+    const { glideTo, getShownTime } = useViewGlide({
+      phantomRef,
+      getTime,
+      syncScrollToTime,
+      isReduced,
+    });
+    useImperativeHandle(ref, () => ({ syncScrollToTime, glideTo }));
     // While a take is being recorded it is one track more.
     const { isRecording } = recording;
     const laneCount = tracks.length + (isRecording ? 1 : 0);
@@ -146,7 +176,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
             mutedTracks,
             focusedTracks,
             dragTargetTrackId,
-            editedTrackId: trackInFocus,
+            editedTrackId: isMixSelected ? null : trackInFocus,
             sheet,
           });
           return (
@@ -171,14 +201,14 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
         )}
         <StringStage
           engine={engine}
-          getTime={getTime}
+          getTime={getShownTime}
           params={params}
           isPlaying={() => playback.isPlaying}
           style={getDrawerBottomStyle(drawerHeight)}
         />
         <OverviewStrip
           engine={engine}
-          getTime={getTime}
+          getTime={getShownTime}
           isScrubbing={isUserScrubbing}
           isPinned={isDrawerOpen}
           getFrame={getSelectedNotes}
@@ -196,10 +226,11 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           getSilentNote={() => getSelectedNotes()?.silent ?? null}
           style={getDrawerBottomStyle(drawerHeight)}
         />
-        {isDrawerOpen && tracks.length > 1 && !recording.isTransportLocked && (
+        {isDrawerOpen && stops.length > 1 && !recording.isTransportLocked && (
           <TrackSwitcher
             tracks={tracks}
-            trackInFocus={trackInFocus}
+            stops={stops}
+            stopInFocus={isMixSelected ? WHOLE_MIX : trackInFocus}
             onStep={stepTrack}
             isClaimedRef={isClaimedRef}
             onPointerDown={gestureHandlers.handlePointerDown}
@@ -217,6 +248,12 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
 StringTimeline.displayName = 'StringTimeline';
 
 export default StringTimeline;
+
+/** What a swipe up or down goes through, from the bottom to the top. */
+function getStops(tracks: Track[], canSelectMix: boolean): FocusStop[] {
+  const trackIds = tracks.map(({ trackId }) => trackId);
+  return canSelectMix ? [WHOLE_MIX, ...trackIds] : trackIds;
+}
 
 /** Wide enough to scroll from the first moment to the last. */
 function getSpacerStyle(timelineWidth: number) {

@@ -1,0 +1,350 @@
+/**
+ * What the picture shows is what is selected, while the edit sheet is open
+ * (spec 014, goals 4 and 5).
+ */
+import type { Page } from '@playwright/test';
+import {
+  dismissFullscreenOverlay,
+  expect,
+  makeWavFixture,
+  pinchTimeline,
+  test,
+  touchTimeline,
+} from './fixtures';
+import {
+  expectSelected,
+  goToMix,
+  isPlaying,
+  openSheet,
+  select,
+  step,
+  stopListening,
+  tap,
+  waitForRest,
+} from './helpers/editSheet';
+import { getEngineTime } from './helpers/mawimbiBridge';
+import { seedAnalysis } from './helpers/seedAnalysis';
+import { seedProject } from './helpers/seedProject';
+import {
+  expectTracks,
+  passFrames,
+  readStage,
+  seekAndDraw,
+  waitForRibbons,
+} from './helpers/stringMode';
+
+const PROJECT = { id: 'select-by-zoom', title: 'Select by zoom' };
+const BEAT_S = 0.5;
+/** Three notes and a pause. */
+const PHRASE_S = 4 * BEAT_S;
+const PHRASES = 24;
+const SECONDS = PHRASES * PHRASE_S;
+const SECTION_S = 16 * BEAT_S;
+const PRECISION_S = 0.05;
+const BEFORE_END_S = 0.04;
+
+test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+test.beforeEach(async ({ page }) => {
+  await openSong(page);
+});
+
+test('opening, changing and closing the drawer moves neither time nor zoom', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  // Also in the middle of a phrase, and with more in view than was heard yet.
+  const views = [
+    [0, 200],
+    [0.7, 200],
+    [3.3, 800],
+    [9.1, 150],
+    [10.2, 90],
+    [21, 60],
+    [17.77, 40],
+    [30.3, 20],
+    [5, 10],
+    [47, 6],
+  ];
+  for (const [time, zoom] of views) {
+    await setZoom(page, zoom);
+    await seekAndDraw(page, time);
+    const before = await readView(page);
+    for (const change of [
+      () => openSheet(page),
+      () => page.getByTitle('Close').click(),
+      () => page.getByTitle('Show effects').click(),
+      () => page.getByTitle('Close').click(),
+    ]) {
+      await change();
+      await passFrames(page, 3);
+      expect(await readView(page)).toEqual(before);
+    }
+  }
+});
+
+test('nor does it while playing', async ({ page }) => {
+  await setZoom(page, 40);
+  await seekAndDraw(page, 10);
+  const { travel } = await readView(page);
+  await page.getByTitle('Play', { exact: true }).click();
+  await expect.poll(() => getEngineTime(page)).toBeGreaterThan(10.3);
+  const startedAt = Date.now();
+  const time = await getEngineTime(page);
+  await openSheet(page);
+  await page.getByTitle('Close').click();
+  await openSheet(page);
+  expect(await isPlaying(page)).toBe(true);
+  expect((await readView(page)).travel).toBe(travel);
+  const passed = (Date.now() - startedAt) / 1000;
+  expect(Math.abs((await getEngineTime(page)) - time - passed)).toBeLessThan(
+    0.3,
+  );
+});
+
+test('path, frame and selected notes agree at every zoom', async ({ page }) => {
+  await openSheet(page);
+  // At the beam: the second note of the tenth phrase.
+  await seekAndDraw(page, 9 * PHRASE_S + BEAT_S + 0.1);
+  const expected = [
+    [200, 'Note', 'Note 29 of 72', [18.5, 19]],
+    [100, 'Phrase', 'Phrase 10 of 24', [18, 19.5]],
+    [35, 'Section', 'Phrases 9–12 of 24', [16, 23.5]],
+    [16, 'Section', 'Phrases 9–16 of 24', [16, 31.5]],
+    [6, 'Track', 'Whole track', [0, SECONDS]],
+  ] as const;
+  for (const [zoom, kind, name, span] of expected) {
+    await setZoom(page, zoom);
+    await expect(step(page, kind)).toHaveAttribute('aria-pressed', 'true');
+    await expectSelected(page, name);
+    await expectSpan(page, span);
+  }
+  await goToMix(page);
+  await expect(step(page, 'Mix')).toHaveAttribute('aria-pressed', 'true');
+  await setZoom(page, 35);
+  await expect(step(page, 'Section')).toHaveText('Section 3');
+  await expectSpan(page, [16, 24]);
+  // Close up, the mix means all of it.
+  await setZoom(page, 200);
+  await expect(step(page, 'Mix')).toHaveAttribute('aria-pressed', 'true');
+  await expectSpan(page, [0, SECONDS]);
+});
+
+test('a pinch goes from a note to a phrase, and letting go moves nothing', async ({
+  page,
+}) => {
+  await seekAndDraw(page, 9 * PHRASE_S + 0.1);
+  const { time } = await readStage(page);
+  await openSheet(page);
+  await expect(step(page, 'Note')).toHaveAttribute('aria-pressed', 'true');
+  await pinchTimeline(page, 0.5);
+  await expect(step(page, 'Phrase')).toHaveAttribute('aria-pressed', 'true');
+  await expect(step(page, 'Phrase')).toHaveText('Phrase 10');
+  await passFrames(page, 20);
+  expect((await readStage(page)).time).toBeCloseTo(time, 6);
+});
+
+for (const kind of ['Phrase', 'Section'] as const) {
+  test(`a swipe comes to rest at the end of a ${kind.toLowerCase()}`, async ({
+    page,
+  }) => {
+    await openSheet(page);
+    await seekAndDraw(page, 9 * PHRASE_S + BEAT_S);
+    await select(page, kind);
+    const ends = [];
+    for (const [from, to] of [
+      [0.8, 0.2],
+      [0.5, 0.3],
+      [0.2, 0.8],
+      [0.3, 0.35],
+    ]) {
+      await touchTimeline(page, async ({ put, slideTo, lift }) => {
+        await put({ x: from, y: 0.5 });
+        await slideTo({ x: to, y: 0.5 });
+        await lift();
+      });
+      ends.push(await expectAtEnd(page));
+    }
+    expect(ends[0]).toBeGreaterThan(10 * PHRASE_S);
+    expect(ends[2]).toBeLessThan(ends[1]);
+  });
+}
+
+test('a swipe over the mix rests at a section, and with everything nowhere', async ({
+  page,
+}) => {
+  await openSheet(page);
+  await goToMix(page);
+  await seekAndDraw(page, 1);
+  await select(page, 'Section');
+  await expectSpan(page, [0, SECTION_S]);
+  await touchTimeline(page, async ({ put, flickTo }) => {
+    await put({ x: 0.6, y: 0.5 });
+    await flickTo({ x: 0.2, y: 0.5 });
+  });
+  const end = await expectAtEnd(page);
+  expect(end % SECTION_S).toBeLessThan(PRECISION_S);
+  expect(end).toBeGreaterThan(SECTION_S);
+
+  await select(page, 'Mix');
+  const before = await getEngineTime(page);
+  await touchTimeline(page, async ({ put, slideTo, lift }) => {
+    await put({ x: 0.4, y: 0.5 });
+    await slideTo({ x: 0.45, y: 0.5 });
+    await page.waitForTimeout(200);
+    await lift();
+  });
+  await expect.poll(() => getEngineTime(page)).toBeLessThan(before - 0.2);
+  await expectSpan(page, [0, SECONDS]);
+});
+
+test('a phrase that becomes longer moves neither the view nor the selection', async ({
+  page,
+}) => {
+  await openSheet(page);
+  await seekAndDraw(page, 4 * PHRASE_S);
+  await select(page, 'Phrase');
+  const end = await expectAtEnd(page);
+  expect(end).toBeCloseTo(4 * PHRASE_S + 3 * BEAT_S, 2);
+  const before = await readView(page);
+
+  await tap(page, 'Longer');
+  await expect.poll(() => isPlaying(page)).toBe(true);
+  await stopListening(page);
+  await seekAndDraw(page, before.time);
+  await expect(step(page, 'Phrase')).toHaveText('Phrase 5');
+  expect((await readView(page)).travel).toBe(before.travel);
+
+  // Heard to its end, it goes back to where it was.
+  await page.getByTitle('Hear it').click();
+  await expect.poll(() => isPlaying(page)).toBe(true);
+  await expect.poll(() => isPlaying(page), { timeout: 15_000 }).toBe(false);
+  await waitForRest(page);
+  const after = await readView(page);
+  expect(after.travel).toBe(before.travel);
+  expect(after.time).toBeCloseTo(before.time, 2);
+  await expect(step(page, 'Phrase')).toHaveText('Phrase 5');
+});
+
+test('a section can begin on another beat, and stays there', async ({
+  page,
+}) => {
+  await openSheet(page);
+  await goToMix(page);
+  await seekAndDraw(page, SECTION_S + 1);
+  await select(page, 'Section');
+  await page.getByTitle('Next beat').click();
+  await page.getByTitle('Next beat').click();
+  await waitForRest(page);
+  const later = 2 * BEAT_S;
+  await expectSpan(page, [SECTION_S + later, 2 * SECTION_S + later]);
+  await expectAtEnd(page);
+  // The next one begins where it ends.
+  await touchTimeline(page, async ({ put, slideTo, lift }) => {
+    await put({ x: 0.8, y: 0.5 });
+    await slideTo({ x: 0.2, y: 0.5 });
+    await page.waitForTimeout(200);
+    await lift();
+  });
+  await expectAtEnd(page);
+  await expectSpan(page, [2 * SECTION_S + later, 3 * SECTION_S + later]);
+});
+
+type Span = readonly [number, number];
+
+/** The end of what is selected is at the beam. Returns where that is. */
+async function expectAtEnd(page: Page): Promise<number> {
+  await waitForRest(page);
+  await expect(async () => {
+    const { end } = await readSelection(page);
+    const { time } = await readStage(page);
+    expect(Math.abs(end - BEFORE_END_S - time)).toBeLessThan(PRECISION_S);
+    expect(await getEngineTime(page)).toBeCloseTo(time, 3);
+  }).toPass();
+  return (await readSelection(page)).end;
+}
+
+/** Of the selection, and of its frame in the strip, to a pixel. */
+async function expectSpan(page: Page, [from, to]: Span): Promise<void> {
+  await expect(async () => {
+    const { start, end } = await readSelection(page);
+    expect(start).toBeCloseTo(from, 1);
+    expect(end).toBeCloseTo(to, 1);
+    const strip = (await page.locator('.overview-strip').boundingBox())!;
+    const frame = (await page.locator('.overview-strip__frame').boundingBox())!;
+    const toPx = (time: number) => (time / SECONDS) * strip.width;
+    expect(Math.abs(frame.x - strip.x - toPx(from))).toBeLessThan(1.5);
+    expect(Math.abs(frame.width - toPx(to - from))).toBeLessThan(1.5);
+  }).toPass();
+}
+
+function readSelection(page: Page): Promise<{ start: number; end: number }> {
+  return page.evaluate(async () => {
+    const modulePath = '/src/features/selection/selectedNotes.ts';
+    const module: typeof import('../src/features/selection/selectedNotes') =
+      await import(/* @vite-ignore */ modulePath);
+    const { start, end } = module.getSelectedNotes()!;
+    return { start, end };
+  });
+}
+
+/** As a pinch would. */
+async function setZoom(page: Page, pixelsPerSecond: number): Promise<void> {
+  await page.evaluate(async (value) => {
+    const modulePath = '/src/features/timeline/zoomSignals.ts';
+    const zoom: typeof import('../src/features/timeline/zoomSignals') =
+      await import(/* @vite-ignore */ modulePath);
+    zoom.setZoom(value);
+  }, pixelsPerSecond);
+  await waitForRest(page);
+}
+
+async function readView(page: Page) {
+  const { time, params } = await readStage(page);
+  return { time, travel: params.travel };
+}
+
+async function openSong(page: Page): Promise<void> {
+  const rest = { kind: 'silence' as const, seconds: BEAT_S };
+  const makeTrack = (midis: number[]) =>
+    makeWavFixture(
+      Array.from({ length: PHRASES }, () => [
+        ...midis.map((midi) => ({
+          kind: 'note' as const,
+          seconds: BEAT_S,
+          midis: [midi],
+        })),
+        rest,
+      ]).flat(),
+    );
+  const lines = [
+    [45, 52, 50],
+    [69, 72, 76],
+  ];
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: lines.map((midis, i) => ({
+      file: makeTrack(midis),
+      duration: SECONDS,
+      instrument: i === 0 ? 'bass' : 'vocals',
+      tempo: { bpm: 120, confidence: 4 },
+    })),
+  });
+  for (const [i, midis] of lines.entries()) {
+    await seedAnalysis(page, `track-${i}`, {
+      notes: Array.from({ length: PHRASES }, (_, phrase) =>
+        midis.map((midi, note) => ({
+          midi,
+          start: phrase * PHRASE_S + note * BEAT_S,
+          seconds: BEAT_S,
+        })),
+      ).flat(),
+      beatSeconds: BEAT_S,
+      seconds: SECONDS,
+    });
+  }
+  await page.goto(`/project/${PROJECT.id}`);
+  await expectTracks(page, 2);
+  await dismissFullscreenOverlay(page);
+  await waitForRibbons(page, 2);
+}

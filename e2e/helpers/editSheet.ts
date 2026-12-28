@@ -1,6 +1,7 @@
 /** What the specs of the edit sheet have in common. */
 import type { Page } from '@playwright/test';
 import { expect } from '../fixtures';
+import { passFrames, readStage } from './stringMode';
 import { cut, getLevelAt, getPeak } from './measureSound';
 import { catchWavDownload } from './wavFile';
 
@@ -13,6 +14,40 @@ export async function openSheet(page: Page): Promise<void> {
 
 export async function tap(page: Page, name: string): Promise<void> {
   await button(page, name).click();
+}
+
+/** A step of the path. It has a number if the beam is in one of them. */
+export function step(page: Page, kind: string) {
+  return page
+    .getByRole('group', { name: 'What is selected' })
+    .getByRole('button', { name: new RegExp(`^${kind}( \\d+)?$`) });
+}
+
+/** Selects a part of this kind by a tap, and waits until it is shown. */
+export async function select(page: Page, kind: string): Promise<void> {
+  await step(page, kind).click();
+  await expect(step(page, kind)).toHaveAttribute('aria-pressed', 'true');
+  await waitForRest(page);
+}
+
+/** The picture glides to what was tapped. */
+export async function waitForRest(page: Page): Promise<void> {
+  await expect(async () => {
+    const before = await readStage(page);
+    await passFrames(page, 2);
+    const { time, params } = await readStage(page);
+    expect([time, params.travel]).toEqual([before.time, before.params.travel]);
+  }).toPass();
+}
+
+/** The whole mix is below the oldest track. */
+export async function goToMix(page: Page): Promise<void> {
+  const below = page.getByTitle('Track below');
+  while (await below.isEnabled()) await below.click();
+  await expect(page.locator('.track-switcher__dot--current')).toHaveAttribute(
+    'data-dot-of',
+    'mix',
+  );
 }
 
 export function button(page: Page, name: string) {

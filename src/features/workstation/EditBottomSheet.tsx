@@ -1,25 +1,28 @@
 import { Redo, Undo } from 'lucide-react';
-import { useState } from 'react';
-import { type SelectionWidth } from '../arrange/noteSelection';
+import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react';
+import { usePlaybackService } from '../playback/usePlaybackService';
+import { getHistoryInView } from '../timeline/zoomSignals';
 import { type Track } from '../tracks/types';
 import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import { IconButton } from './EditButtons';
 import { getInstrumentDisplayName } from '../classification/instrumentIcons';
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
 import SongControls from './SongControls';
+import { getEvenBeats } from '../selection/parts';
+import { getPartFinder } from '../selection/partFinder';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
 import './EditBottomSheet.css';
 
 /** Five rows of buttons, or two on a short screen. */
 const SNAP_POINT_PX = 264;
 const SMALL_SNAP_POINT_PX = 108;
-const DEFAULT_SONG_PART_BEATS = 8;
 
 type EditBottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
-  onSeekTo: (time: number) => void;
+  /** With `history`, it also shows that many seconds of what was heard. */
+  onGoTo: (time: number, history?: number) => void;
   onShowEffects: () => void;
   tracks: Track[];
   beats: readonly number[];
@@ -30,15 +33,15 @@ type EditBottomSheetProps = {
 };
 
 /**
- * Edits what is at the beam, in String mode as it is (spec 013): a note, more
- * of its track, or a part of the whole song. How much is selected stays while
- * one looks at other tracks, and until the sheet is opened again.
+ * Edits what the picture shows (spec 014): a note, more of its track, or a
+ * section of the whole song. Which kind of part stays while one looks at other
+ * tracks. When the sheet opens, and from the mix to a track, the zoom decides.
  */
 const EditBottomSheet = ({
   isOpen,
   onOpenChange,
   onHeightChange,
-  onSeekTo,
+  onGoTo,
   onShowEffects,
   tracks,
   beats,
@@ -47,28 +50,30 @@ const EditBottomSheet = ({
   canUndo,
   canRedo,
 }: EditBottomSheetProps) => {
-  const { trackInFocus } = useTrackInFocus();
-  const [width, setWidth] = useState<SelectionWidth>('note');
+  const { trackInFocus, isMixInFocus } = useTrackInFocus();
+  const { totalTime } = usePlaybackService();
   const [noteSettings, setNoteSettings] = useState(DEFAULT_NOTE_SETTINGS);
-  const [songPartBeats, setSongPartBeats] = useState(DEFAULT_SONG_PART_BEATS);
   const [isOnBeatWanted, setIsOnBeatWanted] = useState(true);
   const track = tracks.find(({ trackId }) => trackId === trackInFocus);
-  const isSong = width === 'song';
   const hasBeat = beats.length > 1;
+  const mixBeats = useMemo(
+    () => (hasBeat ? beats : getEvenBeats(totalTime)),
+    [hasBeat, beats, totalTime],
+  );
   const common = {
-    beats,
     // Without a beat, nothing can be on it.
     isOnBeat: hasBeat && isOnBeatWanted,
     onOnBeatChange: setIsOnBeatWanted,
-    onSeekTo,
-    onWidthChange: setWidth,
+    onGoTo,
   };
   return (
     <BottomSheet
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
-      title={isSong ? 'All tracks' : track ? getTrackName(track) : 'Edit notes'}
+      title={
+        isMixInFocus ? 'All tracks' : track ? getTrackName(track) : 'Edit notes'
+      }
       snapPoint={SNAP_POINT_PX}
       smallSnapPoint={SMALL_SNAP_POINT_PX}
       actions={
@@ -82,27 +87,38 @@ const EditBottomSheet = ({
         </div>
       }
     >
-      {track && isSong && (
-        <SongControls
-          {...common}
-          tracks={tracks}
-          length={songPartBeats}
-          onLengthChange={setSongPartBeats}
-        />
+      {track && isMixInFocus && (
+        <SelectWhatIsShown key="mix">
+          <SongControls
+            {...common}
+            tracks={tracks}
+            beats={mixBeats}
+            hasBeat={hasBeat}
+          />
+        </SelectWhatIsShown>
       )}
-      {track && !isSong && (
-        <NoteControls
-          key={track.trackId}
-          {...common}
-          settings={noteSettings}
-          onSettingsChange={setNoteSettings}
-          track={track}
-          width={width}
-          onShowEffects={onShowEffects}
-        />
+      {track && !isMixInFocus && (
+        <SelectWhatIsShown key="track">
+          <NoteControls
+            key={track.trackId}
+            {...common}
+            beats={beats}
+            settings={noteSettings}
+            onSettingsChange={setNoteSettings}
+            track={track}
+            onShowEffects={onShowEffects}
+          />
+        </SelectWhatIsShown>
       )}
     </BottomSheet>
   );
+};
+
+/** Once, before anything of it is seen. The view stays as it is. */
+const SelectWhatIsShown = ({ children }: { children: ReactNode }) => {
+  // Those inside are there by now, and answer.
+  useLayoutEffect(() => getPartFinder()?.onZoom(getHistoryInView()), []);
+  return children;
 };
 
 function getTrackName({ instrument, fileName }: Track): string {
