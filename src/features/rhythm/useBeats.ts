@@ -2,10 +2,10 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { arrangeTimes } from '../arrange/arrangeTimes';
 import { useAudioService } from '../audio/useAudioService';
 import { getSongBeats } from '../arrange/songBeats';
-import { getClipEnd, getClips } from '../tracks/clips';
 import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
 import { findBeats } from './findBeats';
+import { getSongEnd } from './getSongGrid';
 import { selectBeatTrack } from './selectBeatTrack';
 
 const NO_BEATS: readonly number[] = [];
@@ -46,10 +46,4 @@ export function useBeats(tracks: Track[]): SongBeats {
     [recorded, clips, homeShift, end],
   );
   return { beats, grid };
-}
-
-/** Without tracks whose length is not known yet. */
-function getSongEnd(tracks: Track[]): number {
-  const ends = tracks.flatMap(getClips).map(getClipEnd).filter(Number.isFinite);
-  return Math.max(0, ...ends);
 }

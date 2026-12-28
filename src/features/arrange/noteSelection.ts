@@ -38,6 +38,30 @@ export function findNoteAt(
   return begun.at(-1) ?? notes[0] ?? null;
 }
 
+/** Finds a note again after an edit: it may be elsewhere, or there twice. */
+export type NoteAddress = {
+  /** In the recording. */
+  eventStart: number;
+  /** In the song, when it was seen last. */
+  start: number;
+};
+
+export function getAddress(note: PlacedNote): NoteAddress {
+  return { eventStart: note.event.start, start: getNoteStart(note) };
+}
+
+export function findNoteAgain(
+  notes: readonly PlacedNote[],
+  { eventStart, start }: NoteAddress,
+): PlacedNote | null {
+  const distance = (note: PlacedNote) => Math.abs(getNoteStart(note) - start);
+  return (
+    notes
+      .filter(({ event }) => event.start === eventStart)
+      .sort((a, b) => distance(a) - distance(b))[0] ?? null
+  );
+}
+
 export function selectAround(
   notes: readonly PlacedNote[],
   current: PlacedNote,
@@ -60,7 +84,8 @@ export function selectBetween(
   const to = getCut(notes, end, timing);
   return notes.filter((note) => {
     const time = getNoteStart(note);
-    return time > from && time <= to;
+    // A cut at the very beginning has no room before the first note.
+    return (from === 0 || time > from) && time <= to;
   });
 }
 

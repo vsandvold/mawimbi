@@ -9,7 +9,7 @@ import {
   type AgentMessage,
   type AgentTransport,
 } from '../AgentTransport';
-import { createProject } from './testProject';
+import { createKnowledge, createProject } from './testProject';
 
 const DRUMS = 't1';
 const GUITAR = 't2';
@@ -54,7 +54,11 @@ function setUp(...scripts: Script[]) {
     return answer as AgentAnswer;
   });
   const transport: AgentTransport = { send };
-  return { project, sent, session: new AgentSession(project, transport) };
+  return {
+    project,
+    sent,
+    session: new AgentSession(project, createKnowledge(), transport),
+  };
 }
 
 const getVolume = ({ tracks }: ProjectState, trackId: string) =>

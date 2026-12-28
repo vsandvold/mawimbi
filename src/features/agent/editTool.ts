@@ -1,6 +1,7 @@
 import type ProjectHistory from '../project/ProjectHistory';
 import {
   RENAME_PROJECT,
+  SET_TRACK_CLIPS,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
@@ -10,7 +11,15 @@ import {
   type EditCommand,
 } from '../project/projectPageReducer';
 import { type TrackId } from '../tracks/types';
+import { applyArrangingEdit, isArrangingEdit } from './arrangingEdits';
+import {
+  describeArrangement,
+  describeNoteCount,
+  describeSong,
+} from './describeSong';
 import { findChanges, type ProjectChange } from './projectChanges';
+import SongDraft from './SongDraft';
+import { type SongKnowledge } from './SongKnowledge';
 import type TrackNames from './TrackNames';
 
 export const EDIT_TOOL_NAME = 'edit_project';
@@ -31,28 +40,52 @@ export function runEditTool(
   project: EditableProject,
   input: unknown,
   trackNames: TrackNames,
+  knowledge: SongKnowledge,
   requestId: string,
 ): EditToolResult {
   const edits = isObject(input) ? input.edits : undefined;
   if (!Array.isArray(edits)) return refuse('"edits" must be a list');
 
-  const commands: EditCommand[] = [];
+  const before = project.getState();
+  const draft = new SongDraft(before.tracks, knowledge);
+  const arranged = new Set<TrackId>();
+  const steps: { index: number; command: EditCommand }[] = [];
   for (const [index, edit] of edits.entries()) {
-    const command = toCommand(edit, trackNames);
-    if (typeof command === 'string') return refuseEdit(index, command);
-    commands.push(command);
+    const commands = toCommands(edit, trackNames, draft);
+    if (typeof commands === 'string') return refuseEdit(index, commands);
+    for (const command of commands) {
+      steps.push({ index, command });
+      if (command[0] === SET_TRACK_CLIPS) arranged.add(command[1].trackId);
+    }
   }
 
-  const before = project.getState();
+  const commands = steps.map(({ command }) => command);
   const result = project.edit(commands, requestId);
-  if (!result.ok) return refuseEdit(result.commandIndex, result.reason);
+  if (!result.ok) {
+    return refuseEdit(steps[result.commandIndex].index, result.reason);
+  }
   return {
     message: result.changed
-      ? 'Done.'
+      ? `Done.${describeArranged(draft, [...arranged], trackNames)}`
       : 'Nothing changed: the project was like that already.',
     isError: false,
     changes: findChanges(before, project.getState()),
   };
+}
+
+/** So that a further call need not guess what is where now. */
+function describeArranged(
+  draft: SongDraft,
+  trackIds: TrackId[],
+  trackNames: TrackNames,
+): string {
+  if (trackIds.length === 0) return '';
+  const tracks = trackIds.map((trackId) => ({
+    track: trackNames.getName(trackId),
+    ...describeNoteCount(draft, trackId),
+    ...describeArrangement(draft, trackId),
+  }));
+  return ` Now: ${JSON.stringify({ song: describeSong(draft), tracks })}`;
 }
 
 function refuseEdit(index: number, reason: string): EditToolResult {
@@ -65,6 +98,23 @@ function refuse(reason: string): EditToolResult {
     isError: true,
     changes: [],
   };
+}
+
+function toCommands(
+  edit: unknown,
+  trackNames: TrackNames,
+  draft: SongDraft,
+): EditCommand[] | string {
+  if (!isObject(edit) || !isArrangingEdit(edit.type)) {
+    const command = toCommand(edit, trackNames);
+    return typeof command === 'string' ? command : [command];
+  }
+  const trackIds = applyArrangingEdit(draft, edit, trackNames);
+  if (typeof trackIds === 'string') return trackIds;
+  return trackIds.map((trackId) => {
+    const clips = draft.getTrack(trackId).clips ?? null;
+    return [SET_TRACK_CLIPS, { trackId, clips }];
+  });
 }
 
 /**

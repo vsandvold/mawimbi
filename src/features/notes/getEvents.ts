@@ -21,13 +21,16 @@ const UNITS: Record<Material, EventUnit> = {
 /** E3. Half of the notes of a bass are lower, and seldom those of a guitar. */
 const BASS_MIDI = 52;
 
+/** The part of an analysis that events are made from. */
+export type FoundInSound = Pick<TrackAnalysis, 'melody' | 'rhythm'>;
+
 /**
  * The events of a track, in seconds of its recording, or `null` while they
  * are not known yet: notes and onsets are found in the background.
  */
 export function getEvents(
   track: Track,
-  analysis: TrackAnalysis | undefined,
+  analysis: FoundInSound | undefined,
 ): NoteEvent[] | null {
   const sound = getSound(analysis);
   if (!sound) return null;
@@ -37,14 +40,14 @@ export function getEvents(
 /** What one event is, or `null` while that is not known yet. */
 export function getEventUnit(
   track: Track,
-  analysis: TrackAnalysis | undefined,
+  analysis: FoundInSound | undefined,
 ): EventUnit | null {
   if (track.unit) return track.unit;
   const sound = getSound(analysis);
   return sound && UNITS[getMaterial(track, sound)];
 }
 
-function getSound(analysis: TrackAnalysis | undefined): FoundSound | null {
+function getSound(analysis: FoundInSound | undefined): FoundSound | null {
   if (!analysis?.melody || !analysis.rhythm) return null;
   const { notes, strictNotes } = analysis.melody;
   return { notes, strictNotes, onsets: analysis.rhythm.onsets };

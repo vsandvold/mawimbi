@@ -59,6 +59,26 @@
   overflow-wrap: anywhere;
 }
 
+/* With its border, the height that AgentBottomSheet makes room for. */
+.agent-selection {
+  height: 45px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 16px;
+  border-top: 1px solid var(--border);
+}
+
+.agent-selection__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
 .agent-sheet__sign-in {
   flex-shrink: 0;
   height: 44px;

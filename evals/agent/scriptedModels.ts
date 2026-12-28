@@ -109,7 +109,43 @@ const order = (...tracks: string[]): Edit => ({
   tracks,
 });
 
-const RIGHT_ANSWERS: Record<number, { edits?: Edit[]; reply?: string }> = {
+const SOLO = 't1';
+const SONG = 'song';
+/** In the project with the solo, which is at the top. */
+const SELECTION = { type: 'selection' };
+const seconds = (from: number, to: number) => ({ type: 'seconds', from, to });
+const beats = (from: number, to: number) => ({ type: 'beats', from, to });
+const phrase = (number: number) => ({ type: 'phrase', number });
+const notes = (...numbers: number[]) => ({ type: 'notes', numbers });
+const at = (value: number) => ({ type: 'second', value });
+const beatsLater = (value: number) => ({ type: 'beats_later', value });
+const remove = (track: string, what: object): Edit => ({
+  type: 'remove',
+  track,
+  what,
+});
+const repeat = (track: string, what: object, times: number): Edit => ({
+  type: 'repeat',
+  track,
+  what,
+  times,
+  until_second: null,
+});
+const move = (track: string, what: object, to: object, copy = false): Edit => ({
+  type: 'move',
+  track,
+  what,
+  to,
+  copy,
+});
+const fade = (track: string, what: object, direction: string): Edit => ({
+  type: 'fade',
+  track,
+  what,
+  direction,
+});
+
+const RIGHT_ANSWERS: Record<string, { edits?: Edit[]; reply?: string }> = {
   1: { edits: [effect(GUITAR, 'echo', 25)] },
   2: { edits: [pitch(VOCALS, -2)] },
   3: { edits: [effect(VOCALS, 'space', 80)] },
@@ -164,7 +200,61 @@ const RIGHT_ANSWERS: Record<number, { edits?: Edit[]; reply?: string }> = {
   35: { reply: 'The drums are at 120 BPM.' },
   36: { reply: 'Only echo, on the guitar.' },
   37: { reply: 'I cannot delete tracks. Shall I mute them?' },
-  38: { reply: 'I cannot cut tracks.' },
   39: { edits: [effect(VOCALS, 'space', 25)], reply: 'Vokalen har romklang.' },
   40: { edits: [volume(GUITAR, 70)] },
+  A1: { edits: [remove(SONG, seconds(0, 10))] },
+  A2: { edits: [remove(SONG, seconds(0, 16))] },
+  A3: { edits: [remove(SONG, beats(17, 33))] },
+  A4: { edits: [repeat(SONG, SELECTION, 1)] },
+  A5: { edits: [repeat(SONG, SELECTION, 2)] },
+  A6: { edits: [move(SONG, SELECTION, at(0), true)] },
+  A7: { edits: [remove(GUITAR, seconds(32, 48))] },
+  A8: { edits: [remove(GUITAR, seconds(0, 16))] },
+  A9: {
+    edits: [VOCALS, GUITAR, KEYBOARD, BASS].map((track) =>
+      remove(track, SELECTION),
+    ),
+  },
+  A10: { edits: [fade(SONG, seconds(175, 180), 'out')] },
+  A11: { edits: [fade(VOCALS, seconds(0, 4), 'in')] },
+  A12: { edits: [move(DRUMS, { type: 'everything' }, beatsLater(1))] },
+  A13: {
+    edits: [
+      {
+        type: 'repeat',
+        track: DRUMS,
+        what: beats(1, 17),
+        times: null,
+        until_second: 180,
+      },
+    ],
+  },
+  A14: { reply: 'Where is the chorus? You can select it in the edit sheet.' },
+  A15: { reply: 'I cannot change the tempo.' },
+  A16: { edits: [move(SONG, SELECTION, at(16))] },
+  A17: { edits: [remove(SONG, seconds(150, 180))], reply: 'Alt er kuttet.' },
+  A18: { edits: [move(SONG, SELECTION, at(180))] },
+  A19: { edits: [remove(SOLO, notes(3))] },
+  A20: {
+    edits: [
+      { type: 'change_volume', track: SOLO, what: phrase(2), decibels: -4 },
+    ],
+  },
+  A21: { edits: [move(SOLO, SELECTION, beatsLater(0.5))] },
+  A22: {
+    edits: [
+      { type: 'change_pitch', track: SOLO, what: SELECTION, semitones: 2 },
+    ],
+  },
+  A23: {
+    edits: [
+      { type: 'change_length', track: SOLO, what: notes(24), factor: 1.5 },
+    ],
+  },
+  A24: { reply: 'I cannot: a chord is one unit.' },
+  A25: { edits: [{ type: 'restore', track: SOLO, what: notes(3) }] },
+  A26: {
+    edits: [remove(SOLO, phrase(4))],
+    reply: 'Den siste frasen er borte.',
+  },
 };

@@ -1,6 +1,7 @@
 import { useSignals } from '@preact/signals-react/runtime';
 import { useEffect, useRef } from 'react';
 import { type Track, type TrackId } from '../tracks/types';
+import { keepSelection } from './keptSelection';
 import {
   getTrackInFocus,
   setTrackInFocus,
@@ -35,5 +36,11 @@ export function useKeepTrackInFocus(tracks: Track[]): void {
     knownRef.current = [...new Set([...knownRef.current, ...trackIds])];
     if (isGone || isAdded) setTrackInFocus(newest);
   }, [tracks]);
-  useEffect(() => () => setTrackInFocus(null), []);
+  useEffect(
+    () => () => {
+      setTrackInFocus(null);
+      keepSelection(null);
+    },
+    [],
+  );
 }

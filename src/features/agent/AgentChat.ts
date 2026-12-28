@@ -9,6 +9,7 @@ import AgentSession, { type AgentOutcome } from './AgentSession';
 import { type AgentTransport } from './AgentTransport';
 import { type ProjectChange } from './projectChanges';
 import { createServerTransport } from './serverTransport';
+import { type SongKnowledge } from './SongKnowledge';
 import {
   getAccessToken,
   isSignedIn,
@@ -53,9 +54,10 @@ class AgentChat {
 
   constructor(
     history: ProjectHistory,
+    knowledge: SongKnowledge,
     transport: AgentTransport = createServerTransport(getAccessToken),
   ) {
-    this.session = new AgentSession(history, transport);
+    this.session = new AgentSession(history, knowledge, transport);
     const draft = takeReturnedDraft();
     this.isAfterSignIn = draft !== null;
     if (draft) this.state = { ...this.state, draft };

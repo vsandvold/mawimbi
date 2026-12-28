@@ -144,7 +144,7 @@ describe('handleAgentRequest', () => {
   });
 
   it.each([
-    ['a request that is too big', { messages: ['x'.repeat(200_000)] }],
+    ['a request that is too big', { messages: ['x'.repeat(400_000)] }],
     ['one without messages', { prompt: 'Hi' }],
     ['one that is no object', null],
   ])('refuses %s without calling Claude', async (_name, body) => {

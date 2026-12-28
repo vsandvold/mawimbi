@@ -13,14 +13,13 @@ import {
   isFaded,
   unfadeParts,
 } from '../arrange/fades';
-import { placeNotes } from '../arrange/placedNotes';
+import { getPart } from '../arrange/getPart';
 import {
   findBeatIndex,
   getBeatLength,
   getBeatSpan,
 } from '../arrange/songBeats';
 import { useAudioService } from '../audio/useAudioService';
-import { getEvents } from '../notes/getEvents';
 import { usePlaybackPosition } from '../playback/usePlaybackPosition';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import {
@@ -28,9 +27,9 @@ import {
   SET_TRACK_CLIPS,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import { getClips } from '../tracks/clips';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
+import { keepSelection } from './keptSelection';
 import { type SelectedNotes, setSelectedNotes } from './selectedNotes';
 import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
@@ -120,6 +119,11 @@ export function useSongEditing({
   }, [tracks, isHeard, start, beat]);
 
   useSelectedPart(placing ? toPlaced(placing, start) : part);
+  const kept = placing ?? part;
+  useLayoutEffect(
+    () => keepSelection({ kind: 'song', start: kept.start, end: kept.end }),
+    [kept.start, kept.end],
+  );
 
   /** `cut` is where one hears best what it did. */
   const apply = (arrange: (parts: Part[]) => ArrangedClips, cut: number) => {
@@ -223,17 +227,7 @@ export function useSongEditing({
 function useParts(): (tracks: Track[]) => Part[] {
   const { trackAnalysis } = useAudioService();
   return (tracks) =>
-    tracks.map((track) => {
-      const { startTime: homeShift, duration = 0 } = track;
-      const clips = getClips(track);
-      // Without notes, it is cut on the beat.
-      const events = getEvents(track, trackAnalysis.get(track.trackId)) ?? [];
-      return {
-        clips,
-        notes: placeNotes(events, clips, duration, homeShift),
-        recording: { duration, homeShift },
-      };
-    });
+    tracks.map((track) => getPart(track, trackAnalysis.get(track.trackId)));
 }
 
 /** Tells the song strip. */

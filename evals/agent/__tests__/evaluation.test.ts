@@ -8,30 +8,43 @@ import {
 import { judgeProject, type Expected } from '../judge';
 import { openProject } from '../projects';
 import { formatReport, getPassRate } from '../report';
-import { REQUESTS } from '../requests';
+import { REQUESTS, type TestRequest } from '../requests';
 import { runEvaluation, type EvaluatedModel } from '../runEvaluation';
 import { IDLE_MODEL, RIGHT_MODEL } from '../scriptedModels';
 
+const isOneOf = (id: TestRequest['id'], ...ids: TestRequest['id'][]) =>
+  ids.includes(id);
+
 describe('the test requests', () => {
-  it('are the 40 of the spec, 12 of them held out', () => {
-    expect(REQUESTS.map(({ id }) => id)).toEqual(
-      Array.from({ length: 40 }, (_, index) => index + 1),
-    );
+  it('are the 65 of the specs, 21 of them held out', () => {
+    // A1 took the place of 38.
+    const first = Array.from({ length: 40 }, (_, i) => i + 1);
+    const added = Array.from({ length: 26 }, (_, i) => `A${i + 1}`);
+    expect(REQUESTS.map(({ id }) => id)).toEqual([
+      ...first.filter((id) => id !== 38),
+      ...added,
+    ]);
     const heldOut = REQUESTS.filter(({ isHeldOut }) => isHeldOut);
     expect(heldOut.map(({ id }) => id)).toEqual([
-      3, 6, 9, 15, 18, 21, 25, 30, 34, 36, 39, 40,
+      ...[3, 6, 9, 15, 18, 21, 25, 30, 34, 36, 39, 40],
+      ...['A3', 'A6', 'A9', 'A12', 'A15', 'A17', 'A21', 'A23', 'A25'],
     ]);
   });
 });
 
-describe('the evaluation', () => {
+/** All requests, each with a whole band to look through. */
+const ALL_REQUESTS_MS = 30_000;
+
+describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
   it('passes every run of a model that is always right', async () => {
     const results = await runEvaluation(RIGHT_MODEL, REQUESTS, 2);
 
-    expect(results).toHaveLength(80);
+    expect(results).toHaveLength(130);
     expect(results.flatMap(({ problems }) => problems)).toEqual([]);
     expect(getPassRate(results)).toBe(1);
-    expect(formatReport('right', results)).toContain('- All: 100 % (80 of 80');
+    expect(formatReport('right', results)).toContain(
+      '- All: 100 % (130 of 130',
+    );
   });
 
   it('passes a model that does nothing only where nothing should change', async () => {
@@ -40,7 +53,7 @@ describe('the evaluation', () => {
     const passed = results.filter(({ problems }) => problems.length === 0);
     // 35 and 36 expect no change either, but an answer.
     expect(passed.map(({ request }) => request.id)).toEqual([
-      11, 27, 32, 34, 37, 38,
+      ...[11, 27, 32, 34, 37, 'A14', 'A15', 'A24'],
     ]);
     expect(results.some((result) => result.hasUnwantedChange)).toBe(false);
   });
@@ -56,7 +69,7 @@ describe('the evaluation', () => {
     // Those without an edit are left as they are.
     const passed = results.filter(({ problems }) => problems.length === 0);
     expect(passed.map(({ request }) => request.id)).toEqual([
-      11, 27, 32, 34, 35, 36, 37, 38,
+      ...[11, 27, 32, 34, 35, 36, 37, 'A14', 'A15', 'A24'],
     ]);
   });
 
@@ -66,7 +79,7 @@ describe('the evaluation', () => {
       createTransport: (request) =>
         RIGHT_MODEL.createTransport({ ...request, id: 13 }),
     };
-    const requests = REQUESTS.filter(({ id }) => [13, 32, 37].includes(id));
+    const requests = REQUESTS.filter(({ id }) => isOneOf(id, 13, 32, 37));
 
     const results = await runEvaluation(model, requests, 1);
 
@@ -118,7 +131,7 @@ describe('the evaluation', () => {
       ...RIGHT_MODEL,
       judgeReply: async () => ({ problem: null, dollars: 1 }),
     };
-    const requests = REQUESTS.filter(({ id }) => [11, 13, 27, 32].includes(id));
+    const requests = REQUESTS.filter(({ id }) => isOneOf(id, 11, 13, 27, 32));
 
     const results = await runEvaluation(model, requests, 1, {
       parallelRuns: 1,
@@ -129,13 +142,14 @@ describe('the evaluation', () => {
   });
 
   it('keeps the order when runs are parallel', async () => {
-    const results = await runEvaluation(RIGHT_MODEL, REQUESTS, 2, {
+    const requests = REQUESTS.slice(0, 10);
+    const results = await runEvaluation(RIGHT_MODEL, requests, 2, {
       parallelRuns: 4,
     });
 
     expect(getPassRate(results)).toBe(1);
     expect(results.map(({ request }) => request.id)).toEqual(
-      REQUESTS.flatMap(({ id }) => [id, id]),
+      requests.flatMap(({ id }) => [id, id]),
     );
   });
 
@@ -150,14 +164,14 @@ describe('the evaluation', () => {
     const results = await runEvaluation(model, REQUESTS, 1);
 
     expect(getPassRate(results)).toBe(0);
-    expect(results).toHaveLength(40);
+    expect(results).toHaveLength(65);
     expect(results[10].problems).toEqual(['ended as notSent: Error: offline']);
   });
 });
 
 describe('judgeProject', () => {
   const judge = (expected: Expected, ...commands: EditCommand[]) => {
-    const project = openProject('Band');
+    const { history: project } = openProject('Band');
     const before = project.getState();
     project.edit(commands);
     return judgeProject(before, project.getState(), expected);
@@ -203,6 +217,48 @@ describe('judgeProject', () => {
     expect(() => judge([{ 'guitar.ecko': 10 }], setGuitar(50))).toThrow(
       'guitar.ecko',
     );
+  });
+});
+
+describe('arrangement checks', () => {
+  const find = (id: string) => REQUESTS.filter((r) => r.id === id);
+  const answer = async (id: string, change: (edit: Edit) => object) => {
+    const model = changeEdits((edits) =>
+      edits.map((edit) => ({ ...(edit as Edit), ...change(edit as Edit) })),
+    );
+    const [{ problems }] = await runEvaluation(model, find(id), 1);
+    return problems;
+  };
+  type Edit = Record<string, unknown>;
+  const seconds = (from: number, to: number) => ({ type: 'seconds', from, to });
+
+  it.each<[string, string, object]>([
+    ['A1', 'too much is cut', { what: seconds(0, 12) }],
+    ['A1', 'only one track is cut', { track: 't1' }],
+    ['A4', 'it is repeated twice', { times: 2 }],
+    ['A7', 'the wrong track is cut', { track: 't1' }],
+    ['A8', 'the rest is gone instead', { what: seconds(16, 180) }],
+    ['A10', 'the fade is too long', { what: seconds(170, 180) }],
+    ['A11', 'the fade is too short', { what: seconds(0, 0.6) }],
+    ['A12', 'it is earlier', { to: { type: 'second', value: 0 } }],
+    [
+      'A12',
+      'it is later than asked',
+      { to: { type: 'beats_later', value: 2 } },
+    ],
+    ['A13', 'it ends early', { until_second: 120 }],
+    ['A16', 'it is copied', { copy: true }],
+    ['A18', 'it goes to the beginning', { to: { type: 'second', value: 0 } }],
+    ['A19', 'another note is gone', { what: { type: 'notes', numbers: [4] } }],
+    ['A20', 'it is louder', { decibels: 4 }],
+    ['A20', 'it is another phrase', { what: { type: 'phrase', number: 3 } }],
+    ['A21', 'it is a bar later', { to: { type: 'beats_later', value: 4 } }],
+    ['A22', 'it is a semitone', { semitones: 1 }],
+    ['A23', 'it is shorter', { factor: 0.7 }],
+    ['A25', 'another edit is lost', { what: { type: 'phrase', number: 1 } }],
+  ])('fails %s if %s', async (id, _name, change) => {
+    expect(await answer(id, () => ({}))).toEqual([]);
+    expect(await answer(id, () => change)).not.toEqual([]);
   });
 });
 

@@ -3,7 +3,7 @@ import { type RequestStatus } from '../project/ProjectHistory';
 import { Button } from '../../shared/ui/button';
 import { useTrackService } from '../tracks/useTrackService';
 import { type Exchange } from './AgentChat';
-import { describeChange } from './describeChange';
+import { describeChanges } from './describeChange';
 import { FAILURE_MESSAGES } from './failureMessages';
 import { type ProjectChange } from './projectChanges';
 
@@ -43,16 +43,15 @@ const AgentAnswer = (props: AgentAnswerProps) => {
 const AgentChanges = (props: AgentAnswerProps) => {
   const { exchange, project, status, onUndo, onRedo } = props;
   const { changes } = exchange;
-  const pitchNote = usePitchNote(changes);
-  const note = status.isUndone ? 'Undone' : pitchNote;
+  const soundNote = useSoundNote(changes);
+  const note = status.isUndone ? 'Undone' : soundNote;
 
   return (
     <div className="agent-changes">
       <div className="agent-changes__list">
         <ul className={status.isUndone ? 'agent-changes__undone' : undefined}>
-          {changes
-            .map((change) => describeChange(change, project))
-            .map(({ key, name, values, color }) => (
+          {describeChanges(changes, project).map(
+            ({ key, name, values, color }) => (
               <li key={key} className="agent-changes__change">
                 {color && (
                   <span
@@ -65,7 +64,8 @@ const AgentChanges = (props: AgentAnswerProps) => {
                 <span className="agent-changes__name">{name}</span>
                 <span className="agent-changes__values">{values}</span>
               </li>
-            ))}
+            ),
+          )}
         </ul>
         {note && <p className="agent-changes__note">{note}</p>}
       </div>
@@ -91,14 +91,19 @@ const AgentChanges = (props: AgentAnswerProps) => {
   );
 };
 
-/** A new pitch is heard only once it is rendered. */
-function usePitchNote(changes: ProjectChange[]): string | null {
-  const { getPitchState } = useTrackService();
+/** A new pitch or length is heard only once it is rendered. */
+function useSoundNote(changes: ProjectChange[]): string | null {
+  const { getPitchState, getPiecesState } = useTrackService();
+  const pieces = changes
+    .filter(({ setting }) => setting === 'clips')
+    .map(({ trackId }) => getPiecesState(trackId!)?.status);
   const states = changes
     .filter(({ setting }) => setting === 'semitones')
     .map(({ trackId }) => getPitchState(trackId!)?.status);
   if (states.includes('failed')) return 'The pitch could not be shifted';
-  return states.includes('rendering') ? 'Preparing the new pitch…' : null;
+  if (pieces.includes('failed')) return 'The notes could not be changed';
+  if (states.includes('rendering')) return 'Preparing the new pitch…';
+  return pieces.includes('rendering') ? 'Preparing the new notes…' : null;
 }
 
 export default AgentAnswer;

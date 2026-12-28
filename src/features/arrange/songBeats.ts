@@ -100,6 +100,17 @@ export function getBeatAt(beats: readonly number[], position: number): number {
   return beats[before] + (position - before) * interval;
 }
 
+/** Where a time is among the beats: the reverse of `getBeatAt`. */
+export function getBeatPosition(
+  beats: readonly number[],
+  time: number,
+): number {
+  const next = beats.findIndex((beat) => beat > time);
+  const after = next === -1 ? beats.length - 1 : Math.max(1, next);
+  const interval = beats[after] - beats[after - 1];
+  return after - 1 + (time - beats[after - 1]) / interval;
+}
+
 /** Beats that follow each other. Between them is a part of the song. */
 export type BeatSpan = { start: number; end: number; count: number };
 

@@ -11,12 +11,15 @@ import { findSplit } from '../arrange/findSplit';
 import {
   countPhrases,
   findNeighbour,
+  findNoteAgain,
   findNoteAt,
+  getAddress,
   getLanding,
   getSelectionSpan,
   getSpans,
   selectAround,
   selectBetween,
+  type NoteAddress,
   type TrackWidth,
 } from '../arrange/noteSelection';
 import {
@@ -61,6 +64,7 @@ import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
 import useMessage from '../../shared/message';
+import { keepSelection } from './keptSelection';
 import { setSelectedNotes } from './selectedNotes';
 import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
@@ -86,10 +90,7 @@ const NO_NOTE = -1;
  * A note that stays selected while the beam moves through others, or rests
  * where another one begins at the same time.
  */
-type Pin = {
-  eventStart: number;
-  /** Where the note begins in the song. */
-  start: number;
+type Pin = NoteAddress & {
   /** Where the beam rests. */
   time: number;
 };
@@ -142,7 +143,7 @@ export function useNoteEditing({
   const currentIndex = usePlaybackPosition((time) => {
     const isPinned = pin && (isAuditioning || pin.time === time);
     const note =
-      (isPinned && findPinned(notes, pin)) || findNoteAt(notes, time);
+      (isPinned && findNoteAgain(notes, pin)) || findNoteAt(notes, time);
     return note ? notes.indexOf(note) : NO_NOTE;
   });
   const current = notes[currentIndex] ?? null;
@@ -245,6 +246,14 @@ export function useNoteEditing({
     isLit: isAuditioning || !playback.isPlaying,
     semitones,
   });
+  useLayoutEffect(() => {
+    if (width === 'track') keepSelection({ kind: 'track', trackId });
+    else if (selected.length === 0) keepSelection(null);
+    else {
+      const addresses = selected.map(getAddress);
+      keepSelection({ kind: 'notes', trackId, notes: addresses });
+    }
+  }, [trackId, width, selected]);
   const home = (current?.event.start ?? 0) + homeShift;
 
   const editBoundaries = (next: Boundaries | null, refusal: string) => {
@@ -438,18 +447,7 @@ function useSelectedNotes({
 }
 
 function toPin(note: PlacedNote, time: number): Pin {
-  return { eventStart: note.event.start, start: getNoteStart(note), time };
-}
-
-/** An undo may have moved it back. Then it is still the same note. */
-function findPinned(notes: PlacedNote[], pin: Pin): PlacedNote | null {
-  const distance = (note: PlacedNote) =>
-    Math.abs(getNoteStart(note) - pin.start);
-  return (
-    notes
-      .filter(({ event }) => event.start === pin.eventStart)
-      .sort((a, b) => distance(a) - distance(b))[0] ?? null
-  );
+  return { ...getAddress(note), time };
 }
 
 function findChanged(before: PlacedNote[], after: PlacedNote[]): PlacedNote[] {

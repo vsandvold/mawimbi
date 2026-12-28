@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type InstrumentLabel } from '../../classification/instrumentLabels';
+import { type Clip } from '../../tracks/clips';
 import { type Track } from '../../tracks/types';
-import { describeChange, nameTrack } from '../describeChange';
+import { describeChange, describeChanges, nameTrack } from '../describeChange';
 import { createExamples } from '../examples';
 import { type ProjectChange } from '../projectChanges';
 import { createProject } from './testProject';
@@ -53,6 +54,51 @@ describe('describeChange', () => {
     expect(nameTrack(GUITAR, [GUITAR, VOCALS])).toBe('Guitar');
     expect(nameTrack(GUITAR, [GUITAR, other])).toBe('take 3.wav');
     expect(nameTrack(unknown, [unknown])).toBe('noise.wav');
+  });
+});
+
+describe('describeChanges', () => {
+  const state = createProject().getState();
+  const whole = { id: 'a', start: 0, offset: 0, length: 180 };
+  const change = (trackId: string, to: Clip[]): ProjectChange => ({
+    trackId,
+    setting: 'clips',
+    from: null,
+    to,
+  });
+  const describeAll = (...changes: ProjectChange[]) =>
+    describeChanges(changes, state).map(({ name, values }) =>
+      `${name} ${values}`.trim(),
+    );
+  const shorter = [{ ...whole, offset: 16, length: 164 }];
+
+  it.each<[string, Clip[]]>([
+    ['Cut 3:00 → 2:44', shorter],
+    ['Cut 3:00 → 0:00', []],
+    ['Notes removed', [{ ...whole, length: 179.5 }]],
+    ['Moved', [{ ...whole, start: 0.5 }]],
+    ['Longer 3:00 → 3:16', [whole, { ...whole, start: 180, length: 16 }]],
+    ['Fade', [{ ...whole, fadeOut: 5 }]],
+    [
+      'Volume of notes, Pitch of notes',
+      [{ ...whole, gainDb: -3, semitones: 1 }],
+    ],
+    ['Length of notes', [{ ...whole, stretch: 0.9 }]],
+  ])('says %s', (expected, clips) => {
+    expect(describeAll(change('guitar', clips))).toEqual([
+      `guitar.wav · ${expected}`,
+    ]);
+  });
+
+  it('makes one line of what all tracks have in common', () => {
+    const [guitar, drums] = [
+      change('guitar', shorter),
+      change('drums', shorter),
+    ];
+    expect(describeAll(guitar, drums)).toEqual([
+      'All tracks · Cut 3:00 → 2:44',
+    ]);
+    expect(describeAll(guitar, change('drums', []))).toHaveLength(2);
   });
 });
 

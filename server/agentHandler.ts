@@ -7,7 +7,8 @@ import { type AgentServerError } from '../src/features/agent/agentProtocol';
 import { type AgentAnswer } from '../src/features/agent/AgentTransport';
 import { askAgent, LIVE_AGENT_MODEL } from './agentRequest';
 
-const MAX_REQUEST_BYTES = 200_000;
+/** 20 requests, each with up to 200 notes and what the model thought. */
+const MAX_REQUEST_BYTES = 400_000;
 // Netlify stops the function after 60 s, and then nobody hears why.
 const TIMEOUT_MS = 55_000;
 // Said here, because Netlify can point the SDK's own setting at its paid service.

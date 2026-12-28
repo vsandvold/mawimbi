@@ -1,9 +1,13 @@
 import ProjectHistory from '../../src/features/project/ProjectHistory';
+import { type SongKnowledge } from '../../src/features/agent/SongKnowledge';
+import { type KeptSelection } from '../../src/features/workstation/keptSelection';
+import { DURATION_SECONDS, EDITED_SOLO, SOUNDS } from './sounds';
 import {
   ADD_TRACK,
   createInitialState,
   RENAME_PROJECT,
   SET_INSTRUMENT,
+  SET_TRACK_CLIPS,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_PITCH,
@@ -46,12 +50,22 @@ const BAND_TRACKS: TestTrack[] = [
   },
 ];
 
+const SOLO_TRACKS: TestTrack[] = [
+  {
+    id: 'solo',
+    fileName: 'guitar solo.wav',
+    volume: 65,
+    instrument: 'guitar',
+  },
+  ...BAND_TRACKS,
+];
+
 const BAND: TestProject = {
   title: 'Summer demo',
   tracksFromTopToBottom: BAND_TRACKS,
 };
 
-// The projects of the appendix of spec 012
+// The projects of the appendices of specs 012 and 013
 export const PROJECTS = {
   Band: BAND,
   Shaped: {
@@ -61,6 +75,13 @@ export const PROJECTS = {
       [SET_TRACK_PITCH, { trackId: 'vocals', semitones: -2 }],
       [SET_TRACK_MUTE_SOLO, { trackId: 'keyboard', mute: true, solo: false }],
     ],
+  },
+  Solo: { title: 'Summer demo', tracksFromTopToBottom: SOLO_TRACKS },
+  // Note 3 is softer and higher, and note 6 is gone.
+  'Edited solo': {
+    title: 'Summer demo',
+    tracksFromTopToBottom: SOLO_TRACKS,
+    shape: [[SET_TRACK_CLIPS, { trackId: 'solo', clips: EDITED_SOLO }]],
   },
   'Two guitars': {
     title: 'Riffs',
@@ -106,9 +127,13 @@ export const PROJECTS = {
 export type ProjectName = keyof typeof PROJECTS;
 
 const TEMPO_CONFIDENCE = 3;
-const DURATION_SECONDS = 180;
 
-export function openProject(name: ProjectName): ProjectHistory {
+type OpenProject = { history: ProjectHistory; knowledge: SongKnowledge };
+
+export function openProject(
+  name: ProjectName,
+  selection: KeptSelection | null = null,
+): OpenProject {
   const {
     title,
     tracksFromTopToBottom,
@@ -130,5 +155,14 @@ export function openProject(name: ProjectName): ProjectHistory {
   }
   const result = history.edit([[RENAME_PROJECT, { title }], ...shape]);
   if (!result.ok) throw new Error(`${name}: ${result.reason}`);
-  return new ProjectHistory(history.getState());
+  return {
+    history: new ProjectHistory(history.getState()),
+    knowledge: {
+      getAnalysis: (trackId) => SOUNDS[trackId],
+      getPlayhead: () => (selection?.kind === 'song' ? selection.start : 0),
+      getSelection: () => selection,
+      // The app begins with the track that was added last.
+      getTrackInFocus: () => tracksFromTopToBottom[0].id,
+    },
+  };
 }

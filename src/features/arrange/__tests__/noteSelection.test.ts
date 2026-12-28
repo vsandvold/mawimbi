@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { type NoteEvent } from '../../notes/events';
 import {
   countPhrases,
+  findNoteAgain,
   findNeighbour,
   findNoteAt,
   getLanding,
   getSelectionSpan,
+  getAddress,
   selectAround,
+  selectBetween,
 } from '../noteSelection';
 import { placeNotes } from '../placedNotes';
 
@@ -53,6 +56,29 @@ it.each([
 ] as const)('%s of %s', (width, phrases, expected) => {
   const selected = selectAround(NOTES, NOTES[1], { width, phrases });
   expect(indices(selected)).toEqual(expected);
+});
+
+it('selects between two beats, also from the very beginning', () => {
+  const events = [0, 1, 2].map((start) => ({ ...EVENTS[0], start }));
+  const notes = placeNotes(events, [CLIP], 10, 0);
+  const timing = { beat: 1, snap: 0.25 };
+  const select = (start: number, end: number) =>
+    indices(selectBetween(notes, { start, end }, timing));
+  expect(select(0, 2)).toEqual([0, 1]);
+  expect(select(1, 2)).toEqual([1]);
+  expect(select(1.1, 10)).toEqual([1, 2]);
+});
+
+it('finds a note again after it was moved, and the nearest of two', () => {
+  const address = getAddress(NOTES[2]);
+  const moved = placeNotes(EVENTS, [{ ...CLIP, start: 3 }], 10, 0);
+  expect(findNoteAgain(moved, address)?.index).toBe(2);
+  const twice = [CLIP, { ...CLIP, id: 'b', start: 20 }];
+  const found = findNoteAgain(placeNotes(EVENTS, twice, 10, 0), {
+    ...address,
+    start: 22,
+  });
+  expect(found?.shift).toBe(20);
 });
 
 it('steps from note to note, and otherwise from phrase to phrase', () => {

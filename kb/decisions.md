@@ -60,6 +60,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Fields that a later version adds to a clip** (pitch and length of a note, #671) need version 3 of the project file, because version 2 would play them wrongly.
 **Source:** `specs/013-clips-and-arranging.md`, decisions 1, 2 and 8; issue #668.
 
+## 2026-12-27 — The agent names notes, beats and seconds, and the app finds the cut
+
+**Decision:** The agent's tool has edits such as remove, repeat and move, with *what* given as note numbers, a phrase, beats, seconds or the selection. `arrangingEdits.ts` turns them into clips with the functions of the edit sheet. The agent never writes a list of clips.
+**Why:** models are bad at adding up long lists of times. All 65 test requests passed three times with the first instructions, held-out ones included, so the variant with clips was not tried.
+**What it costs:** 0.9 cents a request on average, instead of 0.4 (2026-12-27, Opus 5.6 medium). Most of it is the project text with the notes of the track in focus, which is new with every request and so never cached. Notes as lines of text and one shared definition of *what* in the tool (`$defs`) cut the first draft's input by more than a third.
+**The selection outlives its sheet:** `selectedNotes` is what the picture lights up, and ends with the sheet. `keptSelection` stays for the agent, by where the notes are in the recording, so it follows later edits.
+**Source:** `specs/013-clips-and-arranging.md`, decision 7; issue #673.
+
 ## 2026-12-27 — Work on recordings waits its turn outside the worker
 
 **Decision:** The analysis and the recognition of instruments send one recording at a time to their worker (`JobQueue`). Looking for notes has a queue of its own.
