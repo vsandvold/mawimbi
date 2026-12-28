@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — Analysis makes way for a recording, and gives its memory back
+
+**Decision:** From count-in to stop, `AudioService` holds the queues of the analysis worker and of the instrument recognition. What runs already goes on, and so do percepts, because a track without them has no picture.
+**Why:** a sound that drops out of a take is lost. An analysis can come later.
+**A worker that has had nothing to do for 30 s is closed** (`IdleTimer`: analysis, instruments, lyrics). WebAssembly never gives back memory by itself. Measured with a track of 3 s, without the instrument models: the page fell from 219 to 130 MB. The next request starts the worker again, and models come from the browser's cache.
+**Dropouts are only counted by Chromium** (`playbackStats`), also in the log overlay. The clock of the audio context is no replacement: it caught up after half a second of dropouts, so they could not be seen in it.
+**Source:** "Performance lessons from established DAWs", 2026-12-28; `scripts/measure-memory.mjs --settle 45`.
+
 ## 2026-12-28 — A track that nobody hears stops after a second
 
 **Decision:** When mute, solo or an audition of another track leaves nothing to hear of a track, `AudioChannel.rest` stops its sources and disposes of its effects a second later. `wake` builds the effects again and joins in where the transport is.

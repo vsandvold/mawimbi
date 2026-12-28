@@ -6,6 +6,7 @@ import {
   type AnalysisResponse,
   type AnalysisResults,
 } from './analysis.worker';
+import IdleTimer from '../../shared/IdleTimer';
 import JobQueue from '../../shared/JobQueue';
 import { analysePercepts } from './percepts';
 
@@ -27,11 +28,28 @@ class AnalysisWorkerClient {
   // Finding notes takes longest, and the worker can answer others meanwhile.
   private melodyQueue = new JobQueue();
   private queue = new JobQueue();
+  private idleTimer = new IdleTimer(() => this.closeWorker());
+
+  /**
+   * Leaves the processor to a recording. Only percepts go on, because without
+   * them a track has no picture, and they take a second or two.
+   */
+  hold(): void {
+    this.melodyQueue.hold();
+    this.queue.hold();
+  }
+
+  release(): void {
+    this.melodyQueue.release();
+    this.queue.release();
+  }
 
   /** Falls back to the main thread: without percepts there is no picture. */
   async analysePercepts(audioBuffer: AudioBuffer): Promise<PerceptualFeatures> {
     try {
-      return await this.queue.run(() => this.request('percepts', audioBuffer));
+      return await this.queue.runWhileHeld(() =>
+        this.request('percepts', audioBuffer),
+      );
     } catch (error) {
       console.warn('[percepts] Worker failed, using the main thread:', error);
       const { sampleRate, length } = audioBuffer;
@@ -52,6 +70,7 @@ class AnalysisWorkerClient {
     kind: K,
     audioBuffer: AudioBuffer,
   ): Promise<AnalysisResults[K]> {
+    this.idleTimer.stop();
     const worker = (this.worker ??= this.startWorker());
     const id = this.nextId++;
     // Copies, because the player still needs the originals.
@@ -76,20 +95,25 @@ class AnalysisWorkerClient {
     worker.onmessage = ({ data }: MessageEvent<AnalysisResponse>) => {
       const request = this.pending.get(data.id);
       this.pending.delete(data.id);
+      if (this.pending.size === 0) this.idleTimer.start();
       if (data.type === 'error') request?.reject(new Error(data.message));
       else request?.resolve(data.data as never);
     };
     worker.onerror = (event) => {
       console.error('[analysis] Worker crashed:', event);
       // The next request starts another one.
-      worker.terminate();
-      this.worker = null;
+      this.closeWorker();
       for (const { reject } of this.pending.values()) {
         reject(new Error('The analysis worker crashed'));
       }
       this.pending.clear();
     };
     return worker;
+  }
+
+  private closeWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
   }
 }
 

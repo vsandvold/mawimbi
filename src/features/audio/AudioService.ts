@@ -5,6 +5,7 @@
 // slice of the audio engine. AudioService ties them together and
 // provides the shared Tone.js context and transport.
 
+import { effect } from '@preact/signals-react';
 import * as Tone from 'tone';
 import PlaybackService from '../playback/PlaybackService';
 import RecordingService from '../recording/RecordingService';
@@ -62,6 +63,18 @@ class AudioService {
     this.transcriptionService = new TranscriptionService();
     this.trackAnalysis = new TrackAnalysisCache();
     this.analysisWorker = new AnalysisWorkerClient();
+
+    // A sound that drops out of a recording is lost, an analysis can wait.
+    effect(() => {
+      const isRecording = this.recordingService.isTransportLocked();
+      for (const analyser of [
+        this.analysisWorker,
+        this.classificationService,
+      ]) {
+        if (isRecording) analyser.hold();
+        else analyser.release();
+      }
+    });
 
     // Fire-and-forget classification when a track is created
     this.trackService.setOnTrackCreated((trackId, audioBuffer) => {

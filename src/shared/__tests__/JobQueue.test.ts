@@ -25,3 +25,18 @@ it('goes on after a job that fails', async () => {
   await expect(next).resolves.toBe('yes');
   await expect(queue.run(async () => 'later')).resolves.toBe('later');
 });
+
+it('holds jobs back, except those that must not wait', async () => {
+  const queue = new JobQueue();
+  const started: string[] = [];
+  const job = (name: string) => async () => void started.push(name);
+  queue.hold();
+  const patient = queue.run(job('patient'));
+  await queue.runWhileHeld(job('urgent'));
+  expect(started).toEqual(['urgent']);
+
+  queue.release();
+  await patient;
+  await queue.run(job('next'));
+  expect(started).toEqual(['urgent', 'patient', 'next']);
+});

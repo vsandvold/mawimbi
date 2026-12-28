@@ -11,6 +11,7 @@
 // Signal ownership and per-track caching remain on the main thread.
 
 import { signal, type ReadonlySignal } from '@preact/signals-react';
+import IdleTimer from '../../shared/IdleTimer';
 import JobQueue from '../../shared/JobQueue';
 import type { TrackId } from '../tracks/types';
 import type { WorkerMessage, ClassifyResponse } from './classification.worker';
@@ -113,6 +114,7 @@ class InstrumentClassificationService {
 
   private cache = new Map<TrackId, ClassificationEntry>();
   private worker: Worker | null = null;
+  private idleTimer = new IdleTimer(() => this.closeWorker());
   private workerFailed = false;
   private nextMessageId = 0;
   private pendingRequests = new Map<number, PendingRequest>();
@@ -174,6 +176,16 @@ class InstrumentClassificationService {
       state: 'done',
       result: { label: instrument, score: HYDRATED_SCORE },
     });
+  }
+
+  // --- Making way for a recording ---
+
+  hold(): void {
+    this.queue.hold();
+  }
+
+  release(): void {
+    this.queue.release();
   }
 
   // --- Classification ---
@@ -292,6 +304,7 @@ class InstrumentClassificationService {
   private classifyInWorker(
     excerpt: AudioExcerpt,
   ): Promise<{ label: string; score: number }> {
+    this.idleTimer.stop();
     const worker = this.getWorker();
     const id = this.nextMessageId++;
 
@@ -349,6 +362,7 @@ class InstrumentClassificationService {
           return;
         }
         this.pendingRequests.delete(response.id);
+        if (this.pendingRequests.size === 0) this.idleTimer.start();
 
         // Model is loaded — clear download progress
         this._downloadProgress.value = null;
@@ -379,6 +393,12 @@ class InstrumentClassificationService {
       };
     }
     return this.worker;
+  }
+
+  /** The next request loads the model again, from the browser's cache. */
+  private closeWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
   }
 
   private rejectAllPending(error: Error): void {

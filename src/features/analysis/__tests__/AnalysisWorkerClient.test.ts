@@ -3,6 +3,7 @@ import {
   type AnalysisRequest,
   type AnalysisResponse,
 } from '../analysis.worker';
+import { IDLE_MS } from '../../../shared/IdleTimer';
 import AnalysisWorkerClient from '../AnalysisWorkerClient';
 
 class FakeWorker {
@@ -132,4 +133,40 @@ it('does without workers where there are none', async () => {
   await expect(client.analysePercepts(audioBuffer)).resolves.toMatchObject({
     count: 4,
   });
+});
+
+it('looks for notes and beats only after a recording, but draws', async () => {
+  const client = new AnalysisWorkerClient();
+  client.hold();
+  void client.extractMelody(audioBuffer);
+  void client.extractRhythm(audioBuffer);
+  const percepts = client.analysePercepts(audioBuffer);
+  const [worker] = FakeWorker.started;
+  expect(requestsTo(worker).map(({ kind }) => kind)).toEqual(['percepts']);
+  worker.answer({ id: 0, type: 'result', data: melody });
+  await percepts;
+
+  client.release();
+  await vi.waitFor(() => expect(requestsTo(worker)).toHaveLength(3));
+});
+
+it('closes a worker that has had nothing to do for a while', async () => {
+  vi.useFakeTimers();
+  const client = new AnalysisWorkerClient();
+  void client.extractMelody(audioBuffer);
+  void client.extractRhythm(audioBuffer);
+  const [worker] = FakeWorker.started;
+  worker.answer({ id: 1, type: 'result', data: melody });
+  vi.advanceTimersByTime(IDLE_MS);
+  expect(worker.terminate).not.toHaveBeenCalled();
+
+  worker.answer({ id: 0, type: 'result', data: melody });
+  vi.advanceTimersByTime(IDLE_MS);
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  vi.useRealTimers();
+
+  const next = client.extractMelody(audioBuffer);
+  await vi.waitFor(() => expect(FakeWorker.started).toHaveLength(2));
+  FakeWorker.started[1].answer({ id: 2, type: 'result', data: melody });
+  await expect(next).resolves.toBe(melody);
 });
