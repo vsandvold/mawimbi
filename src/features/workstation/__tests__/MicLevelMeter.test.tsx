@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import MicLevelMeter from '../MicLevelMeter';
 
@@ -19,4 +19,14 @@ it('does not crash when active', () => {
 
   expect(getByTestId('mic-level-meter')).toBeInTheDocument();
   unmount();
+});
+
+it('shows the level while active, and is empty afterwards', async () => {
+  const { getByTestId, rerender } = render(<MicLevelMeter active={true} />);
+  const bar = getByTestId('mic-level-meter').firstElementChild;
+  await waitFor(() => expect(bar).toHaveStyle({ transform: 'scaleX(0.5)' }));
+
+  rerender(<MicLevelMeter active={false} />);
+
+  expect(bar).toHaveStyle({ transform: 'scaleX(0)' });
 });

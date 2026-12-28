@@ -64,6 +64,22 @@ describe('open', () => {
   });
 });
 
+describe('getLoudness', () => {
+  it.each([
+    { decibels: -Infinity, loudness: 0 },
+    { decibels: -80, loudness: 0 },
+    { decibels: -60, loudness: 0 },
+    { decibels: -30, loudness: 0.5 },
+    { decibels: 0, loudness: 1 },
+    { decibels: 3, loudness: 1 },
+  ])('is $loudness at $decibels dB', ({ decibels, loudness }) => {
+    const meter = vi.mocked(Tone.Meter).mock.results[0].value;
+    meter.getValue = () => decibels;
+
+    expect(mic.getLoudness()).toBeCloseTo(loudness);
+  });
+});
+
 describe('monitoring', () => {
   function getInstances() {
     return {

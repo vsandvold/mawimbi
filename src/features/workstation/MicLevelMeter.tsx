@@ -14,17 +14,24 @@ const MicLevelMeter = ({ active }: MicLevelMeterProps) => {
   useEffect(() => {
     if (!active) return;
 
+    const bar = barRef.current;
+    if (!bar) return;
+
+    const showLevel = (level: number) => {
+      bar.style.transform = `scaleX(${level})`;
+    };
+
     let rafId: number;
     const animate = () => {
-      const level = Math.min(recording.getLoudness(), 1);
-      if (barRef.current) {
-        barRef.current.style.transform = `scaleX(${level})`;
-      }
+      showLevel(recording.getLoudness());
       rafId = requestAnimationFrame(animate);
     };
     rafId = requestAnimationFrame(animate);
 
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      showLevel(0);
+    };
     // recording is a stable object from the bridge hook
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
