@@ -24,7 +24,7 @@ Each mode finds what no pull request can show, because the cause lies outside of
 2. `node scripts/check-agent-live.mjs`: sign-in and limits of the agent's server. No request reaches Claude.
 3. `ls /opt/pw-browsers` against the Chromium revision in `node_modules/playwright-core/browsers.json`. A difference breaks every e2e run here (`kb/environment.md`).
 4. `npm run build`, then `node scripts/check-bundle-size.mjs`, `node scripts/check-worklets.mjs`, `node scripts/check-agent-build.mjs` and `node scripts/check-pitch-build.mjs`.
-5. The full e2e suite: `npm run test:e2e:list -- --trace off`, with nothing else running. CI runs it for pull requests only, never on `master` after a merge. Run what failed once more, alone. Failing twice is a finding. Failing once is a flaky test: name it, and file it if an earlier run named it too.
+5. The full e2e suite: `npm run test:e2e:list -- --trace off`, with nothing else running. It takes about 20 minutes here, longer than one command may, so start it in the background and wait for it. CI runs it for pull requests only, never on `master` after a merge. Run what failed once more, alone. Failing twice is a finding. Failing once is a flaky test: name it, and file it if an earlier run named it too.
 6. `gh api "repos/vsandvold/mawimbi/actions/runs?branch=master&per_page=20"`: failed runs on `master` since the last check.
 
 If a check of the live site fails, wait some minutes and repeat it before reporting. If it still fails, report that first: people are affected now.
