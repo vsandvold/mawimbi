@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import { createContext, useContext } from 'react';
 import AudioService from './AudioService';
 
 export const AudioServiceContext = createContext<AudioService>(
@@ -7,12 +7,4 @@ export const AudioServiceContext = createContext<AudioService>(
 
 export const useAudioService = (): AudioService => {
   return useContext(AudioServiceContext);
-};
-
-export const AudioServiceProvider = (props: React.PropsWithChildren) => {
-  return (
-    <AudioServiceContext.Provider value={AudioService.getInstance()}>
-      {props.children}
-    </AudioServiceContext.Provider>
-  );
 };

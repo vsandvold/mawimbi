@@ -37,11 +37,7 @@ describe('TrackService track creation callback', () => {
     service.setOnTrackCreated(callback);
     const audioBuffer = mockAudioBuffer({ duration: 5.0 });
 
-    const { trackId } = service.createRecordedTrack(
-      audioBuffer,
-      new ArrayBuffer(16),
-      3.0,
-    );
+    const { trackId } = service.createRecordedTrack(audioBuffer, 3.0);
 
     expect(callback).toHaveBeenCalledOnce();
     expect(callback).toHaveBeenCalledWith(trackId, audioBuffer);

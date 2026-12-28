@@ -50,11 +50,8 @@ export function useTrackService() {
     // --- Track creation ---
 
     createTrack: (arrayBuffer: ArrayBuffer) => service.createTrack(arrayBuffer),
-    createRecordedTrack: (
-      audioBuffer: AudioBuffer,
-      arrayBuffer: ArrayBuffer,
-      startTime: number,
-    ) => service.createRecordedTrack(audioBuffer, arrayBuffer, startTime),
+    createRecordedTrack: (audioBuffer: AudioBuffer, startTime: number) =>
+      service.createRecordedTrack(audioBuffer, startTime),
     restoreTrack: (
       trackId: string,
       arrayBuffer: ArrayBuffer,
@@ -87,7 +84,6 @@ export function useTrackService() {
 
     retrieveAudioBuffer: (trackId: string) =>
       service.retrieveAudioBuffer(trackId),
-    retrieveBlobUrl: (trackId: string) => service.retrieveBlobUrl(trackId),
     retrieveNormalizationGainDb: (trackId: string) =>
       service.retrieveNormalizationGainDb(trackId),
     retrieveInitialVolume: (trackId: string) =>

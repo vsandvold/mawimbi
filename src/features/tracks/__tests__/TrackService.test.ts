@@ -401,16 +401,6 @@ describe('TrackService', () => {
       expect(service.retrieveChannel(trackId)).toBeDefined();
     });
 
-    it('stores the blob URL for the track', async () => {
-      const arrayBuffer = new ArrayBuffer(16);
-
-      const { trackId } = await service.createTrack(arrayBuffer);
-      const blobUrl = service.retrieveBlobUrl(trackId);
-
-      expect(blobUrl).toBeDefined();
-      expect(blobUrl).toContain('blob:');
-    });
-
     it('stores the audio buffer for the track', async () => {
       const arrayBuffer = new ArrayBuffer(16);
 
@@ -432,7 +422,6 @@ describe('TrackService', () => {
     });
 
     it('returns undefined for unknown track IDs', () => {
-      expect(service.retrieveBlobUrl('nonexistent')).toBeUndefined();
       expect(service.retrieveAudioBuffer('nonexistent')).toBeUndefined();
       expect(service.retrieveInitialVolume('nonexistent')).toBeUndefined();
     });
@@ -511,7 +500,6 @@ describe('TrackService', () => {
 
       const { trackId, initialVolume } = service.createRecordedTrack(
         audioBuffer,
-        new ArrayBuffer(16),
         3.0,
       );
 
@@ -522,11 +510,7 @@ describe('TrackService', () => {
     it('creates signals for the recorded track', () => {
       const audioBuffer = mockAudioBuffer({ duration: 5.0 });
 
-      const { trackId } = service.createRecordedTrack(
-        audioBuffer,
-        new ArrayBuffer(16),
-        0,
-      );
+      const { trackId } = service.createRecordedTrack(audioBuffer, 0);
 
       expect(service.getSignals(trackId)).toBeDefined();
     });
@@ -560,16 +544,6 @@ describe('TrackService', () => {
       await service.restoreTrack('restored-id', arrayBuffer, 0);
 
       expect(service.retrieveChannel('restored-id')).toBeDefined();
-    });
-
-    it('stores the blob URL for the restored track', async () => {
-      const arrayBuffer = new ArrayBuffer(16);
-
-      await service.restoreTrack('restored-id', arrayBuffer, 0);
-
-      const blobUrl = service.retrieveBlobUrl('restored-id');
-      expect(blobUrl).toBeDefined();
-      expect(blobUrl).toContain('blob:');
     });
 
     it('restores persisted effect amounts into the new signals (spec 004 M5)', async () => {

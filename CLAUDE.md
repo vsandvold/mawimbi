@@ -142,7 +142,7 @@ When adding a feature, create a new directory under `features/` and co-locate ev
 
 **AudioService** (`features/audio/`) — Singleton that bootstraps the Tone.js context and creates PlaybackService, RecordingService, TrackService, InstrumentClassificationService, TranscriptionService, AnalysisWorkerClient and TrackAnalysisCache. `AudioService.startAudio()` is invoked once by the `AudioStartup` component on mount; it waits for a user gesture to start the AudioContext. Don't call it elsewhere.
 
-Audio flow: upload → `TrackService.createTrack()` (decodes the `AudioBuffer`, creates the Blob URL) → `Tone.Transport` controls playback.
+Audio flow: upload → `TrackService.createTrack()` (decodes the `AudioBuffer`) → `Tone.Transport` controls playback.
 
 ### State Management
 
