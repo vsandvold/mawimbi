@@ -146,3 +146,27 @@ it('leaves the transport when it goes', () => {
     vi.mocked(transport.on).mock.calls,
   );
 });
+
+it('stops for a rest, and joins in after it where the transport is', () => {
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
+  emit('start', 0.1, 3);
+  Object.assign(transport, { state: 'started' });
+  player.rest();
+  expect(playbacks()[0].stop).toHaveBeenCalledWith(NOW);
+
+  vi.mocked(transport.getSecondsAtTime).mockReturnValue(7);
+  player.wake();
+  expect(playClips).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4)).toEqual([7, NOW]);
+});
+
+it('does not play while it rests', () => {
+  const player = new TrackPlayer();
+  player.rest();
+  player.setSound(sound, clips);
+  emit('start', 0.1, 3);
+  expect(playClips).not.toHaveBeenCalled();
+  player.wake();
+  expect(playClips).not.toHaveBeenCalled();
+});

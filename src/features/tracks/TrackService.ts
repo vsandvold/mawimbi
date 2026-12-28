@@ -516,6 +516,18 @@ class TrackService {
       }),
     );
 
+    disposers.push(
+      effect(() => {
+        const alone = this._aloneTrackId.value;
+        const isHeard =
+          alone === null
+            ? !this._mutedTracks.value.includes(trackId)
+            : alone === trackId;
+        if (isHeard) channel.wake();
+        else channel.rest();
+      }),
+    );
+
     for (const effectId of EFFECT_ORDER) {
       disposers.push(
         effect(() => {

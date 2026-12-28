@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — A track that nobody hears stops after a second
+
+**Decision:** When mute, solo or an audition of another track leaves nothing to hear of a track, `AudioChannel.rest` stops its sources and disposes of its effects a second later. `wake` builds the effects again and joins in where the transport is.
+**Why:** in headless Chromium, eight muted tracks with all effects took 21 % of a processor core, against 30 % when heard. At rest they take 3 %, the same as without effects. Stopping only the sources still left 17 %, because Crush and the feedback of Echo go on without input.
+**A second later, not at once,** so that trying a solo does not take everything apart, and changes of volume can finish.
+**The effects are disposed of, not disconnected:** an echo that is only disconnected keeps old sound and would play it on return.
+**Source:** `e2e/unheard-tracks.spec.ts`; "Performance lessons from established DAWs", 2026-12-28.
+
 ## 2026-12-28 — All tracks share one reverb
 
 **Decision:** Space is no longer in `EffectsChain`. `SpaceSend` splits what comes out of a track's channel into its own sound and its share of the one reverb in `SharedSpace`, live and in the export.
