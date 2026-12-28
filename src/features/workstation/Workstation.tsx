@@ -112,7 +112,14 @@ const Workstation = (props: WorkstationProps) => {
     setIsRecording(true);
   }, []);
 
-  const countInBeat = useCountIn(isCountingIn, grid, handleCountInComplete);
+  const handleCountInFail = useCallback(() => setIsCountingIn(false), []);
+
+  const countInBeat = useCountIn(
+    isCountingIn,
+    grid,
+    handleCountInComplete,
+    handleCountInFail,
+  );
   useMicrophone(isRecording);
   const handleToggleMonitoring = useToggleMonitoring();
 

@@ -29,19 +29,8 @@ const RECORDING_DURATION_MS = 3000;
 // 440 Hz (the fake mic's default frequency) is MIDI 69 (A4).
 const EXPECTED_MIDI_NOTE = 69;
 
-test.use({
-  launchOptions: {
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      '--autoplay-policy=no-user-gesture-required',
-    ],
-  },
-  permissions: ['microphone'],
-});
-
 test.describe('Recording pitch proof', () => {
-  test('recording from a 440 Hz fake mic transcribes to MIDI 69', async ({
+  test('recording from a 440 Hz fake mic transcribes to MIDI 69 @webkit', async ({
     page,
   }) => {
     test.setTimeout(TEST_TIMEOUT_MS);

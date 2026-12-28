@@ -76,7 +76,7 @@ class RecordingService {
   private readonly microphone: MicrophoneService;
   readonly latencyCompensation: LatencyCompensation;
 
-  private recorder: Tone.Recorder;
+  private fallbackRecorder: Tone.Recorder | null = null;
   private workletRecorder: WorkletRecorder | null = null;
   // Native MediaStreamSourceNode used to bridge the microphone stream to the
   // AudioWorklet recorder. Created on the native AudioContext (bypassing
@@ -97,7 +97,6 @@ class RecordingService {
     this.transport = transport;
     this.context = context;
     this.microphone = new MicrophoneService();
-    this.recorder = new Tone.Recorder();
     this.latencyCompensation = new LatencyCompensation(
       context.rawContext,
       context.lookAhead,
@@ -319,9 +318,10 @@ class RecordingService {
       this.workletRecorder.start();
       startTransport(this.transport);
     } else {
-      this.microphone.connect(this.recorder);
+      const recorder = this.getFallbackRecorder();
+      this.microphone.connect(recorder);
       // Start recorder first (has startup delay), then Transport
-      await this.recorder.start();
+      await recorder.start();
       startTransport(this.transport);
     }
   }
@@ -365,7 +365,7 @@ class RecordingService {
       return { audioBuffer, arrayBuffer, startTime };
     }
 
-    const blob = await this.recorder.stop();
+    const blob = await this.getFallbackRecorder().stop();
     this.closeMicrophoneAndResetMonitoring();
 
     const rawArrayBuffer = await blob.arrayBuffer();
@@ -390,7 +390,7 @@ class RecordingService {
     if (this.isOverdubRecording()) {
       const stopped = this.workletRecorder
         ? this.workletRecorder.stop()
-        : this.recorder.stop();
+        : this.getFallbackRecorder().stop();
       Promise.resolve(stopped).catch(() => {
         // Nothing was wanted from it.
       });
@@ -406,7 +406,14 @@ class RecordingService {
     if (this.workletRecorder) {
       return this.workletRecorder.state === 'started';
     }
-    return this.recorder.state === 'started';
+    return this.fallbackRecorder?.state === 'started';
+  }
+
+  // Made when it is needed. It throws where there is no MediaRecorder, and at
+  // startup that would keep the whole app from opening.
+  private getFallbackRecorder(): Tone.Recorder {
+    this.fallbackRecorder ??= new Tone.Recorder();
+    return this.fallbackRecorder;
   }
 
   getRecordingStartTime(): number {

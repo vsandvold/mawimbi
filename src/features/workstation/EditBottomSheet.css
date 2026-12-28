@@ -38,8 +38,13 @@
   height: 16px;
 }
 
+/*
+ * The width as well: Safari sizes a group of these buttons by their content,
+ * not by their flex basis, and Redo then lies on top of Close.
+ */
 .edit-sheet__button--icon {
   flex: 0 0 44px;
+  width: 44px;
 }
 
 .edit-sheet__button--icon svg {

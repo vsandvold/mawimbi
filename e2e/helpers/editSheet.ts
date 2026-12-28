@@ -40,6 +40,11 @@ export async function expectReachable(page: Page): Promise<void> {
     );
     expect(isCut, await found.innerText()).toBe(false);
   }
+  // Nothing may lie on top of it. In Safari's engine, Redo once did.
+  await page.locator('.bottom-sheet').getByTitle('Close').click({
+    trial: true,
+    timeout: 2000,
+  });
 }
 
 export function isPlaying(page: Page): Promise<boolean> {

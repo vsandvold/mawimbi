@@ -255,7 +255,7 @@ test.describe('String mode picture', () => {
     });
   });
 
-  test('the picture comes back after the context is lost', async ({ page }) => {
+  test('the picture comes back after the context is lost @webkit', async ({ page }) => {
     await page.goto(STRING_PROJECT);
     await uploadAudioFile(
       page,
@@ -313,7 +313,7 @@ test.describe('String mode picture', () => {
     expect(light.toolbar).not.toBe(dark.toolbar);
   });
 
-  test('what is drawn is what is heard', async ({ page }) => {
+  test('what is drawn is what is heard @webkit', async ({ page }) => {
     await page.goto(STRING_PROJECT);
     await uploadAudioFile(
       page,

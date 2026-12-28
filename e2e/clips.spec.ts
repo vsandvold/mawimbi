@@ -164,7 +164,7 @@ test.describe('no clicks', () => {
     return db(Math.max(...levels) / TONE_LEVEL);
   };
 
-  test('where pieces begin, end or meet', async ({ page }) => {
+  test('where pieces begin, end or meet @webkit', async ({ page }) => {
     await page.goto('/');
     const removed = 100 * CYCLE_S;
     const pieces = [
@@ -298,7 +298,7 @@ test.describe('in a project', () => {
     ['with echo', { effects: { ...dry, echo: 60 } }, [0]],
   ] as const) {
     for (const position of positions) {
-      test(`played and exported alike ${name}, from ${position} s`, async ({
+      test(`played and exported alike ${name}, from ${position} s @webkit`, async ({
         page,
       }) => {
         test.setTimeout(60_000);
@@ -510,7 +510,7 @@ test.describe('in a project', () => {
     );
   };
 
-  test('an edit while playing leaves no gap and no jump', async ({ page }) => {
+  test('an edit while playing leaves no gap and no jump @webkit', async ({ page }) => {
     test.setTimeout(60_000);
     const uncut = [clip(0, 0, 20), clip(22, 22, 5)];
     await open(page, LONG_TONE, { clips: uncut });

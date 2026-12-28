@@ -40,7 +40,8 @@ export async function installFakeMicStream(
       });
     };
 
-    navigator.mediaDevices.getUserMedia = async () => {
+    // On the prototype: WebKit forgets what is set on `navigator.mediaDevices`.
+    MediaDevices.prototype.getUserMedia = async () => {
       const context = new AudioContext();
       const oscillator = context.createOscillator();
       oscillator.frequency.value = currentFrequencyHz;

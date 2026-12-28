@@ -353,3 +353,19 @@ it('counts on the beats of the lead-in, as they are heard', async () => {
   await pass(4 * 600 + 100 - 3 * 600 - HEARD_LATE_MS);
   expect(onComplete).toHaveBeenCalledOnce();
 });
+
+it('ends when the microphone is refused, and says why', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  prepareMicSpy.mockRejectedValue(new Error('denied'));
+  recordingService.arm();
+  const onComplete = vi.fn();
+  const onFail = vi.fn();
+
+  renderHook(() => useCountIn(true, NO_BEATS, onComplete, onFail));
+  await act(async () => {});
+
+  expect(onFail).toHaveBeenCalledOnce();
+  expect(onComplete).not.toHaveBeenCalled();
+  expect(recordingService.isIdle()).toBe(true);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('denied'));
+});

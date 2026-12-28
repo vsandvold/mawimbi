@@ -2,6 +2,18 @@
 
 Observed incidents behind the remote-environment guidance in CLAUDE.md (the "If `tsc`/`vitest`/`playwright` suddenly fail with missing-package errors" block). The operational instructions live there; this file is the evidence, so future sessions can judge whether that guidance still holds — or retire it if the platform changes.
 
+## 2026-12-28 — WebKit for the `@webkit` tests has to be installed, beside Chromium
+
+The remote environment has only Chromium. Install WebKit into a directory of its own, so that `/opt/pw-browsers` stays as it is (about a minute):
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/tmp/webkit npx playwright install webkit
+npx playwright install-deps webkit
+PLAYWRIGHT_BROWSERS_PATH=/tmp/webkit npm run test:e2e:webkit -- --workers 1
+```
+
+The variable names one place only, so set it for these commands and not for the shell. With three workers, some tests that measure sound fail because the machine is overloaded; with one they pass.
+
 ## 2026-12-27 — Node 26.13.1 can crash the dev server in the middle of a CI e2e run
 
 - The `e2e` job failed with 124 of 200 tests on `ERR_CONNECTION_REFUSED` (PR #662). The cause stands once in the log, long before the list of failures: `[WebServer] abort: Lazy deopt after a fast API call with return value is unsupported`, in `Buffer.byteLength`, while Vite sent a 23 MB file. That is Node itself, not a test. Seen again on 2026-12-28 with Node 26.13.1 (PR #688, 154 of 268 tests). Playwright therefore starts Vite with `--no-turbo-fast-api-calls`. The crash could not be repeated on demand, so if it comes back, that flag is not the answer. Drop the flag once Node has fixed it.
