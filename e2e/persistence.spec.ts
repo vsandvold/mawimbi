@@ -2,7 +2,7 @@ import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
 import { expectTracks } from './helpers/stringMode';
 
 test.describe('Project data persistence across page reload', () => {
-  test('uploaded track survives reload and project appears on home page', async ({
+  test('uploaded track survives reload and project appears on home page @webkit', async ({
     page,
   }) => {
     // Create a project from the home page

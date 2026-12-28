@@ -304,6 +304,15 @@ describe('RecordingService', () => {
     });
   });
 
+  // Tone.Recorder throws where there is no MediaRecorder.
+  it('makes the fallback recorder only when it is needed', async () => {
+    expect(Tone.Recorder).not.toHaveBeenCalled();
+
+    await service.startOverdubRecording();
+
+    expect(Tone.Recorder).toHaveBeenCalledOnce();
+  });
+
   describe('discardRecording', () => {
     it('ends the take and closes the microphone', async () => {
       service.arm();

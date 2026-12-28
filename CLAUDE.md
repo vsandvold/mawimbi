@@ -16,6 +16,7 @@ npm test                 # Vitest in watch mode
 npm run coverage         # Tests with coverage report
 npm run test:e2e         # Playwright e2e tests (e2e/)
 npm run test:e2e:update  # Playwright with --update-snapshots
+npm run test:e2e:webkit  # The e2e tests tagged @webkit, in Safari's engine
 npm run eval:agent       # Mix agent against its 65 test requests (evals/agent/README.md)
 npm run eval:notes       # Found notes against notes that people wrote down (evals/notes/README.md)
 ```
@@ -274,6 +275,7 @@ Playwright e2e tests live in `e2e/`; visual regression snapshots in `e2e/__scree
 - **Reduced motion**: `test.use({ reducedMotion: 'reduce' })` is not honored by the built-in `page` fixture in this environment — use `page.emulateMedia()` (PR #457).
 - **Pin `Math.random`** in an init script before any visual/color assertion — track colors are randomized across the full palette by design (#21, #36; pattern established in PR #88).
 - **Keep `@playwright/test` pinned (`~1.63.0`) to the remote environment's cached Chromium** (revision 1243 under `/opt/pw-browsers`) — the version must match the cached browser revision, so don't accept a bump (Dependabot or otherwise) without first checking which revision the new version expects (incident evidence: `kb/environment.md`).
+- **Safari's engine:** tests with `@webkit` in their title also run in WebKit (`playwright.webkit.config.ts`, a CI job of its own). Tag a test when Safari could fail it differently: sound, storage, WebGL, workers, layout. A tagged test must do without CDP, launch flags, `permissions` and snapshots. For a microphone, use `installFakeMicStream`. WebKit is not in the remote environment: how to install it is in `kb/environment.md`, what it cannot show in `kb/verification.md`.
 
 After implementation changes that affect the UI:
 

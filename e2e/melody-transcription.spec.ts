@@ -29,7 +29,7 @@ const EXPECTED_END_TIME_MIN_S = 0.4;
 const TEST_TIMEOUT_MS = 45_000;
 
 test.describe('Melody transcription path', () => {
-  test('a known note is present at a known time after uploading a pure tone', async ({
+  test('a known note is present at a known time after uploading a pure tone @webkit', async ({
     page,
   }) => {
     test.setTimeout(TEST_TIMEOUT_MS);

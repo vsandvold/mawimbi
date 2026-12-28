@@ -211,7 +211,7 @@ test.describe('the note at the beam', () => {
 });
 
 for (const screen of [PHONE, { width: 568, height: 320 }]) {
-  test(`all controls are large enough for a finger, and in view, ${screen.width} px wide`, async ({
+  test(`all controls are large enough for a finger, and in view, ${screen.width} px wide @webkit`, async ({
     page,
   }) => {
     await page.setViewportSize(screen);
@@ -448,7 +448,7 @@ test.describe('pitch and length', () => {
     expectSame(changed, await exportMelody(page), 0, SECONDS);
   });
 
-  test('is the same after a reload, and from a project file', async ({
+  test('is the same after a reload, and from a project file @webkit', async ({
     page,
     browser,
   }) => {

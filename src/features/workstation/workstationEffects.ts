@@ -18,6 +18,7 @@ import useProjectDispatch from '../project/useProjectDispatch';
 import { useStoreTrackAudio } from '../project/useStoreTrackAudio';
 
 const RECORDING_FILE_NAME = 'Recording';
+const noop = () => {};
 
 export const useSpacebarPlaybackToggle = () => {
   const playback = usePlaybackService();
@@ -36,12 +37,14 @@ export const useSpacebarPlaybackToggle = () => {
 
 /**
  * Counts to four in the tempo of the song, on the beats of its lead-in, and
- * calls back when the recording is to start. `beats` is read when it begins.
+ * calls back when the recording is to start, or when there is no microphone.
+ * `beats` is read when it begins.
  */
 export const useCountIn = (
   isCountingIn: boolean,
   beats: readonly number[],
   onComplete: () => void,
+  onFail: () => void = noop,
 ): number | null => {
   const playback = usePlaybackService();
   const recording = useRecordingService();
@@ -62,11 +65,17 @@ export const useCountIn = (
     const run = async () => {
       try {
         await recording.prepareMicrophone();
-      } catch {
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        console.warn(`[recording] Could not open the microphone: ${reason}`);
         message('Microphone access failed', {
           type: 'error',
           key: 'microphone',
         });
+        if (!cancelled) {
+          recording.disarm();
+          onFail();
+        }
         return;
       }
 

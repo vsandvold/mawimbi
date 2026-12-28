@@ -25,7 +25,7 @@ function closestDistance(times: number[], target: number): number {
 }
 
 test.describe('Rhythm analysis proof', () => {
-  test('uploading the click fixture produces real rhythm data through the bridge', async ({
+  test('uploading the click fixture produces real rhythm data through the bridge @webkit', async ({
     page,
   }) => {
     test.setTimeout(45_000);
