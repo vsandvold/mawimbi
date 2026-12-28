@@ -12,11 +12,13 @@ export function createHorizontalScroller(
   phantomRef: RefObject<HTMLDivElement | null>,
 ): TimelineScroller {
   let ownPosition = 0;
+  let askedPosition = 0;
   return {
     moveTo: (time, pixelsPerSecond) => {
       const phantom = phantomRef.current;
       if (!phantom) return;
-      const position = Math.trunc(time * pixelsPerSecond);
+      askedPosition = time * pixelsPerSecond;
+      const position = Math.trunc(askedPosition);
       if (phantom.scrollLeft !== position) phantom.scrollLeft = position;
       ownPosition = phantom.scrollLeft; // the browser may have cut it off
     },
@@ -32,7 +34,9 @@ export function createHorizontalScroller(
       const phantom = phantomRef.current;
       if (!phantom) return false;
       const end = phantom.scrollWidth - phantom.clientWidth;
-      return Math.ceil(phantom.scrollLeft) >= end;
+      // The browser rounds the end to a pixel, and with a whole song in view a
+      // pixel is seconds. Better a little late than cutting off the music.
+      return askedPosition >= end + 1;
     },
     // The browser scrolls sideways for a trackpad, but not for a wheel. Up is
     // later.

@@ -8,9 +8,15 @@ import { perceptsOf } from './helpers/percepts';
 import type { SeedNote } from './helpers/seedAnalysis';
 import { seedSong } from './helpers/seedSong';
 import {
+  beamX,
+  countLit,
   passFrames,
+  type Picture,
   readStage,
+  pictureAt,
+  readPicture,
   seekAndDraw,
+  setZoom,
   waitForRibbons,
 } from './helpers/stringMode';
 
@@ -43,7 +49,81 @@ test.describe('String mode zoom', () => {
       }
     }
   });
+
+  // Ends in the middle of what one frame of the coarser lines stands for.
+  for (const { history, heardAgo } of [
+    { history: 10, heardAgo: 5 },
+    { history: 60, heardAgo: 30 },
+    { history: 600, heardAgo: 30 },
+  ]) {
+    test(`${history} s back, what was heard shows, and what is to come does not`, async ({
+      page,
+    }) => {
+      const now = history + 0.7;
+      const ahead = 0.1;
+      const [low, high] = [48, 84];
+      const heard = perceptsOf(now + 20, (time) => {
+        if (time > now + ahead) return { midi: high };
+        const isBefore = time < now - heardAgo && time > now - heardAgo - 2;
+        return isBefore ? { midi: low } : null;
+      });
+      await seedSong(page, 'tones', [{ percepts: heard }]);
+      await page.goto('/project/tones');
+      await waitForRibbons(page);
+      await setZoom(page, zoomFor(history));
+      expect(historyShown(await pictureAt(page, now))).toBeCloseTo(history, 1);
+
+      const picture = await readPicture(page);
+      const beam = beamX(picture);
+      const placeOf = (ago: number) => beam * (1 - ago / history);
+      const from = placeOf(heardAgo + 2);
+      const to = placeOf(heardAgo);
+      expect(countLit(picture, from - 3, to + 3)).toBeGreaterThan(10);
+      expect(countLit(picture, to + 12, beam - 3)).toBe(0);
+      expect(countLit(picture, beam + 3)).toBe(0);
+      expect(countLit(picture, 0, from - 12)).toBe(0);
+
+      // It does show once it was heard, or the test would prove nothing.
+      const later = await pictureAt(page, now + 8);
+      const reached = beamX(later) - 3;
+      const share = 5 / history;
+      expect(countLit(later, reached * (1 - share), reached)).toBeGreaterThan(
+        10,
+      );
+    });
+  }
+
+  test('zooms out by its buttons until the whole song shows, and stays so', async ({
+    page,
+  }) => {
+    const seconds = 120;
+    await seedSong(page, 'song', [
+      { percepts: perceptsOf(seconds, () => ({ midi: 60 })) },
+    ]);
+    await page.goto('/project/song');
+    await waitForRibbons(page);
+    const zoomOut = page.getByTitle('Zoom out');
+    await expect(async () => {
+      await zoomOut.click({ timeout: 100 }).catch(() => {});
+      await expect(zoomOut).toBeDisabled({ timeout: 1 });
+    }).toPass({ intervals: [10] });
+
+    const picture = await pictureAt(page, seconds - 10);
+    expect(historyShown(picture)).toBeGreaterThan(seconds);
+    expect(historyShown(picture)).toBeLessThan(1.1 * seconds);
+
+    await page.getByTitle('Play').click();
+    await expect
+      .poll(async () => (await readStage(page)).time)
+      .toBeGreaterThan(seconds - 9);
+    await page.getByTitle('Pause').click();
+    expect(historyShown(await readPicture(page))).toBe(historyShown(picture));
+  });
 });
+
+const BEAM_PX = 390 * 0.75;
+const zoomFor = (history: number) => BEAM_PX / history;
+const historyShown = ({ params }: Picture) => 2 * params.now * params.travel;
 
 const BAND_SECONDS = 30;
 
@@ -89,17 +169,6 @@ function band() {
     { percepts: strummed, notes: chords },
     { percepts: drums, instrument: 'drums' as const },
   ];
-}
-
-/** To any zoom, also where buttons do not stop. */
-async function setZoom(page: Page, pixelsPerSecond: number): Promise<void> {
-  await page.evaluate(async (value) => {
-    const modulePath = '/src/features/timeline/zoomSignals.ts';
-    const zoom: typeof import('../src/features/timeline/zoomSignals') =
-      await import(/* @vite-ignore */ modulePath);
-    zoom.setZoom(value);
-  }, pixelsPerSecond);
-  await passFrames(page, 3);
 }
 
 /** The stage, pixel by pixel. */

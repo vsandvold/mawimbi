@@ -71,7 +71,20 @@ export function projectReference(
   return peaks[Math.floor((peaks.length - 1) * percentile)];
 }
 
-export type FlowLine = { hop: number; count: number; data: Float32Array };
+export type FlowLine = {
+  hop: number;
+  count: number;
+  data: Float32Array;
+  /**
+   * The same line in ever fewer frames, for looking further back. Echoes have
+   * none: they are about the present.
+   */
+  coarser?: readonly Float32Array[];
+};
+
+/** Frames that one frame of the next coarser line stands for: 0.2 s, 1.6 s. */
+export const COARSENING = 8;
+const COARSER_LINES = 2;
 
 /** Fraction of the loudest moment under which a frame counts as rest. */
 const REST_LOUDNESS = 0.035;
@@ -123,6 +136,38 @@ export function buildFlowLine(
     data[at + CH.attack] = attack[i];
   }
   return { hop, count, data };
+}
+
+/** Adds the coarser lines. */
+export function withCoarser(line: FlowLine): FlowLine {
+  const coarser: Float32Array[] = [];
+  let finest = line.data;
+  for (let i = 0; i < COARSER_LINES; i++) {
+    finest = coarsen(finest);
+    coarser.push(finest);
+  }
+  return { ...line, coarser };
+}
+
+/**
+ * Keeps the loudest frame of each group as it is. An average would lose a
+ * short hit, and give a pitch that nobody played.
+ */
+function coarsen(data: Float32Array): Float32Array {
+  const count = data.length / CHANNELS;
+  const coarse = new Float32Array(Math.ceil(count / COARSENING) * CHANNELS);
+  for (let first = 0, to = 0; first < count; first += COARSENING) {
+    let loudest = first;
+    const end = Math.min(count, first + COARSENING);
+    for (let i = first + 1; i < end; i++) {
+      const loudness = data[i * CHANNELS + CH.loudness];
+      if (loudness > data[loudest * CHANNELS + CH.loudness]) loudest = i;
+    }
+    const from = loudest * CHANNELS;
+    coarse.set(data.subarray(from, from + CHANNELS), to);
+    to += CHANNELS;
+  }
+  return coarse;
 }
 
 /** A re-attack is over, dip and all, within this many seconds. */

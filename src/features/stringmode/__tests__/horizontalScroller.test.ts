@@ -4,10 +4,10 @@ import { createHorizontalScroller } from '../horizontalScroller';
 const PIXELS_PER_SECOND = 200;
 const SECONDS = 10;
 
-function mount() {
+function mount(seconds = SECONDS, pixelsPerSecond = PIXELS_PER_SECOND) {
   const element = document.createElement('div');
   const clientWidth = 400;
-  const scrollWidth = clientWidth + SECONDS * PIXELS_PER_SECOND;
+  const scrollWidth = Math.round(clientWidth + seconds * pixelsPerSecond);
   Object.defineProperties(element, {
     clientWidth: { value: clientWidth },
     scrollWidth: { value: scrollWidth },
@@ -37,8 +37,15 @@ describe('horizontal scroller', () => {
     const { scroller } = mount();
     scroller.moveTo(SECONDS - 0.1, PIXELS_PER_SECOND);
     expect(scroller.isAtEnd()).toBe(false);
-    scroller.moveTo(SECONDS, PIXELS_PER_SECOND);
+    scroller.moveTo(SECONDS + 0.01, PIXELS_PER_SECOND);
     expect(scroller.isAtEnd()).toBe(true);
+  });
+
+  it('does not cut off the last seconds with a whole song in view', () => {
+    const [seconds, pixelsPerSecond] = [600.8, 0.5];
+    const { scroller } = mount(seconds, pixelsPerSecond);
+    scroller.moveTo(seconds - 0.1, pixelsPerSecond);
+    expect(scroller.isAtEnd()).toBe(false);
   });
 
   it('goes later when the wheel turns up, as on the runway', () => {

@@ -23,7 +23,12 @@ import {
   waitForQuiet,
 } from './helpers/frameProbe';
 import { startScriptProfile, stopScriptProfile } from './helpers/scriptProfile';
-import { passFrames, readStage } from './helpers/stringMode';
+import {
+  DEFAULT_ZOOM,
+  passFrames,
+  readStage,
+  setZoom,
+} from './helpers/stringMode';
 
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 
@@ -34,6 +39,11 @@ const MB = 1024 * KB;
 const PLAY_MS = 10_000;
 /** What one page of the texture holds. */
 const PAGE_S = 25.6;
+/** The zoom that is there when a project opens, and one that shows it all. */
+const ZOOMS = [
+  { name: 'close up', pixelsPerSecond: DEFAULT_ZOOM },
+  { name: 'zoomed out', pixelsPerSecond: 4 },
+];
 const LONG_ENOUGH = { audioSeconds: 80, analysedSeconds: 80 };
 
 test.describe('String mode: performance budget', () => {
@@ -43,58 +53,62 @@ test.describe('String mode: performance budget', () => {
     await installFrameProbe(page);
   });
 
-  test('a frame costs little script, on a CPU four times slower', async ({
-    page,
-  }) => {
-    await openProject(page, LONG_ENOUGH);
-    // Drawn for real there are some 30 frames, and one hiccup of the machine
-    // decides the 95th percentile.
-    await skipDrawing(page);
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
-    await play(page, PAGE_S - 5);
-    await startFrameProbe(page);
-    await expect
-      .poll(() => countProbedFrames(page), { timeout: 60_000 })
-      .toBeGreaterThan(200);
-    await expect
-      .poll(async () => (await readStage(page)).time, { timeout: 60_000 })
-      .toBeGreaterThan(PAGE_S + 1);
-    const { frames } = await stopFrameProbe(page);
+  for (const { name, pixelsPerSecond } of ZOOMS) {
+    test(`a frame costs little script, on a CPU four times slower (${name})`, async ({
+      page,
+    }) => {
+      await openProject(page, LONG_ENOUGH);
+      await setZoom(page, pixelsPerSecond);
+      // Drawn for real there are some 30 frames, and one hiccup of the machine
+      // decides the 95th percentile.
+      await skipDrawing(page);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
+      await play(page, PAGE_S - 5);
+      await startFrameProbe(page);
+      await expect
+        .poll(() => countProbedFrames(page), { timeout: 60_000 })
+        .toBeGreaterThan(200);
+      await expect
+        .poll(async () => (await readStage(page)).time, { timeout: 60_000 })
+        .toBeGreaterThan(PAGE_S + 1);
+      const { frames } = await stopFrameProbe(page);
 
-    const cost = frames.map(({ scriptMs }) => scriptMs).sort((a, b) => a - b);
-    const at = (share: number) => cost[Math.floor(cost.length * share)];
-    report(`script per frame: median ${at(0.5)} ms, p95 ${at(0.95)} ms`);
-    expect(at(0.5)).toBeLessThanOrEqual(2);
-    expect(at(0.95)).toBeLessThanOrEqual(4);
-  });
+      const cost = frames.map(({ scriptMs }) => scriptMs).sort((a, b) => a - b);
+      const at = (share: number) => cost[Math.floor(cost.length * share)];
+      report(`script per frame: median ${at(0.5)} ms, p95 ${at(0.95)} ms`);
+      expect(at(0.5)).toBeLessThanOrEqual(2);
+      expect(at(0.95)).toBeLessThanOrEqual(4);
+    });
 
-  test('playing draws once per frame, uploads little, and leaves React alone', async ({
-    page,
-  }) => {
-    await openProject(page, LONG_ENOUGH);
-    await skipDrawing(page);
-    await play(page, PAGE_S - 7);
-    await startFrameProbe(page);
-    await page.waitForTimeout(PLAY_MS);
-    const { frames, commits } = await stopFrameProbe(page);
-    // Every line has turned a page, fetched one line per frame ahead of time.
-    expect((await readStage(page)).time).toBeGreaterThan(PAGE_S);
+    test(`playing draws once per frame, uploads little, and leaves React alone (${name})`, async ({
+      page,
+    }) => {
+      await openProject(page, LONG_ENOUGH);
+      await setZoom(page, pixelsPerSecond);
+      await skipDrawing(page);
+      await play(page, PAGE_S - 7);
+      await startFrameProbe(page);
+      await page.waitForTimeout(PLAY_MS);
+      const { frames, commits } = await stopFrameProbe(page);
+      // Every line has turned a page, fetched one line per frame ahead of time.
+      expect((await readStage(page)).time).toBeGreaterThan(PAGE_S);
 
-    const draws = frames.map((frame) => frame.draws);
-    const uploads = frames.filter((frame) => frame.uploadedBytes > 0).length;
-    const uploaded = Math.max(...frames.map((frame) => frame.uploadedBytes));
-    report(`draw calls per frame: ${Math.max(...draws)}`);
-    report(`largest upload: ${(uploaded / KB).toFixed(1)} KB`);
-    report(
-      `10 s of playing, ${frames.length} frames: ${commits} React commits`,
-    );
-    expect(frames.length).toBeGreaterThan(100);
-    expect(Math.max(...draws)).toBe(1);
-    expect(uploads).toBeGreaterThan(40); // most lines have a next page
-    expect(uploaded).toBeLessThanOrEqual(64 * KB);
-    expect(commits).toBe(0);
-  });
+      const draws = frames.map((frame) => frame.draws);
+      const uploads = frames.filter((frame) => frame.uploadedBytes > 0).length;
+      const uploaded = Math.max(...frames.map((frame) => frame.uploadedBytes));
+      report(`draw calls per frame: ${Math.max(...draws)}`);
+      report(`largest upload: ${(uploaded / KB).toFixed(1)} KB`);
+      report(
+        `10 s of playing, ${frames.length} frames: ${commits} React commits`,
+      );
+      expect(frames.length).toBeGreaterThan(100);
+      expect(Math.max(...draws)).toBe(1);
+      expect(uploads).toBeGreaterThan(40); // most lines have a next page
+      expect(uploaded).toBeLessThanOrEqual(64 * KB);
+      expect(commits).toBe(0);
+    });
+  }
 
   test('paused, nothing is drawn or uploaded', async ({ page }) => {
     await openProject(page, LONG_ENOUGH);
