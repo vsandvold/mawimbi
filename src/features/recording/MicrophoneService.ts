@@ -17,6 +17,10 @@ export const LOW_LATENCY_CONSTRAINTS: LowLatencyConstraints = {
   latency: 0,
 };
 
+// The level at which the meter is empty. With the browser's gain control off, a
+// phone's microphone often gives speech at -50 to -30 dB, which has to show.
+const METER_FLOOR_DB = -60;
+
 // Monitor volume slider default (0-100 scale, same range as the mixer's
 // channel volume slider).
 export const DEFAULT_MONITOR_VOLUME = 50;
@@ -130,9 +134,13 @@ class MicrophoneService {
     return 20 * Math.log((value + 1) / 101);
   }
 
+  // From 0 (silence) to 1 (full scale), even in decibels, which is what
+  // Tone.Meter gives: 0 at the top, and below zero for every other sound.
   getLoudness(): number {
-    const value = this.meter.getValue();
-    return typeof value === 'number' ? Math.max(0, value) : 0;
+    const decibels = this.meter.getValue();
+    if (typeof decibels !== 'number') return 0;
+    const loudness = 1 - decibels / METER_FLOOR_DB;
+    return Math.min(1, Math.max(0, loudness));
   }
 
   mute(): void {

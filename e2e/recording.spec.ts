@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
 import { expectTracks, readStage, waitForRibbons } from './helpers/stringMode';
 import { installFakeMicStream } from './helpers/fakeMicStream';
@@ -190,4 +191,41 @@ test.describe('A recording after a reload', () => {
       .poll(() => getOutputLevel(page, VOICE_HZ), { timeout: 10_000 })
       .toBeGreaterThan(AUDIBLE);
   });
+});
+
+test.describe('Microphone level meter', () => {
+  const VOICE_HZ = 440;
+  /** The voice is a sine at full level, which is 3 dB below the top. */
+  const LOUD = 0.8;
+
+  test('shows the level while recording, and is empty afterwards', async ({
+    page,
+  }) => {
+    await installFakeMicStream(page, VOICE_HZ);
+    await installAudioContextSpy(page);
+    await page.goto('/project/test-id');
+    await ensureAudioContextRunning(page);
+    await page.getByTitle('Show recording').click();
+    expect(await readMeter(page)).toBe(0);
+
+    await page.getByTitle('Record', { exact: true }).click();
+    await expect.poll(() => readMeter(page)).toBeGreaterThan(LOUD);
+    await expect(page.getByText('Recording…')).toBeVisible();
+    await expect.poll(() => readMeter(page)).toBeGreaterThan(LOUD);
+
+    await page.getByTitle('Stop').click();
+    await expectTracks(page);
+    expect(await readMeter(page)).toBe(0);
+  });
+
+  /** The share of the meter that is filled, as drawn. */
+  function readMeter(page: Page): Promise<number> {
+    return page
+      .locator('.mic-level-meter__bar')
+      .evaluate(
+        (bar) =>
+          bar.getBoundingClientRect().width /
+          bar.parentElement!.getBoundingClientRect().width,
+      );
+  }
 });
