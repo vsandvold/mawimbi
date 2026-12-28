@@ -1,14 +1,8 @@
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '../../../shared/ui/button';
 import { type CSSProperties } from 'react';
-import { useIsServiceRecording } from '../../recording/useRecordingService';
-import { usePixelsPerSecond } from '../useWorkstation';
-import {
-  MAX_PIXELS_PER_SECOND,
-  MIN_PIXELS_PER_SECOND,
-  zoomIn,
-  zoomOut,
-} from '../workstationSignals';
+import { useRecordingService } from '../../recording/useRecordingService';
+import { useWorkstation } from '../useWorkstation';
 import './ZoomControls.css';
 
 type ZoomControlsProps = {
@@ -16,8 +10,8 @@ type ZoomControlsProps = {
 };
 
 const ZoomControls = ({ style }: ZoomControlsProps) => {
-  const isRecording = useIsServiceRecording();
-  const zoom = usePixelsPerSecond();
+  const { isRecording } = useRecordingService();
+  const { isMaxZoom, isMinZoom, zoomIn, zoomOut } = useWorkstation();
 
   return (
     <div className="zoom-controls" style={style}>
@@ -27,7 +21,7 @@ const ZoomControls = ({ style }: ZoomControlsProps) => {
         className="button zoom-controls__button"
         title="Zoom in"
         onClick={zoomIn}
-        disabled={zoom >= MAX_PIXELS_PER_SECOND || isRecording}
+        disabled={isMaxZoom || isRecording}
       >
         <Plus />
       </Button>
@@ -37,7 +31,7 @@ const ZoomControls = ({ style }: ZoomControlsProps) => {
         className="button zoom-controls__button"
         title="Zoom out"
         onClick={zoomOut}
-        disabled={zoom <= MIN_PIXELS_PER_SECOND || isRecording}
+        disabled={isMinZoom || isRecording}
       >
         <Minus />
       </Button>

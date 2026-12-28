@@ -11,9 +11,7 @@
 
 import { useSignals } from '@preact/signals-react/runtime';
 import { useContext } from 'react';
-import { useSignalValue } from '../../shared/hooks/useSignalValue';
 import { AudioServiceContext } from '../audio/useAudioService';
-import type PlaybackService from './PlaybackService';
 import { type PlaybackState } from './PlaybackService';
 
 export function usePlaybackService() {
@@ -65,17 +63,3 @@ export function usePlaybackService() {
     reset: () => service.reset(),
   };
 }
-
-type PlaybackCommands = Pick<
-  PlaybackService,
-  'play' | 'pause' | 'togglePlayback' | 'rewind' | 'seekTo'
->;
-
-/** The same object for as long as the app runs. It has nothing to render. */
-export const usePlaybackCommands = (): PlaybackCommands =>
-  useContext(AudioServiceContext).playbackService;
-
-export const useIsPlaying = (): boolean =>
-  useSignalValue(
-    useContext(AudioServiceContext).playbackService.signals.isPlaying,
-  );

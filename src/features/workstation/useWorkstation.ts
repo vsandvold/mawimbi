@@ -4,7 +4,6 @@
 // pixelsPerSecond and zoom limits without touching signals directly.
 
 import { useSignals } from '@preact/signals-react/runtime';
-import { useSignalValue } from '../../shared/hooks/useSignalValue';
 import {
   MAX_PIXELS_PER_SECOND,
   MIN_PIXELS_PER_SECOND,
@@ -37,6 +36,3 @@ export function useWorkstation() {
     setZoom,
   };
 }
-
-export const usePixelsPerSecond = (): number =>
-  useSignalValue(workstationSignals.pixelsPerSecond);

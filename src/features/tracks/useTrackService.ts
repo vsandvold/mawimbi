@@ -5,7 +5,6 @@
 
 import { useSignals } from '@preact/signals-react/runtime';
 import { useContext } from 'react';
-import { useSignalValue } from '../../shared/hooks/useSignalValue';
 import { AudioServiceContext } from '../audio/useAudioService';
 import {
   signals as focusSignals,
@@ -15,7 +14,6 @@ import {
 import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSync } from './echoSync';
-import type TrackService from './TrackService';
 import { type TrackPersistedControls } from './TrackService';
 import { type Track, type TrackId } from './types';
 
@@ -111,28 +109,3 @@ export function useTrackService() {
     reset: () => service.reset(),
   };
 }
-
-export const useMutedTracks = (): TrackId[] =>
-  useSignalValue(
-    useContext(AudioServiceContext).trackService.signals.mutedTracks,
-  );
-
-/** What the mixer shows of a track. Undefined once the track is gone. */
-export function useTrackLevels(trackId: TrackId) {
-  // The signals come from a map that changes without React knowing, so the
-  // compiler must not keep the result of the lookup.
-  'use no memo';
-  const { trackService } = useContext(AudioServiceContext);
-  const signals = trackService.getSignals(trackId);
-  return {
-    volume: useSignalValue(signals?.volume),
-    mute: useSignalValue(signals?.mute),
-    solo: useSignalValue(signals?.solo),
-  };
-}
-
-type TrackCommands = Pick<TrackService, 'getSignals'>;
-
-/** The same object for as long as the app runs. It has nothing to render. */
-export const useTrackCommands = (): TrackCommands =>
-  useContext(AudioServiceContext).trackService;
