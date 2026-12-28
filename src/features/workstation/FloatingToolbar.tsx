@@ -1,7 +1,13 @@
 import { Mic, Pause, Play, SkipBack } from 'lucide-react';
 import { Button } from '../../shared/ui/button';
-import { usePlaybackService } from '../playback/usePlaybackService';
-import { useRecordingService } from '../recording/useRecordingService';
+import {
+  useIsPlaying,
+  usePlaybackCommands,
+} from '../playback/usePlaybackService';
+import {
+  useIsTransportLocked,
+  useRecordingState,
+} from '../recording/useRecordingService';
 import './FloatingToolbar.css';
 
 type FloatingToolbarProps = {
@@ -22,8 +28,10 @@ type FloatingToolbarProps = {
 };
 
 const FloatingToolbar = (props: FloatingToolbarProps) => {
-  const { isPlaying, togglePlayback } = usePlaybackService();
-  const { isTransportLocked, recordingState } = useRecordingService();
+  const isPlaying = useIsPlaying();
+  const playback = usePlaybackCommands();
+  const isTransportLocked = useIsTransportLocked();
+  const recordingState = useRecordingState();
   const {
     isEmpty,
     isRecordingOpen,
@@ -50,7 +58,7 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
         size="icon-lg"
         className="button floating-toolbar__button--play"
         title={isPlaying ? 'Pause' : 'Play'}
-        onClick={togglePlayback}
+        onClick={() => playback.togglePlayback()}
         disabled={isEmpty || isTransportLocked}
       >
         {isPlaying ? <Pause /> : <Play />}

@@ -5,7 +5,9 @@
 
 import { useSignals } from '@preact/signals-react/runtime';
 import { useContext } from 'react';
+import { useSignalValue } from '../../shared/hooks/useSignalValue';
 import { AudioServiceContext } from '../audio/useAudioService';
+import type RecordingService from './RecordingService';
 import { type RecordingState } from './RecordingService';
 
 export function useRecordingService() {
@@ -76,4 +78,41 @@ export function useRecordingService() {
 
     reset: () => service.reset(),
   };
+}
+
+type RecordingCommands = Pick<
+  RecordingService,
+  | 'arm'
+  | 'enableMonitoring'
+  | 'disableMonitoring'
+  | 'setMonitorVolume'
+  | 'shouldWarnMonitoringLatency'
+>;
+
+const useSignalsOfRecording = () =>
+  useContext(AudioServiceContext).recordingService.signals;
+
+/** The same object for as long as the app runs. It has nothing to render. */
+export const useRecordingCommands = (): RecordingCommands =>
+  useContext(AudioServiceContext).recordingService;
+
+export const useRecordingState = (): RecordingState =>
+  useSignalValue(useSignalsOfRecording().recordingState);
+
+export const useIsServiceCountingIn = (): boolean =>
+  useSignalValue(useSignalsOfRecording().isCountingIn);
+
+export const useIsServiceRecording = (): boolean =>
+  useSignalValue(useSignalsOfRecording().isRecording);
+
+export const useIsMonitoring = (): boolean =>
+  useSignalValue(useSignalsOfRecording().isMonitoring);
+
+export const useMonitorVolume = (): number =>
+  useSignalValue(useSignalsOfRecording().monitorVolume);
+
+export function useIsTransportLocked(): boolean {
+  const state = useRecordingState();
+  const isCountingIn = useIsServiceCountingIn();
+  return state === 'recording' || isCountingIn;
 }

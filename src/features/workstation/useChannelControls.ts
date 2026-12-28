@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useTrackService } from '../tracks/useTrackService';
+import { focusTrack, unfocusTrack } from '../tracks/focusSignals';
+import { useTrackCommands, useTrackLevels } from '../tracks/useTrackService';
 import { DEFAULT_VOLUME, type TrackId } from '../tracks/types';
 import {
   SET_TRACK_MUTE_SOLO,
@@ -9,12 +10,12 @@ import useProjectEdit from '../project/useProjectEdit';
 import { setTrackInFocus } from './trackInFocus';
 
 export function useChannelControls(trackId: TrackId) {
-  const trackHook = useTrackService();
+  const trackCommands = useTrackCommands();
+  const levels = useTrackLevels(trackId);
   const edit = useProjectEdit();
-  const trackSignals = trackHook.getSignals(trackId);
-  const volume = trackSignals?.volume.value ?? DEFAULT_VOLUME;
-  const mute = trackSignals?.mute.value ?? false;
-  const solo = trackSignals?.solo.value ?? false;
+  const volume = levels.volume ?? DEFAULT_VOLUME;
+  const mute = levels.mute ?? false;
+  const solo = levels.solo ?? false;
   const volumeDirtyRef = useRef(false);
 
   // Focus is driven purely by the pointer lifecycle (down → up/cancel/
@@ -27,13 +28,13 @@ export function useChannelControls(trackId: TrackId) {
   // (focus from updateVolume) left keyboard focus stuck for the same
   // reason. Don't re-add startFocus to updateVolume.
   const startFocus = () => {
-    trackHook.focusTrack(trackId);
+    focusTrack(trackId);
     // What one touches here is what one wants to edit next.
     setTrackInFocus(trackId);
   };
 
   const endFocus = () => {
-    trackHook.unfocusTrack(trackId);
+    unfocusTrack(trackId);
   };
 
   // The channel can unmount while the pointer is still down (sheet closed
@@ -42,19 +43,17 @@ export function useChannelControls(trackId: TrackId) {
   // focus. unfocusTrack is idempotent, so this is a no-op when the
   // interaction ended normally.
   useEffect(() => {
-    return () => trackHook.unfocusTrack(trackId);
-    // trackHook delegates to stable module functions
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => unfocusTrack(trackId);
   }, [trackId]);
 
   // Live update for immediate audio feedback while dragging — not
   // persisted, so a drag that's abandoned mid-gesture never dirties
   // project state.
   const updateVolume = (value: number) => {
-    if (trackSignals) {
-      trackSignals.volume.value = value;
-      volumeDirtyRef.current = true;
-    }
+    const signals = trackCommands.getSignals(trackId);
+    if (!signals) return;
+    signals.volume.value = value;
+    volumeDirtyRef.current = true;
   };
 
   // Persists once per gesture (fader release), like the effects sliders —
@@ -72,13 +71,11 @@ export function useChannelControls(trackId: TrackId) {
     return () => {
       if (!volumeDirtyRef.current) return;
       volumeDirtyRef.current = false;
-      const signals = trackHook.getSignals(trackId);
+      const signals = trackCommands.getSignals(trackId);
       if (!signals) return;
       edit([[SET_TRACK_VOLUME, { trackId, volume: signals.volume.value }]]);
     };
-    // trackHook/edit delegate to stable service/context singletons
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackId]);
+  }, [trackId, trackCommands, edit]);
 
   // Each transition is a discrete click (not a drag), so it commits
   // immediately — no separate live/commit split like volume or effects.
@@ -87,7 +84,8 @@ export function useChannelControls(trackId: TrackId) {
   // same click, and two separate edits would push two undo-stack
   // entries for one gesture — needing two undos to reverse it.
   const cycleState = () => {
-    if (!trackSignals) return;
+    const signals = trackCommands.getSignals(trackId);
+    if (!signals) return;
 
     const [nextMute, nextSolo] = mute
       ? [false, false] // mute → on
@@ -95,8 +93,8 @@ export function useChannelControls(trackId: TrackId) {
         ? [true, false] // solo → mute
         : [false, true]; // on → solo
 
-    trackSignals.mute.value = nextMute;
-    trackSignals.solo.value = nextSolo;
+    signals.mute.value = nextMute;
+    signals.solo.value = nextSolo;
     edit([[SET_TRACK_MUTE_SOLO, { trackId, mute: nextMute, solo: nextSolo }]]);
   };
 

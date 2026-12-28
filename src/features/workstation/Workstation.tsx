@@ -1,7 +1,13 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
-import { usePlaybackService } from '../playback/usePlaybackService';
-import { useRecordingService } from '../recording/useRecordingService';
-import { useWorkstation } from './useWorkstation';
+import { usePlaybackCommands } from '../playback/usePlaybackService';
+import {
+  useIsMonitoring,
+  useIsServiceCountingIn,
+  useMonitorVolume,
+  useRecordingCommands,
+  useRecordingState,
+} from '../recording/useRecordingService';
+import { usePixelsPerSecond } from './useWorkstation';
 import { type Track, type TrackColor } from '../tracks/types';
 import CountIn from './CountIn';
 import Dropzone from '../../shared/dropzone/Dropzone';
@@ -57,10 +63,14 @@ type WorkstationProps = {
 };
 
 const Workstation = (props: WorkstationProps) => {
-  const playback = usePlaybackService();
-  const recording = useRecordingService();
+  const playback = usePlaybackCommands();
+  const recording = useRecordingCommands();
+  const recordingState = useRecordingState();
+  const isServiceCountingIn = useIsServiceCountingIn();
+  const isMonitoring = useIsMonitoring();
+  const monitorVolume = useMonitorVolume();
   const cancelAgentRequest = useCancelAgentRequest();
-  const { pixelsPerSecond } = useWorkstation();
+  const pixelsPerSecond = usePixelsPerSecond();
   const isAfterSignIn = useIsAfterSignIn();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(
     isAfterSignIn ? 'agent' : null,
@@ -189,25 +199,21 @@ const Workstation = (props: WorkstationProps) => {
   const handleRewind = useCallback(() => {
     playback.rewind();
     timelineRef.current?.syncScrollToTime(0);
-    // playback is a stable ref from context
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [playback]);
 
   const handleSeekTo = useCallback(
     (time: number) => {
       playback.seekTo(time);
       timelineRef.current?.syncScrollToTime(time);
     },
-    // playback is a stable ref from context
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [playback],
   );
 
   // Show the timeline when tracks exist or when recording is active.
   // Use the recording state machine signal (not local state) so the
   // timeline stays visible during the async stop-recording transition
   // until the new track is added.
-  const isRecordingActive = recording.recordingState !== 'idle';
+  const isRecordingActive = recordingState !== 'idle';
   // The other sheets (spec 005) are unavailable
   // while recording or counting in — every sheet toggle stays inert so the
   // recording drawer is the only reachable one during capture.
@@ -217,7 +223,7 @@ const Workstation = (props: WorkstationProps) => {
     isRecording ||
     isCountingIn ||
     isRecordingActive ||
-    recording.isCountingIn;
+    isServiceCountingIn;
 
   const editorDropzoneClass = isDragActive
     ? 'editor__dropzone'
@@ -327,10 +333,10 @@ const Workstation = (props: WorkstationProps) => {
         isCountingIn={isCountingIn}
         isRecording={isRecording}
         onToggleRecord={handleToggleRecord}
-        isMonitoring={recording.isMonitoring}
-        monitorVolume={recording.monitorVolume}
+        isMonitoring={isMonitoring}
+        monitorVolume={monitorVolume}
         onToggleMonitoring={handleToggleMonitoring}
-        onMonitorVolumeChange={recording.setMonitorVolume}
+        onMonitorVolumeChange={(volume) => recording.setMonitorVolume(volume)}
       />
       {countInBeat !== null && <CountIn beat={countInBeat} />}
     </div>

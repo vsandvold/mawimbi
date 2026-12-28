@@ -13,7 +13,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useTrackService } from '../tracks/useTrackService';
+import { useMutedTracks } from '../tracks/useTrackService';
 // Command functions, not signals — module-scope import keeps the drag
 // effect's dependencies compile-time stable and avoids building the full
 // bridge-hook object on every row render during a drag.
@@ -33,7 +33,7 @@ type MixerProps = {
 };
 
 const Mixer = ({ tracks }: MixerProps) => {
-  const { mutedTracks } = useTrackService();
+  const mutedTracks = useMutedTracks();
   const edit = useProjectEdit();
   const sensors = useSensors(useSensor(PointerSensor));
   const [openDropdownId, setOpenDropdownId] = useState<TrackId | null>(null);
@@ -168,9 +168,7 @@ const SortableChannelItem = ({
     (open: boolean) => {
       onInstrumentDropdownOpenChange(track.trackId, open);
     },
-    // onInstrumentDropdownOpenChange is stable (useCallback in Mixer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [track.trackId],
+    [track.trackId, onInstrumentDropdownOpenChange],
   );
 
   return (
