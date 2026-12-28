@@ -2,12 +2,12 @@ import { Redo, Undo } from 'lucide-react';
 import { useState } from 'react';
 import { type SelectionWidth } from '../arrange/noteSelection';
 import { type Track } from '../tracks/types';
-import BottomSheet from './BottomSheet';
+import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import { IconButton } from './EditButtons';
-import { getInstrumentDisplayName } from './instrumentIcons';
+import { getInstrumentDisplayName } from '../classification/instrumentIcons';
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
 import SongControls from './SongControls';
-import { useTrackInFocus } from './useTrackInFocus';
+import { useTrackInFocus } from '../selection/useTrackInFocus';
 import './EditBottomSheet.css';
 
 /** Five rows of buttons, or two on a short screen. */

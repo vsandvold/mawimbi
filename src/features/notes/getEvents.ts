@@ -9,7 +9,7 @@ import {
   type Material,
   type NoteEvent,
 } from './events';
-import { type EventUnit } from './eventUnit';
+import { type EventUnit } from '../tracks/eventUnit';
 
 const UNITS: Record<Material, EventUnit> = {
   line: 'note',

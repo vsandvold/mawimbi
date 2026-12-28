@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { arrangeTimes } from '../arrange/arrangeTimes';
+import { arrangeTimes } from './arrangeTimes';
 import { useAudioService } from '../audio/useAudioService';
-import { getSongBeats } from '../arrange/songBeats';
+import { getSongBeats } from './songBeats';
 import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
-import { findBeats } from './findBeats';
+import { findBeats } from '../rhythm/findBeats';
 import { getSongEnd } from './getSongGrid';
-import { selectBeatTrack } from './selectBeatTrack';
+import { selectBeatTrack } from '../rhythm/selectBeatTrack';
 
 const NO_BEATS: readonly number[] = [];
 const noop = () => {};

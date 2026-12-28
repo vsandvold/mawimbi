@@ -20,7 +20,7 @@ vi.mock('../../agent/useAgentChat', () => ({
   useCancelAgentRequest: () => vi.fn(),
   useIsAfterSignIn: () => false,
 }));
-vi.mock('../BottomSheet', () => ({
+vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({ title }: { title: string }) => (
     <div data-testid="bottom-sheet">{title}</div>
   ),

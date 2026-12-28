@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 
 import { getInstrumentIcon } from '../instrumentIcons';
-import type { InstrumentLabel } from '../../classification/InstrumentClassificationService';
+import type { InstrumentLabel } from '../InstrumentClassificationService';
 
 const ALL_LABELS: InstrumentLabel[] = [
   'vocals',

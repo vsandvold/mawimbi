@@ -36,7 +36,7 @@ const storage = vi.hoisted(() => ({
   savePerceptsData: vi.fn(),
   saveRhythmData: vi.fn(),
 }));
-vi.mock('../../project/ProjectStorageService', () => storage);
+vi.mock('../../storage/ProjectStorageService', () => storage);
 
 const render = vi.hoisted(() => vi.fn());
 vi.mock('../../tracks/renderTrackOffline', () => ({ default: render }));

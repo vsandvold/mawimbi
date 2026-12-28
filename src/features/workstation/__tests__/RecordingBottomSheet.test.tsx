@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { vi } from 'vitest';
 import RecordingBottomSheet from '../RecordingBottomSheet';
 
-vi.mock('../BottomSheet', () => ({
+vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({
     title,
     showClose,

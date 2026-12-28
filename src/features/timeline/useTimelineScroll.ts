@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { usePlaybackService } from '../../playback/usePlaybackService';
-import { useRecordingService } from '../../recording/useRecordingService';
-import useDebounced from '../../../shared/hooks/useDebounced';
+import { usePlaybackService } from '../playback/usePlaybackService';
+import { useRecordingService } from '../recording/useRecordingService';
+import useDebounced from '../../shared/hooks/useDebounced';
 import {
   isGestureInProgress,
   nextScrubState,

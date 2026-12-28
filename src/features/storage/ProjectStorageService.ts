@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { type MelodyData } from '../transcription/MelodyExtractor';
-import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
 import { type Track } from '../tracks/types';
 import { type TranscriptionSegment } from '../transcription/types';
 

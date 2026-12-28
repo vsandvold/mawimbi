@@ -1,4 +1,4 @@
-import type { InstrumentLabel } from '../classification/instrumentLabels';
+import type { InstrumentLabel } from './instrumentLabels';
 
 import BassSvg from '../../icons/bass.svg?react';
 import BrassSvg from '../../icons/brass.svg?react';

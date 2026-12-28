@@ -1,7 +1,10 @@
 import { useCallback } from 'react';
 import useMessage from '../../shared/message';
 import { type TrackId } from '../tracks/types';
-import { askToKeepStorage, saveAudioData } from './ProjectStorageService';
+import {
+  askToKeepStorage,
+  saveAudioData,
+} from '../storage/ProjectStorageService';
 
 const KEEP_A_COPY = 'save a project file from the "More" menu.';
 

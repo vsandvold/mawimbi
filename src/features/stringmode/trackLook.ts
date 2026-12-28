@@ -1,8 +1,7 @@
+import { loudnessFactor } from '../tracks/loudnessFactor';
 import { sliderToDb } from '../tracks/sliderDb';
 import { type TrackColor } from '../tracks/types';
 
-/** Ten decibels are heard as twice, or half, as loud. */
-const DB_PER_DOUBLING = 10;
 const HUE_CIRCLE = 360;
 
 /**
@@ -12,11 +11,6 @@ const HUE_CIRCLE = 360;
  */
 export function faderGain(volume: number, normalizationGainDb: number): number {
   return loudnessFactor(sliderToDb(volume) + normalizationGainDb);
-}
-
-/** By how much `db` makes a sound louder to the ear. */
-export function loudnessFactor(db: number): number {
-  return 2 ** (db / DB_PER_DOUBLING);
 }
 
 /** OKLCH hue of a track's colour, in degrees (Ottosson 2020, OKLab). */

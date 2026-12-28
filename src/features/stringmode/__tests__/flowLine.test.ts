@@ -9,7 +9,7 @@ import {
   projectReference,
   REST_MIDI,
 } from '../flowLine';
-import { type PerceptualFeatures } from '../perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 
 const HOP = 0.025;
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { decodeWav } from '../../../../e2e/helpers/wavFile';
+import { decodeWav } from '../../../e2e/helpers/wavFile';
 import encodeWav from '../encodeWav';
 
 const encodeAndRead = (channels: number[][]) =>

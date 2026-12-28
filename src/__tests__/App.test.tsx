@@ -6,7 +6,7 @@ import App, { NoMatch } from '../App';
 vi.mock('../features/home/HomePage', () => ({
   default: () => <div data-testid="home-page"></div>,
 }));
-vi.mock('../features/project/ProjectPage', () => ({
+vi.mock('../features/workstation/ProjectPage', () => ({
   default: () => <div data-testid="project-page"></div>,
 }));
 

@@ -1,6 +1,6 @@
 import { type RefObject } from 'react';
-import { usePlaybackService } from '../../playback/usePlaybackService';
-import { useRecordingService } from '../../recording/useRecordingService';
+import { usePlaybackService } from '../playback/usePlaybackService';
+import { useRecordingService } from '../recording/useRecordingService';
 
 type GestureHandlers = {
   handlePointerDown: (e: React.PointerEvent) => void;

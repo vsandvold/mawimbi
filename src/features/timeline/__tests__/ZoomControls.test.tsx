@@ -5,16 +5,16 @@ import {
   MIN_PIXELS_PER_SECOND,
   getPixelsPerSecond,
   setZoom,
-  resetWorkstationSignals,
-} from '../workstationSignals';
-import ZoomControls from '../scrubber/ZoomControls';
+  resetZoom,
+} from '../zoomSignals';
+import ZoomControls from '../ZoomControls';
 
 const audioService = AudioService.getInstance();
 const playbackService = audioService.playbackService;
 const recordingService = audioService.recordingService;
 
 afterEach(() => {
-  resetWorkstationSignals();
+  resetZoom();
   playbackService.reset();
   recordingService.reset();
 });

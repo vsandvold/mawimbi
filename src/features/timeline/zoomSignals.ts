@@ -30,7 +30,7 @@ export function setZoom(value: number): void {
   _pixelsPerSecond.value = clampZoom(value);
 }
 
-export function resetWorkstationSignals(): void {
+export function resetZoom(): void {
   _pixelsPerSecond.value = DEFAULT_PIXELS_PER_SECOND;
 }
 

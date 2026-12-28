@@ -1,8 +1,8 @@
 import { Minus, Plus } from 'lucide-react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '../../shared/ui/button';
 import { type CSSProperties } from 'react';
-import { useRecordingService } from '../../recording/useRecordingService';
-import { useWorkstation } from '../useWorkstation';
+import { useRecordingService } from '../recording/useRecordingService';
+import { useZoom } from './useZoom';
 import './ZoomControls.css';
 
 type ZoomControlsProps = {
@@ -11,7 +11,7 @@ type ZoomControlsProps = {
 
 const ZoomControls = ({ style }: ZoomControlsProps) => {
   const { isRecording } = useRecordingService();
-  const { isMaxZoom, isMinZoom, zoomIn, zoomOut } = useWorkstation();
+  const { isMaxZoom, isMinZoom, zoomIn, zoomOut } = useZoom();
 
   return (
     <div className="zoom-controls" style={style}>

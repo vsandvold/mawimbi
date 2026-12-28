@@ -1,5 +1,5 @@
 import { type RefObject, useRef } from 'react';
-import { type TrackStep } from '../trackInFocus';
+import { type TrackStep } from '../selection/trackInFocus';
 import { SCRUB_MOVEMENT_THRESHOLD_PX } from './scrubGesture';
 
 /** Share of the stage's height that a finger takes from track to track. */

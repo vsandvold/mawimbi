@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useTimelineScroll } from '../../workstation/scrubber/useTimelineScroll';
-import { createHorizontalScroller } from '../horizontalScroller';
+import { useTimelineScroll } from '../useTimelineScroll';
+import { createHorizontalScroller } from '../../stringmode/horizontalScroller';
 
 const playback = vi.hoisted(() => ({
   isPlaying: false,

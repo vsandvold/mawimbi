@@ -1,4 +1,4 @@
-// useWorkstation — React hook that bridges workstation signals to components.
+// useZoom — React hook that bridges workstation signals to components.
 //
 // Provides reactive zoom state and zoom actions. Components read
 // pixelsPerSecond and zoom limits without touching signals directly.
@@ -7,26 +7,26 @@ import { useSignals } from '@preact/signals-react/runtime';
 import {
   MAX_PIXELS_PER_SECOND,
   MIN_PIXELS_PER_SECOND,
-  signals as workstationSignals,
+  signals as zoomSignals,
   zoomIn,
   zoomOut,
   setZoom,
-} from './workstationSignals';
+} from './zoomSignals';
 
-export function useWorkstation() {
+export function useZoom() {
   useSignals();
 
   return {
     // --- Reactive state (getters → lazy signal subscription via signals accessor) ---
 
     get pixelsPerSecond(): number {
-      return workstationSignals.pixelsPerSecond.value;
+      return zoomSignals.pixelsPerSecond.value;
     },
     get isMaxZoom(): boolean {
-      return workstationSignals.pixelsPerSecond.value >= MAX_PIXELS_PER_SECOND;
+      return zoomSignals.pixelsPerSecond.value >= MAX_PIXELS_PER_SECOND;
     },
     get isMinZoom(): boolean {
-      return workstationSignals.pixelsPerSecond.value <= MIN_PIXELS_PER_SECOND;
+      return zoomSignals.pixelsPerSecond.value <= MIN_PIXELS_PER_SECOND;
     },
 
     // --- Actions ---

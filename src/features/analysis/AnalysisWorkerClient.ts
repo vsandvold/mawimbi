@@ -1,6 +1,6 @@
 import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type RhythmData } from '../rhythm/RhythmAnalyser';
-import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from './perceptualFeatures';
 import {
   type AnalysisKind,
   type AnalysisResponse,

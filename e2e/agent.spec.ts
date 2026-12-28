@@ -227,8 +227,8 @@ test('echo is heard while playing, and gone after one tap, also after a reload',
 
 async function getStoredEcho(page: Page) {
   return page.evaluate(async (id) => {
-    const modulePath = '/src/features/project/ProjectStorageService.ts';
-    const storage: typeof import('../src/features/project/ProjectStorageService') =
+    const modulePath = '/src/features/storage/ProjectStorageService.ts';
+    const storage: typeof import('../src/features/storage/ProjectStorageService') =
       await import(/* @vite-ignore */ modulePath);
     const project = await storage.loadProject(id);
     return project!.tracks[0].effects?.echo;

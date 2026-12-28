@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import {
   getSelectedNotes,
   type SelectedNotes,
-} from '../workstation/selectedNotes';
+} from '../selection/selectedNotes';
 import { type FlowEngine } from './useFlowEngine';
 
 const NO_LANE = -1;

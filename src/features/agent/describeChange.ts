@@ -4,7 +4,7 @@ import { EFFECT_ORDER, type EffectId } from '../tracks/EffectsChain';
 import { type EchoSubdivision } from '../tracks/echoSync';
 import { type Clip, getClips } from '../tracks/clips';
 import { type Track, type TrackColor } from '../tracks/types';
-import { getInstrumentDisplayName } from '../workstation/instrumentIcons';
+import { getInstrumentDisplayName } from '../classification/instrumentIcons';
 import { describeClipChange } from './describeClipChange';
 import { type ProjectChange } from './projectChanges';
 

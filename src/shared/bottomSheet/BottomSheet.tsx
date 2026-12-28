@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 import { X } from 'lucide-react';
-import { Button } from '../../shared/ui/button';
+import { Button } from '../ui/button';
 import './BottomSheet.css';
 import { useBottomSheetDrag } from './useBottomSheetDrag';
 

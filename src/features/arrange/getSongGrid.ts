@@ -1,9 +1,9 @@
-import { getSongBeats } from '../arrange/songBeats';
+import { getSongBeats } from './songBeats';
 import { getClipEnd, getClips } from '../tracks/clips';
 import { type Track, type TrackId } from '../tracks/types';
-import { findBeats } from './findBeats';
-import { type RhythmData } from './RhythmAnalyser';
-import { selectBeatTrack } from './selectBeatTrack';
+import { findBeats } from '../rhythm/findBeats';
+import { type RhythmData } from '../rhythm/RhythmAnalyser';
+import { selectBeatTrack } from '../rhythm/selectBeatTrack';
 
 /** What `useBeats` gives as `grid`, for those outside of React. */
 export function getSongGrid(

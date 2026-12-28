@@ -19,7 +19,7 @@ import {
 } from '../../shared/ui/dropdown-menu';
 import ControlSvg from '../../icons/control.svg?react';
 import FloatingToolbar from './FloatingToolbar';
-import { useBottomSheetDrag } from './useBottomSheetDrag';
+import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag';
 import './Toolbar.css';
 import './ToolbarBottomSheet.css';
 

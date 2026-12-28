@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heldTone } from '../../stringmode/__tests__/featureFixtures';
-import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 import { type Clip } from '../../tracks/clips';
 import { arrangePercepts } from '../arrangePercepts';
 

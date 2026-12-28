@@ -4,7 +4,7 @@
 // cached or stored, so it cannot be mistaken for a committed result.
 
 import { throttle } from 'throttle-debounce';
-import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from './perceptualFeatures';
 import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
 

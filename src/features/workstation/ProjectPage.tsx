@@ -8,7 +8,7 @@ import FrameStatsLine from '../stringmode/FrameStatsLine';
 import { getAudibleTracks } from '../export/audibleTracks';
 import { AgentChatContext, useCreateAgentChat } from '../agent/useAgentChat';
 import { useExportMix } from '../export/useExportMix';
-import Workstation from '../workstation/Workstation';
+import Workstation from './Workstation';
 import './ProjectPage.css';
 import {
   useAutoSave,
@@ -22,16 +22,19 @@ import {
   useTrackControlsSync,
   useTrackSideEffects,
   useUploadFile,
-} from './projectPageEffects';
-import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
-import FloatingBackButton from './FloatingBackButton';
+} from '../project/projectPageEffects';
+import {
+  COLOR_PALETTE,
+  type ProjectState,
+} from '../project/projectPageReducer';
+import FloatingBackButton from '../project/FloatingBackButton';
 import LeaveRecordingDialog from './LeaveRecordingDialog';
-import ProjectLoading from './ProjectLoading';
-import StorageUnavailable from './StorageUnavailable';
-import { ProjectDispatch } from './useProjectDispatch';
-import { ProjectEdit } from './useProjectEdit';
-import useProjectHistory from './useProjectHistory';
-import { useSaveProjectFile } from './useSaveProjectFile';
+import ProjectLoading from '../project/ProjectLoading';
+import StorageUnavailable from '../project/StorageUnavailable';
+import { ProjectDispatch } from '../project/useProjectDispatch';
+import { ProjectEdit } from '../project/useProjectEdit';
+import useProjectHistory from '../project/useProjectHistory';
+import { useSaveProjectFile } from '../project/useSaveProjectFile';
 
 const ProjectPage = () => {
   const { id } = useParams<{ id: string }>();

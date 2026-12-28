@@ -1,5 +1,5 @@
 import { type Clip } from '../../tracks/clips';
-import { type PerceptualFeatures } from '../perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 
 const HOP = 0.025;
 

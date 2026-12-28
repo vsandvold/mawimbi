@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import TrackAnalysisCache from '../../analysis/TrackAnalysisCache';
-import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 import { type Track } from '../../tracks/types';
 import { useBeats } from '../useBeats';
 

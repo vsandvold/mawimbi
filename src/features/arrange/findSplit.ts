@@ -1,5 +1,5 @@
-import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
-import { MIN_EVENT_S } from '../notes/boundaries';
+import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
+import { MIN_EVENT_S } from '../tracks/boundaries';
 
 /** A change of pitch by this much counts as much as a full attack. */
 const STEP_SEMITONES = 1;

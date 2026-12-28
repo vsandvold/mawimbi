@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type InstrumentLabel } from '../../src/features/classification/instrumentLabels';
-import { type EventUnit } from '../../src/features/notes/eventUnit';
+import { type EventUnit } from '../../src/features/tracks/eventUnit';
 import { type Note } from './score';
 
 export type Material = 'vocals' | 'solo' | 'chords' | 'bass' | 'drums';

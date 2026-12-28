@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef } from 'react';
-import { useRecordingService } from '../../features/recording/useRecordingService';
-import { useWorkstation } from '../../features/workstation/useWorkstation';
+import { useRecordingService } from '../recording/useRecordingService';
+import { useZoom } from './useZoom';
 
 const WHEEL_ZOOM_FACTOR = 0.05;
 
@@ -8,7 +8,7 @@ export function useTimelineZoom(ref: RefObject<HTMLDivElement | null>): {
   isPinchingRef: RefObject<boolean>;
 } {
   const recording = useRecordingService();
-  const workstation = useWorkstation();
+  const zoom = useZoom();
   const isPinchingRef = useRef(false);
   const initialDistanceRef = useRef(0);
   const initialPPSRef = useRef(0);
@@ -24,7 +24,7 @@ export function useTimelineZoom(ref: RefObject<HTMLDivElement | null>): {
           e.touches[0],
           e.touches[1],
         );
-        initialPPSRef.current = workstation.pixelsPerSecond;
+        initialPPSRef.current = zoom.pixelsPerSecond;
       }
     };
 
@@ -33,7 +33,7 @@ export function useTimelineZoom(ref: RefObject<HTMLDivElement | null>): {
         e.preventDefault();
         const distance = getTouchDistance(e.touches[0], e.touches[1]);
         const scale = distance / initialDistanceRef.current;
-        workstation.setZoom(initialPPSRef.current * scale);
+        zoom.setZoom(initialPPSRef.current * scale);
       }
     };
 
@@ -55,7 +55,7 @@ export function useTimelineZoom(ref: RefObject<HTMLDivElement | null>): {
         e.preventDefault();
         const direction = e.deltaY > 0 ? -1 : 1;
         const factor = 1 + direction * WHEEL_ZOOM_FACTOR;
-        workstation.setZoom(workstation.pixelsPerSecond * factor);
+        zoom.setZoom(zoom.pixelsPerSecond * factor);
       }
     };
 

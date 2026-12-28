@@ -8,7 +8,7 @@ import {
   loadTranscription,
   saveTranscription,
   resetDB,
-} from '../../project/ProjectStorageService';
+} from '../../storage/ProjectStorageService';
 
 // Lets one test make the storage read fail (private browsing denies IndexedDB,
 // another tab blocks a version upgrade) while every other test keeps the real
@@ -17,10 +17,10 @@ const { storageFailure } = vi.hoisted(() => ({
   storageFailure: { readError: null as Error | null },
 }));
 
-vi.mock('../../project/ProjectStorageService', async (importOriginal) => {
+vi.mock('../../storage/ProjectStorageService', async (importOriginal) => {
   const actual =
     await importOriginal<
-      typeof import('../../project/ProjectStorageService')
+      typeof import('../../storage/ProjectStorageService')
     >();
   return {
     ...actual,

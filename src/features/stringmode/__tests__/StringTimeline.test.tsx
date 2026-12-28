@@ -6,10 +6,7 @@ import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AudioService from '../../audio/AudioService';
 import { resetAllSignals } from '../../tracks/__tests__/testUtils';
-import {
-  getTrackInFocus,
-  setTrackInFocus,
-} from '../../workstation/trackInFocus';
+import { getTrackInFocus, setTrackInFocus } from '../../selection/trackInFocus';
 import StringTimeline, { type StringTimelineHandle } from '../StringTimeline';
 
 const { playbackService, recordingService } = AudioService.getInstance();

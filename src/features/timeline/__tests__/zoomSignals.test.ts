@@ -3,13 +3,13 @@ import {
   MIN_PIXELS_PER_SECOND,
   getPixelsPerSecond,
   setZoom,
-  resetWorkstationSignals,
+  resetZoom,
   zoomIn,
   zoomOut,
-} from '../workstationSignals';
+} from '../zoomSignals';
 
 afterEach(() => {
-  resetWorkstationSignals();
+  resetZoom();
 });
 
 describe('zoomIn', () => {

@@ -3,7 +3,7 @@
 
 import { type FoundInSound } from '../notes/getEvents';
 import { type TrackId } from '../tracks/types';
-import { type KeptSelection } from '../workstation/keptSelection';
+import { type KeptSelection } from '../selection/keptSelection';
 
 export type SongKnowledge = {
   /** The notes and beats that were found, or nothing yet. */

@@ -10,7 +10,7 @@ import {
   hzToCam,
   SHARPNESS_CAMS,
   type PerceptualFeatures,
-} from './perceptualFeatures';
+} from '../analysis/perceptualFeatures';
 
 /** The pitch axis every layer shares: ribbons and drums. */
 export const AXIS_LOW_MIDI = 24;

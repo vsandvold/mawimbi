@@ -1,5 +1,5 @@
-import { useTrackService } from '../../features/tracks/useTrackService';
-import { type TrackId } from '../../features/tracks/types';
+import { useTrackService } from './useTrackService';
+import { type TrackId } from './types';
 
 const DEFAULT_VOLUME = 100;
 const PERCENT_DIVISOR = 100;

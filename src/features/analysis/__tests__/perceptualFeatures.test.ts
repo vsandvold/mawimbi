@@ -4,8 +4,13 @@ import {
   computeKernel,
   HOP_SECONDS,
   MIN_FREQUENCY,
-} from '../../analysis/CQTAnalyser';
-import { buildFlowLine, CH, CHANNELS, DEFAULT_LINE_OPTIONS } from '../flowLine';
+} from '../CQTAnalyser';
+import {
+  buildFlowLine,
+  CH,
+  CHANNELS,
+  DEFAULT_LINE_OPTIONS,
+} from '../../stringmode/flowLine';
 import { isPercussive, PerceptualAnalyser } from '../perceptualFeatures';
 
 const SAMPLE_RATE = 44100;

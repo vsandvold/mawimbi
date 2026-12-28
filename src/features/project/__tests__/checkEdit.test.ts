@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_CORRECTIONS } from '../../notes/boundaries';
+import { NO_CORRECTIONS } from '../../tracks/boundaries';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
 import { type Track } from '../../tracks/types';
 import { checkEdit } from '../checkEdit';

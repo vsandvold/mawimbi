@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import { getEngineTime } from './mawimbiBridge';
 import type { FlowParams } from '../../src/features/stringmode/flowParams';
-import type { PerceptualFeatures } from '../../src/features/stringmode/perceptualFeatures';
+import type { PerceptualFeatures } from '../../src/features/analysis/perceptualFeatures';
 import { expect } from '../fixtures';
 
 /** Pixels per second of scrolling, before anyone zooms. */

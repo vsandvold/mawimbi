@@ -7,8 +7,8 @@ import {
   hasCorrections,
   NO_CORRECTIONS,
   type Boundaries,
-} from '../notes/boundaries';
-import { type EventUnit } from '../notes/eventUnit';
+} from '../tracks/boundaries';
+import { type EventUnit } from '../tracks/eventUnit';
 import { type TrackTempo } from '../rhythm/tempo';
 import {
   DEFAULT_VOLUME,

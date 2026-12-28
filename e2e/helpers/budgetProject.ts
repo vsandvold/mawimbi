@@ -61,8 +61,8 @@ async function writeProject(options: {
     path: string,
   ) => Promise<Record<string, (...args: never[]) => unknown>>;
   const storage = (await load(
-    '/src/features/project/ProjectStorageService.ts',
-  )) as unknown as typeof import('../../src/features/project/ProjectStorageService');
+    '/src/features/storage/ProjectStorageService.ts',
+  )) as unknown as typeof import('../../src/features/storage/ProjectStorageService');
   const effects = (await load(
     '/src/features/tracks/EffectsChain.ts',
   )) as unknown as typeof import('../../src/features/tracks/EffectsChain');

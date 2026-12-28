@@ -29,8 +29,11 @@ import {
 import useProjectEdit from '../project/useProjectEdit';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
-import { keepSelection } from './keptSelection';
-import { type SelectedNotes, setSelectedNotes } from './selectedNotes';
+import { keepSelection } from '../selection/keptSelection';
+import {
+  type SelectedNotes,
+  setSelectedNotes,
+} from '../selection/selectedNotes';
 import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
 import { FINE_STEP_S } from './useTrackArranging';
