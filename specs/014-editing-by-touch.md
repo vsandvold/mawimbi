@@ -1,7 +1,7 @@
 # 014 — Editing by touch: zoom to select, hold to change
 
-**Status:** Issues filed (approved by the owner 2026-12-28)
-**Date:** 2026-12-28
+**Status:** Issues filed
+**Date:** 2026-12-28, approved by the owner the same day
 **Issues:** #696 (tracking), #697 to #705 (steps 1 to 9)
 
 ## Summary
