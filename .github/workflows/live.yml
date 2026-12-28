@@ -1,0 +1,35 @@
+name: Live site
+
+# What no change here causes: the site, its sign-in, or a model that another
+# site holds stops answering.
+on:
+  schedule:
+    - cron: '43 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/live.yml
+      - scripts/check-live-site.mjs
+      - scripts/check-agent-live.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      # A short outage somewhere else is not worth a message, so ask twice.
+      - name: Page and models
+        run: node scripts/check-live-site.mjs || (sleep 300 && node scripts/check-live-site.mjs)
+
+      - name: Sign-in and limits of the agent
+        if: ${{ !cancelled() }}
+        run: node scripts/check-agent-live.mjs || (sleep 300 && node scripts/check-agent-live.mjs)

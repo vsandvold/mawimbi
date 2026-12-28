@@ -1,7 +1,8 @@
 // What the live site needs from others: its own files at Netlify, and the
 // models, which two other sites hold. If one of them moves, no code here
 // changes and no test fails, but instruments or lyrics are no longer found.
-// Reads only headers of the large files. Run by /maintenance health:
+// Reads only headers of the large files. Runs daily on GitHub
+// (live.yml), or by hand:
 //
 //   node scripts/check-live-site.mjs [https://another-address]
 import { readFileSync } from 'node:fs';

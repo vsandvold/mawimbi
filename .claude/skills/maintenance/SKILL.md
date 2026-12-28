@@ -1,6 +1,6 @@
 ---
 name: maintenance
-description: Scheduled upkeep of the app, next to /harness-audit, which keeps the knowledge true - "health" checks the live site and runs the full test suite on master, "dependencies" updates packages in one pull request, "code" looks for dead code, silent fallbacks and worse measurements. Use when a schedule or a person asks for one of them.
+description: Scheduled upkeep of the app, next to /harness-audit, which keeps the knowledge true - "health" reads the results of the daily check of the live site and of the tests on master, and looks into failures, "dependencies" updates packages in one pull request, "code" looks for dead code, silent fallbacks and worse measurements. Use when a schedule or a person asks for one of them.
 argument-hint: health | dependencies | code
 ---
 
@@ -20,14 +20,14 @@ Each mode finds what no pull request can show, because the cause lies outside of
 
 ## health
 
-1. `node scripts/check-live-site.mjs`: page, instrument models, lyrics model.
-2. `node scripts/check-agent-live.mjs`: sign-in and limits of the agent's server. No request reaches Claude.
-3. `ls /opt/pw-browsers` against the Chromium revision in `node_modules/playwright-core/browsers.json`. A difference breaks every e2e run here (`kb/environment.md`).
-4. `npm run build`, then `node scripts/check-bundle-size.mjs`, `node scripts/check-worklets.mjs`, `node scripts/check-agent-build.mjs` and `node scripts/check-pitch-build.mjs`.
-5. The full e2e suite: `npm run test:e2e:list -- --trace off`, with nothing else running. It takes about 20 minutes here, longer than one command may, so start it in the background and wait for it. CI runs it for pull requests only, never on `master` after a merge. Run what failed once more, alone. Failing twice is a finding. Failing once is a flaky test: name it, and file it if an earlier run named it too.
-6. `gh api "repos/vsandvold/mawimbi/actions/runs?branch=master&per_page=20"`: failed runs on `master` since the last check.
+GitHub runs the checks. This mode reads the results, finds out why something failed, and looks at what GitHub cannot see.
 
-If a check of the live site fails, wait some minutes and repeat it before reporting. If it still fails, report that first: people are affected now.
+1. **Live site:** `gh api "repos/vsandvold/mawimbi/actions/workflows/live.yml/runs?per_page=10"`. It runs once a day (`live.yml`). No run for two days is a finding too: GitHub turns schedules off in a repository without activity for 60 days.
+2. **`master`:** `gh api "repos/vsandvold/mawimbi/actions/workflows/ci.yml/runs?branch=master&event=push&per_page=50"`, back to the last check. The job `e2e` runs the full suite after a merge. When merges follow each other quickly, runs in between are cancelled, which is fine as long as the latest one finished.
+3. **Flaky tests:** CI tries a failed test again, so a run can pass and still name some. Search the log of the latest `e2e` job for "flaky" (`gh api repos/vsandvold/mawimbi/actions/jobs/{job_id}/logs`). File one that more than one run names.
+4. **This environment:** `ls /opt/pw-browsers` against the Chromium revision in `node_modules/playwright-core/browsers.json`. A difference breaks every e2e run here (`kb/environment.md`).
+
+If something failed, repeat only that here, alone: `node scripts/check-live-site.mjs`, `node scripts/check-agent-live.mjs` (no request reaches Claude), or the test (`npm run test:e2e:list -- <file> --trace off`). If the live site fails now as well, report that first: people are affected. If results are missing, say so, and run the checks here instead. The full e2e suite takes about 20 minutes here, longer than one command may, so start it in the background and wait for it.
 
 ## dependencies
 
@@ -35,7 +35,7 @@ If a check of the live site fails, wait some minutes and repeat it before report
 2. Read the versions that are held back in `kb/environment.md` ("versions held below latest") and test whether each reason still holds. Lift the hold if not.
 3. Update everything else within its major version, in one pull request, together with what Dependabot has open. Give a major version a pull request of its own if it is small, else an issue.
 4. Take special care where the app relies on how a library is built inside. CLAUDE.md says what to check: `tone` (`_nativeContext`, `UserMedia`), `signalsmith-stretch` (the worker, `check-pitch-build.mjs`), `@spotify/basic-pitch` (length), `@playwright/test` (pinned).
-5. Verify: lint, types, unit tests, all of step 4 under health, the full e2e suite. If `@spotify/basic-pitch`, TensorFlow.js or `essentia.js` changed, also `npm run eval:notes`.
+5. Verify: lint, types and unit tests, `npm run build` with `scripts/check-bundle-size.mjs`, `check-worklets.mjs`, `check-agent-build.mjs` and `check-pitch-build.mjs`. The pull request's CI runs the full e2e suite. If `@spotify/basic-pitch`, TensorFlow.js or `essentia.js` changed, also `npm run eval:notes`.
 6. Check the outside versions that no package holds: Node in `.nvmrc`, `netlify.toml` and CI, the runner pin and actions in `ci.yml`, and whether the Claude models in `server/agentRequest.ts` and `evals/agent/` have a retirement date (Anthropic's model deprecations page). Changing the agent's model is a person's decision.
 
 ## code
