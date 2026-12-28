@@ -152,7 +152,6 @@ describe('useMicrophone', () => {
     expect(recordingService.stopOverdubRecording).toHaveBeenCalledOnce();
     expect(trackService.createRecordedTrack).toHaveBeenCalledWith(
       expect.anything(),
-      expect.anything(),
       0,
     );
     expect(mockProjectDispatch).toHaveBeenCalledWith([

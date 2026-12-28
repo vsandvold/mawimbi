@@ -17,7 +17,7 @@ import {
   type TrackId,
 } from '../tracks/types';
 
-export type { Track, TrackColor, TrackId };
+export type { Track, TrackColor };
 
 export type ProjectState = {
   id: string;
