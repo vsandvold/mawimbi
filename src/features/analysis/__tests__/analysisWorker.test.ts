@@ -73,3 +73,21 @@ it('answers with the reason when it fails', async () => {
   await ask({ id: 3, kind: 'melody' });
   expect(answers[0][0]).toEqual({ id: 3, type: 'error', message: 'no model' });
 });
+
+it('gives up percepts that nobody waits for', async () => {
+  const seconds = 60;
+  const length = seconds * SAMPLE_RATE;
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const analysing = ask({
+    id: 5,
+    kind: 'percepts',
+    channelData: [new Float32Array(length)],
+    length,
+  });
+  await ask({ id: 5, kind: 'cancel' as never });
+  await analysing;
+  expect(answers.map(([answer]) => answer)).toEqual([
+    { id: 5, type: 'error', message: 'No longer needed' },
+  ]);
+  expect(error).not.toHaveBeenCalled();
+});

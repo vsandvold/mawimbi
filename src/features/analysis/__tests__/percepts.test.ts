@@ -2,7 +2,7 @@
 // use.
 import { readFileSync } from 'fs';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   hzToMidi,
   isPercussive,
@@ -10,6 +10,7 @@ import {
 } from '../../stringmode/perceptualFeatures';
 import {
   analysePercepts,
+  analysePerceptsWithBreaks,
   perceptBuffers,
   perceptHopSeconds,
 } from '../percepts';
@@ -44,6 +45,19 @@ describe('analysePercepts', () => {
     const features = analysePercepts([new Float32Array(4410)], 44100, 4410);
     expect(new Set(perceptBuffers(features)).size).toBe(9);
   });
+});
+
+it('hears the same with breaks', async () => {
+  const { signal, sampleRate } = readFixture('test-chirp-10s.wav');
+  const takeBreak = vi.fn(async () => {});
+  const features = await analysePerceptsWithBreaks(
+    [signal],
+    sampleRate,
+    signal.length,
+    takeBreak,
+  );
+  expect(features).toEqual(hear('test-chirp-10s.wav'));
+  expect(takeBreak.mock.calls.length).toBeGreaterThan(0);
 });
 
 describe('the e2e fixtures', () => {

@@ -49,16 +49,17 @@ export function useTrackAnalysis(
 
     // The next commit, or the track's removal, cancels this one wherever it
     // is, so an old result can never land after a newer one.
-    let isCancelled = false;
+    const cancellation = new AbortController();
+    const { signal } = cancellation;
 
     const analyse = async () => {
       const isDry = hashEffectAmounts(effects, echoSync) === DRY_EFFECTS_HASH;
       const heard = isDry
         ? audioBuffer
-        : await renderTrackOffline(audioBuffer, effects, echoSync);
-      if (isCancelled) return;
-      const features = await analysisWorker.analysePercepts(heard);
-      if (isCancelled) return;
+        : await renderTrackOffline(audioBuffer, effects, echoSync, signal);
+      if (signal.aborted) return;
+      const features = await analysisWorker.analysePercepts(heard, signal);
+      if (signal.aborted) return;
       console.log(`[percepts] Analysed ${features.count} frames of ${trackId}`);
       trackAnalysis.setPercepts(trackId, features, effectsHash, pitchSemitones);
       persist(
@@ -75,7 +76,7 @@ export function useTrackAnalysis(
         loadMelodyData(trackId),
         loadRhythmData(trackId),
       ]);
-      if (isCancelled) return;
+      if (signal.aborted) return;
       if (percepts?.effectsParamsHash === effectsHash) {
         const { features } = percepts;
         console.log(`[percepts] Restored ${features.count} frames`);
@@ -87,7 +88,7 @@ export function useTrackAnalysis(
         );
       } else {
         await analyse();
-        if (isCancelled) return;
+        if (signal.aborted) return;
       }
 
       // These finish even if another commit comes meanwhile.
@@ -125,14 +126,14 @@ export function useTrackAnalysis(
 
     const timer = setTimeout(
       () => {
-        (known ? analyse() : load()).catch((error) =>
-          warn('percepts', 'Analysis failed', error),
-        );
+        (known ? analyse() : load()).catch((error) => {
+          if (!signal.aborted) warn('percepts', 'Analysis failed', error);
+        });
       },
       known ? EFFECTS_REFRESH_DEBOUNCE_MS : 0,
     );
     return () => {
-      isCancelled = true;
+      cancellation.abort();
       clearTimeout(timer);
     };
     // `effectsHash` stands for `effects` and `echoSync`, whose identities

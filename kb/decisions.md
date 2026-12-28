@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — After an effect is committed, the screen comes first
+
+**Decision:** The preview of a slider drag (`usePreviewOverlay`) now also covers the time between a commit, undo or an edit by the agent and the end of the new analysis. The few seconds on the screen are rendered and analysed first, then the whole track replaces them.
+**Why:** measured on a desktop with a track of four minutes and Space: the screen is right after 0.16 s, the whole track after 22 s. Until now the old picture came back for those 22 s. While the worker still looks for beats, right after a track is loaded, the screen also waits for that (8 s).
+**Outdated work stops.** An `AbortSignal` goes to the render and to the worker. A render cannot be stopped, and one that is left suspended keeps its memory, so its nodes are removed and the rest runs through empty: 0.1 s instead of 7. Percepts take a break every 5 s of sound, in which a cancellation arrives or a preview goes ahead.
+**Not for a change of pitch:** the notes in the picture move only with the analysis of the whole track.
+**Source:** `usePreviewOverlay.test.ts`; "Performance lessons from established DAWs", 2026-12-28.
+
 ## 2026-12-28 — Analysis makes way for a recording, and gives its memory back
 
 **Decision:** From count-in to stop, `AudioService` holds the queues of the analysis worker and of the instrument recognition. What runs already goes on, and so do percepts, because a track without them has no picture.

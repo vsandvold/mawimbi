@@ -1,6 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_EFFECT_AMOUNTS,
+  hashEffectAmounts,
+  type EffectAmounts,
+} from '../../tracks/EffectsChain';
+import {
   clearTrackPreview,
   hasActivePreviewOverlay,
   requestTrackPreview,
@@ -11,9 +16,11 @@ const TRACK = 'track-1';
 const AMOUNTS = { crush: 0, space: 50, echo: 0, tone: 0 };
 const audioBuffer = { duration: 20 } as unknown as AudioBuffer;
 const features = { count: 1 };
+const DRY = DEFAULT_EFFECT_AMOUNTS;
+const overlay = { features, startSeconds: 2 };
 
 const service = vi.hoisted(() => ({
-  analysisWorker: { analysePercepts: vi.fn() },
+  analysisWorker: { analyseWindow: vi.fn() },
 }));
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => service,
@@ -24,7 +31,7 @@ vi.mock('../../tracks/renderTrackOffline', () => ({
 }));
 
 beforeEach(() => {
-  service.analysisWorker.analysePercepts.mockResolvedValue(features);
+  service.analysisWorker.analyseWindow.mockResolvedValue(features);
   renderTrackOfflineWindow.mockResolvedValue(audioBuffer);
 });
 
@@ -51,15 +58,62 @@ it('shows how the visible part will sound, until the drag ends', async () => {
 // request another one.
 it('keeps the preview of a drag in progress when a commit lands', async () => {
   const { result, rerender } = mount();
-  act(() => requestTrackPreview(TRACK, AMOUNTS));
-  rerender('committed');
+  rerender({ analysed: DRY, committed: AMOUNTS });
+  act(() => requestTrackPreview(TRACK, { ...AMOUNTS, space: 80 }));
   await waitFor(() => expect(result.current.previewOverlay).toBeDefined());
+  rerender({ analysed: AMOUNTS, committed: AMOUNTS });
+  expect(result.current.previewOverlay).toBeDefined();
 });
+
+// Analysing a whole track again can take many seconds.
+it('shows a commit on the screen first, until the whole track is there', async () => {
+  const { result, rerender } = mount();
+  rerender({ analysed: DRY, committed: AMOUNTS });
+  await waitFor(() => expect(result.current.previewOverlay).toEqual(overlay));
+  expect(renderTrackOfflineWindow.mock.lastCall![1]).toEqual(AMOUNTS);
+
+  rerender({ analysed: AMOUNTS, committed: AMOUNTS });
+  expect(result.current.previewOverlay).toBeUndefined();
+});
+
+it('does not go back to the old picture when a drag is committed', async () => {
+  const { result, rerender } = mount();
+  act(() => requestTrackPreview(TRACK, AMOUNTS));
+  await waitFor(() => expect(result.current.previewOverlay).toBeDefined());
+  act(() => {
+    rerender({ analysed: DRY, committed: AMOUNTS });
+    clearTrackPreview(TRACK);
+  });
+  expect(result.current.previewOverlay).toBeDefined();
+});
+
+// Its notes would still be drawn at the old pitch.
+it('waits for the whole track after a change of pitch', () => {
+  const { rerender } = mount();
+  rerender({ analysed: DRY, committed: DRY, pitchSemitones: 3 });
+  expect(renderTrackOfflineWindow).not.toHaveBeenCalled();
+});
+
+type Props = {
+  analysed: EffectAmounts;
+  committed: EffectAmounts;
+  pitchSemitones?: number;
+};
 
 function mount() {
   const hook = renderHook(
-    (hash: string) => usePreviewOverlay(TRACK, audioBuffer, hash),
-    { initialProps: 'dry' },
+    ({ analysed, committed, pitchSemitones = 0 }: Props) =>
+      usePreviewOverlay(
+        TRACK,
+        audioBuffer,
+        {
+          percepts: features as never,
+          effectsParamsHash: hashEffectAmounts(analysed),
+          pitchSemitones: 0,
+        },
+        { effects: committed, echoSync: null, pitchSemitones },
+      ),
+    { initialProps: { analysed: DRY, committed: DRY } as Props },
   );
   hook.result.current.reportVisibleWindow({ startSeconds: 2, endSeconds: 8 });
   return hook;

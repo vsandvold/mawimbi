@@ -669,6 +669,13 @@ describe('offline render / live chain agreement', () => {
     return { duration: 1, sampleRate: 44100 } as AudioBuffer;
   }
 
+  beforeEach(() => {
+    vi.stubGlobal('OfflineAudioContext', vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('renders the same delay time the live chain plays', async () => {
     const chain = new EffectsChain(
       asToneNode(makeMockNode()),

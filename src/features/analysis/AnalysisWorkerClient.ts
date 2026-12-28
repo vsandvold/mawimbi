@@ -28,6 +28,7 @@ class AnalysisWorkerClient {
   // Finding notes takes longest, and the worker can answer others meanwhile.
   private melodyQueue = new JobQueue();
   private queue = new JobQueue();
+  private windowQueue = new JobQueue();
   private idleTimer = new IdleTimer(() => this.closeWorker());
 
   /**
@@ -44,17 +45,22 @@ class AnalysisWorkerClient {
     this.queue.release();
   }
 
-  /** Falls back to the main thread: without percepts there is no picture. */
-  async analysePercepts(audioBuffer: AudioBuffer): Promise<PerceptualFeatures> {
-    try {
-      return await this.queue.runWhileHeld(() =>
-        this.request('percepts', audioBuffer),
-      );
-    } catch (error) {
-      console.warn('[percepts] Worker failed, using the main thread:', error);
-      const { sampleRate, length } = audioBuffer;
-      return analysePercepts(readChannels(audioBuffer), sampleRate, length);
-    }
+  /**
+   * Rejects when `signal` is aborted, and the work on it stops. Falls back to
+   * the main thread: without percepts there is no picture.
+   */
+  analysePercepts(
+    audioBuffer: AudioBuffer,
+    signal?: AbortSignal,
+  ): Promise<PerceptualFeatures> {
+    return this.queue.runWhileHeld(() =>
+      this.requestPercepts(audioBuffer, signal),
+    );
+  }
+
+  /** For a few seconds of sound. Does not wait for a whole track. */
+  analyseWindow(audioBuffer: AudioBuffer): Promise<PerceptualFeatures> {
+    return this.windowQueue.run(() => this.requestPercepts(audioBuffer));
   }
 
   extractMelody(audioBuffer: AudioBuffer): Promise<MelodyData> {
@@ -65,10 +71,26 @@ class AnalysisWorkerClient {
     return this.queue.run(() => this.request('rhythm', audioBuffer));
   }
 
+  private async requestPercepts(
+    audioBuffer: AudioBuffer,
+    signal?: AbortSignal,
+  ): Promise<PerceptualFeatures> {
+    signal?.throwIfAborted();
+    try {
+      return await this.request('percepts', audioBuffer, signal);
+    } catch (error) {
+      signal?.throwIfAborted();
+      console.warn('[percepts] Worker failed, using the main thread:', error);
+      const { sampleRate, length } = audioBuffer;
+      return analysePercepts(readChannels(audioBuffer), sampleRate, length);
+    }
+  }
+
   // Async, so that a browser that refuses to start the worker rejects, too.
   private async request<K extends AnalysisKind>(
     kind: K,
     audioBuffer: AudioBuffer,
+    signal?: AbortSignal,
   ): Promise<AnalysisResults[K]> {
     this.idleTimer.stop();
     const worker = (this.worker ??= this.startWorker());
@@ -82,6 +104,9 @@ class AnalysisWorkerClient {
         { id, kind, channelData, sampleRate, length },
         channelData.map((channel) => channel.buffer),
       );
+      // The worker answers that, too, so the queue goes on when it is free.
+      const cancel = () => worker.postMessage({ id, kind: 'cancel' });
+      signal?.addEventListener('abort', cancel, { once: true });
     });
   }
 
