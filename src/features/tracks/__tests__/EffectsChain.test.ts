@@ -95,9 +95,8 @@ describe('EffectsChain wiring', () => {
   // The conventional signal-chain order: distortion, then tone shaping,
   // then the time-based effects with reverb last (Crush still first, spec
   // 007 Decision 5).
-  it('inserts effects in fixed Crush → Tone → Echo → Space order regardless of activation order', () => {
+  it('inserts effects in fixed Crush → Tone → Echo order regardless of activation order', () => {
     chain.setAmount('tone', 30);
-    chain.setAmount('space', 40);
     chain.setAmount('crush', 60);
     chain.setAmount('echo', 20);
 
@@ -105,7 +104,6 @@ describe('EffectsChain wiring', () => {
       crusherInstance(),
       filterInstance(),
       delayInstance(),
-      reverbInstance(),
       destination,
     );
   });
@@ -124,17 +122,17 @@ describe('EffectsChain wiring', () => {
   });
 
   it('disconnects the node and restores the direct connection when amount returns to 0', () => {
-    chain.setAmount('space', 50);
-    chain.setAmount('space', 0);
+    chain.setAmount('crush', 50);
+    chain.setAmount('crush', 0);
 
-    expect(reverbInstance().disconnect).toHaveBeenCalled();
+    expect(crusherInstance().disconnect).toHaveBeenCalled();
     expect(source.chain).toHaveBeenLastCalledWith(destination);
   });
 
   it('keeps other active effects wired when one is bypassed', () => {
-    chain.setAmount('space', 50);
+    chain.setAmount('crush', 50);
     chain.setAmount('tone', 40);
-    chain.setAmount('space', 0);
+    chain.setAmount('crush', 0);
 
     expect(source.chain).toHaveBeenLastCalledWith(
       filterInstance(),
@@ -143,37 +141,37 @@ describe('EffectsChain wiring', () => {
   });
 
   it('does not rewire when amount changes between two nonzero values', () => {
-    chain.setAmount('space', 50);
+    chain.setAmount('crush', 50);
     const rewireCount = source.chain.mock.calls.length;
 
-    chain.setAmount('space', 80);
+    chain.setAmount('crush', 80);
 
     expect(source.chain.mock.calls.length).toBe(rewireCount);
   });
 
   it('reuses the existing node when re-activated after bypass', () => {
-    chain.setAmount('space', 50);
-    chain.setAmount('space', 0);
-    chain.setAmount('space', 30);
+    chain.setAmount('crush', 50);
+    chain.setAmount('crush', 0);
+    chain.setAmount('crush', 30);
 
-    expect(Tone.Reverb).toHaveBeenCalledTimes(1);
+    expect(Tone.BitCrusher).toHaveBeenCalledTimes(1);
     expect(source.chain).toHaveBeenLastCalledWith(
-      reverbInstance(),
+      crusherInstance(),
       destination,
     );
   });
 
   it('clamps amounts above the maximum', () => {
-    chain.setAmount('space', 150);
+    chain.setAmount('crush', 150);
 
-    expect(chain.getAmount('space')).toBe(MAX_EFFECT_AMOUNT);
+    expect(chain.getAmount('crush')).toBe(MAX_EFFECT_AMOUNT);
   });
 
   it('clamps negative amounts to bypass', () => {
-    chain.setAmount('space', 50);
-    chain.setAmount('space', -5);
+    chain.setAmount('crush', 50);
+    chain.setAmount('crush', -5);
 
-    expect(chain.getAmount('space')).toBe(MIN_EFFECT_AMOUNT);
+    expect(chain.getAmount('crush')).toBe(MIN_EFFECT_AMOUNT);
     expect(source.chain).toHaveBeenLastCalledWith(destination);
   });
 
@@ -195,14 +193,10 @@ describe('EffectsChain wiring', () => {
   // context is doing.
   it("binds new effect nodes to the source node's own context, not the ambient global one", () => {
     chain.setAmount('crush', 40);
-    chain.setAmount('space', 40);
     chain.setAmount('echo', 40);
     chain.setAmount('tone', 40);
 
     expect(Tone.BitCrusher).toHaveBeenCalledWith(
-      expect.objectContaining({ context: source.context }),
-    );
-    expect(Tone.Reverb).toHaveBeenCalledWith(
       expect.objectContaining({ context: source.context }),
     );
     expect(Tone.FeedbackDelay).toHaveBeenCalledWith(
@@ -222,12 +216,12 @@ describe('EffectsChain wiring', () => {
   });
 
   it('disposes created effect nodes', () => {
-    chain.setAmount('space', 50);
+    chain.setAmount('crush', 50);
     chain.setAmount('echo', 50);
 
     chain.dispose();
 
-    expect(reverbInstance().dispose).toHaveBeenCalled();
+    expect(crusherInstance().dispose).toHaveBeenCalled();
     expect(delayInstance().dispose).toHaveBeenCalled();
   });
 });
@@ -240,13 +234,6 @@ describe('macro parameter application', () => {
       asToneNode(makeMockNode()),
       asToneNode(makeMockNode()),
     );
-  });
-
-  it('sets reverb wet instantly when space is first activated', () => {
-    chain.setAmount('space', 50);
-
-    expect(reverbInstance().wet.value).toBe(mapSpaceAmount(50).wet);
-    expect(reverbInstance().wet.rampTo).not.toHaveBeenCalled();
   });
 
   it('sets crusher bits and wet instantly when crush is first activated', () => {
@@ -269,16 +256,6 @@ describe('macro parameter application', () => {
     );
     expect(crusherInstance().wet.rampTo).toHaveBeenCalledWith(
       wet,
-      expect.any(Number),
-    );
-  });
-
-  it('ramps reverb wet on live changes while space is active', () => {
-    chain.setAmount('space', 30);
-    chain.setAmount('space', 50);
-
-    expect(reverbInstance().wet.rampTo).toHaveBeenCalledWith(
-      mapSpaceAmount(50).wet,
       expect.any(Number),
     );
   });
@@ -414,6 +391,8 @@ describe('macro mapping', () => {
 });
 
 describe('per-track isolation', () => {
+  /** What its player goes into, and two for its share of the reverb. */
+  const GAINS_PER_TRACK = 3;
   let mixer: MixerService;
 
   beforeEach(() => {
@@ -423,12 +402,13 @@ describe('per-track isolation', () => {
   });
 
   it('setting an effect on one channel leaves the other channel unwired', () => {
-    mixer.retrieveChannel('track-1')!.setEffectAmount('space', 60);
+    mixer.retrieveChannel('track-1')!.setEffectAmount('echo', 60);
 
-    expect(Tone.Reverb).toHaveBeenCalledTimes(1);
+    expect(Tone.FeedbackDelay).toHaveBeenCalledTimes(1);
 
     // What each track's player goes into
-    const otherPlayer = vi.mocked(Tone.Gain).mock.results[1].value;
+    const otherPlayer = vi.mocked(Tone.Gain).mock.results[GAINS_PER_TRACK]
+      .value;
     const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
@@ -440,7 +420,8 @@ describe('per-track isolation', () => {
     expect(mixer.retrieveChannel('track-2')!.getEffectAmount('crush')).toBe(0);
 
     // What each track's player goes into
-    const otherPlayer = vi.mocked(Tone.Gain).mock.results[1].value;
+    const otherPlayer = vi.mocked(Tone.Gain).mock.results[GAINS_PER_TRACK]
+      .value;
     const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
@@ -453,11 +434,11 @@ describe('per-track isolation', () => {
   });
 
   it('disposes the effects chain when the channel is deleted', () => {
-    mixer.retrieveChannel('track-1')!.setEffectAmount('space', 60);
+    mixer.retrieveChannel('track-1')!.setEffectAmount('echo', 60);
 
     mixer.deleteChannel('track-1');
 
-    expect(reverbInstance().dispose).toHaveBeenCalled();
+    expect(delayInstance().dispose).toHaveBeenCalled();
   });
 });
 

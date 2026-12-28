@@ -2,7 +2,7 @@ import * as Tone from 'tone';
 import { TRACK_CHANNEL_COUNT } from '../tracks/channelVolume';
 import { type Clip, getClipEnd } from '../tracks/clips';
 import { EDGE_FADE_SECONDS } from '../tracks/clipSegments';
-import { type EffectAmounts } from '../tracks/EffectsChain';
+import { type EffectAmounts, MIN_EFFECT_AMOUNT } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
 import { buildEffectsChain } from '../tracks/renderTrackOffline';
 import {
@@ -11,6 +11,7 @@ import {
   type ClipPlayback,
   type ClipSound,
 } from '../tracks/playClips';
+import SharedSpace, { SpaceSend } from '../tracks/SharedSpace';
 import { getMaxTailSeconds, TAIL_END_DB } from './mixTail';
 
 const MIX_CHANNEL_COUNT = 2;
@@ -55,9 +56,11 @@ export default async function renderMix(
     sampleRate,
   );
   const context = new Tone.OfflineContext(nativeContext);
+  const space = new SharedSpace(context.destination);
   const playbacks = await Promise.all(
-    tracks.map((track) => addTrack(track, context)),
+    tracks.map((track) => addTrack(track, context, space)),
   );
+  await space.ready;
   scheduleWhileRendering(playbacks, nativeContext);
   // Not asynchronous: that waits for a timer once per second of sound, and a
   // browser lets the timers of a page in the background wait for a second.
@@ -133,6 +136,7 @@ function scheduleWhileRendering(
 async function addTrack(
   { sound, clips, volumeDb, effects, echoSync }: MixTrack,
   context: Tone.OfflineContext,
+  space: SharedSpace,
 ): Promise<ClipPlayback> {
   const output = new Tone.Gain({ context });
   // What a Tone.Channel consists of, but for solo. Tone keeps every context
@@ -142,8 +146,10 @@ async function addTrack(
     channelCount: TRACK_CHANNEL_COUNT,
     context,
   });
-  const nodes = await buildEffectsChain(effects, context, echoSync);
-  output.chain(...nodes, channel, context.destination);
+  const inserts = { ...effects, space: MIN_EFFECT_AMOUNT };
+  const nodes = await buildEffectsChain(inserts, context, echoSync);
+  output.chain(...nodes, channel);
+  new SpaceSend(channel, space, context.destination, effects.space);
   return playClips(context, sound, clips, output, 0, 0);
 }
 

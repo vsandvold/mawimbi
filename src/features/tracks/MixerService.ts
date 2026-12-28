@@ -1,15 +1,17 @@
 import * as Tone from 'tone';
-import EffectsChain, { type EffectId } from './EffectsChain';
+import EffectsChain, { clampAmount, type EffectId } from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { getChannelVolumeDb, TRACK_CHANNEL_COUNT } from './channelVolume';
 import { type Clip } from './clips';
 import { type ClipSound } from './playClips';
+import SharedSpace, { SpaceSend } from './SharedSpace';
 import TrackPlayer from './TrackPlayer';
 
 const VOLUME_RAMP_SECONDS = 0.1;
 
 class MixerService {
   private audioChannelRepository: AudioChannelRepository;
+  private readonly space = new SharedSpace(Tone.getDestination());
 
   constructor() {
     this.audioChannelRepository = new AudioChannelRepository();
@@ -21,7 +23,7 @@ class MixerService {
     const channel = new Tone.Channel({
       channelCount: TRACK_CHANNEL_COUNT,
     });
-    channel.connect(Tone.getDestination());
+    const spaceSend = new SpaceSend(channel, this.space, Tone.getDestination());
     // The chain owns the player → channel segment and splices effect
     // nodes into it as their amounts activate.
     const effectsChain = new EffectsChain(player.output, channel);
@@ -31,6 +33,7 @@ class MixerService {
         player,
         channel,
         effectsChain,
+        spaceSend,
         normalizationGainDb,
       ),
     );
@@ -80,6 +83,7 @@ export class AudioChannel {
   private player: TrackPlayer;
   private channel: Tone.Channel;
   private effectsChain: EffectsChain;
+  private spaceSend: SpaceSend;
   private normalizationGainDb: number;
 
   constructor(
@@ -87,12 +91,14 @@ export class AudioChannel {
     player: TrackPlayer,
     channel: Tone.Channel,
     effectsChain: EffectsChain,
+    spaceSend: SpaceSend,
     normalizationGainDb = 0,
   ) {
     this.id = id;
     this.player = player;
     this.channel = channel;
     this.effectsChain = effectsChain;
+    this.spaceSend = spaceSend;
     this.normalizationGainDb = normalizationGainDb;
   }
 
@@ -100,6 +106,7 @@ export class AudioChannel {
     this.player.dispose();
     this.effectsChain.dispose();
     this.channel.dispose();
+    this.spaceSend.dispose();
   }
 
   /** Exchanges what is played, at the same place in the song. */
@@ -108,11 +115,14 @@ export class AudioChannel {
   }
 
   setEffectAmount(effectId: EffectId, amount: number): void {
-    this.effectsChain.setAmount(effectId, amount);
+    if (effectId === 'space') this.spaceSend.setAmount(clampAmount(amount));
+    else this.effectsChain.setAmount(effectId, amount);
   }
 
   getEffectAmount(effectId: EffectId): number {
-    return this.effectsChain.getAmount(effectId);
+    return effectId === 'space'
+      ? this.spaceSend.getAmount()
+      : this.effectsChain.getAmount(effectId);
   }
 
   setEchoSync(echoSync: EchoSync | null): void {

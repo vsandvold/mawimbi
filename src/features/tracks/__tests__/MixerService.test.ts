@@ -3,6 +3,7 @@ import * as Tone from 'tone';
 import { STEREO_GAIN_DB } from '../channelVolume';
 import EffectsChain from '../EffectsChain';
 import MixerService, { AudioChannel } from '../MixerService';
+import SharedSpace, { SpaceSend } from '../SharedSpace';
 import type TrackPlayer from '../TrackPlayer';
 
 function makeChainEndpoint(): Tone.ToneAudioNode {
@@ -16,6 +17,11 @@ function makeChainEndpoint(): Tone.ToneAudioNode {
 
 function makeEffectsChain(): EffectsChain {
   return new EffectsChain(makeChainEndpoint(), makeChainEndpoint());
+}
+
+function makeSpaceSend(): SpaceSend {
+  const output = makeChainEndpoint();
+  return new SpaceSend(makeChainEndpoint(), new SharedSpace(output), output);
 }
 
 let mixer: MixerService;
@@ -138,6 +144,7 @@ describe('AudioChannel', () => {
       player,
       toneChannel,
       makeEffectsChain(),
+      makeSpaceSend(),
     );
   });
 
@@ -215,6 +222,7 @@ describe('AudioChannel', () => {
         player,
         toneChannel,
         makeEffectsChain(),
+        makeSpaceSend(),
         normGainDb,
       );
 
@@ -234,6 +242,7 @@ describe('AudioChannel', () => {
         player,
         toneChannel,
         makeEffectsChain(),
+        makeSpaceSend(),
         normGainDb,
       );
 
@@ -252,6 +261,7 @@ describe('AudioChannel', () => {
         player,
         toneChannel,
         makeEffectsChain(),
+        makeSpaceSend(),
       );
 
       channel.volume = 100;
