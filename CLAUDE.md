@@ -100,7 +100,7 @@ UI Components & Effects    Read signals for rendering, call service functions fo
 
 | Feature | What it owns |
 |---------|-------------|
-| `audio/` | AudioService (singleton bootstrap), AudioStartup, useAudioService context |
+| `audio/` | AudioService (singleton bootstrap), AudioStartup, useAudioService context, dropouts + SoundStatsLine (sound that came too late, and memory of the tracks, in the log overlay) |
 | `playback/` | PlaybackService (state machine), usePlaybackService |
 | `recording/` | RecordingService, useRecordingService, MicrophoneService, WorkletRecorder, RecordingProcessor, LatencyCompensation |
 | `tracks/` | TrackService, useTrackService, MixerService, clips (what a track plays of its recording), clipSegments + playClips (how it sounds, live and exported), TrackPlayer (plays clips on the transport, exchanges them and the sound while they play), TrackPitch (pitch of a track), TrackPieces (notes at a pitch or length of their own) and renderPitch (renders both), EffectsChain, SharedSpace (the one reverb of all tracks), echoSync, renderTrackOffline, focusSignals, LoudnessNormalizer, Track types |

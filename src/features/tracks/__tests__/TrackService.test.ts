@@ -282,6 +282,21 @@ describe('TrackService', () => {
     });
   });
 
+  it('adds up the memory of decoded sound, each buffer once', async () => {
+    const stereo = mockAudioBuffer({ numberOfChannels: 2 });
+    vi.mocked(Tone.context.decodeAudioData).mockResolvedValue(stereo);
+    await service.createTrack(new ArrayBuffer(8));
+    expect(service.getSoundBytes()).toBe(100 * 2 * 4);
+
+    vi.mocked(Tone.context.decodeAudioData).mockResolvedValue(
+      mockAudioBuffer(),
+    );
+    await service.createTrack(new ArrayBuffer(8));
+    expect(service.getSoundBytes()).toBe(100 * 2 * 4 + 100 * 4);
+    service.reset();
+    expect(service.getSoundBytes()).toBe(0);
+  });
+
   // A track that nobody hears must not cost anything, however that came about.
   it('lets tracks rest while they are not heard', async () => {
     const first = await service.createTrack(new ArrayBuffer(8));
