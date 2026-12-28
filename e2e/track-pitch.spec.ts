@@ -210,6 +210,21 @@ test.describe('in a project', () => {
     }, semitones);
   }
 
+  /**
+   * From inside the page: on a busy machine, a render is done before the next
+   * tap arrives from out here, and is then rightly heard.
+   */
+  function stepUpQuickly(page: Page, times: number) {
+    return slider(page, 'Pitch').evaluate(async (element, times) => {
+      for (let i = 0; i < times; i++) {
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+    }, times);
+  }
+
   function getLongestSilence({ samples, sampleRate }: Recording): number {
     const size = Math.round(WINDOW_S * sampleRate);
     const levels: number[] = [];
@@ -257,7 +272,7 @@ test.describe('in a project', () => {
     await expectOnly(page, 0, [0, 1, 2, 3]);
 
     const stop = await recordOutput(page);
-    for (let i = 0; i < 3; i++) await tap(page, 'Higher');
+    await stepUpQuickly(page, 3);
     await expectOnly(page, 3, [0, 1, 2, 3]);
     const { samples, sampleRate } = await stop();
 

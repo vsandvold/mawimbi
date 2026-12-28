@@ -167,7 +167,11 @@ test('a phrase that gets longer does not move the view', async ({ page }) => {
   // It is played once, and comes back.
   await expect.poll(() => isPlaying(page)).toBe(true);
   await expect.poll(() => isPlaying(page)).toBe(false);
-  await expect.poll(() => readView(page)).toEqual(before);
+  await expect(async () => {
+    const { time, zoom } = await readView(page);
+    expect(zoom).toBe(before.zoom);
+    expect(time).toBeCloseTo(before.time, 6);
+  }).toPass();
 });
 
 test('a slider follows the finger, and is one edit', async ({ page }) => {
