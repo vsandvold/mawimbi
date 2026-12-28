@@ -5,7 +5,7 @@ import {
   createInitialState,
   SET_TRACK_TEMPO,
 } from '../../project/projectPageReducer';
-import { type KeptSelection } from '../../workstation/keptSelection';
+import { type KeptSelection } from '../../selection/keptSelection';
 import { type SongKnowledge } from '../SongKnowledge';
 
 /** The drums at the top of the mixer, with a tempo, and the guitar below. */

@@ -4,14 +4,20 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
-## 2026-12-28 — The React Compiler stays off, although it would work with signals
+## 2026-12-28 — Features depend on each other in one direction, and lint checks it
 
-**Decision:** The compiler is not turned on. Look again if sheets or zooming feel slow on a phone.
-**What works:** hooks that return plain values, read with `useSyncExternalStore` as `usePlaybackPosition` does. With these in the workstation, toolbar and mixer, and the compiler on for them, all unit tests and 126 e2e tests passed.
-**What it gains there:** measured in headless Chromium, eight tracks, CPU slowed four times, script time (medians of three): opening and closing the mixer 205 to 166 ms, a zoom step 16 to 9 ms, a step of a fader drag 15 to 13 ms. Playing makes no React commits either way. The main file grows by 4.5 KB compressed. The new hooks alone gain nothing.
-**Why it cannot simply be turned on:** with the hooks as they are, two things broke. `useKeptSelection` kept its first value for good. And the compiler moved the read of `playback.transportTime` from an effect in `useTimelineScroll` into rendering, so the timeline rendered about 60 times a second while playing. One of 2,047 unit tests noticed the first, none the second.
-**Cost of going on:** the compiler skips every function with an `eslint-disable` for the rules of React hooks, or one that reads a ref while rendering. `StringTimeline` is among them.
-**Source:** trial of 2026-12-28 (code in commit 0c15d6d, reverted); owner's decision the same day. Follows the entry of 2026-02-22.
+**Decision:** Features are sorted into layers (`FEATURE_LAYERS` in `eslint.config.js`). Each may use its own layer and those below. What stood in the way was moved, not rewritten. New are `storage/`, `selection/` and `timeline/`, and `ProjectPage` is in `workstation/`, because it puts everything together.
+**Why:** all 17 features depended on each other in one large circle, though no two files did. So nothing could be understood, tested or moved to a server alone, and nobody noticed when a new dependency closed the circle further.
+**Within the lowest layer the circle stays:** `AudioService` creates the services, and they read it through `useAudioService`. Taking it apart would cost more than it gives today.
+**Bundle limit 24 KB instead of 22:** the code that finds notes no longer pulls code of the picture into the first chunk. The first chunk is about 6 KB smaller (minified) and the timeline's as much larger.
+**Source:** owner's go-ahead, 2026-12-28; the codebase assessment of the same day.
+
+## 2026-12-28 — What is saved or undone is in the project, what is live is in a signal
+
+**Decision** (owner): both kinds of state stay, and this rule says which to use. The wording is in CLAUDE.md, "Design Principles".
+**Why:** they do different jobs. An immutable project with checked steps gives undo, saving and the agent's edits. Signals re-render only what reads them, which matters for state that changes while one listens or drags.
+**What it costs:** volume, mute, solo and effects are in both places and have to be kept in step, and the React Compiler cannot be used (2026-02-22).
+**Source:** owner in the project chat, 2026-12-28.
 
 ## 2026-12-28 — After an effect is committed, the screen comes first
 
@@ -45,6 +51,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **One difference:** what is muted or turned down no longer cuts off reverb that already sounds. It fades out, as in other DAWs.
 **`renderTrackOffline` keeps a reverb of its own:** it renders one track for the picture.
 **Source:** "Performance lessons from established DAWs", 2026-12-28; owner's go-ahead the same day.
+
+## 2026-12-28 — The React Compiler stays off, although it would work with signals
+
+**Decision:** The compiler is not turned on. Look again if sheets or zooming feel slow on a phone.
+**What works:** hooks that return plain values, read with `useSyncExternalStore` as `usePlaybackPosition` does. With these in the workstation, toolbar and mixer, and the compiler on for them, all unit tests and 126 e2e tests passed.
+**What it gains there:** measured in headless Chromium, eight tracks, CPU slowed four times, script time (medians of three): opening and closing the mixer 205 to 166 ms, a zoom step 16 to 9 ms, a step of a fader drag 15 to 13 ms. Playing makes no React commits either way. The main file grows by 4.5 KB compressed. The new hooks alone gain nothing.
+**Why it cannot simply be turned on:** with the hooks as they are, two things broke. `useKeptSelection` kept its first value for good. And the compiler moved the read of `playback.transportTime` from an effect in `useTimelineScroll` into rendering, so the timeline rendered about 60 times a second while playing. One of 2,047 unit tests noticed the first, none the second.
+**Cost of going on:** the compiler skips every function with an `eslint-disable` for the rules of React hooks, or one that reads a ref while rendering. `StringTimeline` is among them.
+**Source:** trial of 2026-12-28 (code in commit 0c15d6d, reverted); owner's decision the same day. Follows the entry of 2026-02-22.
 
 ## 2026-12-27 — An arrangement is a list of stretches, and each track is cut at its own notes
 

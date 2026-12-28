@@ -6,9 +6,9 @@
 
 import { type RhythmData } from '../rhythm/RhythmAnalyser';
 import { ONSET_LEAD_S } from '../rhythm/findBeats';
-import { OVERTONES } from '../stringmode/voices';
+import { OVERTONES } from './overtones';
 import { type MelodyNote } from '../transcription/MelodyExtractor';
-import { correctBeginnings, type Boundaries } from './boundaries';
+import { correctBeginnings, type Boundaries } from '../tracks/boundaries';
 import { numberPhrases } from './phrases';
 
 /** Times are seconds of the recording. */

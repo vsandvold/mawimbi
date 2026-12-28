@@ -5,7 +5,7 @@
 import {
   PerceptualAnalyser,
   type PerceptualFeatures,
-} from '../stringmode/perceptualFeatures';
+} from './perceptualFeatures';
 import {
   analyseCQT,
   readCQT,

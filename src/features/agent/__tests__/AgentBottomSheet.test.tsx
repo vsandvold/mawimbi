@@ -2,10 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getKeptSelection,
-  keepSelection,
-} from '../../workstation/keptSelection';
+import { getKeptSelection, keepSelection } from '../../selection/keptSelection';
 import AgentBottomSheet from '../AgentBottomSheet';
 import AgentChat from '../AgentChat';
 import AgentError from '../AgentError';

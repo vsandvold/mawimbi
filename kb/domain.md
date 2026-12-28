@@ -9,7 +9,7 @@ Audio/music domain knowledge that explains *why* the features work the way they 
 - **CQT dissolved two old problems for free:** pure-TS CQT + pure-JS worklet FFT removed every `OfflineAudioContext.suspend`/`ScriptProcessorNode` dependency from analysis (the export uses `suspend` again, for another reason: CLAUDE.md, "Never start all sources of a track at once"), ending the 2020 Safari incompatibility (#27, #190 closed superseded) and mooting the planned mel-scale mapping (#159) — `FUTURE_PLANS.md` §1a–1c predate this.
 - **CQT kernels are precomputed per sample rate and capped.** essentia's `SpectrumCQ` was rejected because it recomputes kernels on every call (~433 ms/frame, #236). Uncapped low-frequency kernels (~1 s at 32.7 Hz) smear transients into cone-shaped artifacts, so kernels are capped at `MAX_KERNEL_HOPS = 4` — reduced frequency resolution below ~340 Hz, traded deliberately for visual fidelity (#242).
 - **Every analysis path must share the CQT bin definition.** Independently computed frequency→pixel mappings shipped four misalignment bugs (#197, #218, #220, #230); the guard is a 12-TET spacing test (kb/verification.md).
-- **The picture's loudness is a model of specific loudness** (spec 010, `stringmode/perceptualFeatures.ts`), not peak or LUFS.
+- **The picture's loudness is a model of specific loudness** (spec 010, `analysis/perceptualFeatures.ts`), not peak or LUFS.
 - **Two analysis paths** exist because their latency budgets differ: the offline CQT analyses a whole track in the worker (`CQTAnalyser`, kept in `TrackAnalysisCache`); the live worklet (`AnalysisProcessor`) analyses the recording frame by frame (~25 ms hop). When a take is done, the offline result replaces the live ribbon.
 
 ## ML pipelines

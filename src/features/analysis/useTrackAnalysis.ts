@@ -7,7 +7,7 @@ import {
   saveMelodyData,
   savePerceptsData,
   saveRhythmData,
-} from '../project/ProjectStorageService';
+} from '../storage/ProjectStorageService';
 import { type EchoSync } from '../tracks/echoSync';
 import {
   DEFAULT_EFFECT_AMOUNTS,

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, vi } from 'vitest';
-import type { StoredProject } from '../../project/ProjectStorageService';
+import type { StoredProject } from '../../storage/ProjectStorageService';
 import HomePage from '../HomePage';
 
 // matchMedia is used by responsive components
@@ -33,7 +33,7 @@ const {
   mockIsStorageKept: vi.fn(),
 }));
 
-vi.mock('../../project/ProjectStorageService', () => ({
+vi.mock('../../storage/ProjectStorageService', () => ({
   listProjects: mockListProjects,
   deleteProject: mockDeleteProject,
   getStorageEstimate: mockGetStorageEstimate,

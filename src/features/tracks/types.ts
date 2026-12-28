@@ -1,6 +1,6 @@
 import { type InstrumentLabel } from '../classification/instrumentLabels';
-import { type Boundaries } from '../notes/boundaries';
-import { type EventUnit } from '../notes/eventUnit';
+import { type Boundaries } from './boundaries';
+import { type EventUnit } from './eventUnit';
 import { type TrackTempo } from '../rhythm/tempo';
 import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';

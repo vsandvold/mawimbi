@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const ASSETS = 'dist/assets';
-const LIMIT_KB = 22;
+// 22 until finding notes no longer pulled code of the picture into the first
+// chunk. It is in this one now, and both together are as large as before.
+const LIMIT_KB = 24;
 
 const files = readdirSync(ASSETS).filter((name) =>
   /^StringTimeline-.*\.(js|css)$/.test(name),

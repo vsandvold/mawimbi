@@ -27,7 +27,7 @@ For each factual claim in `kb/*.md` that references code, files, or behavior, ve
 
 ## 3. CLAUDE.md drift
 
-Spot-check CLAUDE.md's factual claims the same way (commands still exist, named files still exist, patterns still hold). CLAUDE.md drift is worse than KB drift — every session inhales it.
+Spot-check CLAUDE.md's factual claims the same way (commands still exist, named files still exist, patterns still hold). CLAUDE.md drift is worse than KB drift — every session inhales it. Check those in `src/features/*/` too, and move what concerns only one feature there.
 
 ## 4. Spec staleness
 

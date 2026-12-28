@@ -1,5 +1,5 @@
 import { type Track } from '../tracks/types';
-import BottomSheet from './BottomSheet';
+import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import Mixer from './Mixer';
 
 type MixerBottomSheetProps = {

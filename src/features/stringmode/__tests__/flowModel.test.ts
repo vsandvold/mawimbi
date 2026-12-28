@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { atZoom, reducedMotion, STRING_MODE } from '../flowParams';
 import { buildEchoLines, heldPitches } from '../echoes';
 import { CH, CHANNELS, type FlowLine } from '../flowLine';
-import { type PerceptualFeatures } from '../perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 import { buildTrackLines } from '../trackLines';
 import {
   isChordal,

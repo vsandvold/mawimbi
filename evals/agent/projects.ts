@@ -1,6 +1,6 @@
 import ProjectHistory from '../../src/features/project/ProjectHistory';
 import { type SongKnowledge } from '../../src/features/agent/SongKnowledge';
-import { type KeptSelection } from '../../src/features/workstation/keptSelection';
+import { type KeptSelection } from '../../src/features/selection/keptSelection';
 import { DURATION_SECONDS, EDITED_SOLO, SOUNDS } from './sounds';
 import {
   ADD_TRACK,

@@ -3,7 +3,11 @@ import { type TrackAnalysis } from '../../analysis/TrackAnalysisCache';
 import { ONSET_LEAD_S } from '../../rhythm/findBeats';
 import { type Track } from '../../tracks/types';
 import { type MelodyNote } from '../../transcription/MelodyExtractor';
-import { joinToPrevious, NO_CORRECTIONS, splitAt } from '../boundaries';
+import {
+  joinToPrevious,
+  NO_CORRECTIONS,
+  splitAt,
+} from '../../tracks/boundaries';
 import { getEvents, getEventUnit } from '../getEvents';
 
 const CHORD = [60, 64, 67];

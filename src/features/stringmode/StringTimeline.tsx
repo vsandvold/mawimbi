@@ -10,7 +10,7 @@ import {
   useRef,
 } from 'react';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
-import { useTimelineZoom } from '../../shared/hooks/useTimelineZoom';
+import { useTimelineZoom } from '../timeline/useTimelineZoom';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track, type TrackColor } from '../tracks/types';
@@ -19,19 +19,19 @@ import {
   getDrawerBottomStyle,
   getTrackSwitcherStyle,
   getZoomControlsStyle,
-} from '../workstation/scrubber/drawerStyles';
-import PhantomScroller from '../workstation/scrubber/PhantomScroller';
-import { usePhantomHandlers } from '../workstation/scrubber/usePhantomHandlers';
-import { useTimelineScroll } from '../workstation/scrubber/useTimelineScroll';
-import ZoomControls from '../workstation/scrubber/ZoomControls';
-import { getSelectedNotes } from '../workstation/selectedNotes';
+} from '../timeline/drawerStyles';
+import PhantomScroller from '../timeline/PhantomScroller';
+import { usePhantomHandlers } from '../timeline/usePhantomHandlers';
+import { useTimelineScroll } from '../timeline/useTimelineScroll';
+import ZoomControls from '../timeline/ZoomControls';
+import { getSelectedNotes } from '../selection/selectedNotes';
 import {
   type FocusSheet,
   getTimelineTrackTier,
   TIER_OPACITY,
-} from '../workstation/timelineTrackTier';
-import { useTrackInFocus } from '../workstation/useTrackInFocus';
-import { DEFAULT_PIXELS_PER_SECOND } from '../workstation/workstationSignals';
+} from '../timeline/timelineTrackTier';
+import { useTrackInFocus } from '../selection/useTrackInFocus';
+import { DEFAULT_PIXELS_PER_SECOND } from '../timeline/zoomSignals';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import LiveTrack from './LiveTrack';

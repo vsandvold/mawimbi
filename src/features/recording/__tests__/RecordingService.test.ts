@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import encodeWav from '../../export/encodeWav';
+import encodeWav from '../../../shared/encodeWav';
 import RecordingService from '../RecordingService';
 
 let service: RecordingService;

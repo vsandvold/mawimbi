@@ -3,7 +3,7 @@
  * give a check exact control over one quality while the others stay equal, and
  * an hour of music without an hour of audio.
  */
-import type { PerceptualFeatures } from '../../src/features/stringmode/perceptualFeatures';
+import type { PerceptualFeatures } from '../../src/features/analysis/perceptualFeatures';
 
 const HOP_S = 0.025;
 

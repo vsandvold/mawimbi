@@ -3,7 +3,7 @@ import { Button } from '../ui/button';
 import React, { useState } from 'react';
 import { FullScreen, FullScreenHandle } from 'react-full-screen';
 import './Fullscreen.css';
-import { useBrowserSupport } from '../../browserSupport';
+import { useBrowserSupport } from '../browserSupport';
 
 export { useFullScreenHandle } from 'react-full-screen';
 export type { FullScreenHandle } from 'react-full-screen';

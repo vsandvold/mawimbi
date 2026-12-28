@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { useKeyboardInset } from '../../shared/hooks/useKeyboardInset';
 import { Button } from '../../shared/ui/button';
-import BottomSheet from '../workstation/BottomSheet';
+import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import './AgentBottomSheet.css';
 import AgentAnswer from './AgentAnswer';
 import AgentForm from './AgentForm';

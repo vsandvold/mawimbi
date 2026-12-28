@@ -24,7 +24,7 @@ Run near the end of a session, **after `/code-review` and before opening a PR** 
 - **New** — not already captured in the KB or CLAUDE.md. Update-in-place beats appending a near-duplicate.
 
 **Routing** (see the boundary note in `kb/INDEX.md`):
-- How-to-work-here learnings (commands, environment quirks, coding gotchas) → CLAUDE.md, not the KB.
+- How-to-work-here learnings (commands, environment quirks, coding gotchas) → CLAUDE.md, not the KB. If only one feature needs it, then `src/features/<feature>/CLAUDE.md`. The one of the repository is read by every session, so keep it short.
 - Product/business rules → `kb/product.md`. Domain facts → `kb/domain.md`. Decisions with rationale → `kb/decisions.md` (newest first; supersede, never delete). Verification lessons → `kb/verification.md`.
 - A learning that fits no existing file: create a new `kb/<topic>.md` and add it to `INDEX.md`.
 

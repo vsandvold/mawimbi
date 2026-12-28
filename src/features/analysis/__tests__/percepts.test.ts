@@ -7,7 +7,7 @@ import {
   hzToMidi,
   isPercussive,
   type PerceptualFeatures,
-} from '../../stringmode/perceptualFeatures';
+} from '../perceptualFeatures';
 import {
   analysePercepts,
   analysePerceptsWithBreaks,

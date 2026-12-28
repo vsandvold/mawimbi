@@ -16,7 +16,7 @@ import type { TranscriptionState } from '../transcription/TranscriptionService';
 import type { TrackColor } from '../tracks/types';
 import { Button } from '../../shared/ui/button';
 import { Progress } from '../../shared/ui/progress';
-import BottomSheet from './BottomSheet';
+import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import './LyricsBottomSheet.css';
 
 const VOCALS_LABEL = 'vocals';

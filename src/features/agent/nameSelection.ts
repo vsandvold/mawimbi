@@ -1,4 +1,4 @@
-import { formatPosition } from '../workstation/formatPosition';
+import { formatPosition } from '../../shared/formatPosition';
 import { nameTrack } from './describeChange';
 import type SongDraft from './SongDraft';
 

@@ -8,7 +8,7 @@ import {
   PreviewScheduler,
   type PreviewOverlay,
   type PreviewWindowRequest,
-} from '../workstation/effectsPreview';
+} from './effectsPreview';
 import {
   markPreviewOverlayActive,
   registerPreviewTrigger,

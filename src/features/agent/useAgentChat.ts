@@ -9,7 +9,7 @@ import {
 import type ProjectHistory from '../project/ProjectHistory';
 import { useAudioService } from '../audio/useAudioService';
 import AgentChat from './AgentChat';
-import { useKeptSelection } from '../workstation/useKeptSelection';
+import { useKeptSelection } from '../selection/useKeptSelection';
 import { createAppSongKnowledge } from './appSongKnowledge';
 import { nameSelection } from './nameSelection';
 import SongDraft from './SongDraft';

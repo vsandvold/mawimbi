@@ -19,8 +19,8 @@ export async function seedProject(
   await page.goto('/');
   await page.evaluate(
     async ({ id, title, tracks }) => {
-      const modulePath = '/src/features/project/ProjectStorageService.ts';
-      const storage: typeof import('../../src/features/project/ProjectStorageService') =
+      const modulePath = '/src/features/storage/ProjectStorageService.ts';
+      const storage: typeof import('../../src/features/storage/ProjectStorageService') =
         await import(/* @vite-ignore */ modulePath);
       for (const [index, { audio }] of tracks.entries()) {
         const bytes = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0));

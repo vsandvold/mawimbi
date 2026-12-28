@@ -5,7 +5,7 @@ import { createInitialState } from '../../project/projectPageReducer';
 import { STEREO_GAIN_DB } from '../../tracks/channelVolume';
 import { type Track } from '../../tracks/types';
 import renderMix, { type Mix } from '../renderMix';
-import { saveFile } from '../saveFile';
+import { saveFile } from '../../../shared/saveFile';
 import { useExportMix } from '../useExportMix';
 
 const message = vi.fn();
@@ -15,8 +15,8 @@ vi.mock('../../../shared/message', () => ({
   dismissMessage: dismiss,
 }));
 vi.mock('../renderMix', () => ({ default: vi.fn() }));
-vi.mock('../saveFile', async (original) => ({
-  ...(await original<typeof import('../saveFile')>()),
+vi.mock('../../../shared/saveFile', async (original) => ({
+  ...(await original<typeof import('../../../shared/saveFile')>()),
   saveFile: vi.fn(),
 }));
 

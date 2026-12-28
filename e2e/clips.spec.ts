@@ -474,8 +474,8 @@ test.describe('in a project', () => {
   }) => {
     await open(page, RECORDING, { instrument: 'vocals', clips: EDITED });
     await page.evaluate(async (trackId) => {
-      const modulePath = '/src/features/project/ProjectStorageService.ts';
-      const storage: typeof import('../src/features/project/ProjectStorageService') =
+      const modulePath = '/src/features/storage/ProjectStorageService.ts';
+      const storage: typeof import('../src/features/storage/ProjectStorageService') =
         await import(/* @vite-ignore */ modulePath);
       const words = ['one', 'two', 'three', 'four'].map((text, i) => ({
         text,

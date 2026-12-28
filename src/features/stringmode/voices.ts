@@ -12,7 +12,8 @@ import {
   type FlowLine,
   type LineOptions,
 } from './flowLine';
-import { type PerceptualFeatures } from './perceptualFeatures';
+import { OVERTONES } from '../notes/overtones';
+import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
 
 /** The parts of a `MelodyNote` that matter here. */
 export type NoteLike = {
@@ -35,8 +36,6 @@ const MAX_BEND = 1;
 
 /** Basic Pitch splits a ringing note when another one starts. */
 const SPLIT_GAP_S = 0.06;
-/** Semitones from a note up to its 2nd to 8th partials. */
-export const OVERTONES = new Set([12, 19, 24, 28, 31, 34, 36]);
 /** An overtone is much less sure than the note that causes it. */
 const OVERTONE_CONFIDENCE = 0.7;
 /** Notes that start this close together were struck together. */

@@ -9,7 +9,7 @@ import {
   saveProject,
   type StoredProject,
   type TrackData,
-} from './ProjectStorageService';
+} from '../storage/ProjectStorageService';
 import {
   FullScreenHandle,
   useFullScreenHandle,

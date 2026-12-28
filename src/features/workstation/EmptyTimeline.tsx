@@ -1,4 +1,4 @@
-import { useBrowserSupport } from '../../browserSupport';
+import { useBrowserSupport } from '../../shared/browserSupport';
 
 type EmptyTimelineProps = {
   isDragActive: boolean;

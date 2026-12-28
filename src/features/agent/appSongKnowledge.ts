@@ -1,6 +1,6 @@
 import AudioService from '../audio/AudioService';
-import { getKeptSelection } from '../workstation/keptSelection';
-import { getTrackInFocus } from '../workstation/trackInFocus';
+import { getKeptSelection } from '../selection/keptSelection';
+import { getTrackInFocus } from '../selection/trackInFocus';
 import { type SongKnowledge } from './SongKnowledge';
 
 export function createAppSongKnowledge({

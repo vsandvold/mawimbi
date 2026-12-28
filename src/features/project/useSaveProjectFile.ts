@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useMessage, { dismissMessage } from '../../shared/message';
 import { useAudioService } from '../audio/useAudioService';
-import encodeWav from '../export/encodeWav';
-import { saveFile, toFileName } from '../export/saveFile';
+import encodeWav from '../../shared/encodeWav';
+import { saveFile, toFileName } from '../../shared/saveFile';
 import type TrackService from '../tracks/TrackService';
 import { type TrackId } from '../tracks/types';
 import { PROJECT_FILE_EXTENSION, writeProjectFile } from './projectFile';
 import { type ProjectState } from './projectPageReducer';
-import { loadAudioData } from './ProjectStorageService';
+import { loadAudioData } from '../storage/ProjectStorageService';
 
 const MESSAGE_KEY = 'save-project-file';
 

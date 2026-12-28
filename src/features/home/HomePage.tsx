@@ -7,7 +7,7 @@ import {
   isStorageKept,
   listProjects,
   type StoredProject,
-} from '../project/ProjectStorageService';
+} from '../storage/ProjectStorageService';
 import StorageUnavailable from '../project/StorageUnavailable';
 import { Button } from '../../shared/ui/button';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';

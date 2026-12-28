@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, beforeEach } from 'vitest';
-import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 import { hashEffectAmounts } from '../../tracks/EffectsChain';
 import { type Track } from '../../tracks/types';
 import {
@@ -11,7 +11,7 @@ import {
   saveProject,
   savePerceptsData,
   type StoredProject,
-} from '../ProjectStorageService';
+} from '../../storage/ProjectStorageService';
 
 const features = {} as PerceptualFeatures;
 

@@ -1,13 +1,13 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track } from '../tracks/types';
-import { useTrackSwipe } from '../workstation/scrubber/useTrackSwipe';
+import { useTrackSwipe } from '../timeline/useTrackSwipe';
 import {
   getNeighbourTrack,
   getTrackInFocus,
   stepTrackInFocus,
   type TrackStep,
-} from '../workstation/trackInFocus';
+} from '../selection/trackInFocus';
 import { STRING_MODE } from './flowParams';
 import { TrackLight } from './TrackLight';
 import { type FlowEngine } from './useFlowEngine';

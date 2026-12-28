@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
-import { useWorkstation } from './useWorkstation';
+import { useZoom } from '../timeline/useZoom';
 import { type Track, type TrackColor } from '../tracks/types';
 import CountIn from './CountIn';
 import Dropzone from '../../shared/dropzone/Dropzone';
@@ -14,10 +14,10 @@ import EffectsBottomSheet from './EffectsBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
 import RecordingBottomSheet from './RecordingBottomSheet';
-import { useBeats } from '../rhythm/useBeats';
+import { useBeats } from '../arrange/useBeats';
 import { type StringTimelineHandle } from '../stringmode/StringTimeline';
 import ToolbarBottomSheet from './ToolbarBottomSheet';
-import { useKeepTrackInFocus } from './useTrackInFocus';
+import { useKeepTrackInFocus } from '../selection/useTrackInFocus';
 import './Workstation.css';
 import {
   useClassificationSync,
@@ -60,7 +60,7 @@ const Workstation = (props: WorkstationProps) => {
   const playback = usePlaybackService();
   const recording = useRecordingService();
   const cancelAgentRequest = useCancelAgentRequest();
-  const { pixelsPerSecond } = useWorkstation();
+  const { pixelsPerSecond } = useZoom();
   const isAfterSignIn = useIsAfterSignIn();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(
     isAfterSignIn ? 'agent' : null,

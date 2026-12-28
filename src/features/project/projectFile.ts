@@ -3,7 +3,7 @@
 // program can get the sound out of it.
 
 import type { FileEntry } from '@zip.js/zip.js';
-import { cleanFileName } from '../export/saveFile';
+import { cleanFileName } from '../../shared/saveFile';
 import { type TrackId } from '../tracks/types';
 import {
   formatContent,
@@ -12,7 +12,7 @@ import {
   type FileTrack,
 } from './projectFileContent';
 import { type ProjectState } from './projectPageReducer';
-import { type StoredProject } from './ProjectStorageService';
+import { type StoredProject } from '../storage/ProjectStorageService';
 
 export const PROJECT_FILE_EXTENSION = 'mawimbi';
 /** Not that of a ZIP file, which some browsers would rename or unpack. */
