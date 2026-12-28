@@ -94,7 +94,7 @@ function mountScroller() {
       scroller,
       pixelsPerSecond: PIXELS_PER_SECOND,
       isPinchingRef: { current: false },
-      isTrackSwipingRef: { current: false },
+      isClaimedRef: { current: false },
     }),
   );
   return { phantom, ...hook };

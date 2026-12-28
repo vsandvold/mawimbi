@@ -195,3 +195,81 @@ export async function pinchTimeline(page: Page, scale: number): Promise<void> {
     });
   });
 }
+
+export type Touches = {
+  /** Puts the fingers here, as many as there are points. */
+  put: (...points: TouchPoint[]) => Promise<void>;
+  /** Moves them there in steps, and leaves them down. */
+  slideTo: (...points: TouchPoint[]) => Promise<void>;
+  /**
+   * Moves there and lets go in one go. The events carry their own clock, so
+   * the speed that the page sees does not depend on how busy this machine is.
+   */
+  flickTo: (...points: TouchPoint[]) => Promise<void>;
+  lift: () => Promise<void>;
+  /** What a call or a system gesture does. */
+  cancel: () => Promise<void>;
+};
+
+/**
+ * Any gesture out of its parts: a hold that becomes a drag, or a second finger
+ * that joins (spec 014). Points are shares of the timeline's width and height.
+ */
+export async function touchTimeline(
+  page: Page,
+  gesture: (touches: Touches) => Promise<void>,
+): Promise<void> {
+  const box = await page.locator('.scrubber__phantom').boundingBox();
+  if (!box) throw new Error('Phantom scroller not visible');
+  const toPage = ({ x, y }: TouchPoint) => ({
+    x: Math.round(box.x + box.width * x),
+    y: Math.round(box.y + box.height * y),
+  });
+  let current: TouchPoint[] = [];
+
+  await withTouchSession(page, async (client) => {
+    const send = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+      points: TouchPoint[],
+      timestamp?: number,
+    ) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        timestamp,
+        touchPoints: points.map(toPage),
+      });
+    const stepsTo = function* (points: TouchPoint[]) {
+      const from = current;
+      for (let step = 1; step <= SWIPE_STEPS; step++) {
+        const share = step / SWIPE_STEPS;
+        current = points.map(({ x, y }, i) => ({
+          x: from[i].x + (x - from[i].x) * share,
+          y: from[i].y + (y - from[i].y) * share,
+        }));
+        yield current;
+      }
+    };
+    await gesture({
+      put: async (...points) => {
+        current = points;
+        await send('touchStart', points);
+      },
+      slideTo: async (...points) => {
+        for (const step of stepsTo(points)) {
+          await page.waitForTimeout(GESTURE_STEP_MS);
+          await send('touchMove', step);
+        }
+      },
+      flickTo: async (...points) => {
+        let clock = Date.now() / 1000;
+        const tick = () => (clock += GESTURE_STEP_MS / 1000);
+        for (const step of stepsTo(points)) {
+          await send('touchMove', step, tick());
+        }
+        await send('touchEnd', [], tick());
+      },
+      lift: () => send('touchEnd', []),
+      cancel: () => send('touchCancel', []),
+    });
+  });
+}

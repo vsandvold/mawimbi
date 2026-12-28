@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import { type CSSProperties, forwardRef, type PropsWithChildren } from 'react';
 import './PhantomScroller.css';
 
@@ -5,6 +6,8 @@ type PhantomScrollerProps = PropsWithChildren<{
   /** Size of the scrollable content along time. */
   spacerStyle: CSSProperties;
   style?: CSSProperties;
+  /** The browser leaves every touch to the handlers. */
+  isDragged: boolean;
   onClick: () => void;
   onPointerDown: (e: React.PointerEvent) => void;
   onPointerMove: (e: React.PointerEvent) => void;
@@ -27,6 +30,7 @@ const PhantomScroller = forwardRef<HTMLDivElement, PhantomScrollerProps>(
     {
       spacerStyle,
       style,
+      isDragged,
       onClick,
       onPointerDown,
       onPointerMove,
@@ -41,7 +45,9 @@ const PhantomScroller = forwardRef<HTMLDivElement, PhantomScrollerProps>(
     return (
       <div
         ref={ref}
-        className="scrubber__phantom"
+        className={classNames('scrubber__phantom', {
+          'scrubber__phantom--dragged': isDragged,
+        })}
         style={style}
         onClick={onClick}
         onPointerDown={onPointerDown}

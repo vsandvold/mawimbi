@@ -5,3 +5,7 @@ What is not obvious here, beside the general traps in the CLAUDE.md of the repos
 ## A React state update inside `useTimelineScroll` kills the timeline's signal subscriptions
 
 Adding _any_ `useState` whose setter fires from an effect in this hook (directly, or via a hook it calls) once left the component around it no longer re-rendering on `playbackState` changes: the audio engine keeps responding while the component reads stale values, which is the #114 class. Even a bailed-out update (setting the same value) did it. It surfaces as unrelated-looking assertion failures (`isPlaying` still true), never as a reactivity error (#571). Every piece of state this hook needs is therefore held in refs; per-frame consumers derive what they need without React.
+
+## What the browser may do with a touch is fixed when the finger lands
+
+`touch-action` is read once, at the touch's start. With `pan-x`, the browser can take a finger away at any later moment to scroll, and what it held is dropped (`pointercancel`). So while Edit or Effects is open the timeline has `touch-action: none`, and `useDragScroll` moves it. Without a drawer the browser scrolls, with its own momentum. A change to one way of scrolling has to be tried with the other as well (`e2e/drawer-gestures.spec.ts`).

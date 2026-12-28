@@ -4,7 +4,11 @@ import { useZoom } from './useZoom';
 
 const WHEEL_ZOOM_FACTOR = 0.05;
 
-export function useTimelineZoom(ref: RefObject<HTMLDivElement | null>): {
+export function useTimelineZoom(
+  ref: RefObject<HTMLDivElement | null>,
+  /** Whether the fingers are busy with something else. */
+  isClaimedRef: RefObject<boolean>,
+): {
   isPinchingRef: RefObject<boolean>;
 } {
   const recording = useRecordingService();
@@ -18,6 +22,7 @@ export function useTimelineZoom(ref: RefObject<HTMLDivElement | null>): {
     if (!element) return;
 
     const handleTouchStart = (e: TouchEvent) => {
+      if (isClaimedRef.current) return;
       if (e.touches.length === 2 && !recording.isRecording) {
         isPinchingRef.current = true;
         initialDistanceRef.current = getTouchDistance(

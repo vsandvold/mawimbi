@@ -23,7 +23,7 @@ type OverviewStripProps = {
 
 /**
  * The whole song as String mode in miniature, there while a finger or a wheel
- * moves through it, and while its notes are edited. The big picture shows less
+ * moves through it, and while a drawer is open that is about a part of it. The big picture shows less
  * than a second.
  *
  * Runs with the frames of the stage and sets no React state, because the
