@@ -1,0 +1,24 @@
+.page-notice {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+/* A project that opens at once would only flicker. */
+.page-notice--late {
+  animation: page-notice-appear 0.2s 0.3s both;
+}
+
+@keyframes page-notice-appear {
+  from {
+    opacity: 0;
+  }
+}

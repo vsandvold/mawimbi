@@ -199,3 +199,62 @@ test.describe('Asking the browser to keep the data', () => {
     expect(await countPersistRequests(page)).toBe(0);
   });
 });
+
+test.describe('When storage cannot be opened', () => {
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      indexedDB.open = () => {
+        throw new DOMException('blocked', 'UnknownError');
+      };
+    }),
+  );
+
+  test('the home page does not claim that there are no projects', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    await expect(page.getByRole('alert')).toContainText(
+      'That does not mean that they are gone.',
+    );
+    await expect(page.getByText('No projects yet')).toHaveCount(0);
+  });
+
+  test('a project says so, and leads back', async ({ page }) => {
+    await page.goto('/project/blocked');
+
+    await expect(page.getByRole('alert')).toContainText('could not be opened');
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/');
+  });
+});
+
+test('a project says that it is loading until its tracks are there', async ({
+  page,
+}) => {
+  await page.goto('/project/loading');
+  await uploadAudioFile(page, tone());
+  await expectTracks(page);
+  await expect(messages(page, 'success')).toBeVisible();
+  await page.addInitScript(() => {
+    const { decodeAudioData } = BaseAudioContext.prototype;
+    const allowed = new Promise<void>((resolve) => {
+      (window as unknown as { __decode: () => void }).__decode = resolve;
+    });
+    BaseAudioContext.prototype.decodeAudioData = async function (...args) {
+      await allowed;
+      return decodeAudioData.apply(this, args);
+    };
+  });
+
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Loading 1 track');
+  await expect(page.getByRole('link', { name: 'Back' })).toBeVisible();
+
+  await page.evaluate(() =>
+    (window as unknown as { __decode: () => void }).__decode(),
+  );
+  await expectTracks(page);
+  await expect(page.getByText('Loading 1 track')).toHaveCount(0);
+});

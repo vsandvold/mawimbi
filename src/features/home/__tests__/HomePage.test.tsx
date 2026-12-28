@@ -98,6 +98,19 @@ it('shows empty state when no projects exist', async () => {
   expect(screen.getByText('Create Project')).toBeInTheDocument();
 });
 
+it('says so when the projects cannot be read, instead of that there are none', async () => {
+  setupMocks();
+  mockListProjects.mockRejectedValue(new DOMException('no', 'UnknownError'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  render(<HomePage />);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'That does not mean that they are gone.',
+  );
+  expect(screen.queryByText(/No projects yet/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+});
+
 it('renders project list with track count and relative time', async () => {
   setupMocks([PROJECT_A, PROJECT_B]);
   render(<HomePage />);
@@ -259,20 +272,6 @@ describe('whether the browser keeps the projects', () => {
       ).toHaveTextContent(new RegExp(`^${text}$`)),
     );
   });
-});
-
-it('shows empty state when loading projects fails', async () => {
-  mockListProjects.mockRejectedValue(new Error('IndexedDB unavailable'));
-  mockGetStorageEstimate.mockResolvedValue({
-    usage: undefined,
-    quota: undefined,
-  });
-  render(<HomePage />);
-
-  await waitFor(() => {
-    expect(screen.getByText('Mawimbi')).toBeInTheDocument();
-  });
-  expect(screen.getByText('Create Project')).toBeInTheDocument();
 });
 
 it('hides storage usage when no projects exist', async () => {

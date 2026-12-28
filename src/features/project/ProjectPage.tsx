@@ -25,6 +25,8 @@ import {
 import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 import FloatingBackButton from './FloatingBackButton';
 import LeaveRecordingDialog from './LeaveRecordingDialog';
+import ProjectLoading from './ProjectLoading';
+import StorageUnavailable from './StorageUnavailable';
 import { ProjectDispatch } from './useProjectDispatch';
 import { ProjectEdit } from './useProjectEdit';
 import useProjectHistory from './useProjectHistory';
@@ -32,13 +34,21 @@ import { useSaveProjectFile } from './useSaveProjectFile';
 
 const ProjectPage = () => {
   const { id } = useParams<{ id: string }>();
-  const initialState = useLoadProject(id!);
+  const { project, hasFailed } = useLoadProject(id!);
 
-  if (!initialState) {
-    return null;
+  if (hasFailed) {
+    return (
+      <PageLayout>
+        <PageContent>
+          <StorageUnavailable />
+        </PageContent>
+        <FloatingBackButton />
+      </PageLayout>
+    );
   }
+  if (!project) return null;
 
-  return <ProjectPageContent key={id} initialState={initialState} />;
+  return <ProjectPageContent key={id} initialState={project} />;
 };
 
 type ProjectPageContentProps = {
@@ -78,7 +88,14 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   const recordingColor = COLOR_PALETTE[state.nextColorId];
 
   if (isRestoringAudio) {
-    return null;
+    return (
+      <PageLayout>
+        <PageContent>
+          <ProjectLoading trackCount={initialState.tracks.length} />
+        </PageContent>
+        <FloatingBackButton />
+      </PageLayout>
+    );
   }
 
   return (

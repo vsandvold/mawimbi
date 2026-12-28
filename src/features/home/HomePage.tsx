@@ -8,6 +8,7 @@ import {
   listProjects,
   type StoredProject,
 } from '../project/ProjectStorageService';
+import StorageUnavailable from '../project/StorageUnavailable';
 import { Button } from '../../shared/ui/button';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import EmptyProjectList from './EmptyProjectList';
@@ -32,6 +33,7 @@ const HomePage = () => {
   });
   const [isKept, setIsKept] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasFailed, setHasFailed] = useState(false);
   const { openFile, isOpening } = useOpenProjectFile();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -51,6 +53,7 @@ const HomePage = () => {
       setIsKept(kept);
     } catch (error) {
       console.error('Failed to load projects', error);
+      setHasFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -134,7 +137,9 @@ const HomePage = () => {
           </div>
           <div className="home__body">
             <div className="home__list-container">
-              {hasProjects ? (
+              {hasFailed ? (
+                <StorageUnavailable />
+              ) : hasProjects ? (
                 <ProjectList
                   projects={projects}
                   onOpen={handleOpen}

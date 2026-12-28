@@ -49,6 +49,23 @@ describe('open', () => {
     expect(mic.stream).toBe(mockStream);
   });
 
+  it('says so when the stream cannot be connected', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const userMedia = vi.mocked(Tone.UserMedia).mock.results[0].value;
+    userMedia.context = {
+      createMediaStreamSource: () => {
+        throw new Error('no such node');
+      },
+    };
+
+    await mic.open();
+
+    expect(warn).toHaveBeenCalledWith(
+      '[recording] Could not connect the microphone: no such node',
+    );
+    warn.mockRestore();
+  });
+
   it('closes the previous stream before opening a new one', async () => {
     const userMediaInstance = vi.mocked(Tone.UserMedia).mock.results[0].value;
 
