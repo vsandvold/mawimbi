@@ -12,6 +12,7 @@ const DRAG_THRESHOLD_PX = 5;
 const FULL_DRAG_SHARE = 0.9;
 /** Of the width, where a tap is one step. In the middle, it does nothing. */
 const TAP_SHARE = 0.36;
+const ROUNDING = 1e-6;
 
 export type SliderScale = {
   min: number;
@@ -66,8 +67,13 @@ const DrawerSlider = (props: DrawerSliderProps) => {
     if (press?.isDrag) onCancelRef.current();
   };
   // The drawer can close under the finger.
-
   useEffect(() => cancel, []);
+
+  const isLowest = value <= scale.min + ROUNDING;
+  const isHighest = value >= scale.max - ROUNDING;
+  const step = (direction: -1 | 1) => {
+    if (direction === -1 ? !isLowest : !isHighest) props.onStep(direction);
+  };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (reason !== null || pressRef.current || event.button !== 0) return;
@@ -106,8 +112,8 @@ const DrawerSlider = (props: DrawerSliderProps) => {
     }
     const { left, width } = event.currentTarget.getBoundingClientRect();
     const share = (event.clientX - left) / width;
-    if (share < TAP_SHARE) props.onStep(-1);
-    else if (share > 1 - TAP_SHARE) props.onStep(1);
+    if (share < TAP_SHARE) step(-1);
+    else if (share > 1 - TAP_SHARE) step(1);
   };
 
   const handlePointerLost = (event: PointerEvent<HTMLDivElement>) => {
@@ -118,7 +124,7 @@ const DrawerSlider = (props: DrawerSliderProps) => {
     const direction = ARROW_KEYS[event.key];
     if (!direction || reason !== null || pressRef.current) return;
     event.preventDefault();
-    props.onStep(direction);
+    step(direction);
   };
 
   const text = reason ?? format(value);
@@ -154,8 +160,18 @@ const DrawerSlider = (props: DrawerSliderProps) => {
             className="drawer-slider__mark"
             style={{ left: `clamp(0px, ${at}% - 1.5px, 100% - 3px)` }}
           />
-          <span className="drawer-slider__end drawer-slider__end--less">−</span>
-          <span className="drawer-slider__end drawer-slider__end--more">+</span>
+          <span
+            className="drawer-slider__end drawer-slider__end--less"
+            data-reached={isLowest}
+          >
+            −
+          </span>
+          <span
+            className="drawer-slider__end drawer-slider__end--more"
+            data-reached={isHighest}
+          >
+            +
+          </span>
         </>
       )}
       <span className="drawer-slider__label">{label}</span>

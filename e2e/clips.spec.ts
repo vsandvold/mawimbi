@@ -510,7 +510,9 @@ test.describe('in a project', () => {
     );
   };
 
-  test('an edit while playing leaves no gap and no jump @webkit', async ({ page }) => {
+  test('an edit while playing leaves no gap and no jump @webkit', async ({
+    page,
+  }) => {
     test.setTimeout(60_000);
     const uncut = [clip(0, 0, 20), clip(22, 22, 5)];
     await open(page, LONG_TONE, { clips: uncut });

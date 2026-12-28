@@ -18,8 +18,8 @@ export type LiftedPartHandle = {
 const HAPTIC_MS = 8;
 /** Between the text and the edge of the picture. */
 const MARGIN_PX = 8;
-/** With less room above the finger, the text is below it. */
-const ROOM_ABOVE_PX = 90;
+/** With less room above the finger, below the song strip, the text is below it. */
+const ROOM_ABOVE_PX = 150;
 
 /**
  * A ring around the finger that holds the selection, and what it makes of it.

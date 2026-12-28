@@ -1,0 +1,328 @@
+/**
+ * Changing a part by holding it, or by the sliders of the drawer Edit (spec
+ * 014, goals 8 and 9). What a finger does is measured in the exported sound.
+ */
+import type { Page } from '@playwright/test';
+import {
+  dismissFullscreenOverlay,
+  expect,
+  makeWavFixture,
+  test,
+  touchTimeline,
+  type Touches,
+} from './fixtures';
+import {
+  expectSame,
+  exportSound,
+  getTracks,
+  goToMix,
+  isPlaying,
+  openSheet,
+  select,
+  slider,
+  type Sound,
+  tap,
+} from './helpers/editSheet';
+import { cut, getOnsetTimes, getTuningCents } from './helpers/measureSound';
+import { seedAnalysis } from './helpers/seedAnalysis';
+import { seedProject } from './helpers/seedProject';
+import { getOutputLevel, listenToOutput } from './helpers/soundOutput';
+import {
+  expectTracks,
+  readStage,
+  scrubTo,
+  waitForRibbons,
+} from './helpers/stringMode';
+
+const PROJECT = { id: 'lift-to-edit', title: 'Lift to edit' };
+const TRACK = 'track-0';
+const BEAT_S = 0.5;
+const NOTE_S = 0.5;
+const PAUSE_S = 1;
+const NOTE_EVERY_S = NOTE_S + PAUSE_S;
+const MIDIS = [60, 64, 67];
+const SECONDS = MIDIS.length * NOTE_EVERY_S;
+/** The one in the middle, with silence on both sides. */
+const HELD = 1;
+const HELD_START_S = HELD * NOTE_EVERY_S;
+const HELD_END_S = HELD_START_S + NOTE_S;
+
+const HOLD_MS = 450;
+/** Before it, a movement means nothing. */
+const THRESHOLD_PX = 10;
+const PX_PER_SEMITONE = 13;
+const PX_PER_BEAT = 48;
+/** Left of the beam, with room to all sides. */
+const FINGER = { x: 0.3, y: 0.6 };
+
+const toHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+test.beforeEach(async ({ page }) => {
+  await listenToOutput(page);
+  await openNotes(page);
+});
+
+test('held and dragged up, a note is higher, and is heard on the way', async ({
+  page,
+}) => {
+  const before = await exportSound(page);
+  await holdNote(page);
+  await hold(page, async ({ slideTo, lift }) => {
+    await expect(lifted(page)).toHaveText('Note 2');
+    await slideTo(await away(page, { up: 2 * PX_PER_SEMITONE }));
+    await expect(lifted(page)).toHaveText('+2 semitones');
+    await expect
+      .poll(() => getOutputLevel(page, toHz(MIDIS[HELD] + 2)), {
+        intervals: [20],
+      })
+      .toBeGreaterThan(0.01);
+    // Not an edit yet.
+    expect(await getClips(page)).toBeUndefined();
+    await lift();
+  });
+  await expect(lifted(page)).toBeHidden();
+  await expect(slider(page, 'Pitch')).toHaveAttribute('aria-valuenow', '2');
+
+  const after = await exportSound(page);
+  const span = [HELD_START_S + 0.05, HELD_END_S - 0.05] as const;
+  const heard = cut(after.samples, after.sampleRate, ...span);
+  const cents = getTuningCents(heard, after.sampleRate, toHz(MIDIS[HELD] + 2));
+  expect(Math.abs(cents)).toBeLessThan(10);
+  expectSame(before, after, 0, HELD_START_S - 0.02);
+  expectSame(before, after, 2 * NOTE_EVERY_S - 0.02, SECONDS);
+  await expectOneStep(page);
+});
+
+test('held and dragged to the right, a note is a beat later', async ({
+  page,
+}) => {
+  const before = await exportSound(page);
+  await holdNote(page);
+  await hold(page, async ({ slideTo, lift }) => {
+    // Up and down does not count any more.
+    await slideTo(await away(page, { right: PX_PER_BEAT / 2 }));
+    await slideTo(await away(page, { right: PX_PER_BEAT, up: 60 }));
+    await expect(lifted(page)).toHaveText('+1 beat');
+    await lift();
+  });
+  await expect(slider(page, 'Time')).toHaveAttribute(
+    'aria-valuetext',
+    '+1 beat',
+  );
+
+  const after = await exportSound(page);
+  const [was, is] = [before, after].map(findOnsets);
+  expect(is).toHaveLength(MIDIS.length);
+  expect(Math.abs(is[HELD] - was[HELD] - BEAT_S)).toBeLessThan(0.005);
+  expect(is[2]).toBeCloseTo(was[2], 2);
+  await expectOneStep(page);
+  await expect(slider(page, 'Time')).toHaveAttribute('aria-valuetext', '0');
+});
+
+test('with a second finger, a note is twice as long', async ({ page }) => {
+  await holdNote(page);
+  await hold(page, async ({ put, slideTo, lift }) => {
+    await put(FINGER, { ...FINGER, y: FINGER.y - 0.2 });
+    // Farther than that, it is as long as it can be.
+    await slideTo(FINGER, { ...FINGER, y: FINGER.y - 0.45 });
+    await expect(lifted(page)).toHaveText('200 %');
+    await lift();
+  });
+
+  const { samples, sampleRate } = await exportSound(page);
+  const last = cut(samples, sampleRate, HELD_END_S + 0.3, HELD_END_S + 0.45);
+  expect(
+    Math.abs(getTuningCents(last, sampleRate, toHz(MIDIS[HELD]))),
+  ).toBeLessThan(10);
+  await expectOneStep(page);
+});
+
+test('a touch that the system takes away changes nothing', async ({ page }) => {
+  await holdNote(page);
+  await hold(page, async ({ slideTo, cancel }) => {
+    await slideTo(await away(page, { up: 4 * PX_PER_SEMITONE }));
+    await expect(slider(page, 'Pitch')).toHaveAttribute('aria-valuenow', '4');
+    await cancel();
+  });
+  await expect(lifted(page)).toBeHidden();
+  await expect(slider(page, 'Pitch')).toHaveAttribute('aria-valuenow', '0');
+  expect(await getClips(page)).toBeUndefined();
+  await expect(undoButton(page)).toBeDisabled();
+});
+
+test('a phrase that gets longer does not move the view', async ({ page }) => {
+  await scrubTo(page, HELD_START_S + 0.2);
+  await openSheet(page);
+  await select(page, 'Phrase');
+  const before = await readView(page);
+  await hold(page, async ({ put, slideTo, lift }) => {
+    await put(FINGER, { ...FINGER, y: FINGER.y - 0.2 });
+    await slideTo(FINGER, { ...FINGER, y: FINGER.y - 0.3 });
+    expect(await readView(page)).toEqual(before);
+    await lift();
+  });
+  await expect.poll(() => getClips(page)).toBeDefined();
+  // It is played once, and comes back.
+  await expect.poll(() => isPlaying(page)).toBe(true);
+  await expect.poll(() => isPlaying(page)).toBe(false);
+  await expect.poll(() => readView(page)).toEqual(before);
+});
+
+test('a slider follows the finger, and is one edit', async ({ page }) => {
+  await holdNote(page);
+  const volume = slider(page, 'Volume');
+  const box = (await volume.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(x - i * 10, y);
+  const shown = Number(await volume.getAttribute('aria-valuenow'));
+  expect(shown).toBeLessThan(-5);
+  expect(await getClips(page)).toBeUndefined();
+  await page.mouse.up();
+  await expect
+    .poll(async () =>
+      (await getClips(page))?.map(({ gainDb = 0 }) => gainDb).filter(Boolean),
+    )
+    .toEqual([shown]);
+  await expectOneStep(page);
+
+  // For what a drag is too rough for.
+  await volume.press('ArrowRight');
+  await expect(volume).toHaveAttribute('aria-valuenow', '3');
+});
+
+test('what cannot be changed says why', async ({ page }) => {
+  await holdNote(page);
+  await select(page, 'Track');
+  await expect(slider(page, 'Length')).toContainText(
+    'Not for a whole track yet',
+  );
+  await hold(page, async ({ slideTo, lift }) => {
+    await slideTo(await away(page, { up: PX_PER_SEMITONE }));
+    await expect(lifted(page)).toHaveText('+1 semitone');
+    await lift();
+  });
+  await expect
+    .poll(async () => (await getTracks(page))[0].pitchSemitones)
+    .toBe(1);
+
+  await goToMix(page);
+  await select(page, 'Mix');
+  await expect(slider(page, 'Pitch')).toContainText('Not for the mix yet');
+  await expect(slider(page, 'Time')).toContainText('Only for a section');
+  await hold(page, async ({ slideTo, lift }) => {
+    await slideTo(await away(page, { up: PX_PER_SEMITONE }));
+    await expect(lifted(page)).toHaveText('Not for the mix yet');
+    await lift();
+  });
+  await tap(page, 'Softer');
+  await expect
+    .poll(async () => (await getClips(page))?.map(({ gainDb }) => gainDb))
+    .toEqual([-3]);
+});
+
+test('a hint names each gesture until it was used', async ({ page }) => {
+  await openSheet(page);
+  const hint = page.locator('.gesture-hint');
+  await expect(hint).toContainText('Pinch');
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'mawimbi-used-gestures',
+      JSON.stringify(['pinch', 'track', 'swipe']),
+    ),
+  );
+  await page.reload();
+  await expectTracks(page, 1);
+  await dismissFullscreenOverlay(page);
+  await waitForRibbons(page, 1);
+  await holdNote(page);
+  await expect(hint).toContainText('Hold');
+  await hold(page, async ({ slideTo, lift }) => {
+    await slideTo(await away(page, { up: PX_PER_SEMITONE }));
+    await lift();
+  });
+  await expect(hint).toHaveCount(0);
+});
+
+async function openNotes(page: Page): Promise<void> {
+  const file = makeWavFixture(
+    MIDIS.flatMap((midi) => [
+      { kind: 'note' as const, seconds: NOTE_S, midis: [midi] },
+      { kind: 'silence' as const, seconds: PAUSE_S },
+    ]),
+  );
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [{ file, duration: SECONDS, instrument: 'vocals' }],
+  });
+  await seedAnalysis(page, TRACK, {
+    notes: MIDIS.map((midi, i) => ({
+      midi,
+      start: i * NOTE_EVERY_S,
+      seconds: NOTE_S,
+    })),
+    beatSeconds: BEAT_S,
+    seconds: SECONDS,
+  });
+  await page.goto(`/project/${PROJECT.id}`);
+  await expectTracks(page, 1);
+  await dismissFullscreenOverlay(page);
+  await waitForRibbons(page, 1);
+}
+
+/** Selects the one in the middle. */
+async function holdNote(page: Page): Promise<void> {
+  await scrubTo(page, HELD_START_S + 0.05);
+  await openSheet(page);
+  await select(page, 'Note');
+}
+
+/** Puts a finger down for so long that it holds what is selected. */
+function hold(page: Page, gesture: (touches: Touches) => Promise<void>) {
+  return touchTimeline(page, async (touches) => {
+    await touches.put(FINGER);
+    await page.waitForTimeout(HOLD_MS);
+    await expect(lifted(page)).toBeVisible();
+    await gesture(touches);
+  });
+}
+
+/** From where the finger was put down, once it is far enough to count. */
+async function away(
+  page: Page,
+  { up = 0, right = 0 }: { up?: number; right?: number },
+) {
+  const box = (await page.locator('.scrubber__phantom').boundingBox())!;
+  const pass = (px: number) => (px === 0 ? 0 : px + THRESHOLD_PX);
+  return {
+    x: FINGER.x + pass(right) / box.width,
+    y: FINGER.y - pass(up) / box.height,
+  };
+}
+
+const lifted = (page: Page) => page.locator('.lifted-part__text');
+const undoButton = (page: Page) =>
+  page.locator('.edit-sheet__history').getByTitle('Undo');
+
+/** Everything is as it was after one undo. */
+async function expectOneStep(page: Page): Promise<void> {
+  await undoButton(page).click();
+  await expect.poll(() => getClips(page)).toBeUndefined();
+  await expect(undoButton(page)).toBeDisabled();
+}
+
+async function readView(page: Page) {
+  const { time, params } = await readStage(page);
+  return { time, zoom: params.travel };
+}
+
+const findOnsets = ({ samples, sampleRate }: Sound) =>
+  getOnsetTimes(samples, sampleRate);
+
+async function getClips(page: Page) {
+  return (await getTracks(page))[0].clips;
+}

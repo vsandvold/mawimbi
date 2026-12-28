@@ -158,9 +158,7 @@ test.describe('Pinch-to-zoom / scrub integration', () => {
     expect(after.engineTime).toBe(before.engineTime);
   });
 
-  test('Ctrl/Meta+wheel zoom does not enter scrub state', async ({
-    page,
-  }) => {
+  test('Ctrl/Meta+wheel zoom does not enter scrub state', async ({ page }) => {
     await page.getByTitle('Play').click();
     await expect(page.getByTitle('Pause')).toBeVisible();
     await expect

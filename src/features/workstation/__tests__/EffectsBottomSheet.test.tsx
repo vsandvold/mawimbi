@@ -3,10 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
-import {
-  SET_TRACK_ECHO_SYNC,
-  SET_TRACK_PITCH,
-} from '../../project/projectPageReducer';
+import { SET_TRACK_ECHO_SYNC } from '../../project/projectPageReducer';
 import { type Track, type TrackId } from '../../tracks/types';
 import EffectsBottomSheet from '../EffectsBottomSheet';
 import { setTrackInFocus } from '../../selection/trackInFocus';
@@ -224,36 +221,5 @@ describe('Echo subdivision control', () => {
     expect(mockEdit).toHaveBeenCalledWith([
       [SET_TRACK_ECHO_SYNC, { trackId: 'track-1', subdivision: null }],
     ]);
-  });
-});
-
-describe('Pitch stepper', () => {
-  const trackId = 'track-1';
-
-  it.each([
-    ['Lower pitch', 2],
-    ['Raise pitch', 4],
-    ['Reset pitch', 0],
-  ])('%s is one edit', async (title, semitones) => {
-    renderDrawer([mockTrack({ trackId, pitchSemitones: 3 })]);
-    await userEvent.click(screen.getByTitle(title));
-    expect(mockEdit).toHaveBeenCalledExactlyOnceWith([
-      [SET_TRACK_PITCH, { trackId, semitones }],
-    ]);
-  });
-
-  it.each([
-    [undefined, '0'],
-    [3, '+3'],
-    [-2, '−2'],
-  ])('shows %s as %s', (pitchSemitones, text) => {
-    renderDrawer([mockTrack({ trackId, pitchSemitones })]);
-    expect(screen.getByTitle('Reset pitch')).toHaveTextContent(text);
-  });
-
-  it('stops at an octave', () => {
-    renderDrawer([mockTrack({ trackId, pitchSemitones: 12 })]);
-    expect(screen.getByTitle('Raise pitch')).toBeDisabled();
-    expect(screen.getByTitle('Lower pitch')).toBeEnabled();
   });
 });

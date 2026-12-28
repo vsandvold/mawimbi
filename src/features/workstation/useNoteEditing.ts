@@ -245,6 +245,10 @@ export function useNoteEditing({
     });
   };
 
+  /** What is changed of a whole track is heard anyway while it plays. */
+  const isPlayedThrough = () =>
+    width === 'all' && playback.isPlaying && !isAuditioning;
+
   const semitones = track.pitchSemitones ?? ORIGINAL_PITCH;
   const heardTracks = useMemo(() => [track], [track]);
   const isHeard = useIsHeard(heardTracks);
@@ -252,7 +256,9 @@ export function useNoteEditing({
   // Every edit is heard, and so is its undo, once its sound is there.
   const knownRef = useRef({ clips, notes, semitones });
   const listenRef = useRef(listen);
-  listenRef.current = listen;
+  listenRef.current = (note) => {
+    if (!isPlayedThrough()) listen(note);
+  };
   useEffect(() => {
     if (!isHeard) return;
     const before = knownRef.current;
@@ -376,19 +382,15 @@ export function useNoteEditing({
 
   const cuts = notes.map(({ from }) => from);
   const planLength = (value: number): Outcome => {
-    const ratio = value / values.length;
-    const next = changeLength(clips, spans, ratio, recording, cuts);
     const limited = limitTo(getScale('length', isOnBeat), value);
-    const reached = limited / values.length;
+    const ratio = limited / values.length;
+    const next = changeLength(clips, spans, ratio, recording, cuts);
     return {
       value: limited,
       clips: toPreview(next),
-      span: { ...span, end: span.start + (span.end - span.start) * reached },
+      span: { ...span, end: span.start + (span.end - span.start) * ratio },
       store: () =>
-        editClips(
-          next,
-          (note) => begin + (getNoteStart(note) - begin) * reached,
-        ),
+        editClips(next, (note) => begin + (getNoteStart(note) - begin) * ratio),
     };
   };
 
@@ -443,7 +445,7 @@ export function useNoteEditing({
   /** The selection follows the beam, which has to rest for that. */
   const hold = () => {
     if (isAuditioning) cancel();
-    else playback.pause();
+    else if (!isPlayedThrough()) playback.pause();
     if (selected.length > 0) pinTo(selected, playback.transportTime);
   };
 

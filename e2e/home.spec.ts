@@ -5,9 +5,7 @@ test.describe('Home page', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(
-      page.getByRole('heading', { name: 'Mawimbi' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mawimbi' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Create Project' }),
     ).toBeVisible();

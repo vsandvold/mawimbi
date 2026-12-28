@@ -159,12 +159,17 @@ export function useSongEditing({
     });
   };
 
+  /** What is changed of the whole mix is heard anyway while it plays. */
+  const isPlayedThrough = () => isAll && playback.isPlaying && !isAuditioning;
+
   // Every edit is heard where it was made, and so is its undo.
   const isHeard = useIsHeard(tracks);
   const cutRef = useRef<Cut | null>(null);
   const knownRef = useRef(tracks);
   const listenRef = useRef(listen);
-  listenRef.current = listen;
+  listenRef.current = (span, rest) => {
+    if (!isPlayedThrough()) listen(span, rest);
+  };
   useEffect(() => {
     if (!isHeard) return;
     const isSame = isSameArrangement(knownRef.current, tracks);
@@ -372,7 +377,7 @@ export function useSongEditing({
     plan: (kind) => (kind === 'time' ? planTime : planVolume),
     onHold: () => {
       if (isAuditioning) cancel();
-      else playback.pause();
+      else if (!isPlayedThrough()) playback.pause();
     },
     basis: tracks,
   });

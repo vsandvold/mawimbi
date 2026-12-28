@@ -114,7 +114,7 @@ test('each track has the level that it plays at, also while the effects drawer i
 
   // Lifts the mute and dims the other tracks for as long as it is open.
   await page.getByTitle('Show effects').click();
-  await expect(page.getByTitle('Raise pitch')).toBeVisible();
+  await expect(page.getByLabel('Echo amount')).toBeVisible();
   const opened = await exportFromBridge(page);
 
   for (const { wav } of [closed, opened]) {

@@ -12,8 +12,82 @@ export async function openSheet(page: Page): Promise<void> {
   await expect(page.locator('.edit-sheet')).toBeVisible();
 }
 
+/** What a tap at one end of a slider does, by its name. */
+const SLIDER_STEPS: Record<string, [string, 'less' | 'more']> = {
+  Lower: ['Pitch', 'less'],
+  Higher: ['Pitch', 'more'],
+  Shorter: ['Length', 'less'],
+  Longer: ['Length', 'more'],
+  Softer: ['Volume', 'less'],
+  Louder: ['Volume', 'more'],
+  Earlier: ['Time', 'less'],
+  Later: ['Time', 'more'],
+};
+/** Under "More", where the sliders are otherwise. */
+const MORE = [
+  'Split',
+  'Join',
+  'Fade in',
+  'Fade out',
+  'Copy to',
+  'Move to',
+  'Begin here',
+  'End here',
+  'Alone',
+];
+
 export async function tap(page: Page, name: string): Promise<void> {
-  await button(page, name).click();
+  await reach(page, name);
+  if (!SLIDER_STEPS[name]) {
+    await button(page, name).click();
+    return;
+  }
+  const [label, end] = SLIDER_STEPS[name];
+  const found = slider(page, label);
+  const { width, height } = (await found.boundingBox())!;
+  const x = end === 'less' ? 0.1 * width : 0.9 * width;
+  await found.click({ position: { x, y: height / 2 } });
+}
+
+export function slider(page: Page, name: string) {
+  return page.locator('.edit-sheet').getByRole('slider', { name });
+}
+
+/** Shows the page of the drawer that has it. */
+export async function reach(page: Page, name: string): Promise<void> {
+  const more = button(page, 'More');
+  // Not there while something is to be placed.
+  if (!(await more.isVisible())) return;
+  const isInMore = MORE.includes(name) || name === 'On beat';
+  if (!isInMore && !SLIDER_STEPS[name]) return;
+  const isOpen = (await more.getAttribute('aria-expanded')) === 'true';
+  if (isOpen !== isInMore) await more.click();
+}
+
+/** Whether a tap there would do something. */
+export async function expectUsable(
+  page: Page,
+  name: string,
+  isUsable: boolean,
+): Promise<void> {
+  await reach(page, name);
+  if (!SLIDER_STEPS[name]) {
+    await expect(button(page, name)).toBeEnabled({ enabled: isUsable });
+    return;
+  }
+  const [label, end] = SLIDER_STEPS[name];
+  await expect(async () => {
+    const found = slider(page, label);
+    const isOff = (await found.getAttribute('aria-disabled')) === 'true';
+    const reached = `.drawer-slider__end--${end}[data-reached=true]`;
+    const isAtEnd = (await found.locator(reached).count()) > 0;
+    expect(!isOff && !isAtEnd).toBe(isUsable);
+  }).toPass();
+}
+
+/** What the head of the drawer says about the selection. */
+export function status(page: Page) {
+  return page.locator('.edit-status');
 }
 
 /** A step of the path. It has a number if the beam is in one of them. */
@@ -55,14 +129,26 @@ export function button(page: Page, name: string) {
 }
 
 export async function expectSelected(page: Page, name: string): Promise<void> {
-  await expect(page.locator('.edit-sheet__name')).toHaveText(name);
+  await expect(page.locator('.edit-status__name')).toHaveText(name);
 }
 
-/** Every button can be hit with a finger, is in view, and shows its label. */
+/**
+ * Every button and slider can be hit with a finger, is in view, and shows its
+ * label, on both pages of the drawer.
+ */
 export async function expectReachable(page: Page): Promise<void> {
+  await expectReachableNow(page);
+  const more = button(page, 'More');
+  if (!(await more.isVisible())) return;
+  await more.click();
+  await expectReachableNow(page);
+  await more.click();
+}
+
+async function expectReachableNow(page: Page): Promise<void> {
   const screen = page.viewportSize()!;
   const buttons = page.locator(
-    '.edit-sheet button, .edit-sheet__history button, .track-switcher button',
+    '.edit-sheet button, .edit-sheet [role=slider], .edit-sheet__history button, .track-switcher button',
   );
   for (const found of await buttons.all()) {
     const box = (await found.boundingBox())!;
@@ -70,8 +156,10 @@ export async function expectReachable(page: Page): Promise<void> {
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
     expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
-    const isCut = await found.evaluate(
-      (element) => element.scrollWidth > element.clientWidth,
+    const isCut = await found.evaluate((element) =>
+      [element, ...element.querySelectorAll('span')].some(
+        (part) => part.scrollWidth > part.clientWidth,
+      ),
     );
     expect(isCut, await found.innerText()).toBe(false);
   }

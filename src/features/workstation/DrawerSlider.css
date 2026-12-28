@@ -83,6 +83,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* In two lines, if it has to be. */
 .drawer-slider__reason {
+  padding-inline: 6px;
   font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
+.drawer-slider__end[data-reached='true'] {
+  opacity: 0.3;
 }

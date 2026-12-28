@@ -255,7 +255,9 @@ test.describe('String mode picture', () => {
     });
   });
 
-  test('the picture comes back after the context is lost @webkit', async ({ page }) => {
+  test('the picture comes back after the context is lost @webkit', async ({
+    page,
+  }) => {
     await page.goto(STRING_PROJECT);
     await uploadAudioFile(
       page,

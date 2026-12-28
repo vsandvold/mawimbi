@@ -9,10 +9,10 @@ import {
   test,
 } from './fixtures';
 import {
-  button,
   expectReachable,
   expectSame,
   expectSelected,
+  expectUsable,
   exportSound,
   getLargestStep,
   isPlaying,
@@ -20,6 +20,7 @@ import {
   openSheet,
   select,
   type Sound,
+  status,
   tap,
 } from './helpers/editSheet';
 import { swipeTimeline } from './helpers/gestures';
@@ -90,7 +91,7 @@ test.describe('the note at the beam', () => {
     await expect.poll(() => isPlaying(page)).toBe(false);
     await expect.poll(() => getEngineTime(page)).toBeCloseTo(landing, 2);
     await expectSelected(page, 'Note 3 of 12');
-    await expect(page.locator('.edit-sheet')).toContainText('removed');
+    await expect(status(page)).toContainText('removed');
     await expect(page.locator('.removed-note__outline')).toBeVisible();
     expect(await getHeardNotes(page)).toEqual([
       0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11,
@@ -299,7 +300,7 @@ test.describe('what is heard', () => {
     await listenToOutput(page);
     await openMelody(page);
     await selectNote(page, 8);
-    await page.getByTitle('Hear this track alone').click();
+    await tap(page, 'Alone');
     await page.getByTitle('Hear it').click();
     await expect
       // The note is there for half a second only.
@@ -329,7 +330,7 @@ test.describe('pitch and length', () => {
     const before = await exportMelody(page);
     await selectNote(page, LAST);
     for (let i = 0; i < 3; i++) await tap(page, 'Higher');
-    await expect(page.locator('.edit-sheet')).toContainText('A♯ · +3');
+    await expect(status(page)).toContainText('A♯ · +3');
     const after = await exportMelody(page);
 
     const hz = toHz(MIDIS[LAST] + 3);
@@ -349,8 +350,8 @@ test.describe('pitch and length', () => {
     const hz = toHz(MIDIS[LAST]);
     await selectNote(page, LAST);
     for (let i = 0; i < 4; i++) await tap(page, 'Longer');
-    await expect(page.locator('.edit-sheet')).toContainText('G · 200 %');
-    await expect(button(page, 'Longer')).toBeDisabled();
+    await expect(status(page)).toContainText('G · 200 %');
+    await expectUsable(page, 'Longer', false);
     await expectFrame(page, begin, begin + 2 * NOTE_S);
     const longer = await exportMelody(page);
     expectInTune(longer, [begin + 0.05, begin + 0.95], hz);
@@ -372,7 +373,7 @@ test.describe('pitch and length', () => {
     const hz = toHz(MIDIS[LAST]);
     await selectNote(page, LAST);
     for (let i = 0; i < 4; i++) await tap(page, 'Shorter');
-    await expect(button(page, 'Shorter')).toBeDisabled();
+    await expectUsable(page, 'Shorter', false);
     const shorter = await exportMelody(page);
     expectInTune(shorter, [begin + 0.03, begin + 0.22], hz);
     expectSameLength(before, MIDIS[LAST], shorter, MIDIS[LAST], 0.5);
@@ -479,16 +480,16 @@ test.describe('pitch and length', () => {
   test('is not offered for drums', async ({ page }) => {
     await openMelody(page);
     await openSheet(page);
-    await expect(button(page, 'Higher')).toBeEnabled();
+    await expectUsable(page, 'Higher', true);
     await page.evaluate((trackId) => {
       window.__mawimbi!.project!.edit([
         ['SET_TRACK_UNIT', { trackId, unit: 'hit' }],
       ]);
     }, MELODY);
     for (const name of ['Lower', 'Higher', 'Shorter', 'Longer']) {
-      await expect(button(page, name)).toBeDisabled();
+      await expectUsable(page, name, false);
     }
-    await expect(button(page, 'Louder')).toBeEnabled();
+    await expectUsable(page, 'Louder', true);
   });
 });
 
