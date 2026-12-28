@@ -15,6 +15,7 @@ import {
   DEFAULT_LINE_OPTIONS,
   type FlowLine,
   REST_MIDI,
+  withCoarser,
 } from './flowLine';
 import { STRING_MODE } from './flowParams';
 import { type FlowLayer } from './flowRenderer';
@@ -93,7 +94,9 @@ export function buildTrackLines(
   if (percussive) {
     const line = buildFlowLine(features, projectPeak, options);
     const haze = buildHazeLine(features, line, 1);
-    const parts: LinePart[] = [{ line: haze, kind: HAZE, share: 1 }];
+    const parts: LinePart[] = [
+      { line: withCoarser(haze), kind: HAZE, share: 1 },
+    ];
     return { parts, startTime, ...FULL_AXIS };
   }
 
@@ -106,15 +109,17 @@ export function buildTrackLines(
   const voices = isChord
     ? buildChordLines(features, notes, projectPeak, options)
     : [buildFlowLine(features, projectPeak, options)];
-  const parts: LinePart[] = isChord
-    ? []
-    : [{ line: buildHazeLine(features, voices[0]), kind: HAZE, share: 1 }];
+  const parts: LinePart[] = [];
+  if (!isChord) {
+    const haze = withCoarser(buildHazeLine(features, voices[0]));
+    parts.push({ line: haze, kind: HAZE, share: 1 });
+  }
   voices.forEach((line, i) => {
     const share = voiceGain(i);
     for (const echo of buildEchoLines(line, STRING_MODE)) {
       parts.push({ line: echo, kind: ECHO, share });
     }
-    parts.push({ line, kind: RIBBON, share });
+    parts.push({ line: withCoarser(line), kind: RIBBON, share });
   });
   return { parts, startTime, ...laneRange([recording, features]) };
 }
@@ -164,5 +169,5 @@ function restingLine(): FlowLine {
   const count = 2;
   const data = new Float32Array(count * CHANNELS);
   for (let i = 0; i < count; i++) data[i * CHANNELS + CH.pitch] = REST_MIDI;
-  return { hop: 1, count, data };
+  return withCoarser({ hop: 1, count, data });
 }

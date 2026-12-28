@@ -382,3 +382,26 @@ export const median = (values: number[]) =>
 /** Every canvas on the page, except the strip that shows while scrubbing. */
 export const pictureCanvases = (page: Page) =>
   page.locator('canvas:not(.overview-strip__tracks)');
+
+/** To any zoom, also where buttons do not stop. */
+export async function setZoom(
+  page: Page,
+  pixelsPerSecond: number,
+): Promise<void> {
+  await page.evaluate(async (value) => {
+    const modulePath = '/src/features/timeline/zoomSignals.ts';
+    const zoom: typeof import('../../src/features/timeline/zoomSignals') =
+      await import(/* @vite-ignore */ modulePath);
+    zoom.setZoom(value);
+  }, pixelsPerSecond);
+  await passFrames(page, 3);
+}
+
+export function readZoom(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const modulePath = '/src/features/timeline/zoomSignals.ts';
+    const zoom: typeof import('../../src/features/timeline/zoomSignals') =
+      await import(/* @vite-ignore */ modulePath);
+    return zoom.getPixelsPerSecond();
+  });
+}

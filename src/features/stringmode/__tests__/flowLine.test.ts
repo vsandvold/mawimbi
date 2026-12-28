@@ -4,10 +4,12 @@ import {
   buildHazeLine,
   CH,
   CHANNELS,
+  COARSENING,
   DEFAULT_LINE_OPTIONS,
   describeTimbre,
   projectReference,
   REST_MIDI,
+  withCoarser,
 } from '../flowLine';
 import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 
@@ -127,5 +129,35 @@ describe('projectReference', () => {
     const series = new Float32Array(200).fill(4);
     series[50] = 40;
     expect(projectReference([series])).toBeCloseTo(4);
+  });
+});
+
+describe('withCoarser', () => {
+  /** Ten minutes and a bit of silence, with one hit of a single frame. */
+  const COUNT = 24_003;
+  const withHitAt = (frame: number) => {
+    const data = new Float32Array(COUNT * CHANNELS);
+    data[frame * CHANNELS + CH.loudness] = 0.7;
+    data[frame * CHANNELS + CH.pitch] = 61;
+    return withCoarser({ hop: HOP, count: COUNT, data });
+  };
+
+  it.each([0, 12_347, COUNT - 1])(
+    'keeps a hit of 25 ms in ten minutes, at frame %i',
+    (frame) => {
+      const { coarser } = withHitAt(frame);
+      expect(coarser).toHaveLength(2);
+      coarser!.forEach((data, i) => {
+        const at = Math.floor(frame / COARSENING ** (i + 1)) * CHANNELS;
+        expect(data[at + CH.loudness]).toBeCloseTo(0.7);
+        expect(data[at + CH.pitch]).toBe(61);
+      });
+    },
+  );
+
+  it('covers the line to its end, in ever fewer frames', () => {
+    const { coarser } = withHitAt(0);
+    const counts = coarser!.map((data) => data.length / CHANNELS);
+    expect(counts).toEqual([Math.ceil(COUNT / 8), Math.ceil(COUNT / 64)]);
   });
 });

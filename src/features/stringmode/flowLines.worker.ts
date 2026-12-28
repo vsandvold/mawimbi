@@ -17,6 +17,8 @@ self.onmessage = (event: MessageEvent<SoundChanges>) => {
 
 function lineBuffers(built: BuiltLines): Transferable[] {
   return built.lines.flatMap(([, { parts }]) =>
-    parts.map(({ line }) => line.data.buffer as ArrayBuffer),
+    parts.flatMap(({ line: { data, coarser = [] } }) =>
+      [data, ...coarser].map(({ buffer }) => buffer as ArrayBuffer),
+    ),
   );
 }

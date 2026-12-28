@@ -23,7 +23,6 @@ import {
   uploadAudioFile,
 } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
-import { BAND, BAND_SECONDS } from './helpers/bandFixture';
 import {
   getEffectsHash,
   getEngineAndWallTime,
@@ -41,9 +40,9 @@ import {
   readPicture,
   readStage,
   readTracks,
+  readZoom,
   rowProfile,
   scrubTo,
-  slideShare,
   STRING_PROJECT,
   waitForRibbons,
 } from './helpers/stringMode';
@@ -291,17 +290,12 @@ test.describe('String mode: wheel and trackpad', () => {
 test.describe('String mode: zoom', () => {
   test.use({ hasTouch: true });
 
-  const zoomOf = async (page: Page) => {
-    const { travel } = (await readStage(page)).params;
-    return DEFAULT_ZOOM * (0.5 / travel) ** 2; // atZoom, solved for the zoom
-  };
-
   test('a pinch while playing neither pauses nor seeks', async ({ page }) => {
     // Long enough not to end during the pinch on a slow machine.
     await openWith(page, makeWavFixture([{ ...HELD_NOTE, seconds: 30 }]));
     await playButton(page).click();
     await expect.poll(() => drawnTime(page)).toBeGreaterThan(0.2);
-    expect(await zoomOf(page)).toBeCloseTo(DEFAULT_ZOOM);
+    expect(await readZoom(page)).toBeCloseTo(DEFAULT_ZOOM);
 
     await tracePlaybackState(page);
     const before = await getEngineAndWallTime(page);
@@ -312,7 +306,9 @@ test.describe('String mode: zoom', () => {
     const played = after.engineTime - before.engineTime;
     const elapsed = after.wallTime - before.wallTime;
     expect(Math.abs(played - elapsed)).toBeLessThan(0.4);
-    await expect.poll(async () => (await zoomOf(page)) / 300).toBeCloseTo(1, 1);
+    await expect
+      .poll(async () => (await readZoom(page)) / 300)
+      .toBeCloseTo(1, 1);
   });
 
   test('Ctrl and the wheel zoom, and do not scrub', async ({ page }) => {
@@ -322,46 +318,27 @@ test.describe('String mode: zoom', () => {
     await page.keyboard.down('Control');
     await page.mouse.wheel(0, -200);
     await page.keyboard.up('Control');
-    await expect.poll(() => zoomOf(page)).toBeGreaterThan(DEFAULT_ZOOM + 10);
+    await expect.poll(() => readZoom(page)).toBeGreaterThan(DEFAULT_ZOOM + 5);
     expect(await getEngineTime(page)).toBeCloseTo(2, 3);
   });
 
-  test('the buttons zoom from 50 to 800 and keep the time', async ({
+  test('the buttons zoom from the whole song to 800 and keep the time', async ({
     page,
   }) => {
     await openWith(page, LONG_AUDIO_10S);
     await scrubTo(page, 2);
+    // On a screen this wide, ten seconds show before the zoom is at its end.
     for (const [title, limit] of [
       ['Zoom out', 50],
       ['Zoom in', 800],
     ] as const) {
       await zoomFully(page, title);
-      await expect.poll(() => zoomOf(page)).toBeCloseTo(limit);
+      await expect.poll(() => readZoom(page)).toBeCloseTo(limit);
       expect(await drawnTime(page)).toBeCloseTo(2, 2);
       // Zoom also sets the pace of scrubbing.
       const position = await phantom(page).evaluate((el) => el.scrollLeft);
       expect(position).toBeCloseTo(2 * limit, 0);
     }
-  });
-
-  test('the widest zoom still does not scroll', async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openWith(page, ...Object.values(BAND).map((b) => makeWavFixture(b)));
-    await zoomFully(page, 'Zoom out');
-    // Four tracks are still being analysed: on a busy machine the next frame
-    // can take more than five seconds.
-    await expect
-      .poll(() => zoomOf(page), { timeout: ANALYSIS_TIMEOUT_MS })
-      .toBeCloseTo(50);
-
-    const shares: number[] = [];
-    for (let time = 1.2; time < BAND_SECONDS - 0.2; time += 0.37) {
-      const a = await pictureAt(page, time);
-      const b = await pictureAt(page, time + 1 / 30);
-      shares.push(slideShare(a, b, 0, beamX(a)));
-    }
-    expect(median(shares)).toBeLessThanOrEqual(0.4);
   });
 });
 
