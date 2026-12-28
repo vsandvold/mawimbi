@@ -100,10 +100,8 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
     // An open drawer brings its gestures, and they go with it (spec 014).
     const isDrawerOpen = sheet !== null;
-    // Effects are of one track, so far.
-    const canSelectMix = sheet === 'edit';
-    const stops = getStops(tracks, canSelectMix);
-    const isMixSelected = canSelectMix && isMixInFocus;
+    const stops = getStops(tracks);
+    const isMixSelected = isDrawerOpen && isMixInFocus;
     const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
       useTrackSwitch(stops, engine, phantomRef, sheet, isReduced);
     const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef);
@@ -250,9 +248,8 @@ StringTimeline.displayName = 'StringTimeline';
 export default StringTimeline;
 
 /** What a swipe up or down goes through, from the bottom to the top. */
-function getStops(tracks: Track[], canSelectMix: boolean): FocusStop[] {
-  const trackIds = tracks.map(({ trackId }) => trackId);
-  return canSelectMix ? [WHOLE_MIX, ...trackIds] : trackIds;
+function getStops(tracks: Track[]): FocusStop[] {
+  return [WHOLE_MIX, ...tracks.map(({ trackId }) => trackId)];
 }
 
 /** Wide enough to scroll from the first moment to the last. */

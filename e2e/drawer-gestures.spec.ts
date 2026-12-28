@@ -112,16 +112,12 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
   }) => {
     await page.getByTitle(title).click();
     await expectFocus(page, 'track-2');
-    // Only an edit can be of all tracks, so far.
-    const lowest = drawer === 'edit' ? 'mix' : 'track-0';
-    for (const track of ['track-1', 'track-0', lowest, lowest]) {
+    for (const track of ['track-1', 'track-0', 'mix', 'mix']) {
       await swipeTimeline(page, -SWIPE_PX / 2);
       await expectFocus(page, track);
     }
-    if (drawer === 'edit') {
-      await swipeTimeline(page, SWIPE_PX / 2);
-      await expectFocus(page, 'track-0');
-    }
+    await swipeTimeline(page, SWIPE_PX / 2);
+    await expectFocus(page, 'track-0');
     await swipeTimeline(page, SWIPE_PX / 2);
     await expectFocus(page, 'track-1');
     // Slow, and not far enough.

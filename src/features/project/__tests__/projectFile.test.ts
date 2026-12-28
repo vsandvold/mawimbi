@@ -10,6 +10,7 @@ import {
 } from '@zip.js/zip.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { type Clip } from '../../tracks/clips';
+import { type EffectAmounts } from '../../tracks/EffectsChain';
 import { type Track } from '../../tracks/types';
 import { openProjectFile, writeProjectFile } from '../projectFile';
 import { type ProjectState } from '../projectPageReducer';
@@ -59,18 +60,19 @@ const PLAIN_TRACK: Track = {
   index: 4,
   startTime: 0,
 };
-const PROJECT: ProjectState = {
+const PROJECT: Required<ProjectState> = {
   id: 'project',
   title: 'Sommer/Høst 🎸',
   nextColorId: 2,
   nextIndex: 5,
   tracks: [FULL_TRACK, PLAIN_TRACK],
+  mixEffects: { crush: 5, tone: 0, echo: 12.5, space: 40 },
 };
 
 const loadAudio = async (trackId: string) =>
   (trackId === 'guitar' ? UPLOADED : WAV).slice().buffer;
 
-const save = async (project = PROJECT) =>
+const save = async (project: ProjectState = PROJECT) =>
   (await writeProjectFile(project, loadAudio)).file;
 
 const withoutIds = (tracks: Track[]) =>
@@ -120,6 +122,7 @@ it('brings back every setting and the uploaded files, with new ids', async () =>
     title: PROJECT.title,
     nextColorId: 2,
     nextIndex: 5,
+    mixEffects: PROJECT.mixEffects,
   });
   expect(withoutIds(project.tracks)).toStrictEqual(withoutIds(PROJECT.tracks));
   const [guitar, take] = project.tracks.map(({ trackId }) => trackId);
@@ -128,15 +131,16 @@ it('brings back every setting and the uploaded files, with new ids', async () =>
   expect(new Uint8Array(await load(take))).toEqual(WAV);
 });
 
-it('needs a Mawimbi that is as new as its clips, and not newer', async () => {
-  const versionOf = async (tracks: Track[]) => {
-    const files = await unzip(await save({ ...PROJECT, tracks }));
+it('needs a Mawimbi that is as new as what it uses, and not newer', async () => {
+  const versionOf = async (tracks: Track[], mixEffects?: EffectAmounts) => {
+    const files = await unzip(await save({ ...PROJECT, tracks, mixEffects }));
     const content = new TextDecoder().decode(files.get('project.json'));
     return JSON.parse(content).version;
   };
   const [cut] = FULL_TRACK.clips;
   const versionWith = (change: Partial<Clip>) =>
     versionOf([PLAIN_TRACK, { ...FULL_TRACK, clips: [{ ...cut, ...change }] }]);
+  expect(await versionOf([PLAIN_TRACK], PROJECT.mixEffects)).toBe(4);
   expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(3);
   expect(await versionWith({ semitones: -1 })).toBe(3);
   expect(await versionWith({ stretch: 0.5 })).toBe(3);
@@ -203,6 +207,8 @@ it('ignores fields that it does not know, and turns off effects that are missing
 
 it.each<[string, (content: Content) => void]>([
   ['version', (c) => (c.version = 0)],
+  ['effects', (c) => (c.mixEffects = null)],
+  ['echo', (c) => (c.mixEffects = { echo: 101 })],
   ['version', (c) => (c.version = '1')],
   ['title', (c) => (c.title = '  ')],
   ['title', (c) => (c.title = 'x'.repeat(101))],
@@ -246,7 +252,7 @@ it.each<[string, () => Promise<Blob>, string]>([
     // Not even the title has to be where it is today.
     () =>
       saveChanged((content) => {
-        content.version = 4;
+        content.version = 5;
         delete content.title;
       }),
     'This file was made with a newer version of Mawimbi.',

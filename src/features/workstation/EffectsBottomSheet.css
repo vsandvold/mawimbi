@@ -139,6 +139,11 @@
   flex-shrink: 0;
 }
 
+/* A ring, as at the beam, where the mix is one of the stops. */
+.effects-bottom-sheet__color--mix {
+  border: 2px solid var(--foreground);
+}
+
 .effects-bottom-sheet__instrument {
   display: flex;
   align-items: center;

@@ -393,6 +393,9 @@ describe('macro mapping', () => {
 describe('per-track isolation', () => {
   /** What its player goes into, and two for its share of the reverb. */
   const GAINS_PER_TRACK = 3;
+  /** Made first (`MixBus`). */
+  const GAINS_OF_THE_MIX = 4;
+  const OTHER_PLAYER = GAINS_OF_THE_MIX + GAINS_PER_TRACK;
   let mixer: MixerService;
 
   beforeEach(() => {
@@ -407,8 +410,7 @@ describe('per-track isolation', () => {
     expect(Tone.FeedbackDelay).toHaveBeenCalledTimes(1);
 
     // What each track's player goes into
-    const otherPlayer = vi.mocked(Tone.Gain).mock.results[GAINS_PER_TRACK]
-      .value;
+    const otherPlayer = vi.mocked(Tone.Gain).mock.results[OTHER_PLAYER].value;
     const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
@@ -420,8 +422,7 @@ describe('per-track isolation', () => {
     expect(mixer.retrieveChannel('track-2')!.getEffectAmount('crush')).toBe(0);
 
     // What each track's player goes into
-    const otherPlayer = vi.mocked(Tone.Gain).mock.results[GAINS_PER_TRACK]
-      .value;
+    const otherPlayer = vi.mocked(Tone.Gain).mock.results[OTHER_PLAYER].value;
     const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });

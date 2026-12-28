@@ -1,9 +1,14 @@
 import * as Tone from 'tone';
-import EffectsChain, { clampAmount, type EffectId } from './EffectsChain';
+import EffectsChain, {
+  clampAmount,
+  type EffectAmounts,
+  type EffectId,
+} from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { getChannelVolumeDb, TRACK_CHANNEL_COUNT } from './channelVolume';
 import { type Clip } from './clips';
 import { type ClipSound } from './playClips';
+import MixBus from './MixBus';
 import SharedSpace, { SpaceSend } from './SharedSpace';
 import TrackPlayer from './TrackPlayer';
 
@@ -16,7 +21,8 @@ export const REST_DELAY_MS = 1000;
 
 class MixerService {
   private audioChannelRepository: AudioChannelRepository;
-  private readonly space = new SharedSpace(Tone.getDestination());
+  private readonly mixBus = new MixBus(Tone.getDestination());
+  private readonly space = new SharedSpace(this.mixBus.input);
 
   constructor() {
     this.audioChannelRepository = new AudioChannelRepository();
@@ -28,7 +34,7 @@ class MixerService {
     const channel = new Tone.Channel({
       channelCount: TRACK_CHANNEL_COUNT,
     });
-    const spaceSend = new SpaceSend(channel, this.space, Tone.getDestination());
+    const spaceSend = new SpaceSend(channel, this.space, this.mixBus.input);
     // The chain owns the player → channel segment and splices effect
     // nodes into it as their amounts activate.
     const effectsChain = new EffectsChain(player.output, channel);
@@ -57,6 +63,14 @@ class MixerService {
     for (const { id } of this.audioChannelRepository.getAll()) {
       this.deleteChannel(id);
     }
+  }
+
+  setMixEffects(amounts: EffectAmounts): void {
+    this.mixBus.setEffects(amounts);
+  }
+
+  resetMixEffects(): void {
+    this.mixBus.reset();
   }
 
   getMutedChannels(): string[] {

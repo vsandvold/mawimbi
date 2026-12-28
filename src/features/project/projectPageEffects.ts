@@ -16,7 +16,11 @@ import {
 } from '../../shared/fullscreen/Fullscreen';
 import useMessage, { dismissMessage } from '../../shared/message';
 import { getClips, type Clip } from '../tracks/clips';
-import { EFFECT_ORDER, type EffectAmounts } from '../tracks/EffectsChain';
+import {
+  DEFAULT_EFFECT_AMOUNTS,
+  EFFECT_ORDER,
+  type EffectAmounts,
+} from '../tracks/EffectsChain';
 import { resolveEchoSync, type EchoSubdivision } from '../tracks/echoSync';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type TrackTempo } from '../rhythm/tempo';
@@ -232,6 +236,17 @@ export const useTrackControlsSync = (tracks: Track[]) => {
   }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
 };
 
+/** The sound follows the project: when it opens, and after an edit or undo. */
+export const useMixEffectsSync = (
+  mixEffects: EffectAmounts = DEFAULT_EFFECT_AMOUNTS,
+) => {
+  const trackHook = useTrackService();
+  useEffect(() => {
+    trackHook.setMixEffects(mixEffects);
+    // Hook callbacks reference stable service singletons
+  }, [mixEffects]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
 const PITCH_LOADING_KEY = 'pitch-loading';
 
 // Says when a track that was loaded shifted, or notes of it, are not to be heard
@@ -296,6 +311,7 @@ function toStoredProject(state: ProjectState): StoredProject {
     id: state.id,
     title: state.title,
     tracks: state.tracks,
+    mixEffects: state.mixEffects,
     nextColorId: state.nextColorId,
     nextIndex: state.nextIndex,
     createdAt: now,
@@ -308,6 +324,7 @@ function fromStoredProject(stored: StoredProject): ProjectState {
     id: stored.id,
     title: stored.title,
     tracks: stored.tracks,
+    mixEffects: stored.mixEffects,
     nextColorId: stored.nextColorId,
     nextIndex: stored.nextIndex,
   };

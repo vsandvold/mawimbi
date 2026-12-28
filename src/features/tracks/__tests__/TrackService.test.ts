@@ -29,6 +29,14 @@ beforeEach(() => {
 });
 
 describe('TrackService', () => {
+  it('forgets the effects of the mix with the project', () => {
+    const effects = { crush: 0, tone: 10, echo: 20, space: 30 };
+    service.setMixEffects(effects);
+    expect(service.mixEffects).toEqual(effects);
+    service.reset();
+    expect(Object.values(service.mixEffects)).toEqual([0, 0, 0, 0]);
+  });
+
   describe('createSignals', () => {
     it('creates signals with default values', () => {
       const signals = service.createSignals('track-1');
