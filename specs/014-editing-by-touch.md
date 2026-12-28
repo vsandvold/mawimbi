@@ -22,6 +22,7 @@ The gestures belong to the open drawer and end with it. String mode, as it looks
 6. **Hold, then drag for pitch and time or pinch for length,** is right.
 7. **Nothing ahead of the beam.** Zooming out must not cost "the current mode and the mental model that builds".
 8. **Effects and edits stay apart:** effects change the result, edits the source. Both apply to what is selected, in a hierarchy from the mix over track, section and phrase to the note.
+9. **The view stays the same when a drawer opens or closes.** "Sudden zooms and pans can be jarring and confusing."
 
 ### Rules this changes
 
@@ -78,7 +79,7 @@ The gestures belong to the open drawer and end with it. String mode, as it looks
 
 **Selecting, while Edit or Effects is open**
 
-4. **What the picture shows is selected.** Opening a drawer moves nothing.
+4. **What the picture shows is selected.** Opening or closing a drawer changes neither zoom nor position. Nothing else moves the view suddenly either: it moves with the finger, or glides after a tap that asked for it.
 5. **A sideways swipe comes to rest at a part,** with its end at the beam, so that all of it has been heard. With everything selected, it scrolls freely.
 6. **A swipe up or down right of the beam changes the track,** with the whole mix as one stop.
 7. **Closed, none of this happens:** swiping vertically and holding do nothing, and nothing of it is drawn.
@@ -121,11 +122,14 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 
 ### 2. Zoom is a property of the view, and an open drawer reads it
 
-> **Decision:** One zoom, always the user's. `pixelsPerSecond` stays the only state; its lower limit falls from 50 to what shows the whole song. A pure function gives the history in seconds. At the default zoom and closer it is today's. Further out it bends from the square root to full proportion, so that from a phrase on, sound moves with the finger one to one. With a drawer open, letting go of a pinch rounds the zoom to the nearest part.
+> **Decision:** One zoom, always the user's. `pixelsPerSecond` stays the only state; its lower limit falls from 50 to what shows the whole song. A pure function gives the history in seconds. At the default zoom and closer it is today's. Further out it bends from the square root to full proportion, so that from a phrase on, sound moves with the finger one to one. With a drawer open, the part nearest to that length is selected; the zoom itself is not rounded.
 > **Rationale:** Two zooms, one for looking and one for selecting, would disagree. And the picture is then always the answer to "what will this change?".
-> **Dissent:** _Product_: played while zoomed far out, the ribbons do slide past, which is what the owner rejected in spec 010. It happens only to those who zoom out, and never by default. The alternative, going back to the close view on play, was in the first prototype. The owner has been asked (open question 1).
+> **Dissent:** _Product_: played while zoomed far out, the ribbons do slide past, which is what the owner rejected in spec 010. It happens only to those who zoom out, and never by default. The alternative, going back to the close view on play, was in the first prototype (open question 1).
 
 - **A part rests with its end at the beam.** That is how a phrase can fill the view with nothing ahead. A note rests where it does today.
+- **Only a pinch or a tap on the path changes the kind of part.** So an edit that makes a phrase longer moves neither the view nor the selection to something else, and nor does a swipe to a shorter phrase.
+- **Opening a drawer in the middle of a phrase** selects it where it is. It comes to rest with its end at the beam only after the first swipe.
+- **The ribbons get less height when a drawer opens,** as today. This follows the drawer as it slides, without a jump, and Edit and Effects are equally high, so going from one to the other moves nothing.
 - **Playing moves on from the beam,** also with a part selected. "Hear it" in the drawer plays the part.
 - **Reduced motion:** ribbons lie level at the close zoom, as today. Zoomed out, the picture changes only with the position, and settles without animation.
 
@@ -170,7 +174,7 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 
 > **Decision:** Edit and Effects have the same three rows: where one is, what can be done, and four sliders. One tap goes from one to the other, and the selection stays.
 
-1. **Where:** ‹, the path (track, section, phrase, note), ›. Each step of the path can be tapped, which zooms there.
+1. **Where:** ‹, the path (track, section, phrase, note), ›. Each step of the path can be tapped, which glides there in 0.2 s.
 2. **What:** Edit or Effects, and in Edit also Hear it, Remove (or Restore), Repeat and "…".
 3. **Sliders in Edit:** Pitch (±12 semitones), Length (50 to 200 %), Volume (−24 to +9 dB), Time (±4 beats). **In Effects:** Crush, Tone, Echo, Space. Echo keeps its choice of note lengths. The pitch of a whole track moves from the effects sheet to Edit, because it changes the source.
 
@@ -207,7 +211,7 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 | 2 | Zoomed to everything, a tone that begins after the beam's time lights no pixel left of the beam, nor right of it; one that ended 30 s before does. At 10 s, 60 s and 10 min of history | e2e, `pictureAt` | `e2e/string-mode-zoom.spec.ts` |
 | 3 | At the default zoom and at 800 px/s, the picture equals the one before this spec, pixel by pixel; the history function equals `atZoom` there, is continuous and never decreases | e2e + unit | same, and `flowParams.test.ts` |
 | 2 | Coarse lines keep the loudest moment: a single 25 ms hit in 10 min is still there | unit | `flowLine.test.ts` |
-| 4, 5 | Opening moves neither time nor zoom; for zooms from note to all, the path, the strip's frame and `getSelectedNotes` agree; after a swipe the end of the part is at the beam, within 50 ms | e2e | `e2e/select-by-zoom.spec.ts` |
+| 4, 5 | Opening, closing and going between Edit and Effects moves neither time nor zoom, from ten positions and zooms, also in the middle of a phrase and while playing; nor does letting go of a pinch, or making a phrase longer. For zooms from note to all, the path, the strip's frame and `getSelectedNotes` agree; after a swipe the end of the part is at the beam, within 50 ms | e2e | `e2e/select-by-zoom.spec.ts` |
 | 4 | Parts from zoom, for tracks with notes, chords, hits, no beat, and none at all; sections never cut a phrase and cover the song without gaps | unit | `src/features/selection/__tests__/` |
 | 6 | Swiping goes through the mix and all tracks, follows the finger, and goes back when let go early | e2e | `e2e/drawer-gestures.spec.ts` |
 | 8 | Hold and drag up: the exported tone is 2 semitones higher (±10 cents); sideways: it begins a beat later (±5 ms); second finger: twice as long. One undo step each. `touchCancel` in the middle leaves the project as it was | e2e | `e2e/lift-to-edit.spec.ts` |
@@ -241,7 +245,7 @@ Each is one pull request, and after each the app is whole.
 
 ## Open questions
 
-1. **Should the zoom stay while playing?** Built that way in the prototype, and the owner has been asked. If sliding ribbons disturb, playing eases back to the close view and returns to the zoom on pause. That is one condition in the history function.
+1. **Should the zoom stay while playing?** Planned so, as in the prototype, because going to the close view on play would be a sudden zoom, which decision 9 speaks against. The owner has not said so for playing. If sliding ribbons disturb, playing eases back to the close view and returns to the zoom on pause. That is one condition in the history function.
 2. **Is a section of 16 beats right,** and is stepping by a beat enough to reach a chorus? Answered by the phone test. It is one constant.
 3. **Should the ribbons show effects on parts and on the mix?** Showing them would mean analysing the sound again after each change, 22 s for a four-minute track today. To be decided after milestone 6, if it is missed.
 4. **Does 0.33 s compete with resting a finger while listening?** Lifting without moving changes nothing, so the cost is a ring that appears. Phone test.
