@@ -27,6 +27,7 @@ class TrackPlayer {
   private clips: Clip[] = [];
   private playback: ClipPlayback | null = null;
   private timer: number | null = null;
+  private isResting = false;
   private playedFrom = 0;
   private latestStart = -Infinity;
   private hold: ConstantSourceNode | null = null;
@@ -42,6 +43,18 @@ class TrackPlayer {
   setSound(sound: ClipSound, clips: Clip[]): void {
     this.sound = sound;
     this.clips = clips;
+    this.update();
+  }
+
+  /** Plays nothing until `wake`, whatever the transport does. */
+  rest(): void {
+    this.isResting = true;
+    this.stop(this.context.now());
+  }
+
+  /** Joins in where the transport is. */
+  wake(): void {
+    this.isResting = false;
     this.update();
   }
 
@@ -92,7 +105,7 @@ class TrackPlayer {
 
   private play(when: number, position: number): void {
     this.playedFrom = when;
-    if (!this.sound) return;
+    if (!this.sound || this.isResting) return;
     this.holdOutput();
     const playback = playClips(
       this.context,

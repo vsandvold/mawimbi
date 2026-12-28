@@ -43,6 +43,8 @@ import {
 } from './echoSync';
 
 const OFFLINE_RENDER_CHANNELS = 2;
+/** Of sound. Four minutes with a reverb take 11 s, so about 0.2 s of work. */
+const ABORT_CHECK_SECONDS = 5;
 
 /** Also builds the tracks of an exported mix (`renderMix`). */
 export async function buildEffectsChain(
@@ -115,27 +117,69 @@ async function renderOnOfflineContext(
   durationSeconds: number,
   startOffset: number,
   echoSync: EchoSync | null,
+  signal?: AbortSignal,
 ): Promise<AudioBuffer> {
-  const context = new Tone.OfflineContext(
+  // Not one that Tone makes, which cannot be suspended.
+  const { sampleRate } = audioBuffer;
+  const nativeContext = new OfflineAudioContext(
     OFFLINE_RENDER_CHANNELS,
-    durationSeconds,
-    audioBuffer.sampleRate,
+    Math.ceil(durationSeconds * sampleRate),
+    sampleRate,
   );
+  const context = new Tone.OfflineContext(nativeContext);
   const buffer = new Tone.ToneAudioBuffer(audioBuffer);
   const player = new Tone.Player({ url: buffer, context });
   const nodes = await buildEffectsChain(amounts, context, echoSync);
 
   player.chain(...nodes, context.destination);
   player.start(0, startOffset);
+  if (signal) {
+    hurryWhenAborted(signal, nativeContext, () => {
+      for (const node of [player, ...nodes]) node.dispose();
+    });
+  }
 
-  const rendered = await context.render();
+  signal?.throwIfAborted();
+  // Not asynchronous, see `renderMix`.
+  const rendered = await context.render(false);
+  signal?.throwIfAborted();
   return rendered.get()!;
 }
 
+/**
+ * A render cannot be stopped, and one that is left suspended keeps its memory
+ * for good. Without its nodes, the rest is done in no time.
+ */
+function hurryWhenAborted(
+  signal: AbortSignal,
+  context: OfflineAudioContext,
+  removeNodes: () => void,
+): void {
+  // Firefox cannot suspend. There it goes on to the end for nothing.
+  if (typeof context.suspend !== 'function') return;
+  const seconds = context.length / context.sampleRate;
+  let isRemoved = false;
+  for (
+    let time = ABORT_CHECK_SECONDS;
+    time < seconds;
+    time += ABORT_CHECK_SECONDS
+  ) {
+    void context.suspend(time).then(() => {
+      if (signal.aborted && !isRemoved) {
+        isRemoved = true;
+        removeNodes();
+      }
+      return context.resume();
+    });
+  }
+}
+
+/** Rejects soon after `signal` is aborted. */
 export default async function renderTrackOffline(
   audioBuffer: AudioBuffer,
   amounts: EffectAmounts,
   echoSync: EchoSync | null = null,
+  signal?: AbortSignal,
 ): Promise<AudioBuffer> {
   return renderOnOfflineContext(
     audioBuffer,
@@ -143,6 +187,7 @@ export default async function renderTrackOffline(
     audioBuffer.duration,
     0,
     echoSync,
+    signal,
   );
 }
 

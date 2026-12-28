@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import Fullscreen from '../../shared/fullscreen/Fullscreen';
 import { PageContent, PageLayout } from '../../shared/layout/PageLayout';
 import LogOverlay from '../../shared/log/LogOverlay';
+import SoundStatsLine from '../audio/SoundStatsLine';
 import FrameStatsLine from '../stringmode/FrameStatsLine';
 import { getAudibleTracks } from '../export/audibleTracks';
 import { AgentChatContext, useCreateAgentChat } from '../agent/useAgentChat';
@@ -129,7 +130,12 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
             <LogOverlay
               isOpen={isLogOverlayOpen}
               onClose={toggleLogOverlay}
-              status={<FrameStatsLine />}
+              status={
+                <>
+                  <SoundStatsLine />
+                  <FrameStatsLine />
+                </>
+              }
             />
           </Fullscreen>
         </AgentChatContext.Provider>

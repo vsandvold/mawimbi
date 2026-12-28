@@ -53,9 +53,7 @@ export type WorkerLogMessage = {
 };
 
 export type WorkerMessage =
-  | ClassifyResponse
-  | DownloadProgressMessage
-  | WorkerLogMessage;
+  ClassifyResponse | DownloadProgressMessage | WorkerLogMessage;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type OnnxSession = any;

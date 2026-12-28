@@ -13,6 +13,30 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Cost of going on:** the compiler skips every function with an `eslint-disable` for the rules of React hooks, or one that reads a ref while rendering. `StringTimeline` is among them.
 **Source:** trial of 2026-12-28 (code in commit 0c15d6d, reverted); owner's decision the same day. Follows the entry of 2026-02-22.
 
+## 2026-12-28 — After an effect is committed, the screen comes first
+
+**Decision:** The preview of a slider drag (`usePreviewOverlay`) now also covers the time between a commit, undo or an edit by the agent and the end of the new analysis. The few seconds on the screen are rendered and analysed first, then the whole track replaces them.
+**Why:** measured on a desktop with a track of four minutes and Space: the screen is right after 0.16 s, the whole track after 22 s. Until now the old picture came back for those 22 s. While the worker still looks for beats, right after a track is loaded, the screen also waits for that (8 s).
+**Outdated work stops.** An `AbortSignal` goes to the render and to the worker. A render cannot be stopped, and one that is left suspended keeps its memory, so its nodes are removed and the rest runs through empty: 0.1 s instead of 7. Percepts take a break every 5 s of sound, in which a cancellation arrives or a preview goes ahead.
+**Not for a change of pitch:** the notes in the picture move only with the analysis of the whole track.
+**Source:** `usePreviewOverlay.test.ts`; "Performance lessons from established DAWs", 2026-12-28.
+
+## 2026-12-28 — Analysis makes way for a recording, and gives its memory back
+
+**Decision:** From count-in to stop, `AudioService` holds the queues of the analysis worker and of the instrument recognition. What runs already goes on, and so do percepts, because a track without them has no picture.
+**Why:** a sound that drops out of a take is lost. An analysis can come later.
+**A worker that has had nothing to do for 30 s is closed** (`IdleTimer`: analysis, instruments, lyrics). WebAssembly never gives back memory by itself. Measured with a track of 3 s, without the instrument models: the page fell from 219 to 130 MB. The next request starts the worker again, and models come from the browser's cache.
+**Dropouts are only counted by Chromium** (`playbackStats`), also in the log overlay. The clock of the audio context is no replacement: it caught up after half a second of dropouts, so they could not be seen in it.
+**Source:** "Performance lessons from established DAWs", 2026-12-28; `scripts/measure-memory.mjs --settle 45`.
+
+## 2026-12-28 — A track that nobody hears stops after a second
+
+**Decision:** When mute, solo or an audition of another track leaves nothing to hear of a track, `AudioChannel.rest` stops its sources and disposes of its effects a second later. `wake` builds the effects again and joins in where the transport is.
+**Why:** in headless Chromium, eight muted tracks with all effects took 21 % of a processor core, against 30 % when heard. At rest they take 3 %, the same as without effects. Stopping only the sources still left 17 %, because Crush and the feedback of Echo go on without input.
+**A second later, not at once,** so that trying a solo does not take everything apart, and changes of volume can finish.
+**The effects are disposed of, not disconnected:** an echo that is only disconnected keeps old sound and would play it on return.
+**Source:** `e2e/unheard-tracks.spec.ts`; "Performance lessons from established DAWs", 2026-12-28.
+
 ## 2026-12-28 — All tracks share one reverb
 
 **Decision:** Space is no longer in `EffectsChain`. `SpaceSend` splits what comes out of a track's channel into its own sound and its share of the one reverb in `SharedSpace`, live and in the export.

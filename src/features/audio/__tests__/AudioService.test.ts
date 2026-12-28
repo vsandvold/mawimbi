@@ -44,6 +44,22 @@ describe('sub-services', () => {
   });
 });
 
+it('lets analysis wait while a take is counted in or recorded', () => {
+  const { recordingService, analysisWorker, classificationService } =
+    audioService;
+  const calls = [analysisWorker, classificationService].map((analyser) => ({
+    hold: vi.spyOn(analyser, 'hold'),
+    release: vi.spyOn(analyser, 'release'),
+  }));
+  recordingService.startCountIn();
+  for (const { hold, release } of calls) {
+    expect(hold).toHaveBeenCalledOnce();
+    expect(release).not.toHaveBeenCalled();
+  }
+  recordingService.stopCountIn();
+  for (const { release } of calls) expect(release).toHaveBeenCalledOnce();
+});
+
 describe('startAudio', () => {
   beforeEach(() => {
     Object.assign(Tone.context, { state: 'suspended' });

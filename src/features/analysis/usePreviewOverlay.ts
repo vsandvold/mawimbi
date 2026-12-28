@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAudioService } from '../audio/useAudioService';
+import { type EchoSync } from '../tracks/echoSync';
+import { type EffectAmounts, hashEffectAmounts } from '../tracks/EffectsChain';
 import { renderTrackOfflineWindow } from '../tracks/renderTrackOffline';
 import { type TrackId } from '../tracks/types';
 import {
@@ -11,16 +13,26 @@ import {
   markPreviewOverlayActive,
   registerPreviewTrigger,
 } from './previewOverlayRegistry';
+import { type TrackAnalysis } from './TrackAnalysisCache';
+
+/** What the track sounds like now, as opposed to what was analysed last. */
+export type CommittedSound = {
+  effects: EffectAmounts;
+  echoSync: EchoSync | null;
+  pitchSemitones: number | undefined;
+};
 
 /**
- * How one track sounds while an effect slider is held (spec 006 M6,
- * mawimbi#543). The view reports every frame what it shows, so that a preview
- * covers what is on the screen.
+ * How the part of a track that is on the screen sounds, for as long as the
+ * analysis of the whole track lags behind: while an effect slider is held
+ * (spec 006 M6, mawimbi#543), and after an effect is committed, when the whole
+ * track can take many seconds. The view reports every frame what it shows.
  */
 export function usePreviewOverlay(
   trackId: TrackId,
   audioBuffer: AudioBuffer | undefined,
-  effectsParamsHash: string | undefined,
+  analysis: TrackAnalysis | undefined,
+  { effects, echoSync, pitchSemitones }: CommittedSound,
 ) {
   const { analysisWorker } = useAudioService();
   const [previewOverlay, setPreviewOverlay] = useState<
@@ -30,13 +42,14 @@ export function usePreviewOverlay(
   const visibleWindowRef = useRef<PreviewWindowRequest | null>(null);
   // True from a drag's first preview request until the drag clears it.
   const isDraggingRef = useRef(false);
+  const [dragCount, setDragCount] = useState(0);
 
   useEffect(() => {
     if (!audioBuffer) return;
 
     const scheduler = new PreviewScheduler({
       renderOfflineWindow: renderTrackOfflineWindow,
-      analysePercepts: (buffer) => analysisWorker.analysePercepts(buffer),
+      analysePercepts: (buffer) => analysisWorker.analyseWindow(buffer),
       setPreview: (overlay) => {
         setPreviewOverlay(overlay);
         markPreviewOverlayActive(trackId, overlay !== undefined);
@@ -54,7 +67,8 @@ export function usePreviewOverlay(
       },
       clearPreview: () => {
         isDraggingRef.current = false;
-        scheduler.clear();
+        // The commit comes along with this, so the preview must not go yet.
+        setDragCount((count) => count + 1);
       },
     });
 
@@ -65,14 +79,26 @@ export function usePreviewOverlay(
     };
   }, [trackId, audioBuffer, analysisWorker]);
 
-  // A committed result replaces the preview. `useEffectControls` clears it at
-  // the end of a drag already; this is for changes from elsewhere, like undo.
-  //
-  // Not while a drag is in progress: the result then belongs to an earlier
-  // commit, and a thumb held still would never ask for its preview again.
+  const analysedHash = analysis?.effectsParamsHash;
+  const committedHash = hashEffectAmounts(effects, echoSync, pitchSemitones);
+  // The notes in the picture are shifted with the analysis of the whole track.
+  const isSamePitch = analysis?.pitchSemitones === pitchSemitones;
+
+  // Not while a drag is in progress: its own previews are newer than what was
+  // committed, and a thumb held still would never ask for another one.
   useEffect(() => {
-    if (!isDraggingRef.current) schedulerRef.current?.clear();
-  }, [effectsParamsHash]);
+    const scheduler = schedulerRef.current;
+    if (isDraggingRef.current || !scheduler || !audioBuffer) return;
+    const request = visibleWindowRef.current;
+    if (analysedHash === committedHash || !isSamePitch || !request) {
+      scheduler.clear();
+      return;
+    }
+    scheduler.schedule(audioBuffer, effects, { ...request }, echoSync);
+    // `committedHash` stands for `effects` and `echoSync`, whose identities
+    // change without their values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioBuffer, analysedHash, committedHash, isSamePitch, dragCount]);
 
   const reportVisibleWindow = useCallback((request: PreviewWindowRequest) => {
     visibleWindowRef.current = request;

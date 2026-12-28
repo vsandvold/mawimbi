@@ -8,6 +8,7 @@
 // Signal ownership and per-track caching remain on the main thread.
 
 import { signal, type ReadonlySignal } from '@preact/signals-react';
+import IdleTimer from '../../shared/IdleTimer';
 import type { TrackId } from '../tracks/types';
 import type {
   Transcription,
@@ -62,6 +63,7 @@ class TranscriptionService {
 
   private cache = new Map<TrackId, TranscriptionEntry>();
   private worker: Worker | null = null;
+  private idleTimer = new IdleTimer(() => this.closeWorker());
   private workerFailed = false;
   private nextMessageId = 0;
   private pendingRequests = new Map<number, PendingRequest>();
@@ -258,6 +260,7 @@ class TranscriptionService {
   private transcribeInWorker(
     audioBuffer: AudioBuffer,
   ): Promise<RawTranscriptionResult> {
+    this.idleTimer.stop();
     const worker = this.getWorker();
     const id = this.nextMessageId++;
 
@@ -318,6 +321,7 @@ class TranscriptionService {
           return;
         }
         this.pendingRequests.delete(response.id);
+        if (this.pendingRequests.size === 0) this.idleTimer.start();
 
         // Model is loaded — clear download progress
         this._downloadProgress.value = null;
@@ -344,6 +348,12 @@ class TranscriptionService {
       };
     }
     return this.worker;
+  }
+
+  /** The next request loads the model again, from the browser's cache. */
+  private closeWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
   }
 
   private rejectAllPending(error: Error): void {

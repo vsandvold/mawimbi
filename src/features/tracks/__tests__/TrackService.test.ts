@@ -282,6 +282,52 @@ describe('TrackService', () => {
     });
   });
 
+  it('adds up the memory of decoded sound, each buffer once', async () => {
+    const stereo = mockAudioBuffer({ numberOfChannels: 2 });
+    vi.mocked(Tone.context.decodeAudioData).mockResolvedValue(stereo);
+    await service.createTrack(new ArrayBuffer(8));
+    expect(service.getSoundBytes()).toBe(100 * 2 * 4);
+
+    vi.mocked(Tone.context.decodeAudioData).mockResolvedValue(
+      mockAudioBuffer(),
+    );
+    await service.createTrack(new ArrayBuffer(8));
+    expect(service.getSoundBytes()).toBe(100 * 2 * 4 + 100 * 4);
+    service.reset();
+    expect(service.getSoundBytes()).toBe(0);
+  });
+
+  // A track that nobody hears must not cost anything, however that came about.
+  it('lets tracks rest while they are not heard', async () => {
+    const first = await service.createTrack(new ArrayBuffer(8));
+    const second = await service.createTrack(new ArrayBuffer(8));
+    const calls: string[] = [];
+    for (const [name, { trackId }] of Object.entries({ first, second })) {
+      const channel = service.retrieveChannel(trackId)!;
+      vi.spyOn(channel, 'rest').mockImplementation(() => {
+        calls.push(`${name} rests`);
+      });
+      vi.spyOn(channel, 'wake').mockImplementation(() => {
+        calls.push(`${name} wakes`);
+      });
+    }
+    const takeCalls = () => calls.splice(0).sort();
+    const [{ mute }, { solo }] = [first, second].map(({ trackId }) =>
+      service.getSignals(trackId)!,
+    );
+
+    mute.value = true;
+    expect(takeCalls()).toContain('first rests');
+    mute.value = false;
+    expect(takeCalls()).toEqual(['first wakes', 'second wakes']);
+    solo.value = true;
+    expect(takeCalls()).toEqual(['first rests', 'second wakes']);
+    service.setAlone(first.trackId);
+    expect(takeCalls()).toEqual(['first wakes', 'second rests']);
+    service.setAlone(null);
+    expect(takeCalls()).toEqual(['first rests', 'second wakes']);
+  });
+
   describe('setAlone', () => {
     it('lets only one track be heard, even a muted one', async () => {
       const first = await service.createTrack(new ArrayBuffer(8));

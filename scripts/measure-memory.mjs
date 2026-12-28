@@ -3,9 +3,12 @@
 // again. Linux only, because it reads /proc. Run after `npm run build`:
 //
 //   node scripts/measure-memory.mjs [--tracks 8] [--seconds 240] [--models DIR]
+//                                   [--settle 10]
 //
 // Without --models, a directory with the .onnx files that are named in
 // InstrumentClassificationService, no instrument is recognised.
+//
+// With --settle 45, the workers have closed again (`IdleTimer`).
 //
 // It does not wait for the notes, which take many minutes without a graphics
 // card. The recordings that wait for them are in memory all the same.
@@ -20,6 +23,7 @@ const { values: options } = parseArgs({
     tracks: { type: 'string', default: '8' },
     seconds: { type: 'string', default: '240' },
     models: { type: 'string' },
+    settle: { type: 'string', default: '10' },
   },
 });
 const TRACK_COUNT = Number(options.tracks);
@@ -28,7 +32,7 @@ const SECONDS = Number(options.seconds);
 const PROJECT_ID = 'memory';
 const RESULT_STORES = ['percepts', 'rhythms', 'melodies'];
 const SAMPLE_INTERVAL_MS = 250;
-const SETTLE_MS = 10_000;
+const SETTLE_MS = Number(options.settle) * 1000;
 const TIMEOUT_MS = 15 * 60_000;
 const KB_PER_MB = 1024;
 

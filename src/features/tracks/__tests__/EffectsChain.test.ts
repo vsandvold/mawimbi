@@ -668,6 +668,13 @@ describe('offline render / live chain agreement', () => {
     return { duration: 1, sampleRate: 44100 } as AudioBuffer;
   }
 
+  beforeEach(() => {
+    vi.stubGlobal('OfflineAudioContext', vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('renders the same delay time the live chain plays', async () => {
     const chain = new EffectsChain(
       asToneNode(makeMockNode()),
@@ -775,5 +782,47 @@ describe('hashEffectAmounts with echo sync', () => {
         bpm: 120,
       }),
     ).toBe(hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS));
+  });
+});
+
+describe('EffectsChain at rest', () => {
+  function makeChain() {
+    const source = makeMockNode();
+    const destination = makeMockNode();
+    const chain = new EffectsChain(asToneNode(source), asToneNode(destination));
+    return { source, destination, chain };
+  }
+
+  it('lets go of its effects, and of the echoes in them', () => {
+    const { source, destination, chain } = makeChain();
+    chain.setAmount('echo', 50);
+    const echo = delayInstance();
+    chain.rest();
+    expect(echo.dispose).toHaveBeenCalledOnce();
+    expect(source.disconnect).toHaveBeenCalled();
+
+    chain.wake();
+    expect(delayInstance(1).wet.value).toBe(mapEchoAmount(50).wet);
+    expect(source.chain).toHaveBeenLastCalledWith(
+      delayInstance(1),
+      destination,
+    );
+  });
+
+  it('takes changes that are made meanwhile along when it wakes', () => {
+    const { source, destination, chain } = makeChain();
+    chain.setAmount('echo', 50);
+    chain.rest();
+    source.chain.mockClear();
+    chain.setAmount('echo', 0);
+    chain.setAmount('tone', 40);
+    expect(Tone.Filter).not.toHaveBeenCalled();
+    expect(source.chain).not.toHaveBeenCalled();
+
+    chain.wake();
+    expect(source.chain).toHaveBeenCalledExactlyOnceWith(
+      filterInstance(),
+      destination,
+    );
   });
 });

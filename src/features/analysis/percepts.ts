@@ -8,11 +8,15 @@ import {
 } from '../stringmode/perceptualFeatures';
 import {
   analyseCQT,
+  readCQT,
   BINS_PER_OCTAVE,
   computeNumberBins,
   HOP_SECONDS,
   MIN_FREQUENCY,
 } from './CQTAnalyser';
+
+/** About 5 s of sound, or a fifth of a second of work on a desktop. */
+const FRAMES_BETWEEN_BREAKS = 200;
 
 /**
  * Seconds between CQT frames as they are really taken. The hop is a whole
@@ -45,6 +49,26 @@ export function analysePercepts(
   analyseCQT(channelData, sampleRate, length, (magnitudes) =>
     analyser.push(magnitudes),
   );
+  return analyser.finish();
+}
+
+/**
+ * The same, with a break after each few seconds of sound. A long track takes
+ * many seconds, and something more urgent can go ahead in a break. To give up,
+ * `takeBreak` rejects.
+ */
+export async function analysePerceptsWithBreaks(
+  channelData: Float32Array[],
+  sampleRate: number,
+  length: number,
+  takeBreak: () => Promise<void>,
+): Promise<PerceptualFeatures> {
+  const analyser = createPerceptualAnalyser(sampleRate);
+  let frames = 0;
+  for (const magnitudes of readCQT(channelData, sampleRate, length)) {
+    analyser.push(magnitudes);
+    if (++frames % FRAMES_BETWEEN_BREAKS === 0) await takeBreak();
+  }
   return analyser.finish();
 }
 

@@ -667,7 +667,7 @@ test.describe('String mode: effects', () => {
     expect(await hash()).toBe(dryHash); // a preview, nothing is committed
     await page.mouse.up();
     await expect.poll(hash, { timeout: ANALYSIS_TIMEOUT_MS }).not.toBe(dryHash);
-    expect(await hasPreview()).toBe(false);
+    await expect.poll(hasPreview).toBe(false);
     await isWet();
 
     // The next drag previews as well, and less of an effect shows as less.

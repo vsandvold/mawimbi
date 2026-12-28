@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { IDLE_MS } from '../../../shared/IdleTimer';
 import InstrumentClassificationService from '../InstrumentClassificationService';
 
 const mockComputeMelSpectrogram = vi.fn();
@@ -196,6 +197,22 @@ describe('InstrumentClassificationService', () => {
       const label = await promise;
 
       expect(label).toBe('guitar');
+    });
+
+    it('unloads the models when nothing follows, and loads them again', async () => {
+      vi.useFakeTimers();
+      const first = service.classify('track-1', createAudioBuffer());
+      simulateWorkerResult('drums', 0.8, 0);
+      await first;
+      const used = mockWorker;
+      vi.advanceTimersByTime(IDLE_MS);
+      vi.useRealTimers();
+      expect(used.terminate).toHaveBeenCalledOnce();
+
+      const second = service.classify('track-2', createAudioBuffer());
+      expect(mockWorker).not.toBe(used);
+      simulateWorkerResult('electricguitar', 0.8, 1);
+      await expect(second).resolves.toBe('guitar');
     });
 
     it('stores the mapped result in the classifications signal', async () => {
