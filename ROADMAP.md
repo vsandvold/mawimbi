@@ -22,6 +22,7 @@ These hold until the owner decides otherwise.
 
 - **Scope of the DAW:** everything needed to record, arrange, mix and export a song. Ease wins over professional depth (`kb/product.md`), so plug-ins and notation stay out. The note is the unit of editing inside a recording (owner, 2026-12-27; this replaces "tracks are handled as a whole"). Notes within a chord, and hits that sound together, are one unit until separation is good enough.
 - **Editing happens at the beam (phase 3).** The owner compared three prototypes on 2026-12-27 and chose String mode as it is, with the whole song as a strip on top, over the earlier idea of the focused track expanded below.
+- **Editing by touch comes before phase 4** (`specs/014-editing-by-touch.md`, proposed 2026-12-28): the owner chose a prototype in which zooming selects and holding changes, with gestures that belong to an open drawer. It replaces the buttons of phase 3 and adds effects on parts and on the mix.
 - **Panning needs a place in the picture.** String mode has none for stereo position, so the phase 4 spec settles that before the control is built.
 - **Punch-in waits for clips.** #525 and #526 record over the original audio. With clips, punch-in is a new clip on top and the old take stays.
 - **The agent has one small server.** Calling Claude from the live site needs a place to hold the key: a Netlify function behind a sign-in for invited people (OAuth), limited to $10 a month (owner, 2026-12-27; spec 012). Any further server part needs its own approval.
