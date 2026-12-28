@@ -5,12 +5,12 @@ Observed incidents behind the remote-environment guidance in CLAUDE.md (the "If 
 ## 2026-12-27 — Node 26.13.1 can crash the dev server in the middle of a CI e2e run
 
 - The `e2e` job failed with 124 of 200 tests on `ERR_CONNECTION_REFUSED` (PR #662). The cause stands once in the log, long before the list of failures: `[WebServer] abort: Lazy deopt after a fast API call with return value is unsupported`, in `Buffer.byteLength`, while Vite sent a 23 MB file. That is Node itself, not a test. Seen once; the run before it, with the same code, passed.
-- When all tests fail from one point on, search the log for `[WebServer]` first.
+- When all tests failed from one point on, the cause was in the log under `[WebServer]`.
 - An agent's session cannot re-run the job: the request is answered with 403.
 
 ## 2026-12-26 — the project is on Node 26, the remote environment is not
 
-`.nvmrc`, CI and Netlify use Node 26. The remote environment ships Node 22 (the default) and 24. Both can install and run the project, with an `engines` warning. If something behaves differently here than in CI, run it on Node 26 first.
+`.nvmrc`, CI and Netlify use Node 26. The remote environment ships Node 22 (the default) and 24. Both can install and run the project, with an `engines` warning.
 
 ## 2026-12-26 — versions held below latest
 
@@ -27,7 +27,6 @@ A full dependency bump left these behind on purpose. Lift each hold when its rea
 - **2026-11-23: the pin now also constrains the CI runner OS.** GitHub's `ubuntu-latest` moved to Ubuntu 26.04, and `npx playwright install --with-deps chromium` on 1.56.1 fails there with "Playwright does not support chromium on ubuntu26.04-x64" — so every PR's e2e job went red before running a test (first seen on PR #612). The `e2e` job in `.github/workflows/ci.yml` is pinned to `ubuntu-24.04`. Unpinning it requires the same Playwright upgrade this entry blocks, so whoever moves the Playwright pin should move the runner pin with it — and check whether GitHub has retired the 24.04 image first.
 - **2026-12-21: the environment's cached Chromium moved to revision 1243 (Playwright 1.63's build).** `/opt/pw-browsers` no longer holds 1194, so on the pinned 1.56.1 every local e2e run failed with "Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1194/..." — the 2026-03 failure in reverse. The scheduled harness audit caught it by launching Chromium directly, not via a test failure. `@playwright/test` is now `~1.63.0` (tilde, so a minor bump can't drift past the cached revision unnoticed). Check the revision with `ls /opt/pw-browsers` against `node_modules/playwright-core/browsers.json`. The CI runner is still pinned to `ubuntu-24.04`; whether 1.63 installs on 26.04 is unverified, so lifting that pin is a separate change. With 1.63, the full e2e suite passed 113 of 117 tests in a parallel run that shared CPU with the unit suite. Three of the four failures passed when re-run alone. The fourth, `track-effects-preview.spec.ts:284` ("a second drag … still produces a live preview"), failed 5 of 9 isolated runs at line 304 (the second drag's preview never appears). The known flake in `kb/verification.md` passed 4/4 isolated runs, so this rate is new. No 1.56 baseline exists in this environment any more. On CI with the same version (1.63, ubuntu-24.04, PR #613), the test passed on its first attempt. The only flaky test there was the long-standing `audio.spec.ts` one, so this is sandbox load in the shared-worker race, not a Chromium regression. Use CI as the comparison point before treating a local failure of this test as a real one.
 - **2026-12-25: the `track-effects-preview.spec.ts:284` failures above were not sandbox load.** They were an app bug that a slow machine hits more often (kb/verification.md, "Three load flakes").
-- **Same date: the environment's Node is v22, while `.nvmrc` and CI use 24.** Lint, `tsc` and the unit suite pass on 22, so this has not mattered yet. If something only fails in a remote session, check the Node version first.
 
 ## 2026-07-21 — `/code-review` is gated to explicit user invocation, not "unavailable"; `gh` binary exists but every call 403s
 

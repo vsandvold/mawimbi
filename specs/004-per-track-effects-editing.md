@@ -1,8 +1,8 @@
 # 004 — Per-track effects and the spring-modal track-edit mode
 
-**Status:** In progress
+**Status:** Delivered
 **Date:** 2026-07-19
-**Issues:** #488 (tracking); milestones #489, #490, #491, #492, #493, #494, #495
+**Issues:** #488 (tracking); milestones #489, #490, #491, #492, #493, #494, #495 (closed as not planned: the 3D lift has no runway left to lift from)
 
 > **Note, 2026-12-26.** The runway and its spectrogram are gone since 2026-12-26 (spec 010, decision 12). The effects, the edit mode and the drawer stay; what they show is String mode now.
 
