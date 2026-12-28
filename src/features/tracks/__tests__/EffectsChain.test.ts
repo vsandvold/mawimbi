@@ -443,8 +443,7 @@ describe('per-track isolation', () => {
 });
 
 // The signal → mixer sync suite lives in TrackService.test.ts, alongside
-// the harness (mockAudioBuffer, createObjectURL shim) it shares with the
-// other TrackService behavior tests.
+// the harness (mockAudioBuffer) it shares with the other TrackService behavior tests.
 
 describe('hashEffectAmounts', () => {
   const BASE: EffectAmounts = { crush: 40, space: 10, echo: 20, tone: 30 };

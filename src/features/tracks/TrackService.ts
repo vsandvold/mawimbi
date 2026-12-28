@@ -50,7 +50,6 @@ export type TrackCreationResult = {
 type AudioSource = {
   id: string;
   audioBuffer: AudioBuffer;
-  blobUrl: string;
   normalizationGainDb: number;
   initialVolume: number;
   startTime: number;
@@ -178,8 +177,6 @@ class TrackService {
   async createTrack(arrayBuffer: ArrayBuffer): Promise<TrackCreationResult> {
     const audioBuffer = await this.decode(arrayBuffer);
     const trackId = uuidv4();
-    const blob = new Blob([arrayBuffer], { type: 'audio/*' });
-    const blobUrl = URL.createObjectURL(blob);
     const normalizationGainDb =
       LoudnessNormalizer.calculateNormalizationGain(audioBuffer);
     const initialVolume =
@@ -188,7 +185,6 @@ class TrackService {
     this.addSource({
       id: trackId,
       audioBuffer,
-      blobUrl,
       normalizationGainDb,
       initialVolume,
       startTime: 0,
@@ -202,12 +198,9 @@ class TrackService {
 
   createRecordedTrack(
     audioBuffer: AudioBuffer,
-    arrayBuffer: ArrayBuffer,
     startTime: number,
   ): TrackCreationResult {
     const trackId = uuidv4();
-    const blob = new Blob([arrayBuffer], { type: 'audio/*' });
-    const blobUrl = URL.createObjectURL(blob);
     const normalizationGainDb =
       LoudnessNormalizer.calculateNormalizationGain(audioBuffer);
     const initialVolume =
@@ -216,7 +209,6 @@ class TrackService {
     this.addSource({
       id: trackId,
       audioBuffer,
-      blobUrl,
       normalizationGainDb,
       initialVolume,
       startTime,
@@ -240,8 +232,6 @@ class TrackService {
     persisted?: TrackPersistedControls,
   ): Promise<TrackCreationResult> {
     const audioBuffer = await this.decode(arrayBuffer);
-    const blob = new Blob([arrayBuffer], { type: 'audio/*' });
-    const blobUrl = URL.createObjectURL(blob);
     const normalizationGainDb =
       LoudnessNormalizer.calculateNormalizationGain(audioBuffer);
     const initialVolume =
@@ -251,7 +241,6 @@ class TrackService {
       {
         id: trackId,
         audioBuffer,
-        blobUrl,
         normalizationGainDb,
         initialVolume,
         startTime,
@@ -326,10 +315,6 @@ class TrackService {
 
   retrieveAudioBuffer(trackId: string): AudioBuffer | undefined {
     return this.audioSourceRepository.get(trackId)?.audioBuffer;
-  }
-
-  retrieveBlobUrl(trackId: string): string | undefined {
-    return this.audioSourceRepository.get(trackId)?.blobUrl;
   }
 
   retrieveNormalizationGainDb(trackId: string): number {
@@ -549,11 +534,8 @@ class AudioSourceRepository {
   }
 
   clear(): void {
-    for (const { blobUrl } of this.audioSources) URL.revokeObjectURL(blobUrl);
     this.audioSources = [];
   }
 }
-
-export { AudioChannel } from './MixerService';
 
 export default TrackService;
