@@ -183,10 +183,11 @@ class MicrophoneService {
       sourceNode.connect(dest as AudioNode);
 
       internal._mediaStream = sourceNode;
-    } catch {
-      // Wiring may fail in test environments where mock objects lack
-      // the full Tone internal structure. The stream is still stored
-      // and accessible via the stream getter for the worklet path.
+    } catch (error) {
+      // The recorder takes the stream itself, so a take still works. The level
+      // meter and monitoring stay silent.
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(`[recording] Could not connect the microphone: ${reason}`);
     }
   }
 }

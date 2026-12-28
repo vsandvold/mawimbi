@@ -313,30 +313,49 @@ function fromStoredProject(stored: StoredProject): ProjectState {
   };
 }
 
-export const useLoadProject = (id: string): ProjectState | null => {
-  const [initialState, setInitialState] = useState<ProjectState | null>(null);
+type LoadedProject = {
+  /** `null` until it is loaded. */
+  project: ProjectState | null;
+  /** Whether the storage of the browser could not be read. */
+  hasFailed: boolean;
+};
+
+const NOT_LOADED: LoadedProject = { project: null, hasFailed: false };
+
+export const useLoadProject = (id: string): LoadedProject => {
+  const [loaded, setLoaded] = useState(NOT_LOADED);
 
   useEffect(() => {
     let cancelled = false;
 
-    loadProject(id).then((stored) => {
-      if (cancelled) return;
-
-      if (stored) {
-        setInitialState(fromStoredProject(stored));
-      } else {
-        const newState = createInitialState(id);
-        saveProject(toStoredProject(newState));
-        setInitialState(newState);
+    const load = async () => {
+      try {
+        const stored = await loadProject(id);
+        if (cancelled) return;
+        if (stored) {
+          setLoaded({ project: fromStoredProject(stored), hasFailed: false });
+          return;
+        }
+      } catch (error) {
+        console.warn('[storage] Could not read the project', error);
+        if (!cancelled) setLoaded({ project: null, hasFailed: true });
+        return;
       }
-    });
+      const project = createInitialState(id);
+      saveProject(toStoredProject(project)).catch((error) =>
+        // The user hears of it with the first change, from useAutoSave.
+        console.warn('[storage] Could not save the new project', error),
+      );
+      setLoaded({ project, hasFailed: false });
+    };
+    load();
 
     return () => {
       cancelled = true;
     };
   }, [id]);
 
-  return initialState;
+  return loaded;
 };
 
 // Saves every change at once. A project is a small record, and changes arrive
@@ -403,12 +422,21 @@ export const useRestoreAudio = (
     let cancelled = false;
 
     const restore = async () => {
-      const results = await Promise.all(
-        tracks.map(async (track) => {
-          const audioData = await loadAudioData(track.trackId);
-          return { track, audioData };
-        }),
-      );
+      const load = async (track: Track) => {
+        try {
+          return { track, audioData: await loadAudioData(track.trackId) };
+        } catch (error) {
+          console.warn('[storage] Could not read the audio of a track', error);
+          if (!cancelled) {
+            message(`The sound of ${track.fileName} could not be read.`, {
+              type: 'error',
+              key: `restore-${track.trackId}`,
+            });
+          }
+          return { track, audioData: null };
+        }
+      };
+      const results = await Promise.all(tracks.map(load));
 
       if (cancelled) return;
 

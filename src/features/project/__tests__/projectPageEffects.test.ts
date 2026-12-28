@@ -116,7 +116,7 @@ describe('useLoadProject', () => {
   it('returns null while loading', () => {
     const { result } = renderHook(() => useLoadProject('test-id'));
 
-    expect(result.current).toBeNull();
+    expect(result.current).toEqual({ project: null, hasFailed: false });
   });
 
   it('restores state from a stored project', async () => {
@@ -126,39 +126,52 @@ describe('useLoadProject', () => {
     const { result } = renderHook(() => useLoadProject('test-id'));
 
     await waitFor(() => {
-      expect(result.current).not.toBeNull();
+      expect(result.current.project).not.toBeNull();
     });
 
-    expect(result.current!.id).toBe('test-id');
-    expect(result.current!.title).toBe('Saved Project');
-    expect(result.current!.tracks).toHaveLength(1);
-    expect(result.current!.nextColorId).toBe(1);
-    expect(result.current!.nextIndex).toBe(1);
+    expect(result.current.project!.id).toBe('test-id');
+    expect(result.current.project!.title).toBe('Saved Project');
+    expect(result.current.project!.tracks).toHaveLength(1);
+    expect(result.current.project!.nextColorId).toBe(1);
+    expect(result.current.project!.nextIndex).toBe(1);
   });
 
   it('creates a new project when none exists', async () => {
     const { result } = renderHook(() => useLoadProject('new-id'));
 
     await waitFor(() => {
-      expect(result.current).not.toBeNull();
+      expect(result.current.project).not.toBeNull();
     });
 
-    expect(result.current!.id).toBe('new-id');
-    expect(result.current!.title).toBe('New Project');
-    expect(result.current!.tracks).toEqual([]);
+    expect(result.current.project!.id).toBe('new-id');
+    expect(result.current.project!.title).toBe('New Project');
+    expect(result.current.project!.tracks).toEqual([]);
   });
 
   it('saves new project to IndexedDB immediately', async () => {
     const { result } = renderHook(() => useLoadProject('new-id'));
 
     await waitFor(() => {
-      expect(result.current).not.toBeNull();
+      expect(result.current.project).not.toBeNull();
     });
 
     const stored = await loadProject('new-id');
     expect(stored).not.toBeNull();
     expect(stored!.id).toBe('new-id');
     expect(stored!.title).toBe('New Project');
+  });
+
+  it('reports that the storage cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('blocked', 'UnknownError');
+    });
+
+    const { result } = renderHook(() => useLoadProject('test-id'));
+
+    await waitFor(() => {
+      expect(result.current).toEqual({ project: null, hasFailed: true });
+    });
   });
 });
 
@@ -330,6 +343,29 @@ describe('useRestoreAudio', () => {
     await waitFor(() => {
       expect(result.current).toBe(false);
     });
+  });
+
+  it('opens the project without a track whose sound cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tracks = [
+      createTrack({ trackId: 'track-1', fileName: 'drums.wav' }),
+      createTrack({ trackId: 'track-2', index: 1 }),
+    ];
+    await saveAudioData('track-2', new ArrayBuffer(16));
+    vi.spyOn(storage, 'loadAudioData').mockRejectedValueOnce(
+      new DOMException('no', 'NotReadableError'),
+    );
+
+    const { result } = renderHook(() => useRestoreAudio(tracks, vi.fn()));
+
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+    expect(mockRestoreTrack).toHaveBeenCalledTimes(1);
+    expect(mockMessage).toHaveBeenCalledWith(
+      'The sound of drums.wav could not be read.',
+      { type: 'error', key: 'restore-track-1' },
+    );
   });
 
   it('calls restoreTrack for each track with audio data', async () => {
