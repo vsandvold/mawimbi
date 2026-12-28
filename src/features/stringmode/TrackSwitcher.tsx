@@ -15,13 +15,13 @@ type TrackSwitcherProps = {
   onPointerDown: PointerHandler;
   onPointerMove: PointerHandler;
   onPointerEnd: PointerHandler;
-  isSwipingRef: RefObject<boolean>;
+  isClaimedRef: RefObject<boolean>;
   style?: CSSProperties;
 };
 
 /**
- * Right of the beam: which track is in focus, and a way to the others (spec
- * 013, N6). The newest is on top, as in the mixer.
+ * Right of the beam, while a drawer is open: which track is in focus, and a
+ * way to the others (spec 014, goal 6). The newest is on top, as in the mixer.
  */
 const TrackSwitcher = ({
   tracks,
@@ -30,12 +30,12 @@ const TrackSwitcher = ({
   onPointerDown,
   onPointerMove,
   onPointerEnd,
-  isSwipingRef,
+  isClaimedRef,
   style,
 }: TrackSwitcherProps) => {
   const index = tracks.findIndex(({ trackId }) => trackId === trackInFocus);
   const step = (direction: TrackStep) => () => {
-    if (!isSwipingRef.current) onStep(direction);
+    if (!isClaimedRef.current) onStep(direction);
   };
   return (
     <div

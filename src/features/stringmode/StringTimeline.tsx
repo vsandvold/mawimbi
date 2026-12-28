@@ -10,6 +10,7 @@ import {
   useRef,
 } from 'react';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
+import { useDragScroll } from '../timeline/useDragScroll';
 import { useTimelineZoom } from '../timeline/useTimelineZoom';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
@@ -92,24 +93,25 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
 
     const phantomRef = useRef<HTMLDivElement>(null);
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
-    const { isPinchingRef } = useTimelineZoom(phantomRef);
-    const {
-      isSwipingRef: isTrackSwipingRef,
-      stepTrack,
-      ...trackSwipeHandlers
-    } = useTrackSwitch(tracks, engine, phantomRef, isReduced);
+    // An open drawer brings its gestures, and they go with it (spec 014).
+    const isDrawerOpen = sheet !== null;
+    const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
+      useTrackSwitch(tracks, engine, phantomRef, sheet, isReduced);
+    const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef);
+    const dragHandlers = useDragScroll(phantomRef, isDrawerOpen, getIntent);
     useSelectionLight(engine);
     const { isUserScrubbing, syncScrollToTime, ...scrubHandlers } =
       useTimelineScroll({
         scroller,
         pixelsPerSecond,
         isPinchingRef,
-        isTrackSwipingRef,
+        isClaimedRef,
       });
     const phantomHandlers = usePhantomHandlers({
-      trackSwipeHandlers,
+      gestureHandlers,
+      dragHandlers,
       scrubHandlers,
-      isTrackSwipingRef,
+      isClaimedRef,
       isUserScrubbing,
       onStopRecording,
     });
@@ -178,7 +180,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           engine={engine}
           getTime={getTime}
           isScrubbing={isUserScrubbing}
-          isPinned={sheet === 'edit'}
+          isPinned={isDrawerOpen}
           getFrame={getSelectedNotes}
           totalTime={totalTime}
         />
@@ -186,6 +188,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           ref={phantomRef}
           spacerStyle={getSpacerStyle(totalTime * pixelsPerSecond)}
           style={getDrawerBottomStyle(drawerHeight)}
+          isDragged={isDrawerOpen}
           {...phantomHandlers}
         />
         <RemovedNote
@@ -193,15 +196,15 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           getSilentNote={() => getSelectedNotes()?.silent ?? null}
           style={getDrawerBottomStyle(drawerHeight)}
         />
-        {tracks.length > 1 && !recording.isTransportLocked && (
+        {isDrawerOpen && tracks.length > 1 && !recording.isTransportLocked && (
           <TrackSwitcher
             tracks={tracks}
             trackInFocus={trackInFocus}
             onStep={stepTrack}
-            isSwipingRef={isTrackSwipingRef}
-            onPointerDown={trackSwipeHandlers.handlePointerDown}
-            onPointerMove={trackSwipeHandlers.handlePointerMove}
-            onPointerEnd={trackSwipeHandlers.handlePointerEnd}
+            isClaimedRef={isClaimedRef}
+            onPointerDown={gestureHandlers.handlePointerDown}
+            onPointerMove={gestureHandlers.handlePointerMove}
+            onPointerEnd={gestureHandlers.handlePointerEnd}
             style={getTrackSwitcherStyle(drawerHeight)}
           />
         )}

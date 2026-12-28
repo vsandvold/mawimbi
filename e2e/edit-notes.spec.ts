@@ -488,52 +488,48 @@ test.describe('pitch and length', () => {
 });
 
 test.describe('changing tracks right of the beam', () => {
-  for (const isOpen of [false, true]) {
-    test(`by a swipe and by the arrows, sheet ${isOpen ? 'open' : 'closed'}`, async ({
-      page,
-    }) => {
-      await openMelody(page);
-      if (isOpen) await openSheet(page);
-      const { height } = (await page
-        .locator('.scrubber__phantom')
-        .boundingBox())!;
-      const time = await getEngineTime(page);
-      await expectFocus(page, MELODY);
+  test('by a swipe and by the arrows', async ({ page }) => {
+    await openMelody(page);
+    await openSheet(page);
+    const { height } = (await page
+      .locator('.scrubber__phantom')
+      .boundingBox())!;
+    const time = await getEngineTime(page);
+    await expectFocus(page, MELODY);
 
-      // Not far enough, and slow: the light goes along, and comes back.
-      let opacities: number[] = [];
-      await swipeTimeline(page, -0.2 * height, {
-        beforeRelease: async () => {
-          await page.waitForTimeout(400);
-          opacities = await readOpacities(page);
-        },
-      });
-      expect(opacities[0]).toBeLessThan(0.75);
-      expect(opacities[0]).toBeGreaterThan(0.3);
-      expect(opacities[1]).toBeGreaterThan(opacities[0]);
-      await expectFocus(page, MELODY);
-      await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
-
-      await swipeTimeline(page, -0.4 * height, {
-        beforeRelease: () => page.waitForTimeout(400),
-      });
-      await expectFocus(page, PAD);
-      await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
-      await swipeTimeline(page, 0.4 * height);
-      await expectFocus(page, MELODY);
-
-      await swipeTimeline(page, -0.4 * height, { side: 'left' });
-      await expectFocus(page, MELODY);
-
-      await page.getByTitle('Track below').click();
-      await expectFocus(page, PAD);
-      await expect(page.getByTitle('Track below')).toBeDisabled();
-      await page.getByTitle('Track above').click();
-      await expectFocus(page, MELODY);
-      expect(await getEngineTime(page)).toBe(time);
-      expect(await isPlaying(page)).toBe(false);
+    // Not far enough, and slow: the light goes along, and comes back.
+    let opacities: number[] = [];
+    await swipeTimeline(page, -0.2 * height, {
+      beforeRelease: async () => {
+        await page.waitForTimeout(400);
+        opacities = await readOpacities(page);
+      },
     });
-  }
+    expect(opacities[0]).toBeLessThan(0.75);
+    expect(opacities[0]).toBeGreaterThan(0.3);
+    expect(opacities[1]).toBeGreaterThan(opacities[0]);
+    await expectFocus(page, MELODY);
+    await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
+
+    await swipeTimeline(page, -0.4 * height, {
+      beforeRelease: () => page.waitForTimeout(400),
+    });
+    await expectFocus(page, PAD);
+    await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
+    await swipeTimeline(page, 0.4 * height);
+    await expectFocus(page, MELODY);
+
+    await swipeTimeline(page, -0.4 * height, { side: 'left' });
+    await expectFocus(page, MELODY);
+
+    await page.getByTitle('Track below').click();
+    await expectFocus(page, PAD);
+    await expect(page.getByTitle('Track below')).toBeDisabled();
+    await page.getByTitle('Track above').click();
+    await expectFocus(page, MELODY);
+    expect(await getEngineTime(page)).toBe(time);
+    expect(await isPlaying(page)).toBe(false);
+  });
 });
 
 /** A melody over a tone that is held, with known notes and beats. */

@@ -1,6 +1,6 @@
 /* PhantomScroller: invisible scroll overlay for native scroll physics.
-   Time runs sideways. A swipe across it changes the track, and that swipe,
-   like the pinch-zoom, is handled by JS. */
+   Time runs sideways. Swipes across it and the pinch are handled by JS, and
+   while a drawer is open, everything is (useDragScroll). */
 
 .scrubber__phantom {
   position: absolute;
@@ -13,6 +13,10 @@
   overscroll-behavior-x: contain;
   /* Hide scrollbar — the phantom scroller is invisible */
   scrollbar-width: none;
+}
+
+.scrubber__phantom--dragged {
+  touch-action: none;
 }
 
 .scrubber__phantom::-webkit-scrollbar {

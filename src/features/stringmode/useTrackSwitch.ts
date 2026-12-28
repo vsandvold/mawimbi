@@ -1,7 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track } from '../tracks/types';
-import { useTrackSwipe } from '../timeline/useTrackSwipe';
+import { type FocusSheet } from '../timeline/timelineTrackTier';
+import { useTimelineGesture } from '../timeline/useTimelineGesture';
 import {
   getNeighbourTrack,
   getTrackInFocus,
@@ -13,13 +14,14 @@ import { TrackLight } from './TrackLight';
 import { type FlowEngine } from './useFlowEngine';
 
 /**
- * Changes the track in focus, by a swipe or a step, and lets the light go
- * along. Sets no React state while the finger moves.
+ * Changes the track in focus, by a swipe while a drawer is open or by a step,
+ * and lets the light go along. Sets no React state while the finger moves.
  */
 export function useTrackSwitch(
   tracks: Track[],
   engine: FlowEngine,
   stageRef: RefObject<HTMLElement | null>,
+  sheet: FocusSheet,
   isReduced: boolean,
 ) {
   const recording = useRecordingService();
@@ -48,19 +50,20 @@ export function useTrackSwitch(
     showFocus();
   };
 
-  const swipe = useTrackSwipe({
+  const gesture = useTimelineGesture({
     stageRef,
     beam: STRING_MODE.now,
+    sheet,
     isLocked: () => recording.isTransportLocked,
-    onFollow: (progress) => {
+    onFollowTrack: (progress) => {
       const current = getTrackInFocus();
       if (current === null) return;
       const step = progress > 0 ? 'next' : 'previous';
       const neighbour = getNeighbourTrack(trackIds, step);
       light.follow(current, neighbour, Math.abs(progress));
     },
-    onRelease: (step) => (step ? stepTrack(step) : showFocus()),
+    onReleaseTrack: (step) => (step ? stepTrack(step) : showFocus()),
   });
 
-  return { ...swipe, stepTrack };
+  return { ...gesture, stepTrack };
 }
