@@ -4,6 +4,18 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — A held finger and a slider make the same change
+
+**Decision:** Pitch, length, volume and time of a part are changed by holding it in the timeline or by a slider in the drawer Edit (spec 014, step 4). Both go through `usePartChanges`: while one drags, only the picture follows, and letting go is one checked edit.
+**Found while building:**
+- **A tap on a slider is the step that the buttons had** (a quarter of a doubling, 3 dB), a drag is finer (5 %, 1 dB).
+- **The slider Time is not stored.** How far a part was moved is known only since the project was opened, found by where the part is, so an undo needs no code of its own.
+- **All tracks move by whole beats.** Half a beat would put the rest of the song off the grid.
+- **A whole track or the mix goes on playing while it is changed.** Smaller parts are paused and played afterwards. The pitch of a track used to be in Effects, where it could be heard on the way, and that should not be lost.
+- **The line worker gets the next change only after its answer,** or a finger that drags eight tracks leaves a queue of lines behind it.
+**Confirmed by the owner:** holding, dragging and pinching, in the prototype. The points above are not.
+**Source:** `specs/014-editing-by-touch.md`, issue #700, PR #711.
+
 ## 2026-12-28 — What the picture shows is what is selected
 
 **Decision:** The edit sheet has no buttons for the width of a selection. The zoom chooses it (spec 014, step 3): the part whose length is nearest to what is in view. Below the tracks, the whole mix is one more stop.
