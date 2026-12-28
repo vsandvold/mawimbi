@@ -8,6 +8,10 @@ argument-hint: [quick | full]
 
 The KB only compounds if it stays true. This audit verifies recorded knowledge against reality and fixes what drifted. `quick` = structure check (step 1) only; `full` (default) = everything below.
 
+## 0. The last audit
+
+Look for an open `harness-audit` pull request before anything else. If there is one, merge `master` into its branch and continue there, instead of opening another. Audits once piled up unmerged, and each run found the same drift again (#613).
+
 ## 1. Structure
 
 `bash scripts/check-harness.sh` — skill frontmatter, KB index consistency, spec status lines. Fix failures immediately.
