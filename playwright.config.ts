@@ -30,7 +30,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm start',
+    // Node 26 now and then ends the server in the middle of a run, while it sends
+    // a large file: "Lazy deopt after a fast API call" (kb/environment.md). This
+    // turns off the kind of call that V8 cannot recover from.
+    command: 'node --no-turbo-fast-api-calls node_modules/vite/bin/vite.js',
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -4,7 +4,7 @@ Observed incidents behind the remote-environment guidance in CLAUDE.md (the "If 
 
 ## 2026-12-27 — Node 26.13.1 can crash the dev server in the middle of a CI e2e run
 
-- The `e2e` job failed with 124 of 200 tests on `ERR_CONNECTION_REFUSED` (PR #662). The cause stands once in the log, long before the list of failures: `[WebServer] abort: Lazy deopt after a fast API call with return value is unsupported`, in `Buffer.byteLength`, while Vite sent a 23 MB file. That is Node itself, not a test. Seen once; the run before it, with the same code, passed.
+- The `e2e` job failed with 124 of 200 tests on `ERR_CONNECTION_REFUSED` (PR #662). The cause stands once in the log, long before the list of failures: `[WebServer] abort: Lazy deopt after a fast API call with return value is unsupported`, in `Buffer.byteLength`, while Vite sent a 23 MB file. That is Node itself, not a test. Seen again on 2026-12-28 with Node 26.13.1 (PR #688, 154 of 268 tests). Playwright therefore starts Vite with `--no-turbo-fast-api-calls`. The crash could not be repeated on demand, so if it comes back, that flag is not the answer. Drop the flag once Node has fixed it.
 - When all tests failed from one point on, the cause was in the log under `[WebServer]`.
 - An agent's session cannot re-run the job: the request is answered with 403.
 
