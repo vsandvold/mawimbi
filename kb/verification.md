@@ -120,6 +120,7 @@ Work down this list; prefer the earliest level that can actually falsify the cla
 
 - **Notes that a test knows beforehand:** `e2e/helpers/seedAnalysis.ts` stores what the models would find, so a test of editing neither waits for them nor depends on them. The sound is generated from the same list, so what is measured in the export is the edit alone. Whether notes are found right is for `find-notes.spec.ts` and `npm run eval:notes`.
 - **A short sound needs a short poll.** `expect.poll` waits up to a second between tries, and a note of half a second then goes by unheard. Give `intervals: [50]`.
+- **Vitest keeps transformed files between runs, and does not notice an environment variable that changes a Vite plugin.** A trial with the React Compiler passed all tests because the files came from the cache, without the compiler (2026-12-28). Compare such runs with `--experimental.fsModuleCache=false`, and check in the served code that the change is there.
 
 ## Harness self-check
 
