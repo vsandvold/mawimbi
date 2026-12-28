@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — All tracks share one reverb
+
+**Decision:** Space is no longer in `EffectsChain`. `SpaceSend` splits what comes out of a track's channel into its own sound and its share of the one reverb in `SharedSpace`, live and in the export.
+**Why:** measured in headless Chromium with eight stereo tracks and a reverb of 4 s: 55 % of a processor core with a reverb each, 9 % with one, 3 % with none. The reverb costs over four times as much as Crush, Tone and Echo together.
+**It sounds the same,** because Space is the last effect and volume, mute and solo come before the split. With the same impulse response, both ways differ by -140 dB.
+**One difference:** what is muted or turned down no longer cuts off reverb that already sounds. It fades out, as in other DAWs.
+**`renderTrackOffline` keeps a reverb of its own:** it renders one track for the picture.
+**Source:** "Performance lessons from established DAWs", 2026-12-28; owner's go-ahead the same day.
+
 ## 2026-12-27 — An arrangement is a list of stretches, and each track is cut at its own notes
 
 **Decision:** Every edit of the whole song (`arrangeSong.ts`) says which stretches of the song follow each other. `arrangeParts` lays each track out by them. Repeat, move, copy and remove are then the same thing, and stretches that follow each other as before are joined, so what is not cut stays as recorded.

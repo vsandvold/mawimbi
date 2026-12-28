@@ -1,11 +1,14 @@
-// EffectsChain — per-track insert effects between Tone.Player and Tone.Channel.
+// EffectsChain — per-track insert effects between TrackPlayer and Tone.Channel.
 //
 // Four one-knob macros in fixed order: Crush (bit-depth reduction) → Tone
 // (lowpass filter) → Echo (feedback delay) → Space (reverb), each a 0–100
-// amount. Amount 0 means the node is fully disconnected — bypass, not
-// wet=0 — so idle tracks pay no DSP cost (#167, spec 004 Decision 3). Nodes
-// are created lazily on first activation and kept (disconnected) across
-// bypass so re-activation is instant.
+// amount. Space comes after the channel, because all tracks share its reverb
+// (`SharedSpace`). The others are here.
+//
+// Amount 0 means the node is fully disconnected — bypass, not wet=0 — so idle
+// tracks pay no DSP cost (#167, spec 004 Decision 3). Nodes are created lazily
+// on first activation and kept (disconnected) across bypass so re-activation
+// is instant.
 
 import * as Tone from 'tone';
 import { ORIGINAL_PITCH } from './pitch';
@@ -25,6 +28,12 @@ import {
 export const EFFECT_ORDER = ['crush', 'tone', 'echo', 'space'] as const;
 export type EffectId = (typeof EFFECT_ORDER)[number];
 export type EffectAmounts = Record<EffectId, number>;
+
+/** Those that every track has for itself. */
+export type InsertEffectId = Exclude<EffectId, 'space'>;
+const INSERT_ORDER = EFFECT_ORDER.filter(
+  (effectId): effectId is InsertEffectId => effectId !== 'space',
+);
 
 export const MIN_EFFECT_AMOUNT = 0;
 export const MAX_EFFECT_AMOUNT = 100;
@@ -161,11 +170,10 @@ const TONE_MAX_CUTOFF_HZ = 12000;
 const TONE_MIN_CUTOFF_HZ = 200;
 
 // Short ramp to avoid zipper noise on live slider changes.
-const PARAM_RAMP_SECONDS = 0.05;
+export const PARAM_RAMP_SECONDS = 0.05;
 
 type EffectNodes = {
   crush?: Tone.BitCrusher;
-  space?: Tone.Reverb;
   echo?: Tone.FeedbackDelay;
   tone?: Tone.Filter;
 };
@@ -179,7 +187,11 @@ type RampableParam = {
 class EffectsChain {
   private source: Tone.ToneAudioNode;
   private destination: Tone.ToneAudioNode;
-  private amounts: EffectAmounts = { ...DEFAULT_EFFECT_AMOUNTS };
+  private amounts: Record<InsertEffectId, number> = {
+    crush: MIN_EFFECT_AMOUNT,
+    tone: MIN_EFFECT_AMOUNT,
+    echo: MIN_EFFECT_AMOUNT,
+  };
   private echoSync: EchoSync | null = null;
   private nodes: EffectNodes = {};
 
@@ -189,7 +201,7 @@ class EffectsChain {
     this.rewire();
   }
 
-  setAmount(effectId: EffectId, amount: number): void {
+  setAmount(effectId: InsertEffectId, amount: number): void {
     const clamped = clampAmount(amount);
     const wasActive = this.isActive(effectId);
     this.amounts[effectId] = clamped;
@@ -211,7 +223,7 @@ class EffectsChain {
     }
   }
 
-  getAmount(effectId: EffectId): number {
+  getAmount(effectId: InsertEffectId): number {
     return this.amounts[effectId];
   }
 
@@ -247,7 +259,7 @@ class EffectsChain {
     this.nodes = {};
   }
 
-  private isActive(effectId: EffectId): boolean {
+  private isActive(effectId: InsertEffectId): boolean {
     return this.amounts[effectId] > MIN_EFFECT_AMOUNT;
   }
 
@@ -256,20 +268,16 @@ class EffectsChain {
     for (const node of this.createdNodes()) {
       node.disconnect();
     }
-    const activeNodes = EFFECT_ORDER.filter((effectId) =>
+    const activeNodes = INSERT_ORDER.filter((effectId) =>
       this.isActive(effectId),
     ).map((effectId) => this.nodes[effectId]!);
     this.source.chain(...activeNodes, this.destination);
   }
 
-  private ensureNode(effectId: EffectId): void {
+  private ensureNode(effectId: InsertEffectId): void {
     if (this.nodes[effectId]) return;
-    // The reverb's impulse response generates asynchronously (silent until
-    // its `ready` resolves, #489). Wiring immediately is fine live: the
-    // dry portion of the crossfade keeps sounding while the IR renders.
-    //
     // `context: this.source.context` is required, not cosmetic: without it
-    // a bare `new Tone.Reverb(...)` binds to whatever Tone.getContext()
+    // a bare `new Tone.Filter(...)` binds to whatever Tone.getContext()
     // (the process-global current context) happens to be at this exact
     // moment, rather than to the live track's own context. renderTrackOffline
     // used to swap that global out from under live code this way (fixed in
@@ -300,13 +308,6 @@ class EffectsChain {
         });
         this.nodes.crush.wet.value = 0;
         break;
-      case 'space':
-        this.nodes.space = new Tone.Reverb({
-          decay: SPACE_DECAY_SECONDS,
-          wet: 0,
-          context,
-        });
-        break;
       case 'echo':
         // `maxDelay` is required, not cosmetic: it fixes the size of the
         // underlying native delay line at construction and cannot be raised
@@ -332,20 +333,20 @@ class EffectsChain {
     }
   }
 
-  private rampAmount(effectId: EffectId, amount: number): void {
+  private rampAmount(effectId: InsertEffectId, amount: number): void {
     for (const [param, target] of this.paramTargets(effectId, amount)) {
       param.rampTo(target, PARAM_RAMP_SECONDS);
     }
   }
 
-  private snapAmount(effectId: EffectId, amount: number): void {
+  private snapAmount(effectId: InsertEffectId, amount: number): void {
     for (const [param, target] of this.paramTargets(effectId, amount)) {
       param.value = target;
     }
   }
 
   private paramTargets(
-    effectId: EffectId,
+    effectId: InsertEffectId,
     amount: number,
   ): Array<[RampableParam, number]> {
     switch (effectId) {
@@ -355,9 +356,6 @@ class EffectsChain {
           [this.nodes.crush!.bits, bits],
           [this.nodes.crush!.wet, wet],
         ];
-      }
-      case 'space': {
-        return [[this.nodes.space!.wet, mapSpaceAmount(amount).wet]];
       }
       case 'echo': {
         const { wet, feedback } = mapEchoAmount(amount);
@@ -377,7 +375,7 @@ class EffectsChain {
   }
 
   private createdNodes(): Tone.ToneAudioNode[] {
-    return EFFECT_ORDER.flatMap((effectId) => this.nodes[effectId] ?? []);
+    return INSERT_ORDER.flatMap((effectId) => this.nodes[effectId] ?? []);
   }
 }
 
@@ -421,7 +419,7 @@ export function mapToneAmount(amount: number): { cutoffHz: number } {
   };
 }
 
-function clampAmount(amount: number): number {
+export function clampAmount(amount: number): number {
   return Math.min(MAX_EFFECT_AMOUNT, Math.max(MIN_EFFECT_AMOUNT, amount));
 }
 
