@@ -7,7 +7,7 @@ import type { Transcription } from '../../transcription/types';
 import type { TrackId } from '../../tracks/types';
 import LyricsBottomSheet from '../LyricsBottomSheet';
 
-vi.mock('../BottomSheet', () => ({
+vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({
     title,
     children,

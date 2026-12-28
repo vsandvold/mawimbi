@@ -9,9 +9,9 @@ import {
 } from '../../project/projectPageReducer';
 import { type Track, type TrackId } from '../../tracks/types';
 import EffectsBottomSheet from '../EffectsBottomSheet';
-import { setTrackInFocus } from '../trackInFocus';
+import { setTrackInFocus } from '../../selection/trackInFocus';
 
-vi.mock('../BottomSheet', () => ({
+vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="bottom-sheet">{children}</div>
   ),

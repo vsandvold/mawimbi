@@ -28,7 +28,7 @@ import {
   getInstrumentDisplayName,
   getInstrumentIcon,
   SELECTABLE_INSTRUMENTS,
-} from './instrumentIcons';
+} from '../classification/instrumentIcons';
 import { useChannelControls } from './useChannelControls';
 
 type ChannelProps = {

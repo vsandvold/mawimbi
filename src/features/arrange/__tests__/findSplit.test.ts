@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 import { findSplit } from '../findSplit';
 
 const HOP = 0.01;

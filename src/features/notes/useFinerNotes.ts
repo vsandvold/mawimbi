@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type MelodyData } from '../transcription/MelodyExtractor';
 import { useAudioService } from '../audio/useAudioService';
-import { saveMelodyData } from '../project/ProjectStorageService';
+import { saveMelodyData } from '../storage/ProjectStorageService';
 import { type TrackId } from '../tracks/types';
 
 /**

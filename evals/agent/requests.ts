@@ -1,7 +1,7 @@
 // The 65 test requests, from the appendices of specs 012 and 013. Instructions are tuned
 // on those that are not held out, and only on those.
 
-import { type KeptSelection } from '../../src/features/workstation/keptSelection';
+import { type KeptSelection } from '../../src/features/selection/keptSelection';
 import {
   all,
   type ArrangementCheck,

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
-import * as storage from '../ProjectStorageService';
+import * as storage from '../../storage/ProjectStorageService';
 import {
   saveProject,
   saveAudioData,
@@ -16,7 +16,7 @@ import {
   loadTranscription,
   resetDB,
   type StoredProject,
-} from '../ProjectStorageService';
+} from '../../storage/ProjectStorageService';
 import {
   useAutoSave,
   useStoredTrackData,
@@ -31,7 +31,7 @@ import {
   SET_TRACK_DURATION,
   type ProjectState,
 } from '../projectPageReducer';
-import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 import { type Track } from '../../tracks/types';
 
 const { mockMessage } = vi.hoisted(() => ({ mockMessage: vi.fn() }));

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import useMessage from '../../shared/message';
 import { openProjectFile } from '../project/projectFile';
 import { ProjectFileError } from '../project/projectFileContent';
-import { addProject, askToKeepStorage } from '../project/ProjectStorageService';
+import { addProject, askToKeepStorage } from '../storage/ProjectStorageService';
 
 /** Adds the project in a file to the stored ones, and goes there. */
 export const useOpenProjectFile = () => {

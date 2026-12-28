@@ -1,9 +1,9 @@
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
-import { useBrowserSupport } from '../../../browserSupport';
+import { useBrowserSupport } from '../../../shared/browserSupport';
 import EmptyTimeline from '../EmptyTimeline';
 
-vi.mock('../../../browserSupport');
+vi.mock('../../../shared/browserSupport');
 
 const defaultProps = {
   isDragActive: false,

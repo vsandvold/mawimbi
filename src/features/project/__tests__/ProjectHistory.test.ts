@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EVENT_UNITS } from '../../notes/eventUnit';
+import { EVENT_UNITS } from '../../tracks/eventUnit';
 import { EFFECT_ORDER } from '../../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../../tracks/echoSync';
 import { type Clip } from '../../tracks/clips';

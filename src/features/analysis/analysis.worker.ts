@@ -8,7 +8,7 @@ import {
   preWarmBasicPitch,
 } from '../transcription/MelodyExtractor';
 import { type RhythmData, analyseRhythm } from '../rhythm/RhythmAnalyser';
-import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from './perceptualFeatures';
 import { analysePerceptsWithBreaks, perceptBuffers } from './percepts';
 
 /** What the worker can find out about a track. */

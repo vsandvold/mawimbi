@@ -11,7 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../shared/ui/alert-dialog';
-import { type StoredProject } from '../project/ProjectStorageService';
+import { type StoredProject } from '../storage/ProjectStorageService';
 import { formatRelativeTime } from './formatRelativeTime';
 
 type ProjectListProps = {

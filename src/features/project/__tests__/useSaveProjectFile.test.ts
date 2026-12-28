@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
-import { saveFile } from '../../export/saveFile';
+import { saveFile } from '../../../shared/saveFile';
 import { writeProjectFile, type WrittenProjectFile } from '../projectFile';
 import { createInitialState } from '../projectPageReducer';
-import { loadAudioData } from '../ProjectStorageService';
+import { loadAudioData } from '../../storage/ProjectStorageService';
 import { useSaveProjectFile } from '../useSaveProjectFile';
 
 const message = vi.fn();
@@ -17,9 +17,11 @@ vi.mock('../projectFile', async (original) => ({
   ...(await original<typeof import('../projectFile')>()),
   writeProjectFile: vi.fn(),
 }));
-vi.mock('../ProjectStorageService', () => ({ loadAudioData: vi.fn() }));
-vi.mock('../../export/saveFile', async (original) => ({
-  ...(await original<typeof import('../../export/saveFile')>()),
+vi.mock('../../storage/ProjectStorageService', () => ({
+  loadAudioData: vi.fn(),
+}));
+vi.mock('../../../shared/saveFile', async (original) => ({
+  ...(await original<typeof import('../../../shared/saveFile')>()),
   saveFile: vi.fn(),
 }));
 

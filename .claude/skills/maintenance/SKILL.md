@@ -34,14 +34,14 @@ If something failed, repeat only that here, alone: `node scripts/check-live-site
 1. `npm audit` and `npm outdated`.
 2. Read the versions that are held back in `kb/environment.md` ("versions held below latest") and test whether each reason still holds. Lift the hold if not.
 3. Update everything else within its major version, in one pull request, together with what Dependabot has open. Give a major version a pull request of its own if it is small, else an issue.
-4. Take special care where the app relies on how a library is built inside. CLAUDE.md says what to check: `tone` (`_nativeContext`, `UserMedia`), `signalsmith-stretch` (the worker, `check-pitch-build.mjs`), `@spotify/basic-pitch` (length), `@playwright/test` (pinned).
+4. Take special care where the app relies on how a library is built inside. The CLAUDE.md of the repository and those in `src/features/` say what to check: `tone` (`_nativeContext`, `UserMedia`), `signalsmith-stretch` (the worker, `check-pitch-build.mjs`), `@spotify/basic-pitch` (length), `@playwright/test` (pinned).
 5. Verify: lint, types and unit tests, `npm run build` with `scripts/check-bundle-size.mjs`, `check-worklets.mjs`, `check-agent-build.mjs` and `check-pitch-build.mjs`. The pull request's CI runs the full e2e suite. If `@spotify/basic-pitch`, TensorFlow.js or `essentia.js` changed, also `npm run eval:notes`.
 6. Check the outside versions that no package holds: Node in `.nvmrc`, `netlify.toml` and CI, the runner pin and actions in `ci.yml`, and whether the Claude models in `server/agentRequest.ts` and `evals/agent/` have a retirement date (Anthropic's model deprecations page). Changing the agent's model is a person's decision.
 
 ## code
 
 1. **Dead code:** files, exports and CSS classes that only tests use. Look first at what recent specs replaced. Remove what is certain.
-2. **Silent failure:** a fallback without a console message, a `catch` that hides, an IndexedDB write that nothing awaits, a background job that writes for a deleted track. CLAUDE.md, "Non-Obvious Patterns", has the rule for each. Look at the code merged since the last run, and once at the whole of it.
+2. **Silent failure:** a fallback without a console message, a `catch` that hides, an IndexedDB write that nothing awaits, a background job that writes for a deleted track. The rules are in CLAUDE.md, "Design Principles" and "Non-Obvious Patterns", and in those of `project/` and `storage/`. Look at the code merged since the last run, and once at the whole of it.
 3. **The same thing done twice:** above all where live sound and export must agree (`MixerService` and `renderMix`, `EffectsChain` and `renderTrackOffline`).
 4. **Measurements,** one at a time: `npm run eval:notes`, and `node scripts/measure-memory.mjs` after a build. Compare with the numbers in `kb/` and the last report. A clear step for the worse is a finding. Slow machines vary, so repeat before believing it.
 5. **What waits for a person:** list the open QA and profiling issues with their age, and branches without an open pull request whose last commit is over a month old. Delete no branch without being told to. Put it in the report, not in new issues.

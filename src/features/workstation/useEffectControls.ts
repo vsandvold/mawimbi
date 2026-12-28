@@ -120,7 +120,7 @@ export function useEffectControls(
   // release handler — the drawer force-closes mid-drag when arming for
   // recording (#490), or the user cycles to another track mid-drag. Radix's
   // onValueCommit only fires from a pointerup on the still-mounted thumb
-  // (CLAUDE.md, "Radix Slider's onValueCommit is not a release event");
+  // (CLAUDE.md here, "Radix Slider's onValueCommit is not a release event");
   // without this, an audible, uncommitted change silently never reaches
   // project state and disappears on reload.
   useEffect(() => {

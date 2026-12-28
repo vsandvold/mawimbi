@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type ProjectState } from '../../project/projectPageReducer';
 import { getClips } from '../../tracks/clips';
-import { type KeptSelection } from '../../workstation/keptSelection';
+import { type KeptSelection } from '../../selection/keptSelection';
 import { describeProject } from '../describeProject';
 import { runEditTool } from '../editTool';
 import { EDIT_TOOL_DEFINITION } from '../editToolDefinition';

@@ -19,7 +19,7 @@ import MicrophoneService, {
 } from './MicrophoneService';
 import LatencyCompensation from './LatencyCompensation';
 import WorkletRecorder from './WorkletRecorder';
-import encodeWav from '../export/encodeWav';
+import encodeWav from '../../shared/encodeWav';
 import {
   startTransport,
   type StartableTransport,

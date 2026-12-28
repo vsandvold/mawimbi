@@ -10,9 +10,9 @@ import {
   type NoteAddress,
 } from '../arrange/noteSelection';
 import { type PlacedNote } from '../arrange/placedNotes';
-import { type EventUnit } from '../notes/eventUnit';
+import { type EventUnit } from '../tracks/eventUnit';
 import { getEvents, getEventUnit } from '../notes/getEvents';
-import { getSongEnd, getSongGrid } from '../rhythm/getSongGrid';
+import { getSongEnd, getSongGrid } from '../arrange/getSongGrid';
 import { type Clip, getClipEnd } from '../tracks/clips';
 import { type Track, type TrackId } from '../tracks/types';
 import { type SongKnowledge } from './SongKnowledge';

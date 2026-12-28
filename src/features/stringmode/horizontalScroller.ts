@@ -1,5 +1,5 @@
 import { type RefObject } from 'react';
-import { type TimelineScroller } from '../workstation/scrubber/useTimelineScroll';
+import { type TimelineScroller } from '../timeline/useTimelineScroll';
 
 /** What a "line" of wheel movement is worth where wheels count in lines. */
 const PIXELS_PER_LINE = 16;

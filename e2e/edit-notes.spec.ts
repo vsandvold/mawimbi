@@ -646,8 +646,8 @@ async function getHeardNotes(page: Page): Promise<number[]> {
 
 function getStoredJoins(page: Page) {
   return page.evaluate(async (id) => {
-    const modulePath = '/src/features/project/ProjectStorageService.ts';
-    const storage: typeof import('../src/features/project/ProjectStorageService') =
+    const modulePath = '/src/features/storage/ProjectStorageService.ts';
+    const storage: typeof import('../src/features/storage/ProjectStorageService') =
       await import(/* @vite-ignore */ modulePath);
     const project = await storage.loadProject(id);
     return project?.tracks[1].boundaries?.joined.length;
@@ -656,8 +656,8 @@ function getStoredJoins(page: Page) {
 
 function getStoredStretches(page: Page) {
   return page.evaluate(async (id) => {
-    const modulePath = '/src/features/project/ProjectStorageService.ts';
-    const storage: typeof import('../src/features/project/ProjectStorageService') =
+    const modulePath = '/src/features/storage/ProjectStorageService.ts';
+    const storage: typeof import('../src/features/storage/ProjectStorageService') =
       await import(/* @vite-ignore */ modulePath);
     const clips = (await storage.loadProject(id))?.tracks[1].clips ?? [];
     return clips.flatMap(({ stretch }) => stretch ?? []);

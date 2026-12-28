@@ -103,8 +103,8 @@ async function getStarts(page: Page): Promise<number[]> {
 
 function getStoredBoundaries(page: Page) {
   return page.evaluate(async () => {
-    const modulePath = '/src/features/project/ProjectStorageService.ts';
-    const storage: typeof import('../src/features/project/ProjectStorageService') =
+    const modulePath = '/src/features/storage/ProjectStorageService.ts';
+    const storage: typeof import('../src/features/storage/ProjectStorageService') =
       await import(/* @vite-ignore */ modulePath);
     const { id } = window.__mawimbi!.project!.getState();
     return (await storage.loadProject(id))?.tracks[0].boundaries;

@@ -1,7 +1,7 @@
 import AudioService from '../../audio/AudioService';
 import { resetFocusSignals } from '../focusSignals';
-import { setTrackInFocus } from '../../workstation/trackInFocus';
-import { resetWorkstationSignals } from '../../workstation/workstationSignals';
+import { setTrackInFocus } from '../../selection/trackInFocus';
+import { resetZoom } from '../../timeline/zoomSignals';
 
 export function resetAllSignals(): void {
   const audioService = AudioService.getInstance();
@@ -11,5 +11,5 @@ export function resetAllSignals(): void {
   audioService.classificationService.reset();
   resetFocusSignals();
   setTrackInFocus(null);
-  resetWorkstationSignals();
+  resetZoom();
 }

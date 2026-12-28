@@ -1,5 +1,5 @@
-import { type Boundaries } from '../notes/boundaries';
-import { EVENT_UNITS } from '../notes/eventUnit';
+import { type Boundaries } from '../tracks/boundaries';
+import { EVENT_UNITS } from '../tracks/eventUnit';
 import { selectConfidentTempo } from '../rhythm/tempo';
 import { checkClips } from './checkClips';
 import { EFFECT_ORDER } from '../tracks/EffectsChain';

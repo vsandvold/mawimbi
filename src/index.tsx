@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
-import { BrowserSupportProvider } from './browserSupport';
+import { BrowserSupportProvider } from './shared/browserSupport';
 import App from './App';
 import SignInMessage from './features/agent/SignInMessage';
 import { takeSignInReturn } from './features/agent/signIn';

@@ -48,7 +48,7 @@ import {
   joinToPrevious,
   NO_CORRECTIONS,
   splitAt,
-} from '../notes/boundaries';
+} from '../tracks/boundaries';
 import { useFinerNotes } from '../notes/useFinerNotes';
 import { useNoteEvents } from '../notes/useNoteEvents';
 import { usePlaybackPosition } from '../playback/usePlaybackPosition';
@@ -64,8 +64,8 @@ import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
 import useMessage from '../../shared/message';
-import { keepSelection } from './keptSelection';
-import { setSelectedNotes } from './selectedNotes';
+import { keepSelection } from '../selection/keptSelection';
+import { setSelectedNotes } from '../selection/selectedNotes';
 import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
 import { useTrackArranging } from './useTrackArranging';

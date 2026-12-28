@@ -15,7 +15,7 @@ import { type SelectionWidth } from '../arrange/noteSelection';
 import { type Track } from '../tracks/types';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
 import EditWidths from './EditWidths';
-import { formatPosition } from './formatPosition';
+import { formatPosition } from '../../shared/formatPosition';
 import PlacingControls from './PlacingControls';
 import { FINE_STEP_S } from './useTrackArranging';
 import { type SongPlacing, useSongEditing } from './useSongEditing';

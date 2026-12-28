@@ -4,6 +4,21 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — Features depend on each other in one direction, and lint checks it
+
+**Decision:** Features are sorted into layers (`FEATURE_LAYERS` in `eslint.config.js`). Each may use its own layer and those below. What stood in the way was moved, not rewritten. New are `storage/`, `selection/` and `timeline/`, and `ProjectPage` is in `workstation/`, because it puts everything together.
+**Why:** all 17 features depended on each other in one large circle, though no two files did. So nothing could be understood, tested or moved to a server alone, and nobody noticed when a new dependency closed the circle further.
+**Within the lowest layer the circle stays:** `AudioService` creates the services, and they read it through `useAudioService`. Taking it apart would cost more than it gives today.
+**Bundle limit 24 KB instead of 22:** the code that finds notes no longer pulls code of the picture into the first chunk. The first chunk is about 6 KB smaller (minified) and the timeline's as much larger.
+**Source:** owner's go-ahead, 2026-12-28; the codebase assessment of the same day.
+
+## 2026-12-28 — What is saved or undone is in the project, what is live is in a signal
+
+**Decision** (owner): both kinds of state stay, and this rule says which to use. The wording is in CLAUDE.md, "Design Principles".
+**Why:** they do different jobs. An immutable project with checked steps gives undo, saving and the agent's edits. Signals re-render only what reads them, which matters for state that changes while one listens or drags.
+**What it costs:** volume, mute, solo and effects are in both places and have to be kept in step, and the React Compiler cannot be used (2026-02-22).
+**Source:** owner in the project chat, 2026-12-28.
+
 ## 2026-12-28 — After an effect is committed, the screen comes first
 
 **Decision:** The preview of a slider drag (`usePreviewOverlay`) now also covers the time between a commit, undo or an edit by the agent and the end of the new analysis. The few seconds on the screen are rendered and analysed first, then the whole track replaces them.

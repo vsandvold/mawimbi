@@ -2,7 +2,7 @@ import classNames from 'classnames';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { type CSSProperties, type RefObject } from 'react';
 import { type Track, type TrackId } from '../tracks/types';
-import { type TrackStep } from '../workstation/trackInFocus';
+import { type TrackStep } from '../selection/trackInFocus';
 import { trackHue } from './trackLook';
 
 type PointerHandler = (event: React.PointerEvent) => void;

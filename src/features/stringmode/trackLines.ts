@@ -18,7 +18,10 @@ import {
 } from './flowLine';
 import { STRING_MODE } from './flowParams';
 import { type FlowLayer } from './flowRenderer';
-import { isPercussive, type PerceptualFeatures } from './perceptualFeatures';
+import {
+  isPercussive,
+  type PerceptualFeatures,
+} from '../analysis/perceptualFeatures';
 import { buildChordLines, isChordal, type NoteLike, voiceGain } from './voices';
 
 /** The whole recording, and what is played of it. */

@@ -14,9 +14,9 @@ import {
 import {
   askToKeepStorage,
   saveAudioData,
-} from '../../project/ProjectStorageService';
+} from '../../storage/ProjectStorageService';
 import { type RhythmData } from '../../rhythm/RhythmAnalyser';
-import { type PerceptualFeatures } from '../../stringmode/perceptualFeatures';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
 
 const audioService = AudioService.getInstance();
 const playbackService = audioService.playbackService;
@@ -29,7 +29,7 @@ vi.mock('../../project/useProjectDispatch', () => ({
   default: () => mockProjectDispatch,
 }));
 
-vi.mock('../../project/ProjectStorageService', () => ({
+vi.mock('../../storage/ProjectStorageService', () => ({
   saveAudioData: vi.fn(),
   askToKeepStorage: vi.fn(),
 }));

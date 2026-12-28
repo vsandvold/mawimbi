@@ -17,11 +17,14 @@ import {
 import { ECHO_SUBDIVISIONS, type EchoSubdivision } from '../tracks/echoSync';
 import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
-import BottomSheet from './BottomSheet';
-import { getInstrumentDisplayName, getInstrumentIcon } from './instrumentIcons';
+import BottomSheet from '../../shared/bottomSheet/BottomSheet';
+import {
+  getInstrumentDisplayName,
+  getInstrumentIcon,
+} from '../classification/instrumentIcons';
 import { useEffectControls } from './useEffectControls';
 import { usePitchControl } from './usePitchControl';
-import { useTrackInFocus } from './useTrackInFocus';
+import { useTrackInFocus } from '../selection/useTrackInFocus';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
 

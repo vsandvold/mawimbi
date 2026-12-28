@@ -38,8 +38,8 @@ export async function seedAnalysis(
   );
   await page.evaluate(
     async ({ trackId, melodyNotes, timeResolution, rhythm }) => {
-      const modulePath = '/src/features/project/ProjectStorageService.ts';
-      const storage: typeof import('../../src/features/project/ProjectStorageService') =
+      const modulePath = '/src/features/storage/ProjectStorageService.ts';
+      const storage: typeof import('../../src/features/storage/ProjectStorageService') =
         await import(/* @vite-ignore */ modulePath);
       await storage.saveMelodyData({
         trackId,

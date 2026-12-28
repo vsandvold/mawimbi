@@ -404,8 +404,8 @@ function mute(page: Page, trackId: string, isMuted: boolean) {
 
 function getStoredClipCount(page: Page): Promise<number> {
   return page.evaluate(async (id) => {
-    const modulePath = '/src/features/project/ProjectStorageService.ts';
-    const storage: typeof import('../src/features/project/ProjectStorageService') =
+    const modulePath = '/src/features/storage/ProjectStorageService.ts';
+    const storage: typeof import('../src/features/storage/ProjectStorageService') =
       await import(/* @vite-ignore */ modulePath);
     const project = await storage.loadProject(id);
     return project?.tracks[0].clips?.length ?? 0;

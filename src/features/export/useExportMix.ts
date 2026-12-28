@@ -10,9 +10,9 @@ import { resolveEchoSync } from '../tracks/echoSync';
 import type TrackService from '../tracks/TrackService';
 import { DEFAULT_VOLUME, type Track } from '../tracks/types';
 import { getAudibleTracks } from './audibleTracks';
-import encodeWav from './encodeWav';
+import encodeWav from '../../shared/encodeWav';
 import renderMix, { type MixTrack } from './renderMix';
-import { saveFile, toFileName } from './saveFile';
+import { saveFile, toFileName } from '../../shared/saveFile';
 
 const MESSAGE_KEY = 'export-mix';
 const WAV_TYPE = 'audio/wav';

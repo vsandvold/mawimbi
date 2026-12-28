@@ -11,7 +11,7 @@ import {
   projectReference,
   REST_MIDI,
 } from './flowLine';
-import { type PerceptualAnalyser } from './perceptualFeatures';
+import { type PerceptualAnalyser } from '../analysis/perceptualFeatures';
 
 /** Longer than any zoom shows, and long enough for the pitch to settle. */
 const WINDOW_FRAMES = 160;

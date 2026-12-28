@@ -21,7 +21,7 @@ import {
   saveTranscription,
   deleteTranscription,
   type TranscriptionStoreData,
-} from '../project/ProjectStorageService';
+} from '../storage/ProjectStorageService';
 
 export type TranscriptionState = 'idle' | 'transcribing' | 'done' | 'error';
 

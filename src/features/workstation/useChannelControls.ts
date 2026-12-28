@@ -6,7 +6,7 @@ import {
   SET_TRACK_VOLUME,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import { setTrackInFocus } from './trackInFocus';
+import { setTrackInFocus } from '../selection/trackInFocus';
 
 export function useChannelControls(trackId: TrackId) {
   const trackHook = useTrackService();

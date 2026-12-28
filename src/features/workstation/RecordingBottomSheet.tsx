@@ -2,7 +2,7 @@ import { Headphones, Mic, Square } from 'lucide-react';
 import classNames from 'classnames';
 import { Button } from '../../shared/ui/button';
 import { Slider } from '../../shared/ui/slider';
-import BottomSheet from './BottomSheet';
+import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import MicLevelMeter from './MicLevelMeter';
 import './RecordingBottomSheet.css';
 

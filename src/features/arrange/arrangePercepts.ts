@@ -1,8 +1,8 @@
 // Lays out what a recording looks like by the clips of its track (spec 013,
 // decision 5). Runs in the line worker.
 
-import { type PerceptualFeatures } from '../stringmode/perceptualFeatures';
-import { loudnessFactor } from '../stringmode/trackLook';
+import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
+import { loudnessFactor } from '../tracks/loudnessFactor';
 import { type Clip, getClipEnd } from '../tracks/clips';
 
 /** Rounding must not move an edge by a whole frame. */

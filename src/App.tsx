@@ -1,6 +1,6 @@
 import { Route, Routes, useLocation } from 'react-router-dom';
 import HomePage from './features/home/HomePage';
-import ProjectPage from './features/project/ProjectPage';
+import ProjectPage from './features/workstation/ProjectPage';
 import SettingsPage from './features/settings/SettingsPage';
 
 const App = () => {

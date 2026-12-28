@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { type SelectionWidth, type TrackWidth } from '../arrange/noteSelection';
 import { type PlacedNote } from '../arrange/placedNotes';
-import { type EventUnit } from '../notes/eventUnit';
+import { type EventUnit } from '../tracks/eventUnit';
 import { getPitchName } from '../notes/pitchName';
 import {
   MAX_CLIP_GAIN_DB,
@@ -39,7 +39,7 @@ import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
 import EditWidths from './EditWidths';
-import { formatPosition } from './formatPosition';
+import { formatPosition } from '../../shared/formatPosition';
 import PlacingControls from './PlacingControls';
 import { useNoteEditing } from './useNoteEditing';
 

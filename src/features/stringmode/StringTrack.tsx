@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react';
-import { useTrackVolume } from '../../shared/hooks/useTrackVolume';
+import { useTrackVolume } from '../tracks/useTrackVolume';
 import { usePreviewOverlay } from '../analysis/usePreviewOverlay';
 import { useTrackAnalysis } from '../analysis/useTrackAnalysis';
 import { findMostHeard } from '../arrange/arrangeTimes';
 import { isPercussionLabel } from '../classification/instrumentLabels';
-import { type PreviewWindowRequest } from '../workstation/effectsPreview';
+import { type PreviewWindowRequest } from '../analysis/effectsPreview';
 import { type Clip } from '../tracks/clips';
 import { resolveEchoSync } from '../tracks/echoSync';
 import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
