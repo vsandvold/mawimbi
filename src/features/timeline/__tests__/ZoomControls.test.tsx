@@ -4,6 +4,7 @@ import {
   MAX_PIXELS_PER_SECOND,
   MIN_PIXELS_PER_SECOND,
   getPixelsPerSecond,
+  setWidestZoom,
   setZoom,
   resetZoom,
 } from '../zoomSignals';
@@ -56,6 +57,17 @@ it('disables zoom out at minimum zoom', () => {
   const { getByTitle } = render(<ZoomControls />);
 
   expect(getByTitle('Zoom out')).toBeDisabled();
+});
+
+it('zooms out until the whole song shows', () => {
+  setWidestZoom(1);
+  setZoom(MIN_PIXELS_PER_SECOND);
+  const { getByTitle } = render(<ZoomControls />);
+
+  while (!getByTitle('Zoom out').hasAttribute('disabled')) {
+    fireEvent.click(getByTitle('Zoom out'));
+  }
+  expect(getPixelsPerSecond()).toBe(1);
 });
 
 it('disables both zoom buttons during recording', () => {

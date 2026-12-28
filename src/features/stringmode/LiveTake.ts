@@ -10,6 +10,7 @@ import {
   type FlowLine,
   projectReference,
   REST_MIDI,
+  withCoarser,
 } from './flowLine';
 import { type PerceptualAnalyser } from '../analysis/perceptualFeatures';
 
@@ -101,7 +102,11 @@ export class LiveTake {
   }
 
   private createLine(): FlowLine {
-    return { hop: this.hop, count: WINDOW_FRAMES, data: this.data };
+    return withCoarser({
+      hop: this.hop,
+      count: WINDOW_FRAMES,
+      data: this.data,
+    });
   }
 }
 

@@ -1,5 +1,8 @@
 // Every tunable of String mode, with what it controls perceptually.
 
+import { DEFAULT_PIXELS_PER_SECOND } from '../timeline/zoomSignals';
+import { smoothstep } from './flowLine';
+
 export type FlowParams = {
   // --- Left of the present: what was just heard runs out along the ribbon ---
   /** Where the present is, fraction of width. Drums sit here too. */
@@ -24,6 +27,12 @@ export type FlowParams = {
   echo: number;
   /** s. How long an echo lasts. */
   echoTime: number;
+  /**
+   * 0..1. How far the picture has gone from what sounds now to what was heard
+   * before. 0 is String mode as it was tuned. At 1, sound of every kind stays
+   * visible all the way back, and what describes the present is gone.
+   */
+  lookingBack: number;
   // --- Right of the present: cold wire, moving with the beam ---
   /** 0..1. Light of the wire, relative to the present. */
   wire: number;
@@ -95,6 +104,7 @@ export const STRING_MODE: FlowParams = {
   flare: 0.8,
   echo: 0.45,
   echoTime: 1.4,
+  lookingBack: 0,
   wire: 0.38,
   focusGain: 0.7,
   focus: 0.16,
@@ -122,8 +132,9 @@ export const STRING_MODE: FlowParams = {
 };
 
 /**
- * The look at a zoom relative to the default, 0.25 to 4. The root keeps the
- * widest zoom from turning the ribbons into a scrolling timeline.
+ * The look at a zoom relative to the default, 0.25 to 4. The root keeps
+ * the ribbons from turning into a scrolling timeline. Zoomed out, `lookBack`
+ * goes on from here.
  */
 export function atZoom(params: FlowParams, zoom: number): FlowParams {
   return { ...params, travel: params.travel / Math.sqrt(zoom) };
@@ -142,5 +153,79 @@ export function reducedMotion(params: FlowParams): FlowParams {
     ripple: 0,
     simmer: 0,
     beatBeam: 0,
+  };
+}
+
+/** From here on out, a pixel of the finger is a pixel of the picture. */
+const IN_PROPORTION_PPS = 50;
+/** s of history within which the present gives way to what was before. */
+const PRESENT_FADES = { from: 1.5, to: 4.5 };
+/** The look of a picture that is all about what was heard. */
+const PAST = { damping: 0.2, thickness: 18 };
+
+/** Seconds from the left end to the present. */
+export function historyOf({ now, travel }: FlowParams): number {
+  return 2 * now * travel;
+}
+
+/**
+ * Looks further back than `atZoom` does, zoomed out beyond the default: the
+ * history bends from the root to full proportion, so that in the end it holds
+ * as many seconds as `width` pixels stand for. From the default zoom inwards,
+ * nothing changes.
+ */
+export function lookBack(
+  params: FlowParams,
+  pixelsPerSecond: number,
+  width: number,
+): FlowParams {
+  const bend = smoothstep(
+    Math.log(DEFAULT_PIXELS_PER_SECOND),
+    Math.log(IN_PROPORTION_PPS),
+    Math.log(pixelsPerSecond),
+  );
+  if (bend === 0 || width === 0) return params;
+  const { travel } = params;
+  const proportional = Math.max(travel, width / 2 / pixelsPerSecond);
+  // With reduced motion there is no history close up, and so no root to bend.
+  const bent =
+    travel === 0
+      ? proportional * bend
+      : travel * (proportional / travel) ** bend;
+  const stretched = { ...params, travel: bent };
+  const lookingBack = smoothstep(
+    PRESENT_FADES.from,
+    PRESENT_FADES.to,
+    historyOf(stretched),
+  );
+  return fadePresent(stretched, lookingBack);
+}
+
+/** The zoom at which `width` pixels hold this many seconds of history. */
+export function zoomForHistory(seconds: number, width: number): number {
+  return (STRING_MODE.now * width) / seconds;
+}
+
+/**
+ * Pulses, echoes and grain describe the present. Further back they would only
+ * be in the way, and everything should be equally easy to see.
+ */
+function fadePresent(params: FlowParams, lookingBack: number): FlowParams {
+  if (lookingBack === 0) return params;
+  const present = 1 - lookingBack;
+  const mix = (from: number, to: number) => from + (to - from) * lookingBack;
+  return {
+    ...params,
+    lookingBack,
+    pulse: params.pulse * present,
+    ripple: params.ripple * present,
+    flare: params.flare * present,
+    echo: params.echo * present,
+    surface: params.surface * present,
+    grain: params.grain * present,
+    // As a share of the distance, a minute would be blurred by seconds.
+    dispersion: params.dispersion * present,
+    damping: mix(params.damping, PAST.damping),
+    thickness: mix(params.thickness, PAST.thickness),
   };
 }

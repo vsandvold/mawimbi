@@ -11,8 +11,15 @@
 // scrub and dropped frames are safe.
 
 import { beatLight } from './beatLight';
-import { AXIS_HIGH_MIDI, AXIS_LOW_MIDI, type FlowLine } from './flowLine';
-import { type FlowParams } from './flowParams';
+import {
+  AXIS_HIGH_MIDI,
+  AXIS_LOW_MIDI,
+  CHANNELS,
+  COARSENING,
+  type FlowLine,
+  smoothstep,
+} from './flowLine';
+import { type FlowParams, historyOf } from './flowParams';
 
 export type FlowLayer = {
   line: FlowLine;
@@ -37,13 +44,40 @@ export type FlowSelection = { lane: number; start: number; end: number };
 
 export type FlowView = { width: number; height: number; scale: number };
 
+/** s. Between two frames of a line, as the analysis makes them. */
+const HOP = 0.025;
 /** One page of a line is one texture row: 25.6 s. */
 const FRAMES_PER_ROW = 1024;
 /** Pages kept per line: the ones in view, and the next one ready ahead. */
 const PAGES = 3;
-const FLOATS_PER_ROW = FRAMES_PER_ROW * 8;
+/** An echo is only read at the present. */
+const ECHO_PAGES = 2;
+/** The line itself, and the coarser ones for looking further back. */
+const LEVELS = 3;
+const ECHO = 2;
+const FLOATS_PER_ROW = FRAMES_PER_ROW * CHANNELS;
+/** s. What smoothing reaches beyond the left end. */
+const SMOOTHING_REACH = 0.3;
+/**
+ * s. The newest frame of a coarser line is not over yet and would tell what is
+ * to come, so the line itself stands in for it. This is as far as it has to.
+ */
+const NEWEST_REACH = 4;
+/** s. How early the next page is fetched. */
+const LOOK_AHEAD = 5;
+/**
+ * s. The most that the pages of the coarsest line are sure to hold: all but
+ * one, which may have just begun.
+ */
+export const LONGEST_HISTORY =
+  (PAGES - 1) * FRAMES_PER_ROW * HOP * COARSENING ** (LEVELS - 1);
 const INSTANCE_FLOATS = 12;
 const NO_LANE = -1;
+const PAST_HIT = 3;
+/** Of what a hit has at the beam. They are many, and lie behind the ribbons. */
+const PAST_HIT_LIGHT = 0.5;
+/** How far a passing bend is rounded at the present, in half screens. */
+const ROUNDING = 0.09;
 
 const VERTEX = `#version 300 es
 precision highp float;
@@ -51,7 +85,8 @@ precision highp sampler2D;
 uniform sampler2D uData;
 uniform vec2 uSize;        // css px
 uniform float uT, uColumns;
-uniform vec2 uString;      // now px, travel s
+uniform vec4 uString;      // now px, travel s, bend at the present squared, and not
+uniform vec3 uPast;        // looking back, level of the line, s per column
 uniform float uWire;       // light of the wire
 uniform vec4 uMotion;      // damping, dispersion, pulse, focus
 uniform vec4 uShape;       // excursion, lanes, thickness, glow
@@ -74,7 +109,8 @@ const float LOW = ${AXIS_LOW_MIDI}.0, HIGH = ${AXIS_HIGH_MIDI}.0;
 
 void frame(int i, out vec4 a, out vec4 b) {
   i = clamp(i, 0, int(aSeries.y) - 1);
-  ivec2 at = ivec2((i % ${FRAMES_PER_ROW}) * 2, int(aSeries.x) + (i / ${FRAMES_PER_ROW}) % ${PAGES});
+  int pages = abs(aTrack.w - ${ECHO}.0) < 0.5 ? ${ECHO_PAGES} : ${PAGES};
+  ivec2 at = ivec2((i % ${FRAMES_PER_ROW}) * 2, int(aSeries.x) + (i / ${FRAMES_PER_ROW}) % pages);
   a = texelFetch(uData, at, 0);
   b = texelFetch(uData, at + ivec2(1, 0), 0);
 }
@@ -88,6 +124,39 @@ void sampleAt(float t, out vec4 a, out vec4 b) {
   a = mix(a0, a1, fract(p)); b = mix(b0, b1, fract(p));
   a.y *= inside; b.w *= inside;
 }
+// A coarser frame stands for "many" frames. While the beam is still within it,
+// it knows what is to come, so the line itself is read instead.
+void coarseFrame(int i, int level, float many, float t, out vec4 a, out vec4 b) {
+  i = clamp(i, 0, int(ceil(aSeries.y / many)) - 1);
+  float heard = (uT - aSeries.w) / aSeries.z + 0.01;
+  if (float(i + 1) * many > heard) { sampleAt(min(t, uT), a, b); return; }
+  int row = int(aSeries.x) + level * ${PAGES} + (i / ${FRAMES_PER_ROW}) % ${PAGES};
+  ivec2 at = ivec2((i % ${FRAMES_PER_ROW}) * 2, row);
+  a = texelFetch(uData, at, 0);
+  b = texelFetch(uData, at + ivec2(1, 0), 0);
+}
+void levelAt(int level, float t, out vec4 a, out vec4 b) {
+  if (level == 0) { sampleAt(t, a, b); return; }
+  float many = level == 1 ? ${COARSENING}.0 : ${COARSENING ** 2}.0;
+  float p = ((t - aSeries.w) / aSeries.z - 0.5 * (many + 1.0)) / many;
+  float inside = step(-0.5, p) * step(p, aSeries.y / many - 0.5);
+  int i = int(floor(p));
+  vec4 a0, b0, a1, b1;
+  coarseFrame(i, level, many, t, a0, b0); coarseFrame(i + 1, level, many, t, a1, b1);
+  a = mix(a0, a1, fract(p)); b = mix(b0, b1, fract(p));
+  a.y *= inside; b.w *= inside;
+}
+// Blends two levels, so that zooming never jumps from one to the next.
+void pastAt(float t, out vec4 a, out vec4 b) {
+  int level = int(uPast.y);
+  float next = fract(uPast.y);
+  levelAt(level, t, a, b);
+  if (next > 0.0) {
+    vec4 c, d;
+    levelAt(level + 1, t, c, d);
+    a = mix(a, c, next); b = mix(b, d, next);
+  }
+}
 // Distance from the present. Left: in half screens, so moving the present
 // never stretches or speeds up what was heard. Right: 1 at the right edge.
 float along(float x) {
@@ -95,7 +164,7 @@ float along(float x) {
   return abs(x - uString.x) / max(side, 1.0);
 }
 // Rounded at the present, so a bend passes as a curve and not as a spike.
-float rounded(float q) { return sqrt(q * q + 0.0081) - 0.09; }
+float rounded(float q) { return sqrt(q * q + uString.z) - uString.w; }
 float yAt(float midi) {
   float shared = (midi - LOW) / (HIGH - LOW) - 0.5;
   float own = clamp((midi - aLane.z) / (aLane.w - aLane.z), 0.0, 1.0) - 0.5;
@@ -107,24 +176,37 @@ float yAt(float midi) {
 }
 void smoothed(float t, float radius, out vec4 a, out vec4 b) {
   a = vec4(0.0); b = vec4(0.0);
-  float total = 0.0;
+  float total = 0.0, loudest = 0.0;
+  vec4 heardA = vec4(0.0), heardB = vec4(0.0);
   for (int j = -2; j <= 2; j++) {
     vec4 c, d;
     float w = 1.0 - abs(float(j)) / 3.0;
-    sampleAt(t + float(j) * 0.5 * radius, c, d);
+    float at = t + float(j) * 0.5 * radius;
+    if (uPast.x > 0.0) pastAt(min(at, uT + 0.012), c, d);
+    else sampleAt(at, c, d);
+    loudest = max(loudest, c.y);
+    heardA += w * c.y * c;
+    heardB += w * c.y * d;
     // Pitch is averaged by what is audible, so rests do not drag it.
     a += w * vec4(c.x * (c.y + 0.02), c.yzw);
     b += w * d;
     total += w;
   }
   a.x /= a.y + 0.02 * total;
+  float audible = max(a.y, 1e-4);
   a.yzw /= total; b /= total;
+  // Looking back, many moments share a column. A short one must neither drown
+  // in the silence around it nor take on its colour.
+  if (uPast.x > 0.0) {
+    a.yzw = mix(a.yzw, vec3(loudest, heardA.zw / audible), uPast.x);
+    b = mix(b, heardB / audible, uPast.x);
+  }
 }
 // The ribbon at x. Left of the present: what was heard, on its way out.
 // Right of it the wire is stiff: all of it moves with the beam.
 void heardAt(float x, out vec4 a, out vec4 b) {
   float delay = x <= uString.x ? rounded(along(x)) * uString.y : 0.0;
-  smoothed(uT - delay, 0.012 + uMotion.y * delay, a, b);
+  smoothed(uT - delay, 0.012 + uMotion.y * delay + uPast.z, a, b);
 }
 vec3 linearRgb(float L, float C, vec2 h) {
   float l = L + C * (0.3963377774 * h.x + 0.2158037573 * h.y);
@@ -158,8 +240,9 @@ vec3 oklch(float L, float C, float hue) {
 // The selected sound keeps its hue, but glows nearly white.
 void light(float t) {
   float lane = 1.0 - step(0.5, abs(aLane.x - uSelection.x));
-  float inside = smoothstep(uSelection.y - 0.01, uSelection.y, t)
-    * (1.0 - smoothstep(uSelection.z, uSelection.z + 0.01, t));
+  float soft = 0.01 + 0.5 * uPast.z;
+  float inside = smoothstep(uSelection.y - soft, uSelection.y, t)
+    * (1.0 - smoothstep(uSelection.z, uSelection.z + soft, t));
   float amount = lane * inside;
   vColor = mix(vColor, vec3(1.0), 0.45 * amount);
   vCore = mix(vCore, vec3(1.0), 0.9 * amount);
@@ -242,6 +325,27 @@ void main() {
     return;
   }
 
+  if (kind > 2.5) {
+    // Hits of the past, seen only when looking back. Close up they are gone
+    // as soon as they were heard.
+    x = float(column) / (uColumns - 1.0) * uString.x;
+    float ago = along(x), delay = rounded(ago) * uString.y;
+    smoothed(uT - delay, 0.012 + uPast.z, a, b);
+    float loud = min(1.0, a.y * aTrack.y);
+    float amount = loud * smoothstep(0.3, 0.8, 1.0 - a.z);
+    float half_ = clamp(b.z * pxPerSemitone, 14.0, 0.1 * uSize.y) * mix(0.55, 1.0, sqrt(loud));
+    float y = yAt(a.x);
+    float kept = uPast.x * ${PAST_HIT_LIGHT} * exp(-uMotion.x * ago);
+    vPosition = vec3(y, half_, 0.0);
+    vSound = vec4(loud, a.z, 0.0, a.w);
+    vFade = vec4(1.0, kept * aTrack.z * hush, 0.0, 1.0);
+    vThread = 0.0;
+    place(x, y + side * half_ * 2.4 * smoothstep(0.004, 0.03, amount));
+    finish(0.0, a.w, loud, 0.0, clamp(b.xy, 0.0, 1.0));
+    light(uT - delay);
+    return;
+  }
+
   float q = along(x);
   float right = step(uString.x, x) * step(1e-6, q);
   float e = uSize.x / (uColumns - 1.0);
@@ -270,7 +374,7 @@ void main() {
   heardAt(x + e, na, nb);
   // Its light is spread wider than its bend, so a front has no hard edge.
   float delay = right > 0.5 ? 0.0 : rounded(q) * uString.y;
-  smoothed(uT - delay, 0.045 + 0.012 + uMotion.y * delay, sa, sb);
+  smoothed(uT - delay, 0.045 + 0.012 + uMotion.y * delay + uPast.z, sa, sb);
 
   float loud = min(1.0, a.y * aTrack.y);
   float y = yAt(a.x);
@@ -486,8 +590,11 @@ export function createFlowRenderer(
   const array = gl.createVertexArray();
   let instances = new Float32Array(0);
   let lines: readonly FlowLayer[] = [];
+  let firstRows: number[] = []; // of each line in the texture
   let loaded = new Int32Array(0); // page in each row, -1 = none
+  /** Instances of String mode close up, and with the hits of the past. */
   let count = 0;
+  let countLookingBack = 0;
 
   gl.bindVertexArray(array);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -497,11 +604,28 @@ export function createFlowRenderer(
     gl.vertexAttribDivisor(i, 1);
   }
 
-  function loadPage(i: number, page: number): boolean {
-    const row = i * PAGES + (page % PAGES);
+  /** Lines keep their rows until another kind of line takes their place. */
+  function placeLines(): void {
+    const rows = [0];
+    for (const layer of lines) rows.push(rows.at(-1)! + rowsOf(layer));
+    const isSame =
+      rows.length === firstRows.length &&
+      rows.every((row, i) => row === firstRows[i]);
+    if (isSame) return;
+    firstRows = rows;
+    allocate(rows.at(-1)!);
+    instances = new Float32Array((lines.length * 3 + 1) * INSTANCE_FLOATS);
+  }
+
+  /** Whether it had to be sent. */
+  function loadPage(i: number, level: number, page: number): boolean {
+    const row = firstRows[i] + level * PAGES + (page % pagesOf(lines[i]));
     if (loaded[row] === page) return false;
-    const { line } = lines[i];
-    const frames = Math.min(FRAMES_PER_ROW, line.count - page * FRAMES_PER_ROW);
+    const data = lineAt(lines[i], level);
+    const frames = Math.min(
+      FRAMES_PER_ROW,
+      data.length / CHANNELS - page * FRAMES_PER_ROW,
+    );
     gl!.texSubImage2D(
       gl!.TEXTURE_2D,
       0,
@@ -511,43 +635,80 @@ export function createFlowRenderer(
       1,
       gl!.RGBA,
       gl!.FLOAT,
-      line.data,
+      data,
       page * FLOATS_PER_ROW,
     );
     loaded[row] = page;
     return true;
   }
 
-  // Only what is near the present is on the GPU, so memory and frame time do
-  // not depend on how long the song is. The next page is fetched early, one
-  // line per frame, so crossing into it costs nothing.
-  function loadAround(T: number, reach: number): void {
+  // Only what is in view is on the GPU, so memory and frame time do not depend
+  // on how long the song is. The next page is fetched early, one line per
+  // frame, so crossing into it costs nothing.
+  function loadAround(T: number, history: number, level: number): void {
     let spare = 1;
-    lines.forEach(({ line, startTime }, i) => {
-      if (line.count === 0) return;
-      const pageAt = (t: number) =>
-        Math.floor(
-          clamp((t - startTime) / line.hop - 1, 0, line.count - 1) /
-            FRAMES_PER_ROW,
-        );
-      const last = pageAt(T + 0.2);
-      for (
-        let page = Math.max(pageAt(T - reach), last - PAGES + 1);
-        page <= last;
-        page++
-      ) {
-        loadPage(i, page);
+    for (let i = 0; i < lines.length; i++) {
+      const { line, kind } = lines[i];
+      if (line.count === 0) continue;
+      const levels = kind === ECHO ? 1 : LEVELS;
+      for (let l = 0; l < levels; l++) {
+        const isInView = level > l - 1 && level < l + 1;
+        if (!isInView && l > 0) continue;
+        const reach = isInView ? history : Math.min(history, NEWEST_REACH);
+        if (loadLevel(i, l, T, reach, spare > 0)) spare--;
       }
-      const next = last + 1;
-      const inTime = pageAt(T + 5) >= next;
-      if (inTime && spare > 0 && loadPage(i, next)) spare--;
-    });
+    }
+  }
+
+  /** Whether the next page was sent as well. */
+  function loadLevel(
+    i: number,
+    level: number,
+    T: number,
+    reach: number,
+    maySpare: boolean,
+  ): boolean {
+    const last = pageAt(i, level, T + 0.2);
+    const first = Math.max(
+      pageAt(i, level, T - reach),
+      last - pagesOf(lines[i]) + 1,
+    );
+    for (let page = first; page <= last; page++) loadPage(i, level, page);
+    const isInTime = pageAt(i, level, T + LOOK_AHEAD) > last;
+    return maySpare && isInTime && loadPage(i, level, last + 1);
+  }
+
+  function pageAt(i: number, level: number, t: number): number {
+    const { line, startTime } = lines[i];
+    const frame = (t - startTime) / line.hop - 1;
+    const page = clamp(frame, 0, line.count - 1) / COARSENING ** level;
+    return Math.floor(page / FRAMES_PER_ROW);
+  }
+
+  function allocate(rows: number): void {
+    loaded = new Int32Array(rows).fill(-1);
+    gl!.activeTexture(gl!.TEXTURE0);
+    gl!.bindTexture(gl!.TEXTURE_2D, data);
+    nearest(gl!);
+    gl!.texImage2D(
+      gl!.TEXTURE_2D,
+      0,
+      gl!.RGBA32F,
+      FRAMES_PER_ROW * 2,
+      Math.max(1, rows),
+      0,
+      gl!.RGBA,
+      gl!.FLOAT,
+      null,
+    );
   }
 
   // Ribbons and hits each get a contact on the beam, drawn after them from
-  // the same data. The beam's own line comes last.
+  // the same data. The beam's own line comes last, and after it what only shows
+  // when looking back.
   function updateLayers(layers: readonly FlowLayer[]): void {
     lines = layers;
+    placeLines();
     let n = 0;
     const add = (
       layer: FlowLayer,
@@ -557,7 +718,7 @@ export function createFlowRenderer(
     ) =>
       instances.set(
         [
-          i * PAGES,
+          firstRows[i],
           layer.line.count,
           layer.line.hop,
           layer.startTime,
@@ -581,34 +742,22 @@ export function createFlowRenderer(
     instances.fill(0, n * INSTANCE_FLOATS);
     instances.set([0, 1, 1, 0, 0, 1, 1, 5, 0, 1, 0, 1], n++ * INSTANCE_FLOATS);
     count = n;
+    layers.forEach((layer, i) => {
+      if (layer.kind === 0) add(layer, i, PAST_HIT, layer.laneCount);
+    });
+    countLookingBack = n;
     gl!.bindBuffer(gl!.ARRAY_BUFFER, buffer);
     gl!.bufferData(gl!.ARRAY_BUFFER, instances, gl!.DYNAMIC_DRAW);
   }
 
   return {
     setLayers(layers) {
-      lines = layers;
-      loaded = new Int32Array(lines.length * PAGES).fill(-1);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, data);
-      nearest(gl);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA32F,
-        FRAMES_PER_ROW * 2,
-        Math.max(1, lines.length * PAGES),
-        0,
-        gl.RGBA,
-        gl.FLOAT,
-        null,
-      );
-      instances = new Float32Array((layers.length * 2 + 1) * INSTANCE_FLOATS);
+      firstRows = [];
       updateLayers(layers);
     },
     updateLayers,
     refresh(layer) {
-      loaded.fill(-1, layer * PAGES, (layer + 1) * PAGES);
+      loaded.fill(-1, firstRows[layer], firstRows[layer + 1]);
     },
     render(T, p, view, beats, selection) {
       const width = Math.round(view.width * view.scale);
@@ -639,8 +788,12 @@ export function createFlowRenderer(
         gl.useProgram(flow);
         gl.bindVertexArray(array);
         gl.bindTexture(gl.TEXTURE_2D, data);
-        // The left end, plus what smoothing reaches beyond it.
-        loadAround(T, 2 * p.now * p.travel + 0.3);
+        const isLookingBack = p.lookingBack > 0;
+        const perColumn = isLookingBack ? (2 * p.travel) / (columns - 1) : 0;
+        const level = isLookingBack ? levelFor(perColumn) : 0;
+        const rounding = ROUNDING * (1 - p.lookingBack);
+        const reach = historyOf(p) + SMOOTHING_REACH + 2 * perColumn;
+        loadAround(T, reach, level);
         gl.uniform1i(at.uData, 0);
         gl.uniform2f(at.uSize, view.width, view.height);
         gl.uniform1f(at.uT, T);
@@ -655,7 +808,14 @@ export function createFlowRenderer(
         gl.uniform1f(at.uPitch, p.textureScale * unit);
         gl.uniform1f(at.uClock, T * p.simmer);
         gl.uniform1f(at.uHeight, view.height);
-        gl.uniform2f(at.uString, p.now * view.width, p.travel);
+        gl.uniform4f(
+          at.uString,
+          p.now * view.width,
+          p.travel,
+          rounding * rounding,
+          rounding,
+        );
+        gl.uniform3f(at.uPast, p.lookingBack, level, p.lookingBack * perColumn);
         gl.uniform1f(at.uWire, p.wire);
         gl.uniform4f(at.uMotion, p.damping, p.dispersion, p.pulse, p.focus);
         gl.uniform4f(
@@ -677,7 +837,12 @@ export function createFlowRenderer(
         gl.uniform4f(at.uFill, p.body, p.contour, p.haze, p.grain);
         gl.uniform3f(at.uLight, p.glow, p.flare, p.weld);
         gl.uniform1f(at.uBeat, p.beatBeam * beatLight(beats, T, p.beatDecay));
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, columns * 2, count);
+        gl.drawArraysInstanced(
+          gl.TRIANGLE_STRIP,
+          0,
+          columns * 2,
+          isLookingBack ? countLookingBack : count,
+        );
       }
     },
     dispose() {
@@ -687,6 +852,32 @@ export function createFlowRenderer(
       gl.deleteProgram(flow);
     },
   };
+}
+
+function pagesOf({ kind }: FlowLayer): number {
+  return kind === ECHO ? ECHO_PAGES : PAGES;
+}
+
+function rowsOf({ kind }: FlowLayer): number {
+  return kind === ECHO ? ECHO_PAGES : PAGES * LEVELS;
+}
+
+function lineAt({ line }: FlowLayer, level: number): Float32Array {
+  return level === 0 ? line.data : line.coarser![level - 1];
+}
+
+/**
+ * Which line to read when a column stands for this many seconds: 0 is the line
+ * itself. A fraction blends two, within the range where neither skips frames.
+ */
+function levelFor(perColumn: number): number {
+  const ideal = clamp(
+    Math.log(perColumn / HOP) / Math.log(COARSENING),
+    0,
+    LEVELS - 1,
+  );
+  const finer = Math.floor(ideal);
+  return finer + smoothstep(0.1, 0.5, ideal - finer);
 }
 
 function clamp(v: number, lo: number, hi: number): number {

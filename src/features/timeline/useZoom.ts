@@ -6,7 +6,6 @@
 import { useSignals } from '@preact/signals-react/runtime';
 import {
   MAX_PIXELS_PER_SECOND,
-  MIN_PIXELS_PER_SECOND,
   signals as zoomSignals,
   zoomIn,
   zoomOut,
@@ -26,7 +25,7 @@ export function useZoom() {
       return zoomSignals.pixelsPerSecond.value >= MAX_PIXELS_PER_SECOND;
     },
     get isMinZoom(): boolean {
-      return zoomSignals.pixelsPerSecond.value <= MIN_PIXELS_PER_SECOND;
+      return zoomSignals.pixelsPerSecond.value <= zoomSignals.widestZoom.value;
     },
 
     // --- Actions ---
