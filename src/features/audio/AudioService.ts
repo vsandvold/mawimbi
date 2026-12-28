@@ -5,6 +5,7 @@
 // slice of the audio engine. AudioService ties them together and
 // provides the shared Tone.js context and transport.
 
+import { effect } from '@preact/signals-react';
 import * as Tone from 'tone';
 import PlaybackService from '../playback/PlaybackService';
 import RecordingService from '../recording/RecordingService';
@@ -14,6 +15,7 @@ import TranscriptionService from '../transcription/TranscriptionService';
 import AnalysisWorkerClient from '../analysis/AnalysisWorkerClient';
 import { hasActivePreviewOverlay } from '../analysis/previewOverlayRegistry';
 import TrackAnalysisCache from '../analysis/TrackAnalysisCache';
+import { logDropouts, readDropouts, type Dropouts } from './dropouts';
 
 // Reduce scheduling lookahead from the default 0.1s to 0.05s for lower
 // recording latency while keeping enough headroom to avoid scheduling glitches
@@ -39,6 +41,8 @@ class AudioService {
   readonly trackAnalysis: TrackAnalysisCache;
   readonly analysisWorker: AnalysisWorkerClient;
 
+  private readonly nativeContext: AudioContext;
+
   private static instance: AudioService;
 
   private constructor() {
@@ -46,6 +50,8 @@ class AudioService {
     const context = Tone.getContext();
 
     const nativeContext = getNativeContext(context);
+    this.nativeContext = nativeContext;
+    logDropouts(nativeContext);
     this.playbackService = new PlaybackService(
       transport,
       // Read each time: the browser revises its estimate while it plays.
@@ -57,6 +63,18 @@ class AudioService {
     this.transcriptionService = new TranscriptionService();
     this.trackAnalysis = new TrackAnalysisCache();
     this.analysisWorker = new AnalysisWorkerClient();
+
+    // A sound that drops out of a recording is lost, an analysis can wait.
+    effect(() => {
+      const isRecording = this.recordingService.isTransportLocked();
+      for (const analyser of [
+        this.analysisWorker,
+        this.classificationService,
+      ]) {
+        if (isRecording) analyser.hold();
+        else analyser.release();
+      }
+    });
 
     // Fire-and-forget classification when a track is created
     this.trackService.setOnTrackCreated((trackId, audioBuffer) => {
@@ -112,6 +130,10 @@ class AudioService {
         { once: true },
       );
     });
+  }
+
+  getDropouts(): Dropouts | null {
+    return readDropouts(this.nativeContext);
   }
 
   getDestination(): Tone.ToneAudioNode {

@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import * as Tone from 'tone';
 import { STEREO_GAIN_DB } from '../channelVolume';
 import EffectsChain from '../EffectsChain';
-import MixerService, { AudioChannel } from '../MixerService';
+import MixerService, { AudioChannel, REST_DELAY_MS } from '../MixerService';
 import SharedSpace, { SpaceSend } from '../SharedSpace';
 import type TrackPlayer from '../TrackPlayer';
 
@@ -284,5 +284,50 @@ describe('AudioChannel', () => {
       audioChannel.dispose();
       expect(player.dispose).toHaveBeenCalled();
     });
+  });
+});
+
+describe('rest', () => {
+  function makeChannel() {
+    const player = { rest: vi.fn(), wake: vi.fn(), dispose: vi.fn() };
+    const effects = makeEffectsChain();
+    const channel = new AudioChannel(
+      'track-1',
+      player as unknown as TrackPlayer,
+      makeChainEndpoint() as Tone.Channel,
+      effects,
+      makeSpaceSend(),
+    );
+    return { player, channel };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('comes after a while, and once', () => {
+    const { player, channel } = makeChannel();
+    channel.rest();
+    expect(player.rest).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(REST_DELAY_MS);
+    channel.rest();
+    vi.advanceTimersByTime(REST_DELAY_MS);
+    expect(player.rest).toHaveBeenCalledOnce();
+
+    channel.wake();
+    channel.wake();
+    expect(player.wake).toHaveBeenCalledOnce();
+  });
+
+  it.each(['wake', 'dispose'] as const)('is called off by %s', (call) => {
+    const { player, channel } = makeChannel();
+    channel.rest();
+    channel[call]();
+    vi.advanceTimersByTime(REST_DELAY_MS);
+    expect(player.rest).not.toHaveBeenCalled();
+    expect(player.wake).not.toHaveBeenCalled();
   });
 });

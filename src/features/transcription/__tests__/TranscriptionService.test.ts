@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { vi } from 'vitest';
+import IdleTimer, { IDLE_MS } from '../../../shared/IdleTimer';
 import TranscriptionService from '../TranscriptionService';
 import type { TranscriptionSegment } from '../types';
 import {
@@ -187,6 +188,19 @@ describe('TranscriptionService', () => {
   });
 
   describe('worker-based transcription', () => {
+    it('unloads the model when nothing follows', async () => {
+      const start = vi.spyOn(IdleTimer.prototype, 'start');
+      const promise = service.transcribe('track-1', createAudioBuffer());
+      await waitForWorkerRequest(1);
+      expect(start).not.toHaveBeenCalled();
+      vi.useFakeTimers();
+      await simulateWorkerResult('en', sampleSegments);
+      vi.advanceTimersByTime(IDLE_MS);
+      vi.useRealTimers();
+      expect(mockWorker.terminate).toHaveBeenCalledOnce();
+      await promise;
+    });
+
     it('stores the result in the transcriptions signal', async () => {
       const buffer = createAudioBuffer();
       const promise = service.transcribe('track-1', buffer);

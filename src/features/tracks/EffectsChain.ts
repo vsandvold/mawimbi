@@ -194,6 +194,7 @@ class EffectsChain {
   };
   private echoSync: EchoSync | null = null;
   private nodes: EffectNodes = {};
+  private isResting = false;
 
   constructor(source: Tone.ToneAudioNode, destination: Tone.ToneAudioNode) {
     this.source = source;
@@ -205,6 +206,7 @@ class EffectsChain {
     const clamped = clampAmount(amount);
     const wasActive = this.isActive(effectId);
     this.amounts[effectId] = clamped;
+    if (this.isResting) return;
 
     if (clamped > MIN_EFFECT_AMOUNT) {
       this.ensureNode(effectId);
@@ -250,6 +252,26 @@ class EffectsChain {
 
   getEchoSync(): EchoSync | null {
     return this.echoSync;
+  }
+
+  /**
+   * For a track that nobody hears. Nodes that are only disconnected would play
+   * the echoes from before when it is heard again, so they go.
+   */
+  rest(): void {
+    this.isResting = true;
+    this.source.disconnect();
+    this.dispose();
+  }
+
+  wake(): void {
+    this.isResting = false;
+    for (const effectId of INSERT_ORDER) {
+      if (!this.isActive(effectId)) continue;
+      this.ensureNode(effectId);
+      this.snapAmount(effectId, this.amounts[effectId]);
+    }
+    this.rewire();
   }
 
   dispose(): void {

@@ -8,6 +8,11 @@ import SharedSpace, { SpaceSend } from './SharedSpace';
 import TrackPlayer from './TrackPlayer';
 
 const VOLUME_RAMP_SECONDS = 0.1;
+/**
+ * Longer than a mute takes to be heard, and than most changes of mind. A solo
+ * that is only tried does not take the effects apart.
+ */
+export const REST_DELAY_MS = 1000;
 
 class MixerService {
   private audioChannelRepository: AudioChannelRepository;
@@ -85,6 +90,8 @@ export class AudioChannel {
   private effectsChain: EffectsChain;
   private spaceSend: SpaceSend;
   private normalizationGainDb: number;
+  private restTimer: ReturnType<typeof setTimeout> | undefined;
+  private isResting = false;
 
   constructor(
     id: string,
@@ -103,10 +110,33 @@ export class AudioChannel {
   }
 
   dispose(): void {
+    clearTimeout(this.restTimer);
     this.player.dispose();
     this.effectsChain.dispose();
     this.channel.dispose();
     this.spaceSend.dispose();
+  }
+
+  /**
+   * To be called when mute and solo leave nothing to hear. A muted track with
+   * effects costs as much as one that is heard, so its sound and effects stop.
+   */
+  rest(): void {
+    clearTimeout(this.restTimer);
+    if (this.isResting) return;
+    this.restTimer = setTimeout(() => {
+      this.isResting = true;
+      this.player.rest();
+      this.effectsChain.rest();
+    }, REST_DELAY_MS);
+  }
+
+  wake(): void {
+    clearTimeout(this.restTimer);
+    if (!this.isResting) return;
+    this.isResting = false;
+    this.effectsChain.wake();
+    this.player.wake();
   }
 
   /** Exchanges what is played, at the same place in the song. */

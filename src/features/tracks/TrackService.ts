@@ -317,6 +317,23 @@ class TrackService {
     return this.audioSourceRepository.get(trackId)?.audioBuffer;
   }
 
+  /** Memory that decoded sound takes, with what is rendered for the pitch. */
+  getSoundBytes(): number {
+    const buffers = new Set<AudioBuffer>();
+    for (const trackId of this.signalStore.keys()) {
+      const original = this.retrieveAudioBuffer(trackId);
+      const played = this.retrieveSound(trackId);
+      if (original) buffers.add(original);
+      if (played) buffers.add(played.recording);
+      played?.pieces.forEach((piece) => buffers.add(piece));
+    }
+    return [...buffers].reduce(
+      (sum, { length, numberOfChannels }) =>
+        sum + length * numberOfChannels * Float32Array.BYTES_PER_ELEMENT,
+      0,
+    );
+  }
+
   retrieveNormalizationGainDb(trackId: string): number {
     return this.audioSourceRepository.get(trackId)?.normalizationGainDb ?? 0;
   }
@@ -498,6 +515,18 @@ class TrackService {
         const isMix = alone === null;
         channel.mute = isMix ? signals.mute.value : alone !== trackId;
         channel.solo = isMix && signals.solo.value;
+      }),
+    );
+
+    disposers.push(
+      effect(() => {
+        const alone = this._aloneTrackId.value;
+        const isHeard =
+          alone === null
+            ? !this._mutedTracks.value.includes(trackId)
+            : alone === trackId;
+        if (isHeard) channel.wake();
+        else channel.rest();
       }),
     );
 

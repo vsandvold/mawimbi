@@ -180,13 +180,24 @@ export function analyseCQT(
   length: number,
   onMagnitudes: (magnitudes: Float32Array) => void,
 ): void {
+  for (const magnitudes of readCQT(channelData, sampleRate, length)) {
+    onMagnitudes(magnitudes);
+  }
+}
+
+/** The same, frame by frame, for a caller that does something in between. */
+export function* readCQT(
+  channelData: Float32Array[],
+  sampleRate: number,
+  length: number,
+): Generator<Float32Array, void> {
   const kernel = computeKernel(sampleRate);
   const signal = mixToMono(channelData, length);
   const magnitudes = new Float32Array(kernel.numberBins);
   const frameCount = Math.floor(length / sampleRate / HOP_SECONDS);
   for (let f = 0; f < frameCount; f++) {
     computeMagnitudes(signal, kernel, (f + 1) * kernel.hopSize, magnitudes);
-    onMagnitudes(magnitudes);
+    yield magnitudes;
   }
 }
 

@@ -7,6 +7,7 @@ import { isPercussionLabel } from '../classification/instrumentLabels';
 import { type PreviewWindowRequest } from '../workstation/effectsPreview';
 import { type Clip } from '../tracks/clips';
 import { resolveEchoSync } from '../tracks/echoSync';
+import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
@@ -48,17 +49,23 @@ const StringTrack = ({
     trackHook.retrieveNormalizationGainDb(trackId),
   );
 
+  const echoSync = resolveEchoSync(track.echoSync, track.tempo);
   const analysis = useTrackAnalysis(
     trackId,
     audioBuffer,
     sound,
     effects,
-    resolveEchoSync(track.echoSync, track.tempo),
+    echoSync,
   );
   const { previewOverlay: preview, reportVisibleWindow } = usePreviewOverlay(
     trackId,
     sound?.audioBuffer,
-    analysis?.effectsParamsHash,
+    analysis,
+    {
+      effects: effects ?? DEFAULT_EFFECT_AMOUNTS,
+      echoSync,
+      pitchSemitones: sound?.semitones,
+    },
   );
 
   useLayoutEffect(() => {

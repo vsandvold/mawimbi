@@ -215,6 +215,26 @@ it('never lets an older commit land on a newer one', async () => {
   expect(result.current!.effectsParamsHash).toBe(hashEffectAmounts(WETTER));
 });
 
+it('stops the work on a commit when the next one comes', async () => {
+  const { rerender, unmount } = await mount();
+  const getSignal = (mock: typeof render, index: number) =>
+    mock.mock.lastCall![index] as AbortSignal;
+  render.mockReturnValueOnce(deferred().promise);
+  rerender({ effects: WET, sound: ORIGINAL });
+  await settle();
+  const rendering = getSignal(render, 3);
+  expect(rendering.aborted).toBe(false);
+  rerender({ effects: WETTER, sound: ORIGINAL });
+  expect(rendering.aborted).toBe(true);
+
+  await settle();
+  const analysing = getSignal(analysisWorker.analysePercepts, 1);
+  expect(analysing.aborted).toBe(false);
+  unmount();
+  expect(analysing.aborted).toBe(true);
+  expect(warn).not.toHaveBeenCalled();
+});
+
 it('drops a commit that is taken back at once', async () => {
   const { result, rerender } = await mount();
   const slow = deferred();
@@ -249,7 +269,12 @@ it('restores a deleted track that comes back', async () => {
 it('hears a shifted track, but reads the notes from the original', async () => {
   const { result } = await mount(WET, SHIFTED);
   const hash = hashEffectAmounts(WET, null, 3);
-  expect(render).toHaveBeenCalledWith(SHIFTED.audioBuffer, WET, null);
+  expect(render).toHaveBeenCalledWith(
+    SHIFTED.audioBuffer,
+    WET,
+    null,
+    expect.any(AbortSignal),
+  );
   expect(result.current).toMatchObject({
     effectsParamsHash: hash,
     pitchSemitones: 3,
