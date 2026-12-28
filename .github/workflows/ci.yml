@@ -44,7 +44,11 @@ jobs:
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56.x couldn't install
     # Chromium on. Now on 1.63 — unpin once 26.04 support is verified (kb/environment.md).
     runs-on: ubuntu-24.04
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
+    # Half an hour a run: after several merges in a row, master's tests run for
+    # the first and the latest. Pull requests do not wait for each other.
+    concurrency:
+      group: e2e-${{ github.event_name == 'push' && github.ref || github.run_id }}
     steps:
       - uses: actions/checkout@v7
 

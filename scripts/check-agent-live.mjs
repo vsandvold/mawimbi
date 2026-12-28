@@ -1,6 +1,6 @@
 // The agent's server as it is deployed (spec 012, goal 7): nobody gets in
 // without an invitation, and nobody can ask all the time. Costs nothing, as no
-// request reaches Claude. Run it by hand after a deploy, and again after a
+// request reaches Claude. Runs daily on GitHub (live.yml). Run it by hand after a
 // change to Identity in Netlify:
 //
 //   node scripts/check-agent-live.mjs [https://another-address]
