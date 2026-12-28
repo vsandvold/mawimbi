@@ -50,6 +50,7 @@ const PhantomScroller = forwardRef<HTMLDivElement, PhantomScrollerProps>(
         })}
         style={style}
         onClick={onClick}
+        onContextMenu={isDragged ? preventDefault : undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -66,6 +67,9 @@ const PhantomScroller = forwardRef<HTMLDivElement, PhantomScrollerProps>(
     );
   },
 );
+
+/** A finger that holds something must not open a menu. */
+const preventDefault = (event: React.MouseEvent) => event.preventDefault();
 
 PhantomScroller.displayName = 'PhantomScroller';
 

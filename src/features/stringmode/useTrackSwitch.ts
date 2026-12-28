@@ -1,7 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type FocusSheet } from '../timeline/timelineTrackTier';
-import { useTimelineGesture } from '../timeline/useTimelineGesture';
+import {
+  type HoldHandlers,
+  useTimelineGesture,
+} from '../timeline/useTimelineGesture';
 import {
   type FocusStop,
   getNeighbourStop,
@@ -14,8 +17,8 @@ import { TrackLight } from './TrackLight';
 import { type FlowEngine } from './useFlowEngine';
 
 /**
- * Changes the track in focus, or goes to the whole mix, by a swipe while a drawer is open or by a step,
- * and lets the light go along. Sets no React state while the finger moves.
+ * Changes the track in focus, or goes to the whole mix, by a swipe while a
+ * drawer is open or by a step, and lets the light go along. Sets no React state while the finger moves.
  */
 export function useTrackSwitch(
   stops: readonly FocusStop[],
@@ -23,6 +26,7 @@ export function useTrackSwitch(
   stageRef: RefObject<HTMLElement | null>,
   sheet: FocusSheet,
   isReduced: boolean,
+  hold: HoldHandlers,
 ) {
   const recording = useRecordingService();
   const isReducedRef = useRef(isReduced);
@@ -62,6 +66,7 @@ export function useTrackSwitch(
       light.follow(current, neighbour, Math.abs(progress));
     },
     onReleaseTrack: (step) => (step ? stepTrack(step) : showFocus()),
+    hold,
   });
 
   return { ...gesture, stepTrack };

@@ -19,7 +19,8 @@ const PlacingControls = ({
   onOnBeatChange,
   hasBeat,
 }: PlacingControlsProps) => (
-  <div className="edit-sheet__row">
+  <div className="part-drawer__placing">
+    <p className="part-drawer__placing-hint">Go to where it should begin</p>
     <ActionButton
       label={isCopy ? 'Copy here' : 'Move here'}
       icon={<Check />}

@@ -318,7 +318,7 @@ const Workstation = (props: WorkstationProps) => {
         onOpenChange={handleEditOpenChange}
         onHeightChange={handleContentSheetHeightChange}
         onGoTo={handleGoTo}
-        onShowEffects={toggleEffects}
+        onDrawerChange={setActiveSheet}
         tracks={tracks}
         beats={grid}
         undo={undo}

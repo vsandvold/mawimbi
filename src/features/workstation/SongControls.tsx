@@ -4,17 +4,19 @@ import {
   Copy,
   Magnet,
   MoveHorizontal,
-  Play,
-  Repeat,
-  Trash2,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { useState } from 'react';
 import { type Track } from '../tracks/types';
+import DrawerActions from './DrawerActions';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
 import EditPath from './EditPath';
+import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
+import { type MovedByHand } from './MovedByHand';
+import PartDrawer, { type DrawerName } from './PartDrawer';
+import PartSliders from './PartSliders';
 import PlacingControls from './PlacingControls';
 import { type SongPlacing, useSongEditing } from './useSongEditing';
 
@@ -25,7 +27,12 @@ type SongControlsProps = {
   onOnBeatChange: (isOnBeat: boolean) => void;
   /** Whether one was found. `beats` are even ones otherwise. */
   hasBeat: boolean;
+  movedByHand: MovedByHand;
   onGoTo: (time: number, history?: number) => void;
+  onDrawerChange: (drawer: DrawerName) => void;
+  statusSlot: StatusSlot;
+  isMoreOpen: boolean;
+  onMoreChange: (isOpen: boolean) => void;
 };
 
 /** Edits a section of the whole song, or all of it. */
@@ -35,13 +42,19 @@ const SongControls = ({
   isOnBeat,
   onOnBeatChange,
   hasBeat,
+  movedByHand,
   onGoTo,
+  onDrawerChange,
+  statusSlot,
+  isMoreOpen,
+  onMoreChange,
 }: SongControlsProps) => {
   const [asked, setAsked] = useState<SongPlacing | null>(null);
   const editing = useSongEditing({
     tracks,
     beats,
     isOnBeat,
+    movedByHand,
     placing: asked,
     onPlacingChange: setAsked,
     onGoTo,
@@ -56,65 +69,71 @@ const SongControls = ({
   const stepName = isOnBeat ? 'beat' : 'moment';
 
   return (
-    <div className="edit-sheet">
-      <EditPath
-        steps={[
-          { width: 'all', name: 'Mix' },
-          {
-            width: 'section',
-            name: 'Section',
-            number: editing.sectionNumber,
-          },
-        ]}
-        selected={isAll ? 'all' : 'section'}
-        onSelect={(width) =>
-          editing.select(width === 'all' ? 'all' : 'section')
+    <PartDrawer
+      className="edit-sheet"
+      drawer="edit"
+      onDrawerChange={onDrawerChange}
+      path={
+        <EditPath
+          steps={[
+            { width: 'all', name: 'Mix' },
+            {
+              width: 'section',
+              name: 'Section',
+              number: editing.sectionNumber,
+            },
+          ]}
+          selected={isAll ? 'all' : 'section'}
+          onSelect={(width) =>
+            editing.select(width === 'all' ? 'all' : 'section')
+          }
+          disabled={placing !== null}
+          previous={
+            <IconButton
+              title={`Previous ${stepName}`}
+              onClick={() => editing.step(-1)}
+              disabled={!editing.canStep(-1)}
+            >
+              <ChevronLeft />
+            </IconButton>
+          }
+          next={
+            <IconButton
+              title={`Next ${stepName}`}
+              onClick={() => editing.step(1)}
+              disabled={!editing.canStep(1)}
+            >
+              <ChevronRight />
+            </IconButton>
+          }
+        />
+      }
+      actions={
+        !placing && (
+          <DrawerActions
+            canListen={!isEmpty}
+            onListen={editing.listen}
+            canRemove={!isEmpty && !isAll}
+            onRemove={editing.remove}
+            canRepeat={!isEmpty}
+            onRepeat={editing.repeat}
+            isMoreOpen={isMoreOpen}
+            onMoreChange={onMoreChange}
+          />
+        )
+      }
+    >
+      <EditStatus
+        slot={statusSlot}
+        name={
+          placing
+            ? `To ${formatPosition(editing.placeTime)}`
+            : `${formatPosition(part.start)} – ${formatPosition(part.end)}`
         }
-        disabled={placing !== null}
-        previous={
-          <IconButton
-            title={`Previous ${stepName}`}
-            onClick={() => editing.step(-1)}
-            disabled={!editing.canStep(-1)}
-          >
-            <ChevronLeft />
-          </IconButton>
-        }
-        next={
-          <IconButton
-            title={`Next ${stepName}`}
-            onClick={() => editing.step(1)}
-            disabled={!editing.canStep(1)}
-          >
-            <ChevronRight />
-          </IconButton>
+        detail={
+          placing ? '' : describeLength(part, isOnBeat, editing.isRendering)
         }
       />
-
-      <div className="edit-sheet__row">
-        <div className="edit-sheet__selection" role="status">
-          <span className="edit-sheet__name">
-            {placing
-              ? `To ${formatPosition(editing.placeTime)}`
-              : `${formatPosition(part.start)} – ${formatPosition(part.end)}`}
-          </span>
-          <span className="edit-sheet__detail">
-            {placing
-              ? 'Go to where it should begin'
-              : describeLength(part, isOnBeat, editing.isRendering)}
-          </span>
-        </div>
-        {!placing && (
-          <IconButton
-            title="Hear it"
-            onClick={editing.listen}
-            disabled={isEmpty}
-          >
-            <Play />
-          </IconButton>
-        )}
-      </div>
-
       {placing ? (
         <PlacingControls
           {...common}
@@ -122,63 +141,49 @@ const SongControls = ({
           onPlace={editing.place}
           onCancel={editing.cancelPlacing}
         />
+      ) : isMoreOpen ? (
+        <div className="part-drawer__more">
+          <ToggleButton
+            label="Fade in"
+            icon={<TrendingUp />}
+            isOn={editing.isFadedIn}
+            onClick={() => editing.toggleFade('in')}
+            disabled={isEmpty}
+          />
+          <ToggleButton
+            label="Fade out"
+            icon={<TrendingDown />}
+            isOn={editing.isFadedOut}
+            onClick={() => editing.toggleFade('out')}
+            disabled={isEmpty}
+          />
+          <ToggleButton
+            label="On beat"
+            icon={<Magnet />}
+            isOn={isOnBeat}
+            onClick={() => {
+              if (!isOnBeat) editing.alignToBeat();
+              onOnBeatChange(!isOnBeat);
+            }}
+            disabled={!hasBeat}
+          />
+          <ActionButton
+            label="Copy to"
+            icon={<Copy />}
+            onClick={() => editing.startPlacing(true)}
+            disabled={isEmpty || isAll}
+          />
+          <ActionButton
+            label="Move to"
+            icon={<MoveHorizontal />}
+            onClick={() => editing.startPlacing(false)}
+            disabled={isEmpty || isAll}
+          />
+        </div>
       ) : (
-        <>
-          <div className="edit-sheet__row">
-            <ActionButton
-              label="Remove"
-              icon={<Trash2 />}
-              onClick={editing.remove}
-              disabled={isEmpty || isAll}
-            />
-            <ActionButton
-              label="Repeat"
-              icon={<Repeat />}
-              onClick={editing.repeat}
-              disabled={isEmpty}
-            />
-            <ActionButton
-              label="Copy to"
-              icon={<Copy />}
-              onClick={() => editing.startPlacing(true)}
-              disabled={isEmpty || isAll}
-            />
-            <ActionButton
-              label="Move to"
-              icon={<MoveHorizontal />}
-              onClick={() => editing.startPlacing(false)}
-              disabled={isEmpty || isAll}
-            />
-          </div>
-          <div className="edit-sheet__row">
-            <ToggleButton
-              label="Fade in"
-              icon={<TrendingUp />}
-              isOn={editing.isFadedIn}
-              onClick={() => editing.toggleFade('in')}
-              disabled={isEmpty}
-            />
-            <ToggleButton
-              label="Fade out"
-              icon={<TrendingDown />}
-              isOn={editing.isFadedOut}
-              onClick={() => editing.toggleFade('out')}
-              disabled={isEmpty}
-            />
-            <ToggleButton
-              label="On beat"
-              icon={<Magnet />}
-              isOn={isOnBeat}
-              onClick={() => {
-                if (!isOnBeat) editing.alignToBeat();
-                onOnBeatChange(!isOnBeat);
-              }}
-              disabled={!hasBeat}
-            />
-          </div>
-        </>
+        <PartSliders changes={editing.changes} />
       )}
-    </div>
+    </PartDrawer>
   );
 };
 

@@ -11,6 +11,7 @@ import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
+import { useClipsPreview } from '../selection/useClipsPreview';
 import { useTrackService } from '../tracks/useTrackService';
 import { type FlowEngine } from './useFlowEngine';
 import { faderGain, trackHue } from './trackLook';
@@ -41,7 +42,8 @@ const StringTrack = ({
   const { scene, lines, windows } = engine;
   const trackHook = useTrackService();
   const audioBuffer = trackHook.retrieveAudioBuffer(trackId);
-  const clips = useClips(track);
+  const playedClips = useClips(track);
+  const clips = useClipsPreview(trackId) ?? playedClips;
   const sound = trackHook.getPitchState(trackId)?.sound;
   const { volume } = useTrackVolume(trackId);
   const gain = faderGain(

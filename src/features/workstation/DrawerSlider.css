@@ -1,0 +1,88 @@
+.drawer-slider {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 50px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--foreground);
+  line-height: 1.2;
+  cursor: ew-resize;
+  /* Dragged by JS. The browser must not take the finger away. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.drawer-slider:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+
+.drawer-slider[aria-disabled='true'] {
+  cursor: default;
+}
+
+.drawer-slider[aria-disabled='true'] > * {
+  opacity: 0.6;
+}
+
+.drawer-slider__fill {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+
+.drawer-slider__mark {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--foreground);
+}
+
+.drawer-slider__end {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  font-size: 18px;
+}
+
+.drawer-slider__end--less {
+  left: 9px;
+}
+
+.drawer-slider__end--more {
+  right: 9px;
+}
+
+.drawer-slider__label,
+.drawer-slider__value,
+.drawer-slider__reason {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-slider__label {
+  font-size: 13px;
+}
+
+.drawer-slider__value {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawer-slider__reason {
+  font-size: 12px;
+}

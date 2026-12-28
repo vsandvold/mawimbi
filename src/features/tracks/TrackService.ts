@@ -21,6 +21,7 @@ import {
 } from './EffectsChain';
 import { getClipEnd, getClips, type Clip } from './clips';
 import { type ClipSound } from './playClips';
+import { type NoteSound } from './soundNote';
 import { type EchoSync } from './echoSync';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
@@ -409,6 +410,11 @@ class TrackService {
 
   setClips(trackId: TrackId, clips: Clip[]): void {
     this.pieces.get(trackId)?.setClips(clips);
+  }
+
+  /** A note of the track at once, through its effects. */
+  soundNote(trackId: TrackId, note: NoteSound): void {
+    this.mixer.retrieveChannel(trackId)?.soundNote(note);
   }
 
   // --- Pitch ---

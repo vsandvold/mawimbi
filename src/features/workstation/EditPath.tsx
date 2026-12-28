@@ -33,10 +33,10 @@ const EditPath = ({
 }: EditPathProps) => {
   const last = steps.findIndex(({ width }) => width === selected);
   return (
-    <div className="edit-sheet__row">
+    <>
       {previous}
       <div
-        className="edit-sheet__path"
+        className="part-drawer__steps"
         role="group"
         aria-label="What is selected"
       >
@@ -46,8 +46,8 @@ const EditPath = ({
             type="button"
             className={
               index <= last
-                ? 'edit-sheet__button edit-sheet__step--within'
-                : 'edit-sheet__button'
+                ? 'part-drawer__button part-drawer__step--within'
+                : 'part-drawer__button'
             }
             aria-pressed={width === selected}
             onClick={() => onSelect(width)}
@@ -58,7 +58,7 @@ const EditPath = ({
         ))}
       </div>
       {next}
-    </div>
+    </>
   );
 };
 

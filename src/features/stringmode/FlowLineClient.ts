@@ -23,6 +23,11 @@ export class FlowLineClient {
   private worker: Worker | null = null;
   private fallback: FlowLineBuilder | null = null;
   private isFlushQueued = false;
+  /**
+   * Whether the worker has not answered yet. What changes meanwhile waits, so
+   * that a finger which drags does not leave a queue of lines behind it.
+   */
+  private isBuilding = false;
 
   constructor(private readonly onLines: OnLines) {}
 
@@ -45,6 +50,7 @@ export class FlowLineClient {
   dispose(): void {
     this.worker?.terminate();
     this.worker = null;
+    this.isBuilding = false;
     this.fallback = null;
   }
 
@@ -58,6 +64,7 @@ export class FlowLineClient {
   }
 
   private flush(): void {
+    if (this.isBuilding) return;
     if (!this.worker && !this.fallback) this.start();
     const changes: SoundChanges = {
       changed: [...this.changed],
@@ -65,8 +72,12 @@ export class FlowLineClient {
     };
     this.changed.clear();
     this.removed.clear();
-    if (this.worker) this.worker.postMessage(changes);
-    else if (this.fallback) this.deliver(this.fallback.apply(changes));
+    if (this.worker) {
+      this.isBuilding = true;
+      this.worker.postMessage(changes);
+    } else if (this.fallback) {
+      this.deliver(this.fallback.apply(changes));
+    }
   }
 
   /** A new builder knows nothing yet, so it is told about every track. */
@@ -83,8 +94,11 @@ export class FlowLineClient {
         type: 'module',
       },
     );
-    this.worker.onmessage = (event: MessageEvent<BuiltLines>) =>
+    this.worker.onmessage = (event: MessageEvent<BuiltLines>) => {
+      this.isBuilding = false;
       this.deliver(event.data);
+      if (this.changed.size > 0 || this.removed.size > 0) this.flush();
+    };
     this.worker.onerror = (event) => {
       console.error('[string-mode] Line worker failed:', event.message);
       this.dispose();

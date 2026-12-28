@@ -37,6 +37,8 @@ import { useTrackInFocus } from '../selection/useTrackInFocus';
 import { DEFAULT_PIXELS_PER_SECOND } from '../timeline/zoomSignals';
 import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
+import GestureHint from './GestureHint';
+import LiftedPart, { type LiftedPartHandle } from './LiftedPart';
 import LiveTrack from './LiveTrack';
 import OverviewStrip from './OverviewStrip';
 import RemovedNote from './RemovedNote';
@@ -104,8 +106,14 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const canSelectMix = sheet === 'edit';
     const stops = getStops(tracks, canSelectMix);
     const isMixSelected = canSelectMix && isMixInFocus;
+    const liftedPartRef = useRef<LiftedPartHandle>(null);
     const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
-      useTrackSwitch(stops, engine, phantomRef, sheet, isReduced);
+      useTrackSwitch(stops, engine, phantomRef, sheet, isReduced, {
+        onLift: (at) => liftedPartRef.current?.lift(at),
+        onDrag: (kind, amount, at) =>
+          liftedPartRef.current?.drag(kind, amount, at),
+        onLetGo: (isReleased) => liftedPartRef.current?.letGo(isReleased),
+      });
     const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef);
     useSelectionLight(engine);
     const {
@@ -226,6 +234,11 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           getSilentNote={() => getSelectedNotes()?.silent ?? null}
           style={getDrawerBottomStyle(drawerHeight)}
         />
+        <LiftedPart
+          ref={liftedPartRef}
+          style={getDrawerBottomStyle(drawerHeight)}
+        />
+        {!recording.isTransportLocked && <GestureHint sheet={sheet} />}
         {isDrawerOpen && stops.length > 1 && !recording.isTransportLocked && (
           <TrackSwitcher
             tracks={tracks}

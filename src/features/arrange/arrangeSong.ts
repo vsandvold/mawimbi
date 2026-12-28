@@ -10,7 +10,9 @@ import {
   type Timing,
   WHOLE_NOTE_BEATS,
 } from './arrangeParts';
-import { type NewId } from './operations';
+import { selectRange } from './arrangeTrack';
+import { getSpans } from './noteSelection';
+import { changeGain, type NewId } from './operations';
 
 /** For each track in the order given, `null` for one that is as recorded. */
 export type ArrangedClips = (Clip[] | null)[];
@@ -94,6 +96,23 @@ export function moveTime(
         { start: target, end: Infinity, at: target },
       ];
   return arrangeParts(parts, stretches, timing, newId);
+}
+
+/** Softer or louder from now on, all of it if no span is given. */
+export function changeSongGain(
+  parts: readonly Part[],
+  span: Span | null,
+  changeDb: number,
+  timing: Timing,
+  newId?: NewId,
+): ArrangedClips {
+  return parts.map((part) => {
+    const { clips, recording } = part;
+    const spans = span
+      ? selectRange(part, span, timing).spans
+      : getSpans([], 'all', clips, recording);
+    return changeGain(clips, spans, changeDb, recording, newId);
+  });
 }
 
 function take(span: Span, at: number): Stretch {

@@ -33,7 +33,7 @@ const move = (x: number, y: number, pointerId = 1): GestureEvent => ({
   x,
   y,
 });
-const HELD: GestureEvent = { type: 'held' };
+const HELD: GestureEvent = { type: 'held', x: 0, y: 0 };
 const up = (pointerId = 1): GestureEvent => ({ type: 'up', pointerId });
 
 const after = (...events: GestureEvent[]): Gesture =>
@@ -84,6 +84,16 @@ describe('what is lifted', () => {
     expect(intentAfter(...lifted, move(0, FAR), move(90, FAR))).toBe('pitch');
     expect(intentAfter(...lifted, move(FAR, 0))).toBe('time');
     expect(intentAfter(...lifted, down({ drawer: 'edit' }, 2))).toBe('length');
+  });
+
+  it('has its direction from where the finger is when it lifts', () => {
+    const trembled = [
+      down({ drawer: 'edit' }),
+      move(7, 0),
+      { type: 'held', x: 7, y: 0 } as const,
+    ];
+    expect(intentAfter(...trembled, move(9, 5))).toBe('lift');
+    expect(intentAfter(...trembled, move(9, FAR))).toBe('pitch');
   });
 
   it('is over with either finger of two', () => {

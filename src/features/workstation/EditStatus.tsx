@@ -1,0 +1,19 @@
+import { createPortal } from 'react-dom';
+
+/** Set by the drawer. What is selected stands beside the track's name. */
+export type StatusSlot = HTMLElement | null;
+
+type EditStatusProps = { slot: StatusSlot; name: string; detail: string };
+
+/** What is selected, and what was changed about it. */
+const EditStatus = ({ slot, name, detail }: EditStatusProps) =>
+  slot &&
+  createPortal(
+    <>
+      <span className="edit-status__name">{name}</span>
+      {detail && <span className="edit-status__detail">{detail}</span>}
+    </>,
+    slot,
+  );
+
+export default EditStatus;

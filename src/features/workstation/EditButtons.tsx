@@ -10,7 +10,7 @@ type IconButtonProps = ButtonProps & { title: string; children: ReactNode };
 export const IconButton = ({ title, children, ...props }: IconButtonProps) => (
   <button
     type="button"
-    className="edit-sheet__button edit-sheet__button--icon"
+    className="part-drawer__button part-drawer__button--icon"
     title={title}
     aria-label={title}
     {...props}
@@ -19,7 +19,7 @@ export const IconButton = ({ title, children, ...props }: IconButtonProps) => (
   </button>
 );
 
-type ToggleButtonProps = ActionButtonProps & { isOn: boolean };
+type ToggleButtonProps = ActionButtonProps & { isOn: boolean; title?: string };
 
 export const ToggleButton = ({
   label,
@@ -29,7 +29,7 @@ export const ToggleButton = ({
 }: ToggleButtonProps) => (
   <button
     type="button"
-    className="edit-sheet__button"
+    className="part-drawer__button"
     aria-pressed={isOn}
     {...props}
   >
@@ -41,7 +41,7 @@ export const ToggleButton = ({
 type ActionButtonProps = ButtonProps & { label: string; icon?: ReactNode };
 
 export const ActionButton = ({ label, icon, ...props }: ActionButtonProps) => (
-  <button type="button" className="edit-sheet__button" {...props}>
+  <button type="button" className="part-drawer__button" {...props}>
     {icon}
     {label}
   </button>
