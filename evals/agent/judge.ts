@@ -71,12 +71,21 @@ function findProblems(
 
 // Reads the state on its own and not with `findChanges`, which would hide its
 // own mistakes here.
-function readSettings({ title, tracks, ...rest }: ProjectState): Settings {
+function readSettings({
+  title,
+  tracks,
+  mixEffects,
+  ...rest
+}: ProjectState): Settings {
   const topToBottom = tracks.toReversed().map((track) => track.trackId);
   const settings: Settings = new Map<string, Value>([
     ['title', title],
     ['order', topToBottom.join()],
     ['other', JSON.stringify(rest)],
+    ['mix.crush', mixEffects?.crush ?? 0],
+    ['mix.tone', mixEffects?.tone ?? 0],
+    ['mix.echo', mixEffects?.echo ?? 0],
+    ['mix.space', mixEffects?.space ?? 0],
   ]);
   for (const track of tracks) {
     const {

@@ -1,5 +1,9 @@
 import { type ProjectState } from '../project/projectPageReducer';
-import { DEFAULT_EFFECT_AMOUNTS, EFFECT_ORDER } from '../tracks/EffectsChain';
+import {
+  DEFAULT_EFFECT_AMOUNTS,
+  EFFECT_ORDER,
+  type EffectAmounts,
+} from '../tracks/EffectsChain';
 import { type Clip } from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { DEFAULT_VOLUME, type Track, type TrackId } from '../tracks/types';
@@ -59,22 +63,29 @@ export function joinChanges(
 
 type Settings = Record<string, SettingValue>;
 
-function getProjectSettings({ title, tracks }: ProjectState): Settings {
+function getProjectSettings({
+  title,
+  tracks,
+  mixEffects = DEFAULT_EFFECT_AMOUNTS,
+}: ProjectState): Settings {
   const order = tracks.map((track) => track.trackId).join();
-  return { title, order };
+  return { title, order, ...getEffectSettings(mixEffects) };
 }
 
 function getTrackSettings(track: Track): Settings {
-  const effects = track.effects ?? DEFAULT_EFFECT_AMOUNTS;
   return {
     volume: track.volume ?? DEFAULT_VOLUME,
     mute: track.mute ?? false,
     solo: track.solo ?? false,
-    ...Object.fromEntries(EFFECT_ORDER.map((id) => [id, effects[id]])),
+    ...getEffectSettings(track.effects ?? DEFAULT_EFFECT_AMOUNTS),
     echoSync: track.echoSync ?? null,
     semitones: track.pitchSemitones ?? ORIGINAL_PITCH,
     clips: track.clips ?? null,
   };
+}
+
+function getEffectSettings(effects: EffectAmounts): Settings {
+  return Object.fromEntries(EFFECT_ORDER.map((id) => [id, effects[id]]));
 }
 
 function compareSettings(before: Settings, after: Settings): ProjectChange[] {

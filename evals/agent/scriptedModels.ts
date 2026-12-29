@@ -145,6 +145,13 @@ const fade = (track: string, what: object, direction: string): Edit => ({
   direction,
 });
 
+const partEffect = (
+  track: string,
+  what: object,
+  effect: string,
+  amount: number,
+): Edit => ({ type: 'set_part_effect', track, what, effect, amount });
+
 const RIGHT_ANSWERS: Record<string, { edits?: Edit[]; reply?: string }> = {
   1: { edits: [effect(GUITAR, 'echo', 25)] },
   2: { edits: [pitch(VOCALS, -2)] },
@@ -256,5 +263,25 @@ const RIGHT_ANSWERS: Record<string, { edits?: Edit[]; reply?: string }> = {
   A26: {
     edits: [remove(SOLO, phrase(4))],
     reply: 'Den siste frasen er borte.',
+  },
+  E1: { edits: [effect(SONG, 'space', 25)] },
+  E2: { edits: [effect(SONG, 'tone', 25)] },
+  E3: { edits: [effect(SONG, 'echo', 80)] },
+  E4: { edits: [effect(SONG, 'space', 20)] },
+  E5: { edits: [effect(SONG, 'space', 0)] },
+  E6: { reply: 'I cannot: the echo of the whole mix does not follow a beat.' },
+  E7: { edits: [partEffect(SOLO, notes(24), 'echo', 70)] },
+  E8: { edits: [partEffect(SOLO, SELECTION, 'space', 70)] },
+  E9: { edits: [partEffect(SOLO, phrase(2), 'crush', 60)] },
+  E10: { edits: [partEffect(SONG, SELECTION, 'tone', 40)] },
+  E11: { edits: [partEffect(VOCALS, SELECTION, 'space', 30)] },
+  E12: { edits: [partEffect(GUITAR, seconds(32, 48), 'echo', 30)] },
+  E13: { edits: [partEffect(SOLO, phrase(2), 'echo', 0)] },
+  E14: { edits: [partEffect(SOLO, phrase(2), 'echo', 70)] },
+  E15: { reply: 'Only on the second phrase of the solo.' },
+  E16: { reply: 'Where is the chorus?' },
+  E17: {
+    edits: [partEffect(SOLO, phrase(4), 'space', 25)],
+    reply: 'Den siste frasen har klang.',
   },
 };

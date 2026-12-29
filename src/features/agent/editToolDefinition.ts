@@ -13,6 +13,11 @@ const TRACK_OR_SONG = {
     'longer',
 };
 
+const EFFECT = {
+  effect: { type: 'string', enum: [...EFFECT_ORDER] },
+  amount: { type: 'number', description: '0 (off) to 100' },
+};
+
 const WHAT = {
   description: 'What the edit is about',
   anyOf: [
@@ -115,6 +120,14 @@ const ARRANGING_EDITS = [
       description: '0.5 to 2. The notes after it stay where they are',
     },
   }),
+  defineVariant('set_part_effect', {
+    track: {
+      type: 'string',
+      description: 'A track, such as "t1", or "song" for all tracks',
+    },
+    what: { $ref: '#/$defs/what' },
+    ...EFFECT,
+  }),
   defineVariant('fade', {
     track: { $ref: '#/$defs/trackOrSong' },
     what: { $ref: '#/$defs/what' },
@@ -154,9 +167,12 @@ export const EDIT_TOOL_DEFINITION: Beta.BetaTool = {
               solo: { type: 'boolean' },
             }),
             defineVariant('set_effect', {
-              track: TRACK,
-              effect: { type: 'string', enum: [...EFFECT_ORDER] },
-              amount: { type: 'number', description: '0 (off) to 100' },
+              track: {
+                type: 'string',
+                description:
+                  'A whole track, such as "t1", or "song" for the whole mix',
+              },
+              ...EFFECT,
             }),
             defineVariant('set_echo_sync', {
               track: TRACK,

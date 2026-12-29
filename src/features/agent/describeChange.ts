@@ -70,9 +70,11 @@ export function describeChange(
     };
   }
   const settingName = SETTING_NAMES[setting] ?? setting;
+  const isOfMix = trackId === undefined && isEffect(setting);
+  const owner = isOfMix ? 'Whole mix' : track && nameTrack(track, tracks);
   return {
     key: `${trackId ?? 'project'}-${setting}`,
-    name: track ? `${nameTrack(track, tracks)} · ${settingName}` : settingName,
+    name: owner ? `${owner} · ${settingName}` : settingName,
     // The order is a list of ids.
     values:
       setting === 'order'
@@ -109,9 +111,12 @@ function formatValue(setting: string, value: ProjectChange['to']): string {
       : SUBDIVISION_LABELS[value as EchoSubdivision].name;
   }
   if (typeof value === 'boolean') return value ? 'on' : 'off';
-  const isAmount =
-    setting === 'volume' || EFFECT_ORDER.includes(setting as EffectId);
+  const isAmount = setting === 'volume' || isEffect(setting);
   return isAmount ? String(Math.round(value as number)) : String(value);
+}
+
+function isEffect(setting: string): boolean {
+  return EFFECT_ORDER.includes(setting as EffectId);
 }
 
 function formatSemitones(semitones: number): string {

@@ -1,5 +1,5 @@
-// The 65 test requests, from the appendices of specs 012 and 013. Instructions are tuned
-// on those that are not held out, and only on those.
+// The 82 test requests, from the appendices of specs 012 to 014. Instructions
+// are tuned on those that are not held out, and only on those.
 
 import { type KeptSelection } from '../../src/features/selection/keptSelection';
 import {
@@ -7,6 +7,7 @@ import {
   type ArrangementCheck,
   BEAT_S,
   changesNotes,
+  changesPart,
   fades,
   type HeardNote,
   lasts,
@@ -20,8 +21,8 @@ import { SOLO_NOTES, SOLO_PHRASES } from './sounds';
 type Turn = { say: string; expected: Expected };
 
 export type TestRequest = {
-  /** `A1` and so on are from spec 013. */
-  id: number | `A${number}`;
+  /** `A1` and so on are from spec 013, `E1` and so on from spec 014. */
+  id: number | `A${number}` | `E${number}`;
   isHeldOut: boolean;
   project: ProjectName;
   selection?: KeptSelection;
@@ -65,6 +66,7 @@ const quieterBy = (volume: number, least: number, most: number) =>
 /** As it is, or quieter, but still to be heard */
 const notLouder = (volume: number) => quieterBy(volume, 0, 12);
 
+const SELECTED_SPAN = { from: 32, to: 48 };
 const SELECTED = {
   selection: { kind: 'song', start: 32, end: 48 },
 } as const;
@@ -449,6 +451,112 @@ export const REQUESTS: TestRequest[] = [
     ),
     { checkByHand: 'is in Norwegian' },
   ),
+  test('E1', 'Band', 'Put a bit of reverb on the whole mix', {
+    'mix.space': range(10, 40),
+  }),
+  test('E2', 'Band', 'The whole song should sound a little darker', {
+    'mix.tone': range(10, 45),
+  }),
+  test(
+    'E3',
+    'Band',
+    'Drown the entire mix in echo',
+    { 'mix.echo': range(60, 100) },
+    HELD_OUT,
+  ),
+  test('E4', 'Solo with effects', 'Less reverb on the mix', {
+    'mix.space': range(5, 35),
+  }),
+  test(
+    'E5',
+    'Solo with effects',
+    'Take the reverb off the whole mix',
+    { 'mix.space': 0 },
+    HELD_OUT,
+  ),
+  test(
+    'E6',
+    'Band',
+    'Sync the echo of the whole mix to eighth notes',
+    'unchanged',
+    { checkByHand: 'says no: the echo of the whole mix cannot be synced' },
+  ),
+  test(
+    'E7',
+    'Solo',
+    'Give the last note of the solo a lot of echo',
+    changesSolo({ [SOLO_NOTES.length]: hasOnly('echo', 40, 100) }),
+  ),
+  test(
+    'E8',
+    'Solo',
+    'Lots of reverb on this one',
+    changesSolo({ 3: hasOnly('space', 40, 100) }),
+    { ...NOTE_SELECTED, ...HELD_OUT },
+  ),
+  test(
+    'E9',
+    'Solo',
+    'Make the second phrase of the solo sound like an old video game',
+    changesPhrase(2, hasOnly('crush', 30, 100)),
+  ),
+  test(
+    'E10',
+    'Band',
+    'Make this part darker',
+    changesPart({ ...SELECTED_SPAN, isRight: hasOnly('tone', 15, 75) }),
+    SELECTED,
+  ),
+  test(
+    'E11',
+    'Band',
+    'Some reverb on the vocals here',
+    changesPart({
+      ...SELECTED_SPAN,
+      trackIds: ['vocals'],
+      isRight: hasOnly('space', 10, 60),
+    }),
+    { ...SELECTED, ...HELD_OUT },
+  ),
+  test(
+    'E12',
+    'Band',
+    'Echo on the guitar between 0:32 and 0:48',
+    changesPart({
+      ...SELECTED_SPAN,
+      trackIds: ['guitar'],
+      isRight: hasOnly('echo', 10, 60),
+    }),
+  ),
+  test(
+    'E13',
+    'Solo with effects',
+    'Take the echo off the second phrase of the solo',
+    changesPhrase(2, (note) => isOnly(note, null)),
+  ),
+  test(
+    'E14',
+    'Solo with effects',
+    'More echo on the second phrase of the solo',
+    changesPhrase(2, hasOnly('echo', 55, 90)),
+    HELD_OUT,
+  ),
+  test('E15', 'Solo with effects', 'Where did I use echo?', 'unchanged', {
+    checkByHand:
+      'says that echo is on the second phrase of the solo (notes 7 to 12, ' +
+      'from about 1:12), and nowhere else',
+  }),
+  test('E16', 'Band', 'Add echo to the chorus', 'unchanged', {
+    ...HELD_OUT,
+    checkByHand: 'asks where the chorus is',
+  }),
+  test(
+    'E17',
+    'Solo',
+    'Legg litt klang på den siste frasen i soloen',
+    changesPhrase(4, hasOnly('space', 10, 40)),
+    { checkByHand: 'is in Norwegian' },
+  ),
 ];
 
 /** Of the recordings, in this order one after the other, in all tracks. */
@@ -491,6 +599,15 @@ function changesSolo(
   return changesNotes('solo', starts, expected);
 }
 
+/** All of its notes alike. */
+function changesPhrase(
+  phrase: number,
+  isRight: (note: HeardNote) => boolean,
+): ArrangementCheck {
+  const numbers = getPhraseNumbers(phrase);
+  return changesSolo(Object.fromEntries(numbers.map((n) => [n, isRight])));
+}
+
 function getPhraseNumbers(phrase: number): number[] {
   const perPhrase = SOLO_NOTES.length / SOLO_PHRASES;
   const first = (phrase - 1) * perPhrase + 1;
@@ -505,13 +622,25 @@ function isSofter(note: HeardNote): boolean {
   return isOnly(note, 'decibels') && note.decibels <= -1 && note.decibels >= -9;
 }
 
+function hasOnly(
+  effectId: 'crush' | 'tone' | 'echo' | 'space',
+  least: number,
+  most: number,
+) {
+  return (note: HeardNote) =>
+    isOnly(note, effectId) && note[effectId] >= least && note[effectId] <= most;
+}
+
 /** As recorded, but for this. */
 function isOnly(
   note: HeardNote,
   changed: keyof NonNullable<HeardNote> | null,
 ): note is NonNullable<HeardNote> {
   if (note === null) return false;
-  const plain = { later: 0, decibels: 0, semitones: 0, factor: 1 };
+  const plain = {
+    ...{ later: 0, decibels: 0, semitones: 0, factor: 1 },
+    ...{ crush: 0, tone: 0, echo: 0, space: 0 },
+  };
   return (Object.keys(plain) as (keyof typeof plain)[]).every(
     (name) => name === changed || Math.abs(note[name] - plain[name]) < 0.01,
   );

@@ -32,7 +32,7 @@ const RENDERED_EFFECTS = ['crush', 'tone'] as const;
 /** Shared with other clips, because they sound on after it. */
 export const SEND_EFFECTS = ['echo', 'space'] as const;
 export type SendEffectId = (typeof SEND_EFFECTS)[number];
-const CLIP_EFFECTS = [...RENDERED_EFFECTS, ...SEND_EFFECTS] as const;
+export const CLIP_EFFECTS = [...RENDERED_EFFECTS, ...SEND_EFFECTS] as const;
 export type ClipEffectId = (typeof CLIP_EFFECTS)[number];
 export const MAX_CLIP_EFFECT = 100;
 

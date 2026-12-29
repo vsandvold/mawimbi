@@ -43,6 +43,10 @@ describe('describeChange', () => {
       { trackId: undefined, setting: 'order', from: 'x,y', to: 'y,x' },
       'New track order',
     ],
+    [
+      { trackId: undefined, setting: 'space', from: 0, to: 30 },
+      'Whole mix · Space 0 → 30',
+    ],
   ])('describes %o', (change, expected) => {
     expect(describeOf(change)).toBe(expected);
   });
@@ -84,6 +88,7 @@ describe('describeChanges', () => {
       [{ ...whole, gainDb: -3, semitones: 1 }],
     ],
     ['Length of notes', [{ ...whole, stretch: 0.9 }]],
+    ['Echo on a part', [{ ...whole, echo: 30 }]],
   ])('says %s', (expected, clips) => {
     expect(describeAll(change('guitar', clips))).toEqual([
       `guitar.wav · ${expected}`,

@@ -4,6 +4,7 @@
 
 import { type ProjectState } from '../../src/features/project/projectPageReducer';
 import { type Clip } from '../../src/features/tracks/clips';
+import { NOTE_STARTS } from './sounds';
 
 /** What is wrong with the song after a request. */
 export type ArrangementCheck = (
@@ -23,8 +24,17 @@ const SILENT = 0.02;
 const FULL = 0.98;
 /** Cuts and rounding move what is heard by no more than this. */
 const SAME_TIME_S = 0.05;
+const NO_EFFECTS = { crush: 0, tone: 0, echo: 0, space: 0 };
 
-type Heard = { time: number; level: number; semitones: number };
+type Heard = {
+  time: number;
+  level: number;
+  semitones: number;
+  effects: Effects;
+};
+
+/** Of the part alone, from 0 to 100. */
+type Effects = { crush: number; tone: number; echo: number; space: number };
 
 export function all(...checks: ArrangementCheck[]): ArrangementCheck {
   return (after, before) => checks.flatMap((check) => check(after, before));
@@ -86,13 +96,15 @@ export function fades(fade: FadeCheck): ArrangementCheck {
 }
 
 /** How a note is heard, or `null` if it is not. */
-export type HeardNote = {
-  /** How much later than before. */
-  later: number;
-  decibels: number;
-  semitones: number;
-  factor: number;
-} | null;
+export type HeardNote =
+  | ({
+      /** How much later than before. */
+      later: number;
+      decibels: number;
+      semitones: number;
+      factor: number;
+    } & Effects)
+  | null;
 
 /** Which notes of a track changed, and how. All others are as before. */
 export function changesNotes(
@@ -109,11 +121,7 @@ export function changesNotes(
       const note = findNote(clips, start, start);
       const isRight = expected[i + 1];
       const isFine = isRight ? isRight(note) : isSameNote(note, home);
-      return isFine
-        ? []
-        : [
-            `note ${i + 1} is ${JSON.stringify(note)}, before ${JSON.stringify(home)}`,
-          ];
+      return isFine ? [] : [describeNote(trackId, i + 1, note, home)];
     });
     const others = after.tracks
       .filter((track) => track.trackId !== trackId)
@@ -125,6 +133,48 @@ export function changesNotes(
       );
     return [...notes, ...others];
   };
+}
+
+type PartCheck = {
+  /** Without a name, all of them. */
+  trackIds?: string[];
+  /** In seconds of a song that was not rearranged. */
+  from: number;
+  to: number;
+  isRight: (note: HeardNote) => boolean;
+};
+
+/** Which notes changed, by when they begin. All others are as before. */
+export function changesPart(part: PartCheck): ArrangementCheck {
+  const { trackIds, from, to, isRight } = part;
+  const isAtEdge = (start: number) =>
+    [from, to].some((edge) => Math.abs(edge - start) < TOLERANCE_S);
+  return (after, before) =>
+    after.tracks.flatMap((track) => {
+      const { trackId } = track;
+      const trackBefore = before.tracks.find((t) => t.trackId === trackId)!;
+      if (trackIds && !trackIds.includes(trackId)) {
+        return checkUntouched(trackBefore, track);
+      }
+      return NOTE_STARTS[trackId].flatMap((start, i) => {
+        if (isAtEdge(start)) return [];
+        const home = findNote(getClips(trackBefore), start, start);
+        const note = findNote(getClips(track), start, start);
+        const isInside = start > from && start < to;
+        const isFine = isInside ? isRight(note) : isSameNote(note, home);
+        return isFine ? [] : [describeNote(trackId, i + 1, note, home)];
+      });
+    });
+}
+
+function describeNote(
+  trackId: string,
+  number: number,
+  note: HeardNote,
+  before: HeardNote,
+): string {
+  const [now, then] = [note, before].map((heard) => JSON.stringify(heard));
+  return `${trackId}: note ${number} is ${now}, before ${then}`;
 }
 
 function findNote(
@@ -145,6 +195,7 @@ function findNote(
     decibels: gainDb,
     semitones,
     factor: stretch,
+    ...getEffects(clip),
   };
 }
 
@@ -154,7 +205,18 @@ function isSameNote(a: HeardNote, b: HeardNote): boolean {
     Math.abs(a.later - b.later) < SAME_TIME_S &&
     Math.abs(a.decibels - b.decibels) < 0.01 &&
     a.semitones === b.semitones &&
-    Math.abs(a.factor - b.factor) < 0.01
+    Math.abs(a.factor - b.factor) < 0.01 &&
+    isSameEffects(a, b)
+  );
+}
+
+function getEffects({ crush = 0, tone = 0, echo = 0, space = 0 }: Clip) {
+  return { crush, tone, echo, space };
+}
+
+function isSameEffects(a: Effects, b: Effects): boolean {
+  return (['crush', 'tone', 'echo', 'space'] as const).every(
+    (name) => a[name] === b[name],
   );
 }
 
@@ -186,7 +248,8 @@ function checkPieces(
         : heard.length === 1 &&
           Math.abs(heard[0].time - wanted) <= TOLERANCE_S &&
           heard[0].level > FULL &&
-          heard[0].semitones === 0;
+          heard[0].semitones === 0 &&
+          isSameEffects(heard[0].effects, NO_EFFECTS);
     if (!isRight) {
       return [
         `${trackId}: at ${time.toFixed(1)} s of the song, ` +
@@ -209,7 +272,12 @@ function hear(clips: readonly Clip[], time: number): Heard[] {
         10 ** (gainDb / 20) *
         (fadeIn > 0 ? Math.min(1, since / fadeIn) : 1) *
         (fadeOut > 0 ? Math.min(1, left / fadeOut) : 1);
-      return { time: clip.offset + since / stretch, level, semitones };
+      return {
+        time: clip.offset + since / stretch,
+        level,
+        semitones,
+        effects: getEffects(clip),
+      };
     });
 }
 

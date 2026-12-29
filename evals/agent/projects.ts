@@ -1,11 +1,17 @@
 import ProjectHistory from '../../src/features/project/ProjectHistory';
 import { type SongKnowledge } from '../../src/features/agent/SongKnowledge';
 import { type KeptSelection } from '../../src/features/selection/keptSelection';
-import { DURATION_SECONDS, EDITED_SOLO, SOUNDS } from './sounds';
+import {
+  DURATION_SECONDS,
+  EDITED_SOLO,
+  SOLO_WITH_ECHO,
+  SOUNDS,
+} from './sounds';
 import {
   ADD_TRACK,
   createInitialState,
   RENAME_PROJECT,
+  SET_MIX_EFFECT,
   SET_INSTRUMENT,
   SET_TRACK_CLIPS,
   SET_TRACK_EFFECT,
@@ -65,7 +71,7 @@ const BAND: TestProject = {
   tracksFromTopToBottom: BAND_TRACKS,
 };
 
-// The projects of the appendices of specs 012 and 013
+// The projects of the appendices of specs 012 to 014
 export const PROJECTS = {
   Band: BAND,
   Shaped: {
@@ -82,6 +88,15 @@ export const PROJECTS = {
     title: 'Summer demo',
     tracksFromTopToBottom: SOLO_TRACKS,
     shape: [[SET_TRACK_CLIPS, { trackId: 'solo', clips: EDITED_SOLO }]],
+  },
+  // Phrase 2 of the solo has an echo, and the mix has some space.
+  'Solo with effects': {
+    title: 'Summer demo',
+    tracksFromTopToBottom: SOLO_TRACKS,
+    shape: [
+      [SET_MIX_EFFECT, { effectId: 'space', amount: 40 }],
+      [SET_TRACK_CLIPS, { trackId: 'solo', clips: SOLO_WITH_ECHO }],
+    ],
   },
   'Two guitars': {
     title: 'Riffs',

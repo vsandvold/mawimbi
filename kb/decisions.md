@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — The agent sets effects by amount, on the mix, a track or a part
+
+**Decision:** `set_effect` takes `"song"` as the track for the whole mix (`SET_MIX_EFFECT`). A new edit, `set_part_effect`, is for notes, a phrase, a time or the selection, of one track or of all (spec 014, step 8). The agent sees the effects of the mix with the song, and those of parts as `partEffects`, by seconds and by note number.
+**Chosen while building, not confirmed by the owner:**
+- **The amount is what all of the part gets,** whatever its notes had (`setEffect`). The slider in the drawer adds the same to each (`changeEffect`), because it shows only the highest. "A bit of echo on this phrase" has to reach also the notes without any.
+- **"The whole song" means the effects of the mix,** not those of every track. The same goes for "the mix".
+- **A whole track or the whole song as a part is refused,** with a pointer to `set_effect`. Otherwise the same words could end in two different places, and the drawer would show only one.
+- **Asked where a part is, the agent now tells to zoom to it with Edit open.** It still spoke of the edit sheet's selection.
+**Measured:** 82 requests, 17 of them new, three runs each on Opus 5.6 at medium effort: all passed, held-out ones included. A request costs 1.1 cents on average, before 0.9.
+**Source:** `specs/014-editing-by-touch.md` (decision 7), issue #704.
+
 ## 2026-12-29 — Crush and Tone of a part are worked into its sound beforehand
 
 **Decision:** A clip can have `crush` and `tone`, 0 to 100 (spec 014, step 7). `TrackPieces` renders such a part with the same nodes and maps as the track's effects, starting 0.05 s early so that the filter has settled. In a test, the part comes out as it does with the same amounts on the whole track, within the rounding of a 16-bit file.
@@ -27,7 +38,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **Crush and Tone are off for a part** until step 7 (#703). **Superseded** by the entry above.
 - **The project file stays version 4.** An app of a few hours earlier, which knows version 4 but not these fields, calls such a file damaged.
 **What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.
-**Not shown:** the picture does not show effects of parts (spec 014, open question 3), and the agent does not know them yet (#704).
+**Not shown:** the picture does not show effects of parts (spec 014, open question 3), and the agent did not know them until #704.
 **Source:** `specs/014-editing-by-touch.md` (decision 6), issue #702.
 
 ## 2026-12-29 — The Effects drawer has the form of Edit
