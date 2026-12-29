@@ -102,6 +102,8 @@ test('without a drawer, a swipe across time and a hold change nothing', async ({
 test('the zoom and the position stay when drawers and playback change', async ({
   page,
 }) => {
+  // CI draws less than one frame a second, and the song must not end meanwhile.
+  await scrubTo(page, 0.5);
   await pinchTimeline(page, 0.5);
   await expect.poll(() => readZoom(page)).toBeLessThan(DEFAULT_ZOOM * 0.7);
   const zoom = await readZoom(page);

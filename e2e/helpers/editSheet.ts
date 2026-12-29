@@ -224,6 +224,7 @@ export async function expectReachable(page: Page): Promise<void> {
 
 /** The same for the page that is open, also in the drawer Effects. */
 export async function expectReachableNow(page: Page): Promise<void> {
+  await waitForSheet(page);
   const screen = page.viewportSize()!;
   const buttons = page.locator(
     '.part-drawer button, .part-drawer [role=slider], .part-drawer__history button',
@@ -251,6 +252,16 @@ export async function expectReachableNow(page: Page): Promise<void> {
     trial: true,
     timeout: 2000,
   });
+}
+
+/** It slides to its height when it opens, and when the screen is turned. */
+async function waitForSheet(page: Page): Promise<void> {
+  const measure = () => page.locator('.bottom-sheet').boundingBox();
+  await expect(async () => {
+    const before = await measure();
+    await passFrames(page, 2);
+    expect(await measure()).toEqual(before);
+  }).toPass();
 }
 
 export function isPlaying(page: Page): Promise<boolean> {
