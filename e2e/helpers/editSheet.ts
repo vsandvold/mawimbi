@@ -145,10 +145,11 @@ export async function expectReachable(page: Page): Promise<void> {
   await more.click();
 }
 
-async function expectReachableNow(page: Page): Promise<void> {
+/** The same for the page that is open, also in the drawer Effects. */
+export async function expectReachableNow(page: Page): Promise<void> {
   const screen = page.viewportSize()!;
   const buttons = page.locator(
-    '.edit-sheet button, .edit-sheet [role=slider], .edit-sheet__history button, .track-switcher button',
+    '.part-drawer button, .part-drawer [role=slider], .part-drawer__history button, .track-switcher button',
   );
   for (const found of await buttons.all()) {
     const box = (await found.boundingBox())!;

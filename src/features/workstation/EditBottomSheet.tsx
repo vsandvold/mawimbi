@@ -1,11 +1,15 @@
-import { Redo, Undo } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { getHistoryInView } from '../timeline/zoomSignals';
 import { type Track } from '../tracks/types';
 import BottomSheet from '../../shared/bottomSheet/BottomSheet';
-import { IconButton } from './EditButtons';
-import { getInstrumentDisplayName } from '../classification/instrumentIcons';
+import {
+  DrawerTitle,
+  getTrackName,
+  HistoryButtons,
+  type HistoryButtonsProps,
+  MIX_NAME,
+} from './DrawerHeader';
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
 import { type StatusSlot } from './EditStatus';
 import { MovedByHand } from './MovedByHand';
@@ -20,7 +24,7 @@ import { getPartFinder } from '../selection/partFinder';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
 import './EditBottomSheet.css';
 
-type EditBottomSheetProps = {
+type EditBottomSheetProps = HistoryButtonsProps & {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
@@ -29,10 +33,6 @@ type EditBottomSheetProps = {
   onDrawerChange: (drawer: DrawerName) => void;
   tracks: Track[];
   beats: readonly number[];
-  undo: () => void;
-  redo: () => void;
-  canUndo: boolean;
-  canRedo: boolean;
 };
 
 /**
@@ -48,10 +48,7 @@ const EditBottomSheet = ({
   onDrawerChange,
   tracks,
   beats,
-  undo,
-  redo,
-  canUndo,
-  canRedo,
+  ...history
 }: EditBottomSheetProps) => {
   const { trackInFocus, isMixInFocus } = useTrackInFocus();
   const { totalTime } = usePlaybackService();
@@ -81,29 +78,21 @@ const EditBottomSheet = ({
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
       title={
-        <>
-          <span className="edit-status__track">
-            {isMixInFocus
-              ? 'All tracks'
-              : track
-                ? getTrackName(track)
-                : 'Edit notes'}
-          </span>
-          <span ref={setStatusSlot} className="edit-status" role="status" />
-        </>
+        <DrawerTitle
+          name={
+            isMixInFocus ? MIX_NAME : track ? getTrackName(track) : 'Edit notes'
+          }
+        >
+          <span
+            ref={setStatusSlot}
+            className="part-drawer__subtitle edit-status"
+            role="status"
+          />
+        </DrawerTitle>
       }
       snapPoint={PART_DRAWER_HEIGHT_PX}
       smallSnapPoint={PART_DRAWER_SMALL_HEIGHT_PX}
-      actions={
-        <div className="edit-sheet__history">
-          <IconButton title="Undo" onClick={undo} disabled={!canUndo}>
-            <Undo />
-          </IconButton>
-          <IconButton title="Redo" onClick={redo} disabled={!canRedo}>
-            <Redo />
-          </IconButton>
-        </div>
-      }
+      actions={<HistoryButtons {...history} />}
     >
       {track && isMixInFocus && (
         <SelectWhatIsShown key="mix">
@@ -141,11 +130,5 @@ const SelectWhatIsShown = ({ children }: { children: ReactNode }) => {
   useLayoutEffect(() => getPartFinder()?.onZoom(getHistoryInView()), []);
   return children;
 };
-
-function getTrackName({ instrument, fileName }: Track): string {
-  return instrument && instrument !== 'unknown'
-    ? getInstrumentDisplayName(instrument)
-    : fileName;
-}
 
 export default EditBottomSheet;

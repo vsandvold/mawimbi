@@ -1,23 +1,31 @@
-import classNames from 'classnames';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
-import { Button } from '../../shared/ui/button';
-import { Slider } from '../../shared/ui/slider';
+import { type ReactNode } from 'react';
 import { formatBpm, selectConfidentTempo } from '../rhythm/tempo';
 import {
   EFFECT_ORDER,
   MAX_EFFECT_AMOUNT,
   MIN_EFFECT_AMOUNT,
-  type EffectAmounts,
-  type EffectId,
 } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS, type EchoSubdivision } from '../tracks/echoSync';
 import { type Track } from '../tracks/types';
 import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import {
-  getInstrumentDisplayName,
-  getInstrumentIcon,
-} from '../classification/instrumentIcons';
+  DrawerTitle,
+  getTrackName,
+  hasInstrument,
+  HistoryButtons,
+  type HistoryButtonsProps,
+  MIX_NAME,
+} from './DrawerHeader';
+import DrawerSlider, { type SliderScale } from './DrawerSlider';
+import { IconButton } from './EditButtons';
+import PartDrawer, {
+  type DrawerName,
+  PART_DRAWER_HEIGHT_PX,
+  PART_DRAWER_SMALL_HEIGHT_PX,
+  SliderGrid,
+} from './PartDrawer';
+import { type useAmountDrag } from './useAmountDrag';
 import { useEffectControls } from './useEffectControls';
 import { useMixEffectControls } from './useMixEffectControls';
 import {
@@ -30,151 +38,120 @@ import { useTrackInFocus } from '../selection/useTrackInFocus';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
 
-// What does not fit is clipped. Measured in `e2e/effects-drawer.spec.ts`.
-const SMALL_SNAP_POINT_PX = 160;
+const AMOUNT_SCALE: SliderScale = {
+  min: MIN_EFFECT_AMOUNT,
+  max: MAX_EFFECT_AMOUNT,
+  zero: MIN_EFFECT_AMOUNT,
+  snap: Math.round,
+};
 
-type EffectsBottomSheetProps = {
+type EffectsBottomSheetProps = HistoryButtonsProps & {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
+  onDrawerChange: (drawer: DrawerName) => void;
   tracks: Track[];
 };
 
+/** Effects of the whole mix, or of one track. */
 const EffectsBottomSheet = ({
   isOpen,
   onOpenChange,
   onHeightChange,
+  onDrawerChange,
   tracks,
-}: EffectsBottomSheetProps) => (
-  <BottomSheet
-    isOpen={isOpen}
-    onOpenChange={onOpenChange}
-    onHeightChange={onHeightChange}
-    title="Effects"
-    smallSnapPoint={SMALL_SNAP_POINT_PX}
-  >
-    <EffectsBottomSheetContent tracks={tracks} />
-  </BottomSheet>
-);
-
-type EffectsBottomSheetContentProps = {
-  tracks: Track[];
-};
-
-const EffectsBottomSheetContent = ({
-  tracks,
-}: EffectsBottomSheetContentProps) => {
+  ...history
+}: EffectsBottomSheetProps) => {
   const { trackInFocus, isMixInFocus } = useTrackInFocus();
-  const activeTrack = tracks.find(({ trackId }) => trackId === trackInFocus);
-
-  if (!activeTrack) return null;
-
+  const track = tracks.find(({ trackId }) => trackId === trackInFocus);
+  const drawer = { tracks, onDrawerChange };
   return (
-    <div className="effects-bottom-sheet">
-      <div className="effects-bottom-sheet__header">
-        {isMixInFocus ? (
-          <div className="effects-bottom-sheet__identity">
-            <span className="effects-bottom-sheet__color effects-bottom-sheet__color--mix" />
-            <span className="effects-bottom-sheet__filename">
-              The whole mix
+    <BottomSheet
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      onHeightChange={onHeightChange}
+      title={
+        isMixInFocus || !track ? (
+          <DrawerTitle name={isMixInFocus ? MIX_NAME : 'Effects'}>
+            <span className="part-drawer__subtitle">
+              {isMixInFocus && 'All tracks together'}
             </span>
-          </div>
+          </DrawerTitle>
         ) : (
-          <TrackIdentity track={activeTrack} />
-        )}
-        <StopButtons tracks={tracks} />
-      </div>
-      {isMixInFocus ? (
-        <MixEffects />
-      ) : (
-        <TrackEffects key={activeTrack.trackId} track={activeTrack} />
+          <TrackTitle track={track} />
+        )
+      }
+      snapPoint={PART_DRAWER_HEIGHT_PX}
+      smallSnapPoint={PART_DRAWER_SMALL_HEIGHT_PX}
+      actions={<HistoryButtons {...history} />}
+    >
+      {track && isMixInFocus && <MixEffects {...drawer} />}
+      {track && !isMixInFocus && (
+        <TrackEffects key={track.trackId} track={track} {...drawer} />
       )}
-    </div>
+    </BottomSheet>
   );
 };
 
-const TrackIdentity = ({ track }: { track: Track }) => {
-  const { r, g, b } = track.color;
+const TrackTitle = ({ track }: { track: Track }) => {
   // Absent, not disabled, when the estimate isn't trustworthy: a track with
   // no confident tempo shows nothing rather than a greyed-out mystery (spec
   // 007 Decision 4). Showing the number when there *is* one also keeps an
   // octave error (2×/½×, endemic to tempo estimators) visible.
   const tempo = selectConfidentTempo(track.tempo);
   return (
-    <div className="effects-bottom-sheet__identity">
-      <span
-        className="effects-bottom-sheet__color"
-        style={{ backgroundColor: `rgb(${r},${g},${b})` }}
-      />
-      <span
-        className="effects-bottom-sheet__instrument"
-        title={
-          track.instrument
-            ? getInstrumentDisplayName(track.instrument)
-            : undefined
-        }
-      >
-        {getInstrumentIcon(track.instrument)}
+    <DrawerTitle name={getTrackName(track)}>
+      <span className="part-drawer__subtitle effects-drawer__about">
+        {tempo && <span title="Estimated tempo">{formatBpm(tempo.bpm)}</span>}
+        {hasInstrument(track) && <span>{track.fileName}</span>}
       </span>
-      <span className="effects-bottom-sheet__filename">{track.fileName}</span>
-      {tempo && (
-        <span className="effects-bottom-sheet__tempo" title="Estimated tempo">
-          {formatBpm(tempo.bpm)}
-        </span>
-      )}
-    </div>
+    </DrawerTitle>
   );
 };
 
-/** Goes through the same as a swipe right of the beam: the mix, and each track. */
-const StopButtons = ({ tracks }: { tracks: Track[] }) => {
-  const stops: FocusStop[] = [
-    WHOLE_MIX,
-    ...tracks.map(({ trackId }) => trackId),
-  ];
-  const previous = getNeighbourStop(stops, 'previous');
-  return (
-    <div className="effects-bottom-sheet__nav">
-      <Button
-        variant="outline"
-        size="icon"
-        title={previous === WHOLE_MIX ? 'The whole mix' : 'Previous track'}
-        onClick={() => stepFocus(stops, 'previous')}
-        disabled={previous === null}
-      >
-        <ChevronLeft />
-      </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        title="Next track"
-        onClick={() => stepFocus(stops, 'next')}
-        disabled={getNeighbourStop(stops, 'next') === null}
-      >
-        <ChevronRight />
-      </Button>
-    </div>
-  );
+type EffectsProps = {
+  tracks: Track[];
+  onDrawerChange: (drawer: DrawerName) => void;
 };
 
-const MixEffects = () => <EffectSliders {...useMixEffectControls()} />;
+const MixEffects = (props: EffectsProps) => (
+  <EffectsDrawer
+    {...props}
+    controls={useMixEffectControls()}
+    whose={
+      <>
+        <span className="effects-drawer__color effects-drawer__color--mix" />
+        Mix
+      </>
+    }
+  />
+);
 
-const TrackEffects = ({ track }: { track: Track }) => {
+const TrackEffects = ({ track, ...props }: EffectsProps & { track: Track }) => {
   const { trackId, tempo, echoSync } = track;
-  const { setEchoSubdivision, endDrag, ...controls } = useEffectControls(
+  const { setEchoSubdivision, ...controls } = useEffectControls(
     trackId,
     tempo,
     echoSync,
   );
+  const { r, g, b } = track.color;
   return (
-    <EffectSliders
-      {...controls}
-      onDragEnd={endDrag}
-      // Same gate as the BPM badge above — no confident tempo means the
-      // subdivision control is *absent*, not disabled: there is nothing to
+    <EffectsDrawer
+      {...props}
+      controls={controls}
+      whose={
+        <>
+          <span
+            className="effects-drawer__color"
+            style={{ backgroundColor: `rgb(${r},${g},${b})` }}
+          />
+          Track {props.tracks.indexOf(track) + 1} of {props.tracks.length}
+        </>
+      }
+      // Same gate as the tempo in the title: without one there is nothing to
       // sync to, and a dead control would be a mystery rather than an
       // explanation (spec 007 Goal 5).
-      echoControl={
+      actions={
         selectConfidentTempo(tempo) && (
           <EchoSubdivisions
             selected={echoSync ?? null}
@@ -186,100 +163,71 @@ const TrackEffects = ({ track }: { track: Track }) => {
   );
 };
 
-type EffectSlidersProps = {
-  amounts: EffectAmounts;
-  updateAmount: (effectId: EffectId, amount: number) => void;
-  commitAmount: (effectId: EffectId, amount: number) => void;
-  onDragEnd?: () => void;
-  /** Shares the row of Echo. */
-  echoControl?: ReactNode;
+type EffectsDrawerProps = EffectsProps & {
+  controls: ReturnType<typeof useAmountDrag>;
+  whose: ReactNode;
+  actions?: ReactNode;
 };
 
-const EffectSliders = ({
-  amounts,
-  updateAmount,
-  commitAmount,
-  onDragEnd,
-  echoControl = null,
-}: EffectSlidersProps) => {
-  const canShowSync = echoControl !== null;
-  const [isDragging, setIsDragging] = useState(false);
-  const [canSync, setCanSync] = useState(canShowSync);
-
-  // Mounting the control narrows the Echo slider, and Radix caches the
-  // slider's bounding rect at slide *start*, clearing it only at slide end —
-  // so an estimate landing mid-drag would leave the rest of that gesture
-  // mapping pointer→value through the stale, wider rect, committing ~66 when
-  // the user releases at the visible right end. Analysis takes tens of
-  // seconds after upload, so "the estimate arrives while the user is already
-  // fiddling with Echo" is an ordinary first-minute sequence rather than a
-  // contrived one. Holding the layout until the gesture ends costs nothing:
-  // the control appears a fraction of a second later than it could have
-  // (`/code-review` on PR #582).
-  useEffect(() => {
-    if (!isDragging) setCanSync(canShowSync);
-  }, [canShowSync, isDragging]);
-
-  const isSyncRow = (effectId: EffectId) => effectId === 'echo' && canSync;
-
-  // Primary button only: a right-click's pointerup is swallowed by the
-  // context menu, so the drag would never be marked finished (CLAUDE.md's
-  // pointer-lifecycle pattern, as in useChannelControls).
-  const startDrag = (event: React.PointerEvent) => {
-    if (event.button === 0) setIsDragging(true);
-  };
-
-  const finishDrag = () => {
-    setIsDragging(false);
-    onDragEnd?.();
-  };
-
-  return (
-    // Preview-overlay teardown follows the pointer lifecycle, not slider
-    // value events — same reason as Channel.tsx's volume-fader focus:
-    // Radix's onValueCommit doesn't fire when a drag releases back at the
-    // value it started from (useEffectControls.ts, endDrag). One wrapper
-    // for every slider is enough since only one can be dragged by a given
-    // pointer at a time.
-    <div
-      className="effects-bottom-sheet__sliders"
-      onPointerDown={startDrag}
-      onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
-      onLostPointerCapture={finishDrag}
-    >
+const EffectsDrawer = ({
+  tracks,
+  onDrawerChange,
+  controls,
+  whose,
+  actions,
+}: EffectsDrawerProps) => (
+  <PartDrawer
+    className="effects-drawer"
+    drawer="effects"
+    onDrawerChange={onDrawerChange}
+    path={<StopPath tracks={tracks}>{whose}</StopPath>}
+    actions={actions}
+  >
+    <SliderGrid>
       {EFFECT_ORDER.map((effectId) => (
-        // A `<div>`, not a `<label>`: a `<button>` is labelable, so a label
-        // wrapping this row resolves its *control* to the first subdivision
-        // button, and a click anywhere in the label that isn't interactive
-        // content then fires a synthetic click on it. Radix's slider root is
-        // a `<span role="slider">` — not interactive content — so every Echo
-        // slider click and drag toggled sync (`/code-review` on PR #582,
-        // reproduced in Chromium). Nothing is lost: a label never associated
-        // with the slider either, for the same reason a span isn't labelable,
-        // so it was decorative before it was harmful. Each Slider carries its
-        // own `aria-label`.
-        <div
+        <DrawerSlider
           key={effectId}
-          className={classNames('effects-bottom-sheet__effect', {
-            'effects-bottom-sheet__effect--synced': isSyncRow(effectId),
-          })}
-        >
-          <span className="effects-bottom-sheet__effect-label">
-            {EFFECT_LABELS[effectId]}
-          </span>
-          <Slider
-            aria-label={`${EFFECT_LABELS[effectId]} amount`}
-            value={[amounts[effectId]]}
-            min={MIN_EFFECT_AMOUNT}
-            max={MAX_EFFECT_AMOUNT}
-            onValueChange={(values) => updateAmount(effectId, values[0])}
-            onValueCommit={(values) => commitAmount(effectId, values[0])}
-          />
-          {isSyncRow(effectId) && echoControl}
-        </div>
+          label={EFFECT_LABELS[effectId]}
+          value={controls.amounts[effectId]}
+          scale={AMOUNT_SCALE}
+          format={(amount) => String(Math.round(amount))}
+          onChange={(amount) => controls.drag(effectId, amount)}
+          onCommit={() => controls.commit(effectId)}
+          onCancel={() => controls.cancel(effectId)}
+          onStep={(direction) => controls.step(effectId, direction)}
+        />
       ))}
-    </div>
+    </SliderGrid>
+  </PartDrawer>
+);
+
+type StopPathProps = { tracks: Track[]; children: ReactNode };
+
+/** Goes through the same as a swipe right of the beam: the mix, and each track. */
+const StopPath = ({ tracks, children }: StopPathProps) => {
+  const stops: FocusStop[] = [
+    WHOLE_MIX,
+    ...tracks.map(({ trackId }) => trackId),
+  ];
+  const previous = getNeighbourStop(stops, 'previous');
+  return (
+    <>
+      <IconButton
+        title={previous === WHOLE_MIX ? MIX_NAME : 'Previous track'}
+        onClick={() => stepFocus(stops, 'previous')}
+        disabled={previous === null}
+      >
+        <ChevronLeft />
+      </IconButton>
+      <div className="effects-drawer__whose">{children}</div>
+      <IconButton
+        title="Next track"
+        onClick={() => stepFocus(stops, 'next')}
+        disabled={getNeighbourStop(stops, 'next') === null}
+      >
+        <ChevronRight />
+      </IconButton>
+    </>
   );
 };
 
@@ -288,24 +236,16 @@ type EchoSubdivisionsProps = {
   onSelect: (subdivision: EchoSubdivision | null) => void;
 };
 
-// Shares the Echo row rather than taking a row of its own: `.bottom-sheet`
-// clips instead of scrolling, and four macro rows plus the header already
-// fill the 160px small snap — a fifth row disappeared off the bottom the
-// last time one was added (`/code-review` on PR #578; the invariant is
-// measured in `e2e/track-effects.spec.ts`).
 const EchoSubdivisions = ({ selected, onSelect }: EchoSubdivisionsProps) => (
-  <div
-    className="effects-bottom-sheet__sync"
-    role="group"
-    aria-label="Echo sync"
-  >
+  <div className="effects-drawer__sync" role="group" aria-label="Echo sync">
+    <span className="effects-drawer__sync-label">Echo</span>
     {ECHO_SUBDIVISIONS.map((subdivision) => {
       const isSelected = subdivision === selected;
       return (
         <button
           key={subdivision}
           type="button"
-          className="effects-bottom-sheet__sync-option"
+          className="part-drawer__button part-drawer__button--icon"
           aria-pressed={isSelected}
           title={`Echo in ${SUBDIVISION_LABELS[subdivision].name}`}
           // Tapping the selected one turns sync off — the control is its own

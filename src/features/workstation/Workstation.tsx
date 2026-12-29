@@ -311,7 +311,12 @@ const Workstation = (props: WorkstationProps) => {
         isOpen={isEffectsOpen}
         onOpenChange={handleEffectsOpenChange}
         onHeightChange={handleContentSheetHeightChange}
+        onDrawerChange={setActiveSheet}
         tracks={tracks}
+        undo={undo}
+        redo={redo}
+        canUndo={canUndo}
+        canRedo={canRedo}
       />
       <EditBottomSheet
         isOpen={isEditOpen}

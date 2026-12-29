@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
+import { dragEffect, readEffect } from './helpers/effectSlider';
 import { expectTracks } from './helpers/stringMode';
 
 test.describe('Project data persistence across page reload', () => {
@@ -36,18 +37,10 @@ test.describe('Effect settings persistence across page reload (spec 004)', () =>
   const CONTENT_SETTLE_WAIT_MS = 500;
   const AUTO_SAVE_WAIT_MS = 500;
   // Comfortably larger than Radix Slider's drag-activation threshold.
-  const SLIDER_DRAG_DELTA_PX = 60;
-  // Stepped, frame-paced movement (established pattern, mixer-focus.spec.ts).
-  const DRAG_STEPS = 8;
-  const FRAME_MS = 16;
 
   async function openEffectsDrawer(page: import('@playwright/test').Page) {
     await page.getByTitle('Show effects').click();
     await page.waitForTimeout(DRAWER_ANIMATION_MS);
-  }
-
-  function spaceSliderThumb(page: import('@playwright/test').Page) {
-    return page.getByRole('slider', { name: 'Space amount' });
   }
 
   test('setting an effect amount survives a reload; the drawer shows the restored amount', async ({
@@ -60,24 +53,8 @@ test.describe('Effect settings persistence across page reload (spec 004)', () =>
 
     await openEffectsDrawer(page);
 
-    const thumb = spaceSliderThumb(page);
-    const box = (await thumb.boundingBox())!;
-    const startX = box.x + box.width / 2;
-    const startY = box.y + box.height / 2;
-
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-    for (let i = 1; i <= DRAG_STEPS; i++) {
-      await page.mouse.move(
-        startX + (SLIDER_DRAG_DELTA_PX * i) / DRAG_STEPS,
-        startY,
-      );
-      await page.waitForTimeout(FRAME_MS);
-    }
-    await page.mouse.up();
-
-    const committedValue = await thumb.getAttribute('aria-valuenow');
-    expect(Number(committedValue)).toBeGreaterThan(0);
+    await dragEffect(page, 'Space', 30);
+    const committedValue = await readEffect(page, 'Space');
 
     await page.waitForTimeout(AUTO_SAVE_WAIT_MS);
     await page.reload();
@@ -87,10 +64,7 @@ test.describe('Effect settings persistence across page reload (spec 004)', () =>
 
     await openEffectsDrawer(page);
 
-    await expect(spaceSliderThumb(page)).toHaveAttribute(
-      'aria-valuenow',
-      committedValue!,
-    );
+    expect(await readEffect(page, 'Space')).toBe(committedValue);
   });
 });
 

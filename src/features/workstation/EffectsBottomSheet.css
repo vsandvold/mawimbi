@@ -1,136 +1,62 @@
-/* Compact enough for this drawer's smallest height (SMALL_SNAP_POINT_PX in
-   EffectsBottomSheet.tsx): header and four sliders must fit without scrolling. `.bottom-sheet` is `overflow: hidden` and its content area is
-   sized to the snap height, so anything past it is silently *clipped*, not
-   scrollable — a macro added without shrinking this spacing disappears off
-   the bottom of the sheet on short viewports. `e2e/effects-drawer.spec.ts`
-   measures it. */
-.effects-bottom-sheet {
+/* What is shared with the Edit drawer is in PartDrawer.css. */
+
+/* As wide as the four actions of Edit, so that the switch stays where it is. */
+@media (min-height: 425px) {
+  .effects-drawer .part-drawer__actions {
+    min-width: 194px;
+  }
+}
+
+.effects-drawer__whose {
   display: flex;
-  flex-direction: column;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 4px 16px 8px;
-}
-
-.effects-bottom-sheet__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.effects-bottom-sheet__sliders {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.effects-bottom-sheet__effect {
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  align-items: center;
-  gap: 12px;
-}
-
-/* Only the row that actually carries the subdivision control gets the third
-   column (spec 007 M4, #560). An `auto` track does *not* collapse away when
-   empty — the 12px gap before it still applies — so declaring it on the base
-   rule shortened all four sliders and left the other three rows' right edges
-   12px inside the Echo row's (measured in Chromium: 280px ending at x=356,
-   versus 292px ending at x=368 with two columns). `/code-review` on PR #582.
-
-   The Echo slider is still the short one when a track is synced (170px of
-   292px at a 360px content width) — the accepted cost of sharing the row
-   rather than adding one, which does not fit the small snap at all (see the
-   note at the top of this file). Flagged for the spec's human-QA pass:
-   whether one macro having ~40% less drag travel than its neighbours reads
-   as deliberate. */
-.effects-bottom-sheet__effect--synced {
-  grid-template-columns: 56px 1fr auto;
-}
-
-.effects-bottom-sheet__sync {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* Height is capped by the slider row it shares, not by taste: at 24px the
-   Echo row grew the drawer to 161px of the 160px snap and clipped the Tone
-   row's bottom edge (measured, e2e/track-effects.spec.ts). Keep any future
-   restyling under the row height the sliders set. */
-.effects-bottom-sheet__sync-option {
-  min-width: 26px;
-  height: 20px;
-  padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.effects-bottom-sheet__sync-option[aria-pressed='true'] {
-  background: var(--muted);
-  border-color: var(--muted-foreground);
-  color: var(--foreground);
-}
-
-.effects-bottom-sheet__effect-label {
-  font-size: 14px;
-  color: var(--muted-foreground);
-}
-
-.effects-bottom-sheet__identity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.effects-bottom-sheet__color {
+.effects-drawer__color {
+  flex-shrink: 0;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
 /* A ring, as at the beam, where the mix is one of the stops. */
-.effects-bottom-sheet__color--mix {
+.effects-drawer__color--mix {
   border: 2px solid var(--foreground);
 }
 
-.effects-bottom-sheet__instrument {
+.effects-drawer__about > * + *::before {
+  content: ' · ';
+}
+
+.effects-drawer__sync {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
 }
 
-.effects-bottom-sheet__filename {
-  font-size: 14px;
-  color: var(--foreground);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Sits in the header row rather than getting a row of its own, so the
-   small-snap fit invariant above is unaffected. */
-.effects-bottom-sheet__tempo {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--muted);
+.effects-drawer__sync-label {
+  margin-right: 5px;
+  font-size: 12px;
   color: var(--muted-foreground);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
-.effects-bottom-sheet__nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+.effects-drawer__sync .part-drawer__button {
+  margin-left: -1px;
+  border-radius: 0;
+  font-size: 16px;
+}
+
+.effects-drawer__sync .part-drawer__button:nth-child(2) {
+  border-radius: 8px 0 0 8px;
+}
+
+.effects-drawer__sync .part-drawer__button:last-child {
+  border-radius: 0 8px 8px 0;
 }

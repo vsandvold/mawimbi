@@ -37,7 +37,11 @@ const SLOP_PX = 20;
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
 
+/** Three tracks, drawn without a graphics card: CI takes twice as long as here. */
+const TIMEOUT_MS = 60_000;
+
 test.beforeEach(async ({ page }) => {
+  test.setTimeout(TIMEOUT_MS);
   await seedProject(page, {
     ...PROJECT,
     tracks: [0, 1, 2].map(() => ({ file: LONG_AUDIO_10S, duration: 10 })),
@@ -107,8 +111,8 @@ test('the zoom and the position stay when drawers and playback change', async ({
 });
 
 for (const [drawer, title] of Object.entries(DRAWERS)) {
-  // Two tests, because each swipe takes seconds where the picture is drawn
-  // without a graphics card, and all of them together took more than 30.
+  // Several short tests, because each gesture takes seconds where the picture is
+  // drawn without a graphics card, and all of them together took more than 30.
   test(`with ${drawer} open, swipes go down to the mix and back up`, async ({
     page,
   }) => {
@@ -141,7 +145,7 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
     expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
   });
 
-  test(`with ${drawer} open, tap, scroll and pinch do what they always do`, async ({
+  test(`with ${drawer} open, a drag scrolls as far as without`, async ({
     page,
   }) => {
     const withoutDrawer = await dragLater(page);
@@ -151,7 +155,12 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
     const withDrawer = await dragLater(page);
     const difference = Math.abs(withDrawer - withoutDrawer) * DEFAULT_ZOOM;
     expect(difference).toBeLessThanOrEqual(SLOP_PX);
+  });
 
+  test(`with ${drawer} open, pinch and tap do what they always do`, async ({
+    page,
+  }) => {
+    await page.getByTitle(title).click();
     const time = await getEngineTime(page);
     await pinchTimeline(page, 1.5);
     await expect.poll(() => readZoom(page)).toBeGreaterThan(DEFAULT_ZOOM * 1.3);
