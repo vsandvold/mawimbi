@@ -52,7 +52,6 @@
   overflow-wrap: anywhere;
 }
 
-/* With its border, the height that AgentBottomSheet makes room for. */
 .agent-selection {
   height: 45px;
   flex-shrink: 0;

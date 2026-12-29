@@ -38,11 +38,6 @@ type BottomSheetProps = {
   history: HistoryControls;
   /** While it can neither be closed nor anything be undone. */
   isLocked?: boolean;
-  snapPoints?: number[];
-  /** Opening height, for content that needs less than usual. */
-  snapPoint?: number;
-  /** Opening height on a short screen, for content that needs more. */
-  smallSnapPoint?: number;
   /** Distance from the bottom, to stay above an on-screen keyboard. */
   bottomInset?: number;
   children: ReactNode;
@@ -50,7 +45,8 @@ type BottomSheetProps = {
 
 /**
  * All panels are this one. Its header holds the title, undo, redo and close,
- * and nothing more. Whatever else a panel needs is in its content.
+ * and nothing more, and all have the same heights. What a panel needs has to fit
+ * into the smallest of them, or it has to scroll.
  */
 const BottomSheet = ({
   isOpen,
@@ -59,47 +55,35 @@ const BottomSheet = ({
   title,
   history,
   isLocked = false,
-  snapPoints: customSnapPoints,
-  snapPoint = SNAP_POINT_PX,
-  smallSnapPoint = SNAP_POINT_SMALL_PX,
   bottomInset = 0,
   children,
 }: BottomSheetProps) => {
-  const [defaultSnap, setDefaultSnap] = useState(() =>
-    getDefaultSnap(snapPoint, smallSnapPoint),
-  );
+  const [defaultSnap, setDefaultSnap] = useState(getDefaultSnap);
   const [sheetHeight, setSheetHeight] = useState(0);
   const isDraggingRef = useRef(false);
 
-  // Also when the content needs more or less than before
   useEffect(() => {
-    const handleResize = () =>
-      setDefaultSnap(getDefaultSnap(snapPoint, smallSnapPoint));
+    const handleResize = () => setDefaultSnap(getDefaultSnap());
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [snapPoint, smallSnapPoint]);
+  }, []);
 
   const topSnap = Math.round(window.innerHeight * TOP_SNAP_RATIO);
   const snapPoints = useMemo(
-    () => customSnapPoints ?? [0, defaultSnap, topSnap],
-    [customSnapPoints, defaultSnap, topSnap],
+    () => [0, defaultSnap, topSnap],
+    [defaultSnap, topSnap],
   );
   const totalHeight = sheetHeight + HEADER_HEIGHT;
-
-  // For timeline scaling, cap height at the default snap point.
-  // Beyond that the sheet overlays the timeline.
-  const heightCap = customSnapPoints
-    ? customSnapPoints[customSnapPoints.length - 1]
-    : defaultSnap;
 
   const handleHeightChange = useCallback(
     (height: number) => {
       setSheetHeight(height);
-      const clamped = Math.min(height, heightCap);
+      // Beyond its usual height, the sheet overlays the timeline.
+      const clamped = Math.min(height, defaultSnap);
       onHeightChange(clamped + HEADER_HEIGHT);
     },
-    [onHeightChange, heightCap],
+    [onHeightChange, defaultSnap],
   );
 
   const handleClose = useCallback(() => {
@@ -113,22 +97,18 @@ const BottomSheet = ({
       onHeightChange: handleHeightChange,
     });
 
-  // The initial open height is the first snap point for custom snap points,
-  // or the default snap for built-in snap points.
-  const initialSnap = customSnapPoints ? customSnapPoints[0] : defaultSnap;
-
   // Animate open/close
   useEffect(() => {
     if (isOpen) {
-      setSheetHeight(initialSnap);
-      setHeight(initialSnap);
-      onHeightChange(initialSnap + HEADER_HEIGHT);
+      setSheetHeight(defaultSnap);
+      setHeight(defaultSnap);
+      onHeightChange(defaultSnap + HEADER_HEIGHT);
     } else {
       setSheetHeight(0);
       setHeight(0);
       onHeightChange(0);
     }
-  }, [isOpen, initialSnap, setHeight, onHeightChange]);
+  }, [isOpen, defaultSnap, setHeight, onHeightChange]);
 
   if (!isOpen) return null;
 
@@ -190,11 +170,11 @@ const BottomSheet = ({
   );
 };
 
-function getDefaultSnap(snapPoint: number, smallSnapPoint: number): number {
+function getDefaultSnap(): number {
   if (window.innerHeight < SMALL_SCREEN_BREAKPOINT) {
-    return smallSnapPoint;
+    return SNAP_POINT_SMALL_PX;
   }
-  return snapPoint;
+  return SNAP_POINT_PX;
 }
 
 export default BottomSheet;

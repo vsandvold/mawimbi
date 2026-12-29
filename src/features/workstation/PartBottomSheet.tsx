@@ -8,7 +8,7 @@ import BottomSheet, {
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
 import { type StatusSlot } from './EditStatus';
 import { MovedByHand } from './MovedByHand';
-import { type DrawerName, PART_DRAWER_HEIGHT_PX } from './PartDrawer';
+import { type DrawerName } from './PartDrawer';
 import SongControls from './SongControls';
 import { getEvenBeats } from '../selection/parts';
 import { getPartFinder } from '../selection/partFinder';
@@ -62,7 +62,6 @@ const PartBottomSheet = ({
     onGoTo,
     statusSlot,
   };
-  const height = PART_DRAWER_HEIGHT_PX[drawer ?? 'edit'];
   return (
     <BottomSheet
       // Each is a panel of its own. What was begun in one ends with it.
@@ -71,8 +70,6 @@ const PartBottomSheet = ({
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
       title={drawer === 'effects' ? 'Effects' : 'Edit'}
-      snapPoint={height.usual}
-      smallSnapPoint={height.onShortScreen}
       history={history}
     >
       {drawer && track && isMixInFocus && (

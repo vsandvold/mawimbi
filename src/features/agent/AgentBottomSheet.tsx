@@ -11,11 +11,6 @@ import AgentForm from './AgentForm';
 import { createExamples } from './examples';
 import { useAgentChat, useAgentSelection } from './useAgentChat';
 
-const SNAP_POINT_PX = 196;
-const SMALL_SNAP_POINT_PX = 140;
-/** The line with the selection. Undo has to stay in view above it. */
-const SELECTION_PX = 45;
-
 type AgentBottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,9 +21,6 @@ type AgentBottomSheetProps = {
 /** Shows the latest request only, which leaves most of the picture visible. */
 const AgentBottomSheet = (props: AgentBottomSheetProps) => {
   const { isOpen, onOpenChange, onHeightChange, history } = props;
-  const { isSignedIn } = useAgentChat();
-  const { name } = useAgentSelection(isOpen);
-  const added = isSignedIn && name !== null ? SELECTION_PX : 0;
   const { keyboardInset, handleHeightChange } = useHeightWithKeyboard(
     isOpen,
     onHeightChange,
@@ -41,8 +33,6 @@ const AgentBottomSheet = (props: AgentBottomSheetProps) => {
       onHeightChange={handleHeightChange}
       title="Ask for a change"
       history={history}
-      snapPoint={SNAP_POINT_PX + added}
-      smallSnapPoint={SMALL_SNAP_POINT_PX + added}
       bottomInset={keyboardInset}
     >
       <AgentSheetContent />
