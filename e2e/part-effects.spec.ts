@@ -25,7 +25,7 @@ import {
   type Sound,
   step,
 } from './helpers/editSheet';
-import { dragEffect, effectSlider, readEffect } from './helpers/effectSlider';
+import { dragEffect, readEffect } from './helpers/effectSlider';
 import { getEngineTime } from './helpers/mawimbiBridge';
 import {
   cut,
@@ -199,7 +199,7 @@ test('the echo and the space of the mix sound on after the last track', async ({
   const [left] = wav.channels;
   const seconds = left.length / wav.sampleRate;
   expect(seconds).toBeGreaterThan(END_S + 1);
-  const exportedTail = getTailDb(left, wav.sampleRate);
+  const exportedTail = getTailDb(mixDown(wav), wav.sampleRate);
   expect(exportedTail).toBeGreaterThan(-40);
   const end = cut(left, wav.sampleRate, seconds - 0.05, seconds);
   expect(db(getPeak(end) / getPeak(left))).toBeLessThan(-50);
@@ -213,6 +213,14 @@ test('the echo and the space of the mix sound on after the last track', async ({
   const off = getTailDb(samples, sampleRate) - exportedTail;
   expect(Math.abs(off)).toBeLessThan(3);
 });
+
+/**
+ * As `recordOutput` does. The two sides of a reverb are different noise, so
+ * together they are 3 dB softer than one of them.
+ */
+function mixDown({ channels: [left, right] }: WavFile): Float32Array {
+  return left.map((sample, i) => (sample + right[i]) / 2);
+}
 
 /** How loud it still is after the only chord, against its peak. */
 function getTailDb(samples: Float32Array, sampleRate: number): number {
@@ -289,7 +297,7 @@ const LEAD_S = 1;
 const [BEFORE_HZ, PART_HZ, AFTER_HZ] = [440, 1000, 660];
 const PART_FROM_S = LEAD_S + 1;
 const PART_TO_S = PART_FROM_S + 1;
-const threeClips = (effects: Pick<Clip, 'echo' | 'space'>): Clip[] => [
+const threeClips = (effects: Partial<typeof dry>): Clip[] => [
   { id: 'before', start: LEAD_S, offset: 0, length: 1 },
   { id: 'part', start: PART_FROM_S, offset: 1, length: 1, ...effects },
   { id: 'after', start: PART_TO_S, offset: 2, length: 3 },
@@ -380,6 +388,138 @@ test('the echo of a part is heard after it, and its neighbours stay as they are'
   expectSame(reloaded, wet, 0, wet.samples.length / wet.sampleRate);
 });
 
+/** Where a sound of three clips is steady. */
+const STEADY: [name: string, hz: number, time: [number, number]][] = [
+  ['before', BEFORE_HZ, [LEAD_S + 0.4, LEAD_S + 0.6]],
+  ['part', PART_HZ, [PART_FROM_S + 0.4, PART_FROM_S + 0.6]],
+  ['after', AFTER_HZ, [PART_TO_S + 0.4, PART_TO_S + 0.6]],
+];
+/** What Crush adds to a tone. */
+const OVERTONE_HZ = 3 * PART_HZ;
+const IN_PART = STEADY[1][2];
+
+async function expectHeardAs(page: Page, exported: Sound) {
+  const heard = await recordFromStart(page, PART_TO_S + 1);
+  const start = getOnsetTimes(heard.samples, heard.sampleRate)[0] - LEAD_S;
+  for (const [name, hz, [from, to]] of [
+    ...STEADY,
+    ['overtone', OVERTONE_HZ, IN_PART] as (typeof STEADY)[number],
+  ]) {
+    const played = levelIn(heard, [start + from, start + to], hz);
+    const off = db(played / levelIn(exported, [from, to], hz));
+    expect(Math.abs(off), name).toBeLessThan(MAX_DB_OFF);
+  }
+}
+
+test('crush and tone change the sound of the part only, as they do a track', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await listenToOutput(page);
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [{ file: inARow(), volume: 85, clips: threeClips({}) }],
+  });
+  await open(page, 1);
+  const setTrackEffects = (effects: typeof dry) =>
+    page.evaluate(
+      (entries) =>
+        window.__mawimbi!.project!.edit(
+          entries.map(([effectId, amount]) => [
+            'SET_TRACK_EFFECT',
+            {
+              trackId: 'track-0',
+              effectId: effectId as keyof typeof dry,
+              amount,
+            },
+          ]),
+        ),
+      Object.entries(effects),
+    );
+  const plain = await exportSound(page);
+  const end = plain.samples.length / plain.sampleRate;
+
+  const amounts = { crush: 90, tone: 60 };
+  await setClips(page, threeClips({ crush: amounts.crush }));
+  const crushed = await exportSound(page);
+  expect(levelIn(plain, IN_PART, OVERTONE_HZ)).toBeLessThan(ABSENT);
+  expect(levelIn(crushed, IN_PART, OVERTONE_HZ)).toBeGreaterThan(0.002);
+  await setClips(page, threeClips(amounts));
+  const both = await exportSound(page);
+  const darker =
+    levelIn(both, IN_PART, OVERTONE_HZ) /
+    levelIn(crushed, IN_PART, OVERTONE_HZ);
+  expect(db(darker)).toBeLessThan(-3);
+  // Under a fade of 0.01 s, one plays on beneath the other.
+  const FADED_S = 0.011;
+  for (const sound of [crushed, both]) {
+    expect(sound.samples).toHaveLength(plain.samples.length);
+    expectSame(sound, plain, 0, PART_FROM_S);
+    expectSame(sound, plain, PART_TO_S + FADED_S, end);
+  }
+  await expectHeardAs(page, both);
+
+  // Sample by sample what the same amounts do to a whole track.
+  await setClips(page, threeClips({}));
+  await setTrackEffects({ ...dry, ...amounts });
+  const track = await exportSound(page);
+  expectSame(both, track, PART_FROM_S + FADED_S, PART_TO_S);
+  await page.evaluate(() => window.__mawimbi!.project!.undo());
+  await page.evaluate(() => window.__mawimbi!.project!.undo());
+  expectSame(await exportSound(page), both, 0, end);
+
+  await open(page, 1);
+  expectSame(await exportSound(page), both, 0, end);
+});
+
+test('effects of the mix, a track and a part are all there together @webkit', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await listenToOutput(page);
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [{ file: inARow(), volume: 85, clips: threeClips({}) }],
+  });
+  await open(page, 1);
+  const plain = await exportSound(page);
+  await page.evaluate(
+    (clips) =>
+      window.__mawimbi!.project!.edit([
+        ['SET_TRACK_CLIPS', { trackId: 'track-0', clips }],
+        [
+          'SET_TRACK_EFFECT',
+          { trackId: 'track-0', effectId: 'echo', amount: 60 },
+        ],
+        ['SET_MIX_EFFECT', { effectId: 'tone', amount: 45 }],
+      ]),
+    threeClips({ crush: 90 }),
+  );
+  const all = await exportSound(page);
+
+  // Of the part: only there. Its echo comes from the track, and the mix makes
+  // everything darker.
+  const [, , [from]] = STEADY[0];
+  expect(levelIn(all, IN_PART, OVERTONE_HZ)).toBeGreaterThan(2 * ABSENT);
+  expect(levelIn(all, [from, from + 0.2], 3 * BEFORE_HZ)).toBeLessThan(ABSENT);
+  const echo: [number, number] = [PART_TO_S + 0.05, PART_TO_S + 0.2];
+  expect(levelIn(plain, echo, PART_HZ)).toBeLessThan(ABSENT);
+  expect(levelIn(all, echo, PART_HZ)).toBeGreaterThan(0.005);
+  await page.evaluate(() =>
+    window.__mawimbi!.project!.edit([
+      ['SET_MIX_EFFECT', { effectId: 'tone', amount: 0 }],
+    ]),
+  );
+  const brighter = await exportSound(page);
+  const mixDb = db(
+    levelIn(all, IN_PART, OVERTONE_HZ) /
+      levelIn(brighter, IN_PART, OVERTONE_HZ),
+  );
+  expect(mixDb).toBeLessThan(-6);
+  await page.evaluate(() => window.__mawimbi!.project!.undo());
+  await expectHeardAs(page, all);
+});
+
 test('the space of a part follows the volume and the mute of its track', async ({
   page,
 }) => {
@@ -421,7 +561,8 @@ test('the space of a part follows the volume and the mute of its track', async (
       ['SET_TRACK_VOLUME', { trackId: 'track-0', volume: 15 }],
     ]),
   );
-  const quiet = await exportSound(page);
+  const { wav } = await exportMix(page);
+  const quiet = { samples: wav.channels[0], sampleRate: wav.sampleRate };
   const softerDb = db(getPeak(quiet.samples) / getPeak(loud.samples));
   // Below full scale, where a file is cut off.
   expect(getPeak(loud.samples)).toBeLessThan(0.9);
@@ -431,8 +572,9 @@ test('the space of a part follows the volume and the mute of its track', async (
   expect(Math.abs(quietTail - loudTail)).toBeLessThan(2);
   const heard = await recordFromStart(page, 2.2);
   const heardTail = getTailDb(heard.samples, heard.sampleRate);
+  const exportedTail = getTailDb(mixDown(wav), wav.sampleRate);
   // Made of noise, and of other noise in each context.
-  expect(Math.abs(heardTail - quietTail)).toBeLessThan(3);
+  expect(Math.abs(heardTail - exportedTail)).toBeLessThan(1);
 
   await page.evaluate(() =>
     window.__mawimbi!.project!.edit([
@@ -476,10 +618,6 @@ test.describe('by the drawer', () => {
       .getByRole('button', { name: 'Effects' })
       .click();
     await expect(step(page, 'Section')).toHaveAttribute('aria-pressed', 'true');
-    await expect(effectSlider(page, 'Crush')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
     for (const screen of [{ width: 568, height: 320 }, PHONE]) {
       await page.setViewportSize(screen);
       await expectReachableNow(page);
@@ -495,7 +633,22 @@ test.describe('by the drawer', () => {
       expect(withEcho[0].length).toBeCloseTo(SECTION_S, 1);
     }
 
+    // Rendered into the sound of each, also as one step.
+    await dragEffect(page, 'Tone', 80);
+    await hearToTheEnd(page);
+    const tone = await readEffect(page, 'Tone');
+    for (const { clips } of await getTracks(page)) {
+      const darker = clips!.filter((clip) => clip.tone);
+      expect(darker).toMatchObject([{ tone, echo }]);
+    }
     const history = page.locator('.part-drawer__history');
+    await history.getByTitle('Undo').click();
+    await hearToTheEnd(page);
+    for (const { clips } of await getTracks(page)) {
+      expect(clips!.some((clip) => clip.tone)).toBe(false);
+    }
+    await expect.poll(() => readEffect(page, 'Tone')).toBe(0);
+
     await history.getByTitle('Undo').click();
     await hearToTheEnd(page);
     for (const { clips } of await getTracks(page)) {
@@ -511,7 +664,11 @@ test.describe('by the drawer', () => {
     await select(page, 'Section');
     await dragEffect(page, 'Space', 40);
     await hearToTheEnd(page);
+    await dragEffect(page, 'Crush', 60);
+    await hearToTheEnd(page);
     const [bass, lead] = await getTracks(page);
+    expect(bass.clips!.filter((clip) => clip.crush)).toHaveLength(1);
+    expect(lead.clips!.some((clip) => clip.crush)).toBe(false);
     expect(bass.clips!.filter((clip) => clip.space)).toHaveLength(1);
     expect(lead.clips!.some((clip) => clip.space)).toBe(false);
 

@@ -80,10 +80,29 @@ describe('effects of a note', () => {
     expect(checkClips(most, DURATION)).toBeNull();
   });
 
-  it('leave no trace when they are taken away', () => {
-    const wet = changeEffect(whole(), place(whole()), 'space', 5, RECORDING)!;
-    expect(wet).not.toBeNull();
-    expect(changeEffect(wet, place(wet), 'space', -9, RECORDING)).toBeNull();
+  it.each(['crush', 'tone', 'echo', 'space'] as const)(
+    'leave no trace when %s is taken away',
+    (effectId) => {
+      const wet = changeEffect(whole(), place(whole()), effectId, 5, RECORDING);
+      expect(wet).not.toBeNull();
+      const dry = changeEffect(wet!, place(wet!), effectId, -9, RECORDING);
+      expect(dry).toBeNull();
+    },
+  );
+
+  it('are one clip for notes that follow each other', () => {
+    const crushed = changeEffect(
+      whole(),
+      place(whole()).slice(1, 3),
+      'crush',
+      40,
+      RECORDING,
+    )!;
+    expect(crushed.map(({ crush }) => crush)).toEqual([
+      undefined,
+      40,
+      undefined,
+    ]);
   });
 });
 

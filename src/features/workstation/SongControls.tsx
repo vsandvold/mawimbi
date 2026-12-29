@@ -16,6 +16,7 @@ import { MixEffectSliders, PartEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
 import { type MovedByHand } from './MovedByHand';
+import { CHANGING } from './partChanges';
 import PartDrawer, { type DrawerName } from './PartDrawer';
 import PartSliders from './PartSliders';
 import PlacingControls from './PlacingControls';
@@ -211,7 +212,7 @@ function describeLength(
   isOnBeat: boolean,
   isRendering: boolean,
 ): string {
-  if (isRendering) return 'changing…';
+  if (isRendering) return CHANGING;
   if (!isOnBeat) return `${(end - start).toFixed(1)} s`;
   return count === 1 ? '1 beat' : `${count} beats`;
 }

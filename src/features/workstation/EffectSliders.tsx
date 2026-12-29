@@ -1,5 +1,4 @@
-import { EFFECT_ORDER, type EffectId } from '../tracks/EffectsChain';
-import { type SendEffectId } from '../tracks/clips';
+import { EFFECT_ORDER } from '../tracks/EffectsChain';
 import { EFFECT_LABELS } from '../tracks/effectLabels';
 import { type Track } from '../tracks/types';
 import DrawerSlider from './DrawerSlider';
@@ -44,39 +43,22 @@ const LiveSliders = ({
   </SliderGrid>
 );
 
-const isForParts = (effectId: EffectId): effectId is SendEffectId =>
-  effectId === 'echo' || effectId === 'space';
-
 /** Of a note, a phrase or a section. Letting go makes an edit of its clips. */
 export const PartEffectSliders = ({ changes }: { changes: PartChanges }) => (
   <SliderGrid>
-    {EFFECT_ORDER.map((effectId) => {
-      const common = {
-        label: EFFECT_LABELS[effectId],
-        scale: AMOUNT_SCALE,
-        format: formatAmount,
-        onCommit: changes.commit,
-        onCancel: changes.revert,
-      };
-      return isForParts(effectId) ? (
-        <DrawerSlider
-          key={effectId}
-          {...common}
-          value={changes.values[effectId]}
-          reason={changes.reasons[effectId]}
-          onChange={(amount) => changes.drag(effectId, amount)}
-          onStep={(direction) => changes.step(effectId, direction)}
-        />
-      ) : (
-        <DrawerSlider
-          key={effectId}
-          {...common}
-          value={0}
-          reason="Not for a part yet"
-          onChange={() => {}}
-          onStep={() => {}}
-        />
-      );
-    })}
+    {EFFECT_ORDER.map((effectId) => (
+      <DrawerSlider
+        key={effectId}
+        label={EFFECT_LABELS[effectId]}
+        value={changes.values[effectId]}
+        scale={AMOUNT_SCALE}
+        format={formatAmount}
+        reason={changes.reasons[effectId]}
+        onChange={(amount) => changes.drag(effectId, amount)}
+        onCommit={changes.commit}
+        onCancel={changes.revert}
+        onStep={(direction) => changes.step(effectId, direction)}
+      />
+    ))}
   </SliderGrid>
 );

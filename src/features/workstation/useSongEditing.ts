@@ -33,9 +33,9 @@ import {
 import useProjectEdit from '../project/useProjectEdit';
 import {
   type Clip,
+  type ClipEffectId,
   getClipEnd,
   getClips,
-  type SendEffectId,
 } from '../tracks/clips';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
@@ -307,9 +307,14 @@ export function useSongEditing({
   const tracksParts = useMemo(() => getParts(tracks), [tracks]);
 
   const effects = useMemo(() => {
-    const get = (effectId: SendEffectId) =>
+    const get = (effectId: ClipEffectId) =>
       getSongEffect(tracksParts, part, effectId, getTiming(beat, isOnBeat));
-    return { echo: get('echo'), space: get('space') };
+    return {
+      crush: get('crush'),
+      tone: get('tone'),
+      echo: get('echo'),
+      space: get('space'),
+    };
   }, [tracksParts, part, beat, isOnBeat]);
 
   const values: PartValues = {
@@ -338,7 +343,7 @@ export function useSongEditing({
 
   /** Of a section. All of the mix has effects of its own. */
   const planEffect =
-    (effectId: SendEffectId) =>
+    (effectId: ClipEffectId) =>
     (value: number): Outcome => {
       const change = value - values[effectId];
       const parts = getParts(tracks);
@@ -394,6 +399,8 @@ export function useSongEditing({
     length: planVolume,
     volume: planVolume,
     time: planTime,
+    crush: planEffect('crush'),
+    tone: planEffect('tone'),
     echo: planEffect('echo'),
     space: planEffect('space'),
   };
@@ -419,6 +426,8 @@ export function useSongEditing({
       length: why ?? 'Not for the mix yet',
       volume: why,
       time: why ?? (isAll ? 'Only for a section' : null),
+      crush: why,
+      tone: why,
       echo: why,
       space: why,
     },

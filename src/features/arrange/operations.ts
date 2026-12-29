@@ -4,17 +4,17 @@
 
 import {
   type Clip,
+  type ClipEffectId,
   getPlacement,
   hasEffect,
   isRendered,
   joinClips,
   MAX_CLIP_GAIN_DB,
-  MAX_SEND_AMOUNT,
+  MAX_CLIP_EFFECT,
   MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_CLIP_SECONDS,
   MIN_STRETCH,
-  type SendEffectId,
   toSongTime,
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
@@ -107,7 +107,7 @@ export function changePitch(
 export function changeEffect(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
-  effectId: SendEffectId,
+  effectId: ClipEffectId,
   change: number,
   recording: Recording,
   newId: NewId = createId,
@@ -125,7 +125,7 @@ export function changeEffect(
 export function getEffect(
   clips: readonly Clip[],
   spans: readonly NoteSpan[],
-  effectId: SendEffectId,
+  effectId: ClipEffectId,
 ): number {
   const amounts = cutAtSpans(clips, spans, () => '')
     .filter((clip) => isPieceOf(clip, spans))
@@ -292,10 +292,10 @@ function withPitch(clip: Clip, semitones: number): Clip {
   return limited === 0 ? rest : { ...rest, semitones: limited };
 }
 
-function withEffect(clip: Clip, effectId: SendEffectId, amount: number): Clip {
+function withEffect(clip: Clip, effectId: ClipEffectId, amount: number): Clip {
   const { [effectId]: before, ...rest } = clip;
   void before;
-  const limited = Math.min(MAX_SEND_AMOUNT, Math.max(0, amount));
+  const limited = Math.min(MAX_CLIP_EFFECT, Math.max(0, amount));
   return limited === 0 ? rest : { ...rest, [effectId]: limited };
 }
 

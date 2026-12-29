@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { type Clip } from '../clips';
-import { getPieceKey } from '../clipSegments';
+import { getPieceKey, toSegments } from '../clipSegments';
 import { type ClipSound } from '../playClips';
 import TrackPieces from '../TrackPieces';
 
@@ -8,6 +8,8 @@ import TrackPieces from '../TrackPieces';
 
 const renderPiece = vi.hoisted(() => vi.fn());
 vi.mock('../renderPitch', () => ({ renderPiece }));
+const renderPartEffects = vi.hoisted(() => vi.fn());
+vi.mock('../renderPartEffects', () => ({ default: renderPartEffects }));
 
 const original = { sampleRate: 1000, numberOfChannels: 1 } as AudioBuffer;
 const shiftedTrack = {} as AudioBuffer;
@@ -22,6 +24,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   renderPiece.mockImplementation(async (_, piece) => ({ piece }));
+  renderPartEffects.mockImplementation(async (...args) => ({ args }));
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -99,6 +102,45 @@ it('follows the pitch of the track, from the original', async () => {
     expect.objectContaining({ semitones: -3 }),
   );
   expect(onSound.mock.lastCall![0].recording).toBe(shiftedTrack);
+});
+
+it('works effects into the track as it sounds, at its pitch', async () => {
+  const crushed: Clip = { ...plain, offset: 1, crush: 30 };
+  const pieces = make([crushed]);
+  await settle();
+  const part = { offset: 1000, length: 1011 };
+  const amounts = { crush: 30, tone: 0 };
+  expect(renderPartEffects.mock.calls).toEqual([[original, part, amounts]]);
+  pieces.setSound({ audioBuffer: shiftedTrack, semitones: -5 });
+  await settle();
+  expect(renderPartEffects).toHaveBeenLastCalledWith(
+    shiftedTrack,
+    part,
+    amounts,
+  );
+  expect(renderPiece).not.toHaveBeenCalled();
+});
+
+it('works effects into a note after its pitch', async () => {
+  const shifted = {};
+  renderPiece.mockResolvedValue(shifted);
+  make([{ ...higher, tone: 50 }]);
+  await settle();
+  expect(renderPartEffects.mock.calls).toEqual([
+    [shifted, { offset: 0, length: 1011 }, { crush: 0, tone: 50 }],
+  ]);
+});
+
+it('renders clips as one that are played as one', async () => {
+  const clips: Clip[] = [
+    { ...plain, tone: 50 },
+    { ...plain, id: 'b', start: 1, offset: 1, tone: 50 },
+  ];
+  make(clips);
+  await settle();
+  expect(renderPartEffects).toHaveBeenCalledOnce();
+  const played = toSegments(clips, 4000, original.sampleRate);
+  expect(played.map(({ piece }) => piece)).toEqual(lastKeys());
 });
 
 it('skips what a newer edit made void', async () => {

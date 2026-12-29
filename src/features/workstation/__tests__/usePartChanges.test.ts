@@ -10,6 +10,8 @@ const NO_REASONS = {
   length: null,
   volume: null,
   time: null,
+  crush: null,
+  tone: null,
   echo: null,
   space: null,
 };
@@ -24,6 +26,8 @@ function setUp(reasons: Partial<Record<keyof typeof NO_REASONS, string>> = {}) {
           length: 100,
           volume: 0,
           time: 0,
+          crush: 0,
+          tone: 0,
           echo: 62,
           space: 0,
         },

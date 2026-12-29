@@ -5,7 +5,7 @@
 import {
   type Clip,
   getClipEnd,
-  isRendered,
+  isReshaped,
   MAX_CLIP_GAIN_DB,
   MIN_CLIP_GAIN_DB,
   toSongTime,
@@ -173,7 +173,7 @@ function cutForFade(
   return clips.flatMap((clip) => {
     // A new attack in the middle of a changed note would be heard.
     const cuts = stepsOf
-      ? [...outer, ...atNotes, ...(isRendered(clip) ? [] : steps)]
+      ? [...outer, ...atNotes, ...(isReshaped(clip) ? [] : steps)]
       : outer;
     return cutAtTimes(clip, cuts, newId);
   });

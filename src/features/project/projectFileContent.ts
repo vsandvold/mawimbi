@@ -13,7 +13,7 @@
 //
 // Version 4 has effects on the whole mix or on clips (spec 014, decision 6). An
 // older Mawimbi would leave out the first, and call the second damaged. So does
-// one from the few hours in which version 4 had no effects on clips yet.
+// one from the day on which version 4 did not have all of them yet.
 
 import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import {
@@ -161,7 +161,8 @@ function parseTrack(track: unknown): FileTrack {
 
 function pickClip(clip: Clip): Clip {
   const { id, start, offset, length, ...rest } = clip;
-  const { fadeIn, fadeOut, gainDb, semitones, stretch, echo, space } = rest;
+  const { fadeIn, fadeOut, gainDb, semitones, stretch } = rest;
+  const { crush, tone, echo, space } = rest;
   return withoutUndefined({
     id,
     start,
@@ -172,6 +173,8 @@ function pickClip(clip: Clip): Clip {
     gainDb,
     semitones,
     stretch,
+    crush,
+    tone,
     echo,
     space,
   });

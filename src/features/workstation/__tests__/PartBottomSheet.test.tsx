@@ -35,7 +35,19 @@ vi.mock('../../project/useProjectEdit', () => ({
   default: () => mockEdit,
 }));
 
-afterEach(() => setTrackInFocus(null));
+const isHeard = vi.hoisted(() => vi.fn(() => true));
+vi.mock('../useIsHeard', () => ({ useIsHeard: isHeard }));
+
+afterEach(() => {
+  setTrackInFocus(null);
+  isHeard.mockReturnValue(true);
+});
+
+it('says in Effects that the sound of a part is being made', () => {
+  isHeard.mockReturnValue(false);
+  renderDrawer([mockTrack({ trackId: 'track-1' })]);
+  expect(screen.getByRole('status')).toHaveTextContent('changing…');
+});
 
 const others = {
   onDrawerChange: vi.fn(),

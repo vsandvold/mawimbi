@@ -45,9 +45,9 @@ import {
 import useProjectEdit from '../project/useProjectEdit';
 import {
   type Clip,
+  type ClipEffectId,
   getClipEnd,
   getClips,
-  type SendEffectId,
 } from '../tracks/clips';
 import { type EventUnit } from '../tracks/eventUnit';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
@@ -353,6 +353,8 @@ export function useNoteEditing({
   // Those of a whole track are not in its clips.
   const effects = useMemo(
     () => ({
+      crush: getEffect(clips, selected, 'crush'),
+      tone: getEffect(clips, selected, 'tone'),
       echo: getEffect(clips, selected, 'echo'),
       space: getEffect(clips, selected, 'space'),
     }),
@@ -400,7 +402,7 @@ export function useNoteEditing({
   };
 
   const planEffect =
-    (effectId: SendEffectId) =>
+    (effectId: ClipEffectId) =>
     (value: number): Outcome => {
       const change = value - values[effectId];
       const next = changeEffect(clips, spans, effectId, change, recording);
@@ -462,6 +464,8 @@ export function useNoteEditing({
     length: planLength,
     volume: planVolume,
     time: planTime,
+    crush: planEffect('crush'),
+    tone: planEffect('tone'),
     echo: planEffect('echo'),
     space: planEffect('space'),
   };
@@ -793,6 +797,8 @@ function getReasons({
       (isAll ? 'Not for a whole track yet' : isHit ? 'Not for hits' : null),
     volume: why,
     time: why,
+    crush: why,
+    tone: why,
     echo: why,
     space: why,
   };

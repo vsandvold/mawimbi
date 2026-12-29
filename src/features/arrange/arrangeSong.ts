@@ -1,7 +1,7 @@
 // What one does to a part of the song (spec 013, decision 3): all tracks at
 // once, and time is taken out or put in, so the song gets shorter or longer.
 
-import { type Clip, type SendEffectId } from '../tracks/clips';
+import { type Clip, type ClipEffectId } from '../tracks/clips';
 import {
   arrangeParts,
   type Part,
@@ -119,7 +119,7 @@ export function changeSongGain(
 export function changeSongEffect(
   parts: readonly Part[],
   span: Span,
-  effectId: SendEffectId,
+  effectId: ClipEffectId,
   change: number,
   timing: Timing,
   newId?: NewId,
@@ -135,7 +135,7 @@ export function changeSongEffect(
 export function getSongEffect(
   parts: readonly Part[],
   span: Span,
-  effectId: SendEffectId,
+  effectId: ClipEffectId,
   timing: Timing,
 ): number {
   const amounts = parts.map((part) =>

@@ -26,7 +26,7 @@ import { PartEffectSliders, TrackEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
 import { type MovedByHand } from './MovedByHand';
-import { formatDb, formatLength, formatSigned } from './partChanges';
+import { CHANGING, formatDb, formatLength, formatSigned } from './partChanges';
 import PartDrawer, { type DrawerName } from './PartDrawer';
 import PartSliders from './PartSliders';
 import PlacingControls from './PlacingControls';
@@ -171,7 +171,9 @@ const NoteControls = ({
         }
         detail={
           isEffects
-            ? showTempo(track)
+            ? editing.isRendering
+              ? CHANGING
+              : showTempo(track)
             : placing
               ? ''
               : describeState(editing, track)
@@ -340,7 +342,7 @@ function describeState(editing: Editing, track: Track): string {
   if (isSearching && current) parts.push('looking closer…');
   if (isRemoved && (current || selected.length === 0)) parts.push('removed');
   else parts.push(...describeChanges(editing));
-  if (editing.isRendering) parts.push('changing…');
+  if (editing.isRendering) parts.push(CHANGING);
   return parts.filter(Boolean).join(' · ');
 }
 
