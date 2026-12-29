@@ -1,8 +1,6 @@
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Headphones,
   Magnet,
@@ -12,16 +10,15 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { type ReactNode, useLayoutEffect } from 'react';
+import { type ReactNode } from 'react';
 import { type PlacedNote } from '../arrange/placedNotes';
 import { getPitchName } from '../notes/pitchName';
 import { formatBpm, selectConfidentTempo } from '../rhythm/tempo';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import DrawerActions from './DrawerActions';
-import { ActionButton, IconButton, ToggleButton } from './EditButtons';
+import { ActionButton, ToggleButton } from './EditButtons';
 import EchoSyncButton from './EchoSyncButton';
-import EditPath from './EditPath';
 import { PartEffectSliders, TrackEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
@@ -29,6 +26,7 @@ import { type MovedByHand } from './MovedByHand';
 import { CHANGING, formatDb, formatLength, formatSigned } from './partChanges';
 import PartDrawer, { type DrawerName } from './PartDrawer';
 import PartSliders from './PartSliders';
+import PlaceStepper from './PlaceStepper';
 import PlacingControls from './PlacingControls';
 import { useNoteEditing } from './useNoteEditing';
 
@@ -53,9 +51,8 @@ type NoteControlsProps = {
   isOnBeat: boolean;
   onOnBeatChange: (isOnBeat: boolean) => void;
   movedByHand: MovedByHand;
-  onGoTo: (time: number, history?: number) => void;
+  onGoTo: (time: number) => void;
   drawer: DrawerName;
-  onDrawerChange: (drawer: DrawerName) => void;
   statusSlot: StatusSlot;
   settings: NoteSettings;
   onSettingsChange: (settings: NoteSettings) => void;
@@ -70,7 +67,6 @@ const NoteControls = ({
   movedByHand,
   onGoTo,
   drawer,
-  onDrawerChange,
   statusSlot,
   settings,
   onSettingsChange,
@@ -87,65 +83,22 @@ const NoteControls = ({
     isHoldable: drawer === 'edit',
     onGoTo,
   });
-  const { isRemoved, isEditable, beatCount, place, arranging } = editing;
+  const { isRemoved, isEditable, arranging } = editing;
   const { width } = editing.extent;
   const { placing } = arranging;
   const isEffects = drawer === 'effects';
-  useLayoutEffect(() => {
-    // What was begun in Edit ends with it.
-    arranging.cancelPlacing();
-    editing.changes.revert();
-    // Only going from one drawer to the other may trigger this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawer]);
   const hasBeat = beats.length > 1;
-
-  const stepName =
-    placing || (width === 'section' && beatCount !== null)
-      ? 'beat'
-      : width === 'note'
-        ? editing.unitLabel.toLowerCase()
-        : 'phrase';
 
   return (
     <PartDrawer
-      className={isEffects ? 'effects-drawer' : 'edit-sheet'}
       drawer={drawer}
-      onDrawerChange={onDrawerChange}
-      path={
-        <EditPath
-          steps={[
-            { width: 'all', name: 'Track' },
-            { width: 'section', name: 'Section', number: place.section },
-            { width: 'phrase', name: 'Phrase', number: place.phrase },
-            { width: 'note', name: editing.unitLabel, number: place.note },
-          ]}
-          selected={width}
-          onSelect={editing.select}
-          disabled={placing !== null}
-          previous={
-            <IconButton
-              title={`Previous ${stepName}`}
-              onClick={() => editing.step(-1)}
-              disabled={!editing.canStep(-1)}
-            >
-              <ChevronLeft />
-            </IconButton>
-          }
-          next={
-            <IconButton
-              title={`Next ${stepName}`}
-              onClick={() => editing.step(1)}
-              disabled={!editing.canStep(1)}
-            >
-              <ChevronRight />
-            </IconButton>
-          }
-        />
-      }
       actions={
-        !isEffects &&
-        !placing && (
+        isEffects ? undefined : placing ? (
+          <PlaceStepper
+            stepName={isOnBeat ? 'beat' : 'moment'}
+            onStep={arranging.stepPlace}
+          />
+        ) : (
           <DrawerActions
             canListen={isEditable}
             onListen={editing.listen}
@@ -316,21 +269,19 @@ const MoreActions = ({
 };
 
 function describeSelection(editing: Editing): string {
-  const { unitLabel, noteNumber, noteCount, phrases, phraseCount, beatCount } =
-    editing;
-  const { width } = editing.extent;
-  if (width === 'all') return 'Whole track';
-  if (!phrases) {
+  const { unitLabel, noteNumber, noteCount, phraseCount, place } = editing;
+  if (editing.extent.width === 'all') return 'Whole track';
+  if (noteCount === 0) {
     return editing.isSearching ? 'Finding the notes…' : 'No notes found';
   }
-  if (width === 'note') return `${unitLabel} ${noteNumber} of ${noteCount}`;
-  if (beatCount !== null) {
-    return beatCount === 1 ? '1 beat' : `${beatCount} beats`;
+  switch (editing.extent.width) {
+    case 'section':
+      return `Section ${place.section}`;
+    case 'phrase':
+      return `Phrase ${place.phrase} of ${phraseCount}`;
+    case 'note':
+      return `${unitLabel} ${noteNumber} of ${noteCount}`;
   }
-  const [first, last] = [phrases.first + 1, phrases.last + 1];
-  return last === first
-    ? `Phrase ${first} of ${phraseCount}`
-    : `Phrases ${first}–${last} of ${phraseCount}`;
 }
 
 function describeState(editing: Editing, track: Track): string {

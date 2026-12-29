@@ -1,9 +1,6 @@
 .part-drawer {
-  display: grid;
-  grid-template:
-    'path path' 44px
-    'tabs actions' 44px
-    'main main' 106px / minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   padding: 4px 12px 8px;
 }
@@ -31,34 +28,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.part-drawer__path,
-.part-drawer__actions,
-.part-drawer__tabs {
+.part-drawer__actions {
   display: flex;
   gap: 6px;
-  min-width: 0;
-}
-
-.part-drawer__path {
-  grid-area: path;
-}
-
-.part-drawer__tabs {
-  grid-area: tabs;
-  gap: 0;
-}
-
-.part-drawer__actions {
-  grid-area: actions;
 }
 
 .part-drawer__sliders,
 .part-drawer__more,
 .part-drawer__placing {
-  grid-area: main;
   display: grid;
   gap: 6px;
-  min-width: 0;
+  height: 106px;
 }
 
 /*
@@ -172,64 +152,15 @@
   height: 50px;
 }
 
-.part-drawer__tabs .part-drawer__button:first-child {
-  border-radius: 8px 0 0 8px;
-}
-
-.part-drawer__tabs .part-drawer__button:last-child {
-  margin-left: -1px;
-  border-radius: 0 8px 8px 0;
-}
-
-.part-drawer__steps {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-/* As wide as their names, which can have a number */
-.part-drawer__steps .part-drawer__button {
-  flex: 1 1 auto;
-  min-width: 44px;
-  margin-left: -1px;
-  padding: 0 2px;
-  border-radius: 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.part-drawer__steps .part-drawer__step--within {
-  color: var(--foreground);
-}
-
-.part-drawer__steps .part-drawer__button[aria-pressed='true'] {
-  color: var(--background);
-}
-
-.part-drawer__steps .part-drawer__button:first-child {
-  margin-left: 0;
-  border-radius: 8px 0 0 8px;
-}
-
-.part-drawer__steps .part-drawer__button:last-child {
-  border-radius: 0 8px 8px 0;
-}
-
-/*
- * Two rows where the screen is wide and low, as a phone that is turned: the
- * sliders beside the switch. What is under "More" takes the whole row, because
- * ten buttons just fit.
- */
+/* A phone that is turned: wide and low. */
 @media (max-height: 424px) {
   .part-drawer {
-    grid-template:
-      'path path actions' 44px
-      'tabs main main' 50px / 108px minmax(0, 1fr) auto;
     padding-inline: 6px;
   }
 
-  .part-drawer__tabs .part-drawer__button {
+  .part-drawer__sliders,
+  .part-drawer__more,
+  .part-drawer__placing {
     height: 50px;
   }
 
@@ -238,11 +169,8 @@
   }
 
   .part-drawer__more {
-    z-index: 1;
-    grid-column: 1 / -1;
     grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 2px;
-    background: var(--surface);
   }
 
   .part-drawer__more .part-drawer__button {
@@ -264,11 +192,4 @@
 
 .edit-status__detail::before {
   content: ' · ';
-}
-
-/* As wide as the four actions of Edit, so that the switch stays where it is. */
-@media (min-height: 425px) {
-  .effects-drawer .part-drawer__actions {
-    min-width: 194px;
-  }
 }

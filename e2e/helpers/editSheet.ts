@@ -5,7 +5,10 @@ import {
   expectTrackInFocus,
   passFrames,
   readStage,
+  seekAndDraw,
+  setZoom,
   stepTrack,
+  trackSwitcher,
 } from './stringMode';
 import { cut, getLevelAt, getPeak } from './measureSound';
 import { holdThumb, moveThumb, readScale } from './drawerSlider';
@@ -16,16 +19,31 @@ const MIN_ROW_PX = 24;
 
 export type Sound = { samples: Float32Array; sampleRate: number };
 
+/** At a track. A project opens with the mix, and then it is the newest one. */
 export async function openSheet(page: Page): Promise<void> {
   await page.getByTitle('Edit notes').click();
   await expect(page.locator('.edit-sheet')).toBeVisible();
+  await leaveMix(page);
 }
 
-/** The drawer Effects, at the track in focus. It opens on the part in view. */
-export async function openTrackEffects(page: Page): Promise<void> {
+/** The same for the panel Effects. It opens on the part in view. */
+export async function openEffects(page: Page): Promise<void> {
   await page.getByTitle('Show effects').click();
   await expect(page.locator('.effects-drawer')).toBeVisible();
+  await leaveMix(page);
+}
+
+export async function openTrackEffects(page: Page): Promise<void> {
+  await openEffects(page);
   await select(page, 'Track');
+}
+
+async function leaveMix(page: Page): Promise<void> {
+  const stop = await trackSwitcher(page).getAttribute('data-stop');
+  if (stop !== 'mix') return;
+  const tracks = await getTracks(page);
+  for (let i = 0; i < tracks.length; i++) await stepTrack(page, 'up');
+  await expectTrackInFocus(page, tracks.at(-1)!.trackId);
 }
 
 /** A slider, and how far one drag of it goes. */
@@ -110,18 +128,54 @@ export function status(page: Page) {
   return page.locator('.edit-status');
 }
 
-/** A step of the path. It has a number if the beam is in one of them. */
-export function step(page: Page, kind: string) {
-  return page
-    .getByRole('group', { name: 'What is selected' })
-    .getByRole('button', { name: new RegExp(`^${kind}( \\d+)?$`) });
+type Kind = 'Note' | 'Phrase' | 'Section' | 'Track' | 'Mix';
+
+/** From close up to far out: where to look for each kind of part. */
+const ZOOMS: Record<Kind, readonly number[]> = {
+  Note: [200],
+  Phrase: [160, 130, 100, 85, 70, 60, 50],
+  Section: [100, 85, 70, 60, 50, 42, 35, 30, 25, 20, 16, 12],
+  // The app stops at the whole song.
+  Track: [1],
+  Mix: [1],
+};
+const NAMES: Record<Kind, RegExp> = {
+  Note: /^(Note|Hit|Chord) \d/,
+  Phrase: /^Phrase \d/,
+  Section: /^Section \d/,
+  Track: /^Whole track$/,
+  Mix: /^Whole song$/,
+};
+/** A part rests with its end at the beam. As in `getRest`. */
+const BEFORE_END_S = 0.04;
+
+export async function expectKind(page: Page, kind: Kind): Promise<void> {
+  await expectSelected(page, NAMES[kind]);
 }
 
-/** Selects a part of this kind by a tap, and waits until it is shown. */
-export async function select(page: Page, kind: string): Promise<void> {
-  await step(page, kind).click();
-  await expect(step(page, kind)).toHaveAttribute('aria-pressed', 'true');
+/** Zooms until a part of this kind is selected, and goes to its end. */
+export async function select(page: Page, kind: Kind): Promise<void> {
+  for (const zoom of ZOOMS[kind]) {
+    await setZoom(page, zoom);
+    if (NAMES[kind].test(await selectedName(page).innerText())) break;
+  }
+  await expectKind(page, kind);
+  if (kind === 'Phrase' || kind === 'Section') {
+    await seekAndDraw(page, (await readSelection(page)).end - BEFORE_END_S);
+  }
   await waitForRest(page);
+}
+
+export function readSelection(
+  page: Page,
+): Promise<{ start: number; end: number }> {
+  return page.evaluate(async () => {
+    const modulePath = '/src/features/selection/selectedNotes.ts';
+    const module: typeof import('../../src/features/selection/selectedNotes') =
+      await import(/* @vite-ignore */ modulePath);
+    const { start, end } = module.getSelectedNotes()!;
+    return { start, end };
+  });
 }
 
 /** The picture glides to what was tapped. */
@@ -145,8 +199,13 @@ export function button(page: Page, name: string) {
   return page.locator('.edit-sheet').getByRole('button', { name, exact: true });
 }
 
-export async function expectSelected(page: Page, name: string): Promise<void> {
-  await expect(page.locator('.edit-status__name')).toHaveText(name);
+const selectedName = (page: Page) => page.locator('.edit-status__name');
+
+export async function expectSelected(
+  page: Page,
+  name: string | RegExp,
+): Promise<void> {
+  await expect(selectedName(page)).toHaveText(name);
 }
 
 /**

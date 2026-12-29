@@ -4,16 +4,20 @@ import { IconButton } from './EditButtons';
 
 export const MIX_NAME = 'The whole mix';
 
-/** Whose sound the drawer changes, and a line about it. */
+/** Which panel it is, whose sound it changes, and a line about it. */
 export const DrawerTitle = ({
+  panel,
   name,
   children,
 }: {
-  name: string;
+  panel: string;
+  name: string | undefined;
   children: ReactNode;
 }) => (
   <>
-    <span className="part-drawer__title">{name}</span>
+    <span className="part-drawer__title">
+      {name ? `${panel} · ${name}` : panel}
+    </span>
     {children}
   </>
 );

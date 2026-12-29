@@ -17,7 +17,8 @@ import {
   isPlaying,
   openSheet,
   select,
-  step,
+  expectKind,
+  readSelection,
   stopListening,
   tap,
   waitForRest,
@@ -102,31 +103,30 @@ test('nor does it while playing', async ({ page }) => {
   );
 });
 
-test('path, frame and selected notes agree at every zoom', async ({ page }) => {
+test('name, frame and selected notes agree at every zoom', async ({ page }) => {
   await openSheet(page);
   // At the beam: the second note of the tenth phrase.
   await seekAndDraw(page, 9 * PHRASE_S + BEAT_S + 0.1);
   const expected = [
-    [200, 'Note', 'Note 29 of 72', [18.5, 19]],
-    [100, 'Phrase', 'Phrase 10 of 24', [18, 19.5]],
-    [35, 'Section', 'Phrases 9–12 of 24', [16, 23.5]],
-    [16, 'Section', 'Phrases 9–16 of 24', [16, 31.5]],
-    [6, 'Track', 'Whole track', [0, SECONDS]],
+    [200, 'Note 29 of 72', [18.5, 19]],
+    [100, 'Phrase 10 of 24', [18, 19.5]],
+    [35, 'Section 3', [16, 23.5]],
+    [16, 'Section 2', [16, 31.5]],
+    [6, 'Whole track', [0, SECONDS]],
   ] as const;
-  for (const [zoom, kind, name, span] of expected) {
+  for (const [zoom, name, span] of expected) {
     await setZoom(page, zoom);
-    await expect(step(page, kind)).toHaveAttribute('aria-pressed', 'true');
     await expectSelected(page, name);
     await expectSpan(page, span);
   }
   await goToMix(page);
-  await expect(step(page, 'Mix')).toHaveAttribute('aria-pressed', 'true');
+  await expectKind(page, 'Mix');
   await setZoom(page, 35);
-  await expect(step(page, 'Section')).toHaveText('Section 3');
+  await expectSelected(page, 'Section 3');
   await expectSpan(page, [16, 24]);
   // Close up, the mix means all of it.
   await setZoom(page, 200);
-  await expect(step(page, 'Mix')).toHaveAttribute('aria-pressed', 'true');
+  await expectKind(page, 'Mix');
   await expectSpan(page, [0, SECONDS]);
 });
 
@@ -136,10 +136,9 @@ test('a pinch goes from a note to a phrase, and letting go moves nothing', async
   await seekAndDraw(page, 9 * PHRASE_S + 0.1);
   const { time } = await readStage(page);
   await openSheet(page);
-  await expect(step(page, 'Note')).toHaveAttribute('aria-pressed', 'true');
+  await expectKind(page, 'Note');
   await pinchTimeline(page, 0.5);
-  await expect(step(page, 'Phrase')).toHaveAttribute('aria-pressed', 'true');
-  await expect(step(page, 'Phrase')).toHaveText('Phrase 10');
+  await expectSelected(page, 'Phrase 10 of 24');
   await passFrames(page, 20);
   expect((await readStage(page)).time).toBeCloseTo(time, 6);
 });
@@ -151,6 +150,8 @@ for (const kind of ['Phrase', 'Section'] as const) {
     await openSheet(page);
     await seekAndDraw(page, 9 * PHRASE_S + BEAT_S);
     await select(page, kind);
+    // So that a swipe reaches the next one, in either direction.
+    await setZoom(page, kind === 'Section' ? 35 : 100);
     const ends = [];
     for (const [from, to] of [
       [0.8, 0.2],
@@ -212,7 +213,7 @@ test('a phrase that becomes longer moves neither the view nor the selection', as
   await expect.poll(() => isPlaying(page)).toBe(true);
   await stopListening(page);
   await seekAndDraw(page, before.time);
-  await expect(step(page, 'Phrase')).toHaveText('Phrase 5');
+  await expectSelected(page, 'Phrase 5 of 24');
   expect((await readView(page)).travel).toBe(before.travel);
 
   // Heard to its end, it goes back to where it was.
@@ -223,7 +224,7 @@ test('a phrase that becomes longer moves neither the view nor the selection', as
   const after = await readView(page);
   expect(after.travel).toBe(before.travel);
   expect(after.time).toBeCloseTo(before.time, 2);
-  await expect(step(page, 'Phrase')).toHaveText('Phrase 5');
+  await expectSelected(page, 'Phrase 5 of 24');
 });
 
 test('a section can begin on another beat, and stays there', async ({
@@ -233,10 +234,16 @@ test('a section can begin on another beat, and stays there', async ({
   await goToMix(page);
   await seekAndDraw(page, SECTION_S + 1);
   await select(page, 'Section');
-  await page.getByTitle('Next beat').click();
-  await page.getByTitle('Next beat').click();
-  await waitForRest(page);
+  // So that one swipe reaches the next one.
+  await setZoom(page, 35);
+  // Moved by two beats, sections begin there from now on.
   const later = 2 * BEAT_S;
+  await tap(page, 'Later');
+  await tap(page, 'Later');
+  // Heard to its end, it is at the beam again.
+  await expect.poll(() => isPlaying(page)).toBe(true);
+  await expect.poll(() => isPlaying(page), { timeout: 15_000 }).toBe(false);
+  await waitForRest(page);
   await expectSpan(page, [SECTION_S + later, 2 * SECTION_S + later]);
   await expectAtEnd(page);
   // The next one begins where it ends.
@@ -276,16 +283,6 @@ async function expectSpan(page: Page, [from, to]: Span): Promise<void> {
     expect(Math.abs(frame.x - strip.x - toPx(from))).toBeLessThan(1.5);
     expect(Math.abs(frame.width - toPx(to - from))).toBeLessThan(1.5);
   }).toPass();
-}
-
-function readSelection(page: Page): Promise<{ start: number; end: number }> {
-  return page.evaluate(async () => {
-    const modulePath = '/src/features/selection/selectedNotes.ts';
-    const module: typeof import('../src/features/selection/selectedNotes') =
-      await import(/* @vite-ignore */ modulePath);
-    const { start, end } = module.getSelectedNotes()!;
-    return { start, end };
-  });
 }
 
 /** As a pinch would. */

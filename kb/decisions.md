@@ -4,6 +4,21 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — Edit and Effects are two panels, and the mix comes first
+
+**Decision (the owner):** The row that chose between the mix or track and a part of it, and the switch between Edit and Effects, are gone. Edit and Effects are two panels, each opened from the toolbar and closed like the mixer and the lyrics. The whole mix is the first stop of the swipe right of the beam, and what a project opens with.
+**What follows from it:** What is selected is chosen only by gestures: the zoom for how much, a swipe sideways for which part, a swipe up or down for whose. For those who cannot swipe, the zoom buttons and the arrow keys on the track icon do the first and the last. The head of the panel says all of it: "Edit · Guitar", and under it "Section 2 · 16 beats".
+**Lost, and the owner was told:** the arrows could make sections begin a beat, or a phrase, earlier or later. Now sections of the mix begin elsewhere only after something was moved, copied or repeated.
+**Chosen while building, not confirmed by the owner:**
+
+- **The kind of part stays from one panel to the other** because both open on what the picture shows. They no longer hand anything over (`PartBottomSheet` has a `key`), and what was begun in one ends with it.
+- **Effects is lower than Edit,** 118 against 168 px, because it has no buttons. That leaves more of the picture.
+- **While something is to be placed** ("Copy to"), two arrows for a beat back and forth take the place of the buttons, because a finger is too rough for that when zoomed out.
+- **A track that is added does not take one away from the mix.** Whoever is at a track goes to the new one, as before.
+- **The zoom buttons are above the play button.** They were outside of the window, which nobody noticed as long as the row did the same.
+- **Zoomed out to the whole song, everything is selected.** In a short track with a single phrase, it was the phrase, and only the row led to the track.
+  **Source:** the owner in the project thread "Separate Edit and Effects panels".
+
 ## 2026-12-29 — The background shows which track is selected
 
 **Decision (the owner):** While Edit or Effects is open, the timeline has a slightly tinted background in the colour of the selected track. Right of the beam it is tinted more, with the icon of the track in the middle. The arrows and dots that were there are gone.
@@ -57,7 +72,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **The sound of the part itself is not turned down.** What is added is as loud as the wet share of a whole track at the same amount.
 - **How often the echo repeats is fixed** (feedback 0.45, as in the prototype), because all parts of a track share it. The amount only says how loud it is. The note length is that of the track's Echo.
 - **A slider shows the highest amount in what is selected.** So 0 takes the effect away everywhere in it.
-- **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe right of the beam.
+- **Superseded** by "Edit and Effects are two panels" above: **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe right of the beam.
 - **Crush and Tone are off for a part** until step 7 (#703). **Superseded** by the entry above.
 - **The project file stays version 4.** An app of a few hours earlier, which knows version 4 but not these fields, calls such a file damaged.
 **What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.
@@ -66,7 +81,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-29 — The Effects drawer has the form of Edit
 
-**Partly superseded** by "Plain sliders in Edit and Effects again" above: steps by a tap, and where the note lengths are.
+**Partly superseded** by "Plain sliders in Edit and Effects again" above: steps by a tap, and where the note lengths are. The switch and the equal height went with "Edit and Effects are two panels".
 
 **Decision:** Both drawers are a `PartDrawer` with four `DrawerSlider`s and are equally high, with a switch between them (spec 014, decision 5). Undo and Redo are in both.
 **Chosen while building, not confirmed by the owner:**

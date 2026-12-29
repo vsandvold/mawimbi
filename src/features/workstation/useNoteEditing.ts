@@ -60,7 +60,6 @@ import {
   chooseExtent,
   type Extent,
   findNearestPart,
-  findSectionShift,
   getPhrases,
   getSections,
   getTrackParts,
@@ -69,11 +68,9 @@ import {
   type Grid,
   SECTION_BEATS,
   toPart,
-  toView,
   type TrackPart,
 } from '../selection/parts';
 import { setSelectedNotes } from '../selection/selectedNotes';
-import { getExtent } from '../selection/extent';
 import { useExtent } from '../selection/useExtent';
 import { usePartFinder } from '../selection/usePartFinder';
 import { type MovedByHand } from './MovedByHand';
@@ -123,8 +120,7 @@ type NoteEditingOptions = {
   movedByHand: MovedByHand;
   /** Whether a finger can hold it, as in Edit. */
   isHoldable: boolean;
-  /** With `history`, it also shows that many seconds of what was heard. */
-  onGoTo: (time: number, history?: number) => void;
+  onGoTo: (time: number) => void;
 };
 
 /**
@@ -150,7 +146,7 @@ export function useNoteEditing({
   const { events, unit, analysis } = useNoteEvents(track);
   const isRefining = useFinerNotes(trackId, analysis?.melody);
   const clips = useClips(track);
-  const { extent, sectionShift, setExtent, shiftSections } = useExtent();
+  const { extent, sectionShift, setExtent } = useExtent();
   const { width } = extent;
   const [pin, setPin] = useState<Pin | null>(null);
 
@@ -201,12 +197,12 @@ export function useNoteEditing({
       ? clips.length === 0
       : selected.every((note) => note.isRemoved);
 
-  const pinTo = (part: PlacedNote[], time: number, extentThen = extent) => {
+  const pinTo = (part: PlacedNote[], time: number) => {
     const addresses = part.map(getAddress);
     setPin({
       current: addresses.at(-1)!,
       notes: addresses,
-      extent: extentThen,
+      extent,
       time,
     });
   };
@@ -498,69 +494,11 @@ export function useNoteEditing({
     [phrases, grid, width, extent],
   );
 
-  const goTo = (target: TrackPart, then: Extent = extent, history?: number) => {
-    const rest = getTrackRest(notes, target, then.width);
-    playback.pause();
-    pinTo(target.notes, rest, then);
-    onGoTo(rest, history);
-  };
-
-  const findShift = (direction: -1 | 1) =>
-    part && findSectionShift(part, phrases, beats, direction);
-
-  const canStep = (direction: -1 | 1) => {
-    if (placing) return true;
-    if (width === 'all' || !part) return false;
-    return width === 'section'
-      ? findShift(direction) !== null
-      : parts[parts.indexOf(part) + direction] !== undefined;
-  };
-
-  const step = (direction: -1 | 1) => {
-    if (placing) {
-      arranging.stepPlace(direction);
-      return;
-    }
-    if (!part || !canStep(direction)) return;
-    if (width !== 'section') {
-      goTo(parts[parts.indexOf(part) + direction]);
-      return;
-    }
-    // A swipe moves on by a whole section. This moves where they begin.
-    const shift = findShift(direction)!;
-    const moved = getSections(phrases, { beats, shift }, extent.beats);
-    const first = part.first + direction;
-    const target = part.counted
-      ? findNearestPart(moved, beats[shift], getCountedStart)
-      : moved.find((section) => section.first === first);
-    shiftSections(shift);
-    if (target) goTo(target);
-  };
-
   const getViews = () =>
     getTrackViews(notes, phrases, current, grid, {
       time: playback.transportTime,
       totalTime: playback.totalTime,
     });
-
-  /** A tap on the path: goes to the part of that kind at the beam. */
-  const select = (nextWidth: TrackWidth) => {
-    const next =
-      nextWidth === width ? extent : { width: nextWidth, beats: SECTION_BEATS };
-    const view = getViews().find((view) => view.width === next.width) ?? null;
-    const target = findPartOf(
-      getTrackParts(notes, phrases, next, grid),
-      current,
-    );
-    setExtent(next);
-    if (next.width === 'all' || !target) {
-      playback.pause();
-      onGoTo(playback.transportTime, view?.seconds);
-    } else {
-      const seconds = next.width === 'note' ? view?.seconds : toView(target);
-      goTo(target, getExtent(), seconds);
-    }
-  };
 
   usePartFinder({
     findRest: (time) => {
@@ -668,14 +606,9 @@ export function useNoteEditing({
     /** The kinds of part that the beam is in, and which one of each. */
     place,
     phraseCount: phrases.length,
-    /** From the first to the last phrase, from 0. */
-    phrases: part && { first: part.first, last: part.last },
     /** Of a part that is counted in beats, or null. */
     beatCount: part?.counted?.count ?? null,
-    select,
     arranging,
-    canStep,
-    step,
     listen: () => listen(current),
     remove: () => editClips(removeNotes(clips, spans, recording), getHome),
     restore: () => editClips(restoreNotes(clips, spans, recording), getHome),
@@ -821,10 +754,6 @@ function findIndexOf(
   note: PlacedNote | null,
 ): number {
   return note ? parts.findIndex(({ notes }) => notes.includes(note)) : NO_NOTE;
-}
-
-function getCountedStart({ start, counted }: TrackPart): number {
-  return counted?.start ?? start;
 }
 
 function findChanged(before: PlacedNote[], after: PlacedNote[]): PlacedNote[] {

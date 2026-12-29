@@ -15,6 +15,7 @@ import {
 import {
   expectReachableNow,
   expectSame,
+  expectSelected,
   exportSound,
   getTracks,
   goToMix,
@@ -23,7 +24,6 @@ import {
   openSheet,
   select,
   type Sound,
-  step,
 } from './helpers/editSheet';
 import { dragEffect, readEffect } from './helpers/effectSlider';
 import { getEngineTime } from './helpers/mawimbiBridge';
@@ -49,6 +49,7 @@ import {
 } from './helpers/soundOutput';
 import {
   expectTracks,
+  expectTrackInFocus,
   scrubTo,
   waitForRibbons,
   stepTrack,
@@ -617,12 +618,11 @@ test.describe('by the drawer', () => {
     await scrubTo(page, IN_SECTION_2_S);
     await select(page, 'Section');
 
-    // What is selected stays, from one drawer to the other.
-    await page
-      .getByRole('group', { name: 'Drawer' })
-      .getByRole('button', { name: 'Effects' })
-      .click();
-    await expect(step(page, 'Section')).toHaveAttribute('aria-pressed', 'true');
+    // What is selected stays, from one panel to the other.
+    await page.getByTitle('Close').click();
+    await page.getByTitle('Show effects').click();
+    await expectTrackInFocus(page, 'mix');
+    await expectSelected(page, 'Section 2');
     for (const screen of [{ width: 568, height: 320 }, PHONE]) {
       await page.setViewportSize(screen);
       await expectReachableNow(page);

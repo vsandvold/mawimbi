@@ -26,9 +26,12 @@ import {
   expectTrackInFocus,
   trackSwitcher,
 } from './helpers/stringMode';
+import { openEffects, openSheet } from './helpers/editSheet';
 
 const PROJECT = { id: 'drawer-gestures', title: 'Drawer gestures' };
 const DRAWERS = { effects: 'Show effects', edit: 'Edit notes' };
+/** At the newest track. */
+const OPEN = { effects: openEffects, edit: openSheet };
 const FULL_LIGHT = 0.9;
 const START_S = 4;
 const HOLD_MS = 600;
@@ -89,9 +92,11 @@ test('without a drawer, a swipe across time and a hold change nothing', async ({
   expect(await readView(page)).toEqual(before);
   await expect(page.getByTitle('Play')).toBeVisible();
 
-  // The track is still the newest: only the others can be gone to.
+  // It is still the mix, which a project opens with.
   await page.getByTitle(DRAWERS.edit).click();
-  await expectTrackInFocus(page, 'track-2');
+  await expectTrackInFocus(page, 'mix');
+  await swipeTimeline(page, SWIPE_PX / 2);
+  await expectTrackInFocus(page, 'track-0');
 });
 
 test('the zoom and the position stay when drawers and playback change', async ({
@@ -122,13 +127,13 @@ test('the zoom and the position stay when drawers and playback change', async ({
   expect(await readZoom(page)).toBe(zoom);
 });
 
-for (const [drawer, title] of Object.entries(DRAWERS)) {
+for (const drawer of ['effects', 'edit'] as const) {
   // Several short tests, because each gesture takes seconds where the picture is
   // drawn without a graphics card, and all of them together took more than 30.
   test(`with ${drawer} open, swipes go down to the mix and back up`, async ({
     page,
   }) => {
-    await page.getByTitle(title).click();
+    await OPEN[drawer](page);
     await expectTrackInFocus(page, 'track-2');
     for (const track of ['track-1', 'track-0', 'mix', 'mix']) {
       await swipeTimeline(page, -SWIPE_PX / 2);
@@ -142,7 +147,7 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
   test(`with ${drawer} open, a short swipe or one left of the beam changes no track`, async ({
     page,
   }) => {
-    await page.getByTitle(title).click();
+    await OPEN[drawer](page);
     await swipeTimeline(page, -SWIPE_PX / 2);
     await expectTrackInFocus(page, 'track-1');
     // Slow, and not far enough.
@@ -162,7 +167,7 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
   }) => {
     const withoutDrawer = await dragLater(page);
     await scrubTo(page, START_S);
-    await page.getByTitle(title).click();
+    await OPEN[drawer](page);
     await expect(page.locator('.overview-strip')).toHaveCSS('opacity', '1');
     const withDrawer = await dragLater(page);
     const difference = Math.abs(withDrawer - withoutDrawer) * DEFAULT_ZOOM;
@@ -172,7 +177,7 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
   test(`with ${drawer} open, pinch and tap do what they always do`, async ({
     page,
   }) => {
-    await page.getByTitle(title).click();
+    await OPEN[drawer](page);
     const time = await getEngineTime(page);
     await pinchTimeline(page, 1.5);
     await expect.poll(() => readZoom(page)).toBeGreaterThan(DEFAULT_ZOOM * 1.3);
@@ -188,7 +193,7 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
 test('with a drawer open, the timeline glides on after a flick', async ({
   page,
 }) => {
-  await page.getByTitle(DRAWERS.edit).click();
+  await openSheet(page);
   await touchTimeline(page, async ({ put, flickTo }) => {
     await put({ x: 0.6, y: 0.5 });
     await flickTo({ x: 0.2, y: 0.5 });
@@ -204,7 +209,7 @@ test('with a drawer open, the timeline glides on after a flick', async ({
 test('a swipe that the system takes away leaves the track', async ({
   page,
 }) => {
-  await page.getByTitle(DRAWERS.effects).click();
+  await openEffects(page);
   await touchTimeline(page, async ({ put, slideTo, cancel }) => {
     await put({ x: 0.9, y: 0.3 });
     await slideTo({ x: 0.9, y: 0.9 });
@@ -221,7 +226,7 @@ test('an open drawer tints the background in the colour of the track', async ({
   const dark = await readBackground(page);
   expect(dark.right).toEqual(dark.left);
 
-  await page.getByTitle(DRAWERS.effects).click();
+  await openEffects(page);
   await expectTrackInFocus(page, 'track-2');
   await expect.poll(() => isTinted(page)).toBe(true);
   const newest = await readBackground(page);
@@ -256,7 +261,7 @@ test('an open drawer tints the background in the colour of the track', async ({
 test('the icon of the track is in the middle right of the beam', async ({
   page,
 }) => {
-  await page.getByTitle(DRAWERS.effects).click();
+  await openEffects(page);
   const { width, ...stage } = (await page
     .locator('.string-mode__canvas')
     .boundingBox())!;

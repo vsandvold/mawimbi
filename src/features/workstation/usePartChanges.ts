@@ -97,7 +97,7 @@ export function usePartChanges(options: PartChangesOptions) {
   usePartEditor({
     getHeldName: () => name,
     change: (kind, amount) => {
-      // The drawer Effects came in between.
+      // Something came in between.
       if (name === null) return '';
       const reason = reasons[kind];
       if (reason !== null) return reason;

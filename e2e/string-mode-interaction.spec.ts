@@ -22,7 +22,7 @@ import {
   tracePlaybackState,
   uploadAudioFile,
 } from './fixtures';
-import { openTrackEffects } from './helpers/editSheet';
+import { openEffects, openTrackEffects } from './helpers/editSheet';
 import { dragEffect, holdEffect } from './helpers/effectSlider';
 import type { Locator, Page } from '@playwright/test';
 import {
@@ -52,6 +52,8 @@ import {
 
 const TAP_MS = 60;
 const SWIPE_PX = 200;
+/** More than a quarter of the stage, also slowly. */
+const TRACK_SWIPE_PX = 160;
 const FULL_LIGHT = 0.9;
 const DIMMED = 0.5;
 const DRAG_TARGET = 0.75;
@@ -352,12 +354,12 @@ test.describe('String mode: tracks', () => {
     page,
   }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
-    await page.getByTitle('Show effects').click();
+    await openEffects(page);
     // The newest track is in focus, so there is no next one yet.
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    await swipeTimeline(page, -SWIPE_PX / 2);
+    await swipeTimeline(page, -TRACK_SWIPE_PX);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
-    await swipeTimeline(page, SWIPE_PX / 2);
+    await swipeTimeline(page, TRACK_SWIPE_PX);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
     await expect(playButton(page)).toBeVisible();
 
@@ -369,10 +371,10 @@ test.describe('String mode: tracks', () => {
     page,
   }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
-    await page.getByTitle('Show effects').click();
+    await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
     await stepTrack(page, 'up'); // goes no further
-    await swipeTimeline(page, SWIPE_PX / 2); // nor does a swipe go further
+    await swipeTimeline(page, TRACK_SWIPE_PX); // nor does a swipe go further
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
 
     await stepTrack(page, 'down');
@@ -381,7 +383,7 @@ test.describe('String mode: tracks', () => {
     await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
     await stepTrack(page, 'down'); // goes no further
-    await swipeTimeline(page, -SWIPE_PX / 2);
+    await swipeTimeline(page, -TRACK_SWIPE_PX);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });
 
@@ -389,7 +391,7 @@ test.describe('String mode: tracks', () => {
     page,
   }) => {
     await openWith(page, LONG_AUDIO_10S);
-    await page.getByTitle('Show effects').click();
+    await openEffects(page);
     await tracePlaybackState(page);
     await touchTap(page, TAP_MS);
     await expect(pauseButton(page)).toBeVisible();
@@ -412,7 +414,7 @@ test.describe('String mode: tracks', () => {
     await mute(page.locator('.mixer__channel').last());
     await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
     await page.getByTitle('Close').click();
-    await page.getByTitle('Show effects').click();
+    await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
     await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
@@ -420,7 +422,7 @@ test.describe('String mode: tracks', () => {
 
   test('the effects survive losing their track', async ({ page }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
-    await page.getByTitle('Show effects').click();
+    await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
     await page.locator('.part-drawer__history').getByTitle('Undo').click();
     await expect(page.locator('.string-mode__track')).toHaveCount(1);
@@ -758,8 +760,9 @@ async function openInSilence(page: Page) {
   );
   const trackId = await getFirstTrackId(page);
   await waitForBackgroundAnalysis(page, trackId);
-  await openTrackEffects(page);
+  // Before it zooms out, where a pixel is more than 0.01 s.
   await scrubTo(page, 1.35);
+  await openTrackEffects(page);
   await expectSharpAt(page, 1.35);
   return {
     /** Of the brightest point on the beam. */

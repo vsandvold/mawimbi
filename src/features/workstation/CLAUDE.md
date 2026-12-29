@@ -12,9 +12,9 @@ What is not obvious here, beside the general traps in the CLAUDE.md of the repos
 
 ## What is selected follows from the beam, and only its kind is stored
 
-`selection/extent.ts` holds the kind of part (all, section, phrase, note). Which one it is follows from `transportTime`, so stopping, scrubbing and stepping all select, and nothing can disagree with the picture. Only a zoom by hand (`isZoomedByHand`) or a tap on the path changes the kind: a zoom that the app makes goes through `followZoom`, or it would select something else in the middle of its glide. Only while an edit is played, or where two notes begin together, `useNoteEditing` pins one.
+`selection/extent.ts` holds the kind of part (all, section, phrase, note). Which one it is follows from `transportTime`, so stopping, scrubbing and stepping all select, and nothing can disagree with the picture. Only the zoom changes the kind, through `PartFinder.onZoom`, and it always comes from the user: nothing in the app may zoom by itself, or it would select something else. Only while an edit is played, or where two notes begin together, `useNoteEditing` pins one.
 
-A part rests with its end at the beam, but 0.04 s before it (`getRest`), because at the end itself the next one is selected. Whatever moves the borders of parts (`shiftSections`, On beat) has to move the beam along, or the selection jumps to a neighbour. An edit is played when the clips have changed, not when a button is tapped, which is why undo is heard too. Which track it is about is `trackInFocus`: it lasts as long as the project is open, and changes nothing one hears.
+A part rests with its end at the beam, but 0.04 s before it (`getRest`), because at the end itself the next one is selected. Whatever moves the borders of parts (`shiftSections`, On beat) has to move the beam along, or the selection jumps to a neighbour. An edit is played when the clips have changed, not when a button is tapped, which is why undo is heard too. Which track it is about is `trackInFocus`: it lasts as long as the project is open, and changes nothing one hears. The mix is in focus until a track is chosen (`isMixInFocus`), and `trackInFocus` then still names a track, for the agent. In e2e tests, `openSheet` and `openEffects` therefore go to the newest track first.
 
 ## A change that is dragged is not an edit until the finger lifts
 
