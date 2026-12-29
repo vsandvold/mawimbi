@@ -565,9 +565,20 @@ export type FlowRenderer = {
     view: FlowView,
     beats: readonly number[],
     selection: FlowSelection | null,
+    backdrop: Backdrop | null,
   ): void;
   dispose(): void;
 };
+
+export type Rgb = [number, number, number];
+/** Each part 0 to 1. */
+export type Backdrop = {
+  /** Left of the beam, and right of it. */
+  left: Rgb;
+  right: Rgb;
+};
+/** The background without a tint. */
+export const DARK: Readonly<Rgb> = [0.027, 0.03, 0.043];
 
 export function createFlowRenderer(
   canvas: HTMLCanvasElement,
@@ -685,6 +696,11 @@ export function createFlowRenderer(
     return Math.floor(page / FRAMES_PER_ROW);
   }
 
+  function clearTo([red, green, blue]: Readonly<Rgb>): void {
+    gl!.clearColor(red, green, blue, 1);
+    gl!.clear(gl!.COLOR_BUFFER_BIT);
+  }
+
   function allocate(rows: number): void {
     loaded = new Int32Array(rows).fill(-1);
     gl!.activeTexture(gl!.TEXTURE0);
@@ -759,7 +775,7 @@ export function createFlowRenderer(
     refresh(layer) {
       loaded.fill(-1, firstRows[layer], firstRows[layer + 1]);
     },
-    render(T, p, view, beats, selection) {
+    render(T, p, view, beats, selection, backdrop) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);
       if (canvas.width !== width || canvas.height !== height) {
@@ -767,8 +783,14 @@ export function createFlowRenderer(
         canvas.height = height;
       }
       gl.viewport(0, 0, width, height);
-      gl.clearColor(0.027, 0.03, 0.043, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      clearTo(backdrop?.left ?? DARK);
+      if (backdrop) {
+        const beam = Math.round(p.now * width);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(beam, 0, width - beam, height);
+        clearTo(backdrop.right);
+        gl.disable(gl.SCISSOR_TEST);
+      }
       gl.enable(gl.BLEND);
       // Screen: 1 - (1 - a)(1 - b). Light adds and cannot overflow.
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);

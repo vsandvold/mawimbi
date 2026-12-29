@@ -18,7 +18,6 @@ import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
 import {
   getDrawerBottomStyle,
-  getTrackSwitcherStyle,
   getZoomControlsStyle,
 } from '../timeline/drawerStyles';
 import PhantomScroller from '../timeline/PhantomScroller';
@@ -98,15 +97,17 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
       return isReduced ? reducedMotion(zoomed) : zoomed;
     }, [pixelsPerSecond, isReduced]);
 
+    const rootRef = useRef<HTMLDivElement>(null);
     const phantomRef = useRef<HTMLDivElement>(null);
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
     // An open drawer brings its gestures, and they go with it (spec 014).
     const isDrawerOpen = sheet !== null;
     const stops = getStops(tracks);
     const isMixSelected = isDrawerOpen && isMixInFocus;
+    const stopInFocus = isMixSelected ? WHOLE_MIX : trackInFocus;
     const liftedPartRef = useRef<LiftedPartHandle>(null);
     const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
-      useTrackSwitch(stops, engine, phantomRef, sheet, isReduced, {
+      useTrackSwitch(stops, engine, phantomRef, rootRef, sheet, isReduced, {
         onLift: (at) => liftedPartRef.current?.lift(at),
         onDrag: (kind, amount, at) =>
           liftedPartRef.current?.drag(kind, amount, at),
@@ -176,7 +177,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const laneCount = tracks.length + (isRecording ? 1 : 0);
 
     return (
-      <div className="string-mode">
+      <div ref={rootRef} className="string-mode">
         {tracks.map((track, lane) => {
           const tier = getTimelineTrackTier(track, {
             mutedTracks,
@@ -237,17 +238,13 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           style={getDrawerBottomStyle(drawerHeight)}
         />
         {!recording.isTransportLocked && <GestureHint sheet={sheet} />}
-        {isDrawerOpen && stops.length > 1 && !recording.isTransportLocked && (
+        {isDrawerOpen && stopInFocus && !recording.isTransportLocked && (
           <TrackSwitcher
             tracks={tracks}
             stops={stops}
-            stopInFocus={isMixSelected ? WHOLE_MIX : trackInFocus}
+            stopInFocus={stopInFocus}
             onStep={stepTrack}
-            isClaimedRef={isClaimedRef}
-            onPointerDown={gestureHandlers.handlePointerDown}
-            onPointerMove={gestureHandlers.handlePointerMove}
-            onPointerEnd={gestureHandlers.handlePointerEnd}
-            style={getTrackSwitcherStyle(drawerHeight)}
+            style={getDrawerBottomStyle(drawerHeight)}
           />
         )}
         <ZoomControls style={getZoomControlsStyle(drawerHeight)} />

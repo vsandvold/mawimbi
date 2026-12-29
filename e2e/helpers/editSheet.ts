@@ -1,7 +1,12 @@
 /** What the specs of the edit sheet have in common. */
 import type { Page } from '@playwright/test';
 import { expect } from '../fixtures';
-import { passFrames, readStage } from './stringMode';
+import {
+  expectTrackInFocus,
+  passFrames,
+  readStage,
+  stepTrack,
+} from './stringMode';
 import { cut, getLevelAt, getPeak } from './measureSound';
 import { holdThumb, moveThumb, readScale } from './drawerSlider';
 import { catchWavDownload } from './wavFile';
@@ -131,12 +136,9 @@ export async function waitForRest(page: Page): Promise<void> {
 
 /** The whole mix is below the oldest track. */
 export async function goToMix(page: Page): Promise<void> {
-  const below = page.getByTitle('Track below');
-  while (await below.isEnabled()) await below.click();
-  await expect(page.locator('.track-switcher__dot--current')).toHaveAttribute(
-    'data-dot-of',
-    'mix',
-  );
+  const { length } = await getTracks(page);
+  for (let i = 0; i < length; i++) await stepTrack(page, 'down');
+  await expectTrackInFocus(page, 'mix');
 }
 
 export function button(page: Page, name: string) {
@@ -165,7 +167,7 @@ export async function expectReachable(page: Page): Promise<void> {
 export async function expectReachableNow(page: Page): Promise<void> {
   const screen = page.viewportSize()!;
   const buttons = page.locator(
-    '.part-drawer button, .part-drawer [role=slider], .part-drawer__history button, .track-switcher button',
+    '.part-drawer button, .part-drawer [role=slider], .part-drawer__history button',
   );
   for (const found of await buttons.all()) {
     const box = (await found.boundingBox())!;

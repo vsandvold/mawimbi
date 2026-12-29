@@ -1,11 +1,11 @@
 import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react';
+import { getTrackName } from '../classification/trackName';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { getHistoryInView } from '../timeline/zoomSignals';
 import { type Track } from '../tracks/types';
 import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import {
   DrawerTitle,
-  getTrackName,
   HistoryButtons,
   type HistoryButtonsProps,
   MIX_NAME,

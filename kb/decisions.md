@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — The background shows which track is selected
+
+**Decision (the owner):** While Edit or Effects is open, the timeline has a slightly tinted background in the colour of the selected track. Right of the beam it is tinted more, with the icon of the track in the middle. The arrows and dots that were there are gone.
+**Chosen while building, not confirmed by the owner:**
+- **The tint is there as long as the drawer is open,** whatever part of the track is selected, because a swipe can change the track all that time.
+- **Every track is tinted equally strongly:** only the hue is the track's, not how light its colour is (`TrackTint`).
+- **The whole mix is grey,** with the icon of a sound wave. It has no colour.
+- **The tint goes along with the finger,** and fades in and out in 0.24 s. The icon changes when the finger lets go.
+- **The icon can be reached with the keyboard,** and the up and down arrow keys change the track. The buttons were the only way for those who cannot swipe.
+**Source:** the owner in the project thread "Tint timeline in selected track's color".
+
 ## 2026-12-29 — Plain sliders in Edit and Effects again
 
 **Decision (the owner):** The sliders of both drawers look and act as those of Effects did before #712: a name, a thin line and a round thumb, four rows below each other. Pitch, Length and Time begin in the middle. The four buttons for the note lengths of Echo are one button in the row of Echo, which goes to the next one with each tap.
@@ -46,7 +57,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **The sound of the part itself is not turned down.** What is added is as loud as the wet share of a whole track at the same amount.
 - **How often the echo repeats is fixed** (feedback 0.45, as in the prototype), because all parts of a track share it. The amount only says how loud it is. The note length is that of the track's Echo.
 - **A slider shows the highest amount in what is selected.** So 0 takes the effect away everywhere in it.
-- **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe, or the arrows at the beam.
+- **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe right of the beam.
 - **Crush and Tone are off for a part** until step 7 (#703). **Superseded** by the entry above.
 - **The project file stays version 4.** An app of a few hours earlier, which knows version 4 but not these fields, calls such a file damaged.
 **What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.

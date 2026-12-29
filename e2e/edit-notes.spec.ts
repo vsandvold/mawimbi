@@ -39,6 +39,8 @@ import {
   readStage,
   scrubTo,
   waitForRibbons,
+  stepTrack,
+  expectTrackInFocus,
 } from './helpers/stringMode';
 
 const PROJECT = { id: 'edit-notes', title: 'Edit notes' };
@@ -503,7 +505,7 @@ test.describe('changing tracks right of the beam', () => {
       .locator('.scrubber__phantom')
       .boundingBox())!;
     const time = await getEngineTime(page);
-    await expectFocus(page, MELODY);
+    await expectTrackInFocus(page, MELODY);
 
     // Not far enough, and slow: the light goes along, and comes back.
     let opacities: number[] = [];
@@ -516,29 +518,29 @@ test.describe('changing tracks right of the beam', () => {
     expect(opacities[0]).toBeLessThan(0.75);
     expect(opacities[0]).toBeGreaterThan(0.3);
     expect(opacities[1]).toBeGreaterThan(opacities[0]);
-    await expectFocus(page, MELODY);
+    await expectTrackInFocus(page, MELODY);
     await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
 
     await swipeTimeline(page, -0.4 * height, {
       beforeRelease: () => page.waitForTimeout(400),
     });
-    await expectFocus(page, PAD);
+    await expectTrackInFocus(page, PAD);
     await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
     await swipeTimeline(page, 0.4 * height);
-    await expectFocus(page, MELODY);
+    await expectTrackInFocus(page, MELODY);
 
     await swipeTimeline(page, -0.4 * height, { side: 'left' });
-    await expectFocus(page, MELODY);
+    await expectTrackInFocus(page, MELODY);
 
-    await page.getByTitle('Track below').click();
-    await expectFocus(page, PAD);
-    await page.getByTitle('Track below').click();
-    await expectFocus(page, 'mix');
-    await expect(page.getByTitle('Track below')).toBeDisabled();
-    await page.getByTitle('Track above').click();
-    await expectFocus(page, PAD);
-    await page.getByTitle('Track above').click();
-    await expectFocus(page, MELODY);
+    await stepTrack(page, 'down');
+    await expectTrackInFocus(page, PAD);
+    await stepTrack(page, 'down');
+    await expectTrackInFocus(page, 'mix');
+    await stepTrack(page, 'down'); // goes no further
+    await stepTrack(page, 'up');
+    await expectTrackInFocus(page, PAD);
+    await stepTrack(page, 'up');
+    await expectTrackInFocus(page, MELODY);
     expect(await getEngineTime(page)).toBe(time);
     expect(await isPlaying(page)).toBe(false);
   });
@@ -617,13 +619,6 @@ async function expectFrame(
     expect(Math.abs(frame.x - strip.x - toPx(from))).toBeLessThan(1);
     expect(Math.abs(frame.width - toPx(to - from))).toBeLessThan(1);
   }).toPass();
-}
-
-async function expectFocus(page: Page, trackId: string): Promise<void> {
-  await expect(page.locator('.track-switcher__dot--current')).toHaveAttribute(
-    'data-dot-of',
-    trackId,
-  );
 }
 
 async function readOpacities(page: Page): Promise<number[]> {
