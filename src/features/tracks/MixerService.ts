@@ -153,6 +153,7 @@ export class AudioChannel {
    * effects costs as much as one that is heard, so its sound and effects stop.
    */
   rest(): void {
+    this.player.awaitChange();
     clearTimeout(this.restTimer);
     if (this.isResting) return;
     this.restTimer = setTimeout(() => {
@@ -164,6 +165,7 @@ export class AudioChannel {
   }
 
   wake(): void {
+    this.player.awaitChange();
     clearTimeout(this.restTimer);
     if (!this.isResting) return;
     this.isResting = false;
@@ -183,6 +185,7 @@ export class AudioChannel {
   }
 
   setEffectAmount(effectId: EffectId, amount: number): void {
+    this.player.awaitChange();
     if (effectId === 'space') this.spaceSend.setAmount(clampAmount(amount));
     else this.effectsChain.setAmount(effectId, amount);
   }
@@ -194,6 +197,7 @@ export class AudioChannel {
   }
 
   setEchoSync(echoSync: EchoSync | null): void {
+    this.player.awaitChange();
     this.effectsChain.setEchoSync(echoSync);
     this.partSends.setEchoSync(echoSync);
   }
@@ -207,6 +211,7 @@ export class AudioChannel {
   }
 
   set mute(mute: boolean) {
+    this.player.awaitChange();
     this.channel.mute = mute;
     this.partSpaceFader.mute = mute;
   }
@@ -216,11 +221,13 @@ export class AudioChannel {
   }
 
   set solo(solo: boolean) {
+    this.player.awaitChange();
     this.channel.solo = solo;
     this.partSpaceFader.solo = solo;
   }
 
   set volume(volume: number) {
+    this.player.awaitChange();
     const volumeDb = getChannelVolumeDb(volume, this.normalizationGainDb);
     for (const { volume } of [this.channel, this.partSpaceFader]) {
       volume.rampTo(volumeDb, VOLUME_RAMP_SECONDS);
