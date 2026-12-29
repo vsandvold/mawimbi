@@ -1,100 +1,69 @@
-import classNames from 'classnames';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { type CSSProperties, type RefObject } from 'react';
-import { type Track } from '../tracks/types';
+import { AudioLines } from 'lucide-react';
+import { type CSSProperties, type KeyboardEvent } from 'react';
+import { getInstrumentIcon } from '../classification/instrumentIcons';
+import { getTrackName } from '../classification/trackName';
 import {
   type FocusStop,
   type TrackStep,
   WHOLE_MIX,
 } from '../selection/trackInFocus';
+import { type Track } from '../tracks/types';
+import { STRING_MODE } from './flowParams';
 import { trackHue } from './trackLook';
 
-type PointerHandler = (event: React.PointerEvent) => void;
+const STEP_OF_KEY: Record<string, TrackStep> = {
+  ArrowUp: 'next',
+  ArrowDown: 'previous',
+};
 
 type TrackSwitcherProps = {
   tracks: Track[];
   /** What one can go to, from the bottom to the top. */
   stops: readonly FocusStop[];
-  stopInFocus: FocusStop | null;
+  stopInFocus: FocusStop;
   onStep: (step: TrackStep) => void;
-  /** A swipe that begins on an arrow is a swipe as well. */
-  onPointerDown: PointerHandler;
-  onPointerMove: PointerHandler;
-  onPointerEnd: PointerHandler;
-  isClaimedRef: RefObject<boolean>;
   style?: CSSProperties;
 };
 
 /**
- * Right of the beam, while a drawer is open: which track is in focus, and a
- * way to the others (spec 014, goal 6). The newest is on top, as in the mixer,
- * and the whole mix, where it is a stop, below all of them.
+ * Right of the beam, while a drawer is open: the icon of the track in focus
+ * (spec 014, goal 6). Touches go through it to the timeline, where a swipe
+ * changes the track. The arrow keys do so here, for those who cannot swipe.
  */
 const TrackSwitcher = ({
   tracks,
   stops,
   stopInFocus,
   onStep,
-  onPointerDown,
-  onPointerMove,
-  onPointerEnd,
-  isClaimedRef,
   style,
 }: TrackSwitcherProps) => {
-  const index = stopInFocus === null ? -1 : stops.indexOf(stopInFocus);
-  const step = (direction: TrackStep) => () => {
-    if (!isClaimedRef.current) onStep(direction);
+  const track = tracks.find(({ trackId }) => trackId === stopInFocus);
+  const handleKeyDown = (event: KeyboardEvent) => {
+    const step = STEP_OF_KEY[event.key];
+    if (!step) return;
+    event.preventDefault();
+    onStep(step);
   };
   return (
     <div
       className="track-switcher"
-      role="group"
+      role="slider"
+      tabIndex={0}
       aria-label="Track"
-      style={style}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
+      aria-orientation="vertical"
+      aria-valuemin={0}
+      aria-valuemax={stops.length - 1}
+      aria-valuenow={stops.indexOf(stopInFocus)}
+      aria-valuetext={track ? getTrackName(track) : 'The whole mix'}
+      data-stop={stopInFocus === WHOLE_MIX ? 'mix' : stopInFocus}
+      onKeyDown={handleKeyDown}
+      style={{
+        ...style,
+        left: `${100 * STRING_MODE.now}%`,
+        color: track && `oklch(0.8 0.17 ${trackHue(track.color)})`,
+      }}
     >
-      <button
-        type="button"
-        className="track-switcher__arrow"
-        title="Track above"
-        disabled={index >= stops.length - 1}
-        onClick={step('next')}
-      >
-        <ChevronUp />
-      </button>
-      <div className="track-switcher__dots" aria-hidden="true">
-        {[...tracks].reverse().map(({ trackId, color }) => (
-          <span
-            key={trackId}
-            className={classNames('track-switcher__dot', {
-              'track-switcher__dot--current': trackId === stopInFocus,
-            })}
-            data-dot-of={trackId}
-            style={{ background: `oklch(0.8 0.17 ${trackHue(color)})` }}
-          />
-        ))}
-        {stops.includes(WHOLE_MIX) && (
-          <span
-            className={classNames(
-              'track-switcher__dot track-switcher__dot--mix',
-              { 'track-switcher__dot--current': stopInFocus === WHOLE_MIX },
-            )}
-            data-dot-of="mix"
-          />
-        )}
-      </div>
-      <button
-        type="button"
-        className="track-switcher__arrow"
-        title="Track below"
-        disabled={index <= 0}
-        onClick={step('previous')}
-      >
-        <ChevronDown />
-      </button>
+      {track ? getInstrumentIcon(track.instrument) : <AudioLines />}
     </div>
   );
 };

@@ -47,6 +47,7 @@ import {
   scrubTo,
   STRING_PROJECT,
   waitForRibbons,
+  stepTrack,
 } from './helpers/stringMode';
 
 const TAP_MS = 60;
@@ -370,16 +371,16 @@ test.describe('String mode: tracks', () => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await page.getByTitle('Show effects').click();
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    await expect(page.getByTitle('Track above')).toBeDisabled();
+    await stepTrack(page, 'up'); // goes no further
     await swipeTimeline(page, SWIPE_PX / 2); // nor does a swipe go further
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
 
-    await page.getByTitle('Track below').click();
+    await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
     // The whole mix is below the first track.
-    await page.getByTitle('Track below').click();
+    await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
-    await expect(page.getByTitle('Track below')).toBeDisabled();
+    await stepTrack(page, 'down'); // goes no further
     await swipeTimeline(page, -SWIPE_PX / 2);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });
@@ -413,7 +414,7 @@ test.describe('String mode: tracks', () => {
     await page.getByTitle('Close').click();
     await page.getByTitle('Show effects').click();
     await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
-    await page.getByTitle('Track below').click();
+    await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
   });
 

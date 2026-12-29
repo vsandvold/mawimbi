@@ -47,7 +47,12 @@ import {
   listenToOutput,
   recordOutput,
 } from './helpers/soundOutput';
-import { expectTracks, scrubTo, waitForRibbons } from './helpers/stringMode';
+import {
+  expectTracks,
+  scrubTo,
+  waitForRibbons,
+  stepTrack,
+} from './helpers/stringMode';
 import { catchWavDownload, type WavFile } from './helpers/wavFile';
 
 const PROJECT = { id: 'mix-effects', title: 'Mix effects' };
@@ -660,7 +665,7 @@ test.describe('by the drawer', () => {
     await hearToTheEnd(page);
 
     // One track of the two, and less of it.
-    await page.getByTitle('Track above').click();
+    await stepTrack(page, 'up');
     await select(page, 'Section');
     await dragEffect(page, 'Space', 40);
     await hearToTheEnd(page);

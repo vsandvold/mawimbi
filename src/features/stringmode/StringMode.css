@@ -82,68 +82,29 @@
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* Over the scroller, which would take the taps */
+/* The space right of the beam, down to the drawer */
 .track-switcher {
   position: absolute;
-  z-index: 2;
-  right: 4px;
+  inset: 0;
+  z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* Its swipe is handled by JS */
-  touch-action: none;
+  font-size: 40px;
+  color: rgba(255, 255, 255, 0.8);
+  /* Touches are for the timeline behind it */
   pointer-events: none;
+  transition: color 0.2s ease-out;
 }
 
-.track-switcher__arrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border: none;
-  background: none;
-  color: rgba(255, 255, 255, 0.45);
-  pointer-events: auto;
-  cursor: pointer;
+.track-switcher:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 
-.track-switcher__arrow:disabled {
-  color: rgba(255, 255, 255, 0.15);
-  cursor: default;
-}
-
-.track-switcher__dots {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  min-height: 0;
-  overflow: hidden;
-  padding: 2px 4px;
-}
-
-.track-switcher__dot {
-  flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  opacity: 0.55;
-  transition:
-    transform 0.2s ease-out,
-    opacity 0.2s ease-out;
-}
-
-/* A ring around all of them, rather than one more */
-.track-switcher__dot--mix {
-  border: 1.5px solid #fff;
-}
-
-.track-switcher__dot--current {
-  transform: scale(1.7);
-  opacity: 1;
+.track-switcher > svg {
+  width: 1em;
+  height: 1em;
 }
 
 .removed-note {
@@ -207,7 +168,7 @@
   bottom: auto;
 }
 
-/* Below the song strip, and beside the arrows for the tracks */
+/* Below the song strip, and left of the beam */
 .gesture-hint {
   position: absolute;
   z-index: 1;

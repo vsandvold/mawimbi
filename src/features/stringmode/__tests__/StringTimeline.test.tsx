@@ -300,6 +300,34 @@ describe('a swipe across time, with a drawer open', () => {
   });
 });
 
+describe('right of the beam, with a drawer open', () => {
+  it('shows which track is in focus, or the whole mix', () => {
+    setTrackInFocus('track-1');
+    mount({ sheet: 'edit' });
+    expect(queryTrackSwitcher()).toHaveAttribute('aria-valuetext', 'track-1');
+    fireEvent.keyDown(queryTrackSwitcher()!, { key: 'ArrowDown' });
+    expect(queryTrackSwitcher()).toHaveAttribute(
+      'aria-valuetext',
+      'The whole mix',
+    );
+  });
+
+  it('the arrow keys change the track, for those who cannot swipe', () => {
+    setTrackInFocus('track-1');
+    mount({ sheet: 'effects' });
+    fireEvent.keyDown(queryTrackSwitcher()!, { key: 'ArrowUp' });
+    expect(getTrackInFocus()).toBe('track-2');
+    fireEvent.keyDown(queryTrackSwitcher()!, { key: 'ArrowUp' });
+    expect(getTrackInFocus()).toBe('track-2');
+  });
+
+  it('there is no button', () => {
+    setTrackInFocus('track-1');
+    mount({ sheet: 'effects' });
+    expect(queryTrackSwitcher()!.querySelector('button')).toBeNull();
+  });
+});
+
 describe('without a drawer', () => {
   it('a swipe across time does nothing, and is no tap', () => {
     setTrackInFocus('track-1');
@@ -312,7 +340,7 @@ describe('without a drawer', () => {
 
   it('there is nothing to change tracks with', () => {
     mount();
-    expect(screen.queryByTitle('Track above')).toBeNull();
+    expect(queryTrackSwitcher()).toBeNull();
   });
 });
 
@@ -325,7 +353,7 @@ describe('a drawer', () => {
     closeSheet();
     fireEvent.pointerUp(phantom);
     expect(getTrackInFocus()).toBe('track-1');
-    expect(screen.queryByTitle('Track above')).toBeNull();
+    expect(queryTrackSwitcher()).toBeNull();
   });
 
   it('lets a finger move the timeline without the browser', () => {
@@ -473,4 +501,8 @@ function frame() {
 
 function settle() {
   act(() => vi.advanceTimersByTime(PAST_DEBOUNCE_MS));
+}
+
+function queryTrackSwitcher(): HTMLElement | null {
+  return screen.queryByRole('slider', { name: 'Track' });
 }

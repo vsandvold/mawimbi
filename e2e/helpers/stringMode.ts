@@ -413,3 +413,25 @@ export function readZoom(page: Page): Promise<number> {
     return zoom.getPixelsPerSecond();
   });
 }
+
+/**
+ * Right of the beam while a drawer is open. What a swipe does there, it does
+ * with the arrow keys.
+ */
+export const trackSwitcher = (page: Page) =>
+  page.getByRole('slider', { name: 'Track', exact: true });
+
+export async function stepTrack(
+  page: Page,
+  direction: 'up' | 'down',
+): Promise<void> {
+  await trackSwitcher(page).press(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
+}
+
+/** By its id, or 'mix'. */
+export async function expectTrackInFocus(
+  page: Page,
+  stop: string,
+): Promise<void> {
+  await expect(trackSwitcher(page)).toHaveAttribute('data-stop', stop);
+}

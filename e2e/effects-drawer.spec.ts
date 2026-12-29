@@ -16,7 +16,7 @@ import {
   step,
 } from './helpers/editSheet';
 import { dragEffect, effectSlider, readEffect } from './helpers/effectSlider';
-import { expectTracks, readStage } from './helpers/stringMode';
+import { expectTracks, readStage, stepTrack } from './helpers/stringMode';
 
 const DRAWER_ANIMATION_MS = 350;
 
@@ -132,7 +132,7 @@ test.describe('The whole mix', () => {
     await dragEffect(page, 'Echo', 50);
     const echo = await readEffect(page, 'Echo');
 
-    await page.getByTitle('Track above').click();
+    await stepTrack(page, 'up');
     expect(await readEffect(page, 'Echo')).toBe(0);
     await goToMix(page);
     expect(await readEffect(page, 'Echo')).toBe(echo);

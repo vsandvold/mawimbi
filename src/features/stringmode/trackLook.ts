@@ -25,6 +25,30 @@ export function trackHue({ r, g, b }: TrackColor): number {
   return (degrees + HUE_CIRCLE) % HUE_CIRCLE;
 }
 
+/** The way back, for the background. What no screen can show is cut off. */
+export function oklchToRgb(
+  lightness: number,
+  chroma: number,
+  hue: number,
+): [number, number, number] {
+  const radians = (hue * Math.PI) / 180;
+  const a = chroma * Math.cos(radians);
+  const b = chroma * Math.sin(radians);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    toShown(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    toShown(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    toShown(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ];
+}
+
+function toShown(linear: number): number {
+  const c = Math.min(1, Math.max(0, linear));
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+}
+
 function toLinear(channel: number): number {
   const c = channel / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;

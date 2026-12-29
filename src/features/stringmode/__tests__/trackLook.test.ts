@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faderGain, trackHue } from '../trackLook';
+import { faderGain, oklchToRgb, trackHue } from '../trackLook';
 
 describe('faderGain', () => {
   it('is 1 where fader and normalization cancel out', () => {
@@ -21,5 +21,20 @@ describe('trackHue', () => {
     [{ r: 0, g: 0, b: 255 }, 264.05],
   ])('of %o is %d degrees', (color, degrees) => {
     expect(trackHue(color)).toBeCloseTo(degrees, 1);
+  });
+});
+
+describe('oklchToRgb', () => {
+  it('is the way back from the hue', () => {
+    const [r, g, b] = oklchToRgb(0.628, 0.2577, 29.23); // red
+    expect(r).toBeCloseTo(1, 2);
+    expect(g).toBeCloseTo(0, 1);
+    expect(b).toBeCloseTo(0, 1);
+  });
+
+  it('is grey without chroma', () => {
+    const [r, g, b] = oklchToRgb(0.3, 0, 200);
+    expect(g).toBeCloseTo(r, 4);
+    expect(b).toBeCloseTo(r, 4);
   });
 });

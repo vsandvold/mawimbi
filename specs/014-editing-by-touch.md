@@ -28,7 +28,7 @@ The gestures belong to the open drawer and end with it. String mode, as it looks
 
 | Until now | From this spec on |
 | --- | --- |
-| Right of the beam, a swipe changes tracks at any time (spec 013, N6 and decision 6) | Only while Edit or Effects is open. The arrows and dots there appear and go with the drawer |
+| Right of the beam, a swipe changes tracks at any time (spec 013, N6 and decision 6) | Only while Edit or Effects is open. The arrows and dots there appear and go with the drawer. Since 2026-12-29, a tint in the colour of the track and its icon instead (`kb/decisions.md`) |
 | "There is no editing mode" (spec 013, decision 6; `kb/product.md`) | An open drawer is one, for as long as it is open. String mode is still the only view |
 | Buttons choose the width: note, phrase, section, track, song (spec 013) | The zoom does. The same steps can be tapped in the drawer |
 | Zoom ends at 1.5 s of history (spec 010, decision 10) | It goes on to everything heard so far. From today's default zoom inwards, nothing changes |

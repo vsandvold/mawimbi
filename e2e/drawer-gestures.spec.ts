@@ -23,6 +23,8 @@ import {
   readStage,
   scrubTo,
   waitForRibbons,
+  expectTrackInFocus,
+  trackSwitcher,
 } from './helpers/stringMode';
 
 const PROJECT = { id: 'drawer-gestures', title: 'Drawer gestures' };
@@ -34,6 +36,12 @@ const TAP_MS = 60;
 const SWIPE_PX = 200;
 /** What the browser waits for before it takes a movement for a scroll. */
 const SLOP_PX = 20;
+/** Cyan, magenta and yellow, from the palette of the app. */
+const COLORS = [
+  { r: 77, g: 238, b: 234 },
+  { r: 240, g: 0, b: 255 },
+  { r: 255, g: 231, b: 0 },
+];
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
 
@@ -44,7 +52,11 @@ test.beforeEach(async ({ page }) => {
   test.setTimeout(TIMEOUT_MS);
   await seedProject(page, {
     ...PROJECT,
-    tracks: [0, 1, 2].map(() => ({ file: LONG_AUDIO_10S, duration: 10 })),
+    tracks: COLORS.map((color) => ({
+      file: LONG_AUDIO_10S,
+      duration: 10,
+      color,
+    })),
   });
   await page.goto(`/project/${PROJECT.id}`);
   await expectTracks(page, 3);
@@ -56,7 +68,7 @@ test.beforeEach(async ({ page }) => {
 test('without a drawer, a swipe across time and a hold change nothing', async ({
   page,
 }) => {
-  await expect(page.locator('.track-switcher')).toHaveCount(0);
+  await expect(trackSwitcher(page)).toHaveCount(0);
   const before = await readView(page);
 
   let duringSwipe: number[] = [];
@@ -79,7 +91,7 @@ test('without a drawer, a swipe across time and a hold change nothing', async ({
 
   // The track is still the newest: only the others can be gone to.
   await page.getByTitle(DRAWERS.edit).click();
-  await expect(page.getByTitle('Track above')).toBeDisabled();
+  await expectTrackInFocus(page, 'track-2');
 });
 
 test('the zoom and the position stay when drawers and playback change', async ({
@@ -92,11 +104,11 @@ test('the zoom and the position stay when drawers and playback change', async ({
 
   for (const title of Object.values(DRAWERS)) {
     await page.getByTitle(title).click();
-    await expect(page.locator('.track-switcher')).toBeVisible();
+    await expect(trackSwitcher(page)).toBeVisible();
     expect(await readZoom(page)).toBe(zoom);
     expect((await readStage(page)).time).toBeCloseTo(time, 2);
     await page.getByTitle('Close').click();
-    await expect(page.locator('.track-switcher')).toHaveCount(0);
+    await expect(trackSwitcher(page)).toHaveCount(0);
     expect(await readZoom(page)).toBe(zoom);
     expect((await readStage(page)).time).toBeCloseTo(time, 2);
   }
@@ -117,13 +129,13 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
     page,
   }) => {
     await page.getByTitle(title).click();
-    await expectFocus(page, 'track-2');
+    await expectTrackInFocus(page, 'track-2');
     for (const track of ['track-1', 'track-0', 'mix', 'mix']) {
       await swipeTimeline(page, -SWIPE_PX / 2);
-      await expectFocus(page, track);
+      await expectTrackInFocus(page, track);
     }
     await swipeTimeline(page, SWIPE_PX / 2);
-    await expectFocus(page, 'track-0');
+    await expectTrackInFocus(page, 'track-0');
     expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
   });
 
@@ -132,16 +144,16 @@ for (const [drawer, title] of Object.entries(DRAWERS)) {
   }) => {
     await page.getByTitle(title).click();
     await swipeTimeline(page, -SWIPE_PX / 2);
-    await expectFocus(page, 'track-1');
+    await expectTrackInFocus(page, 'track-1');
     // Slow, and not far enough.
     await swipeTimeline(page, SWIPE_PX / 8, {
       beforeRelease: () => page.waitForTimeout(400),
     });
-    await expectFocus(page, 'track-1');
+    await expectTrackInFocus(page, 'track-1');
     await swipeTimeline(page, SWIPE_PX / 2, { side: 'left' });
-    await expectFocus(page, 'track-1');
+    await expectTrackInFocus(page, 'track-1');
     await swipeTimeline(page, SWIPE_PX / 2);
-    await expectFocus(page, 'track-2');
+    await expectTrackInFocus(page, 'track-2');
     expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
   });
 
@@ -198,10 +210,96 @@ test('a swipe that the system takes away leaves the track', async ({
     await slideTo({ x: 0.9, y: 0.9 });
     await cancel();
   });
-  await expectFocus(page, 'track-2');
+  await expectTrackInFocus(page, 'track-2');
   await swipeTimeline(page, -SWIPE_PX / 2); // and the next one works
-  await expectFocus(page, 'track-1');
+  await expectTrackInFocus(page, 'track-1');
 });
+
+test('an open drawer tints the background in the colour of the track', async ({
+  page,
+}) => {
+  const dark = await readBackground(page);
+  expect(dark.right).toEqual(dark.left);
+
+  await page.getByTitle(DRAWERS.effects).click();
+  await expectTrackInFocus(page, 'track-2');
+  await expect.poll(() => isTinted(page)).toBe(true);
+  const newest = await readBackground(page);
+  // More of it right of the beam, and a little left of it.
+  expect(sum(newest.left)).toBeGreaterThan(sum(dark.left));
+  expect(sum(newest.right)).toBeGreaterThan(sum(newest.left));
+  expect(spread(newest.right)).toBeGreaterThan(spread(newest.left));
+
+  await swipeTimeline(page, -SWIPE_PX / 2, {
+    // The tint goes along with the finger.
+    beforeRelease: async () => {
+      await passFrames(page, 3);
+      expect((await readBackground(page)).right).not.toEqual(newest.right);
+    },
+  });
+  await expectTrackInFocus(page, 'track-1');
+  await swipeTimeline(page, -SWIPE_PX / 2);
+  await swipeTimeline(page, -SWIPE_PX / 2);
+  await expectTrackInFocus(page, 'mix');
+  // The mix has no colour, so it is grey.
+  await expect
+    .poll(async () => spread((await readBackground(page)).right))
+    .toBeLessThanOrEqual(2);
+  expect(sum((await readBackground(page)).right)).toBeGreaterThan(
+    sum(dark.right),
+  );
+
+  await page.getByTitle('Close').click();
+  await expect.poll(() => readBackground(page)).toEqual(dark);
+});
+
+test('the icon of the track is in the middle right of the beam', async ({
+  page,
+}) => {
+  await page.getByTitle(DRAWERS.effects).click();
+  const { width, ...stage } = (await page
+    .locator('.string-mode__canvas')
+    .boundingBox())!;
+  await expect(async () => {
+    const icon = (await trackSwitcher(page).locator('svg').boundingBox())!;
+    const { now } = (await readStage(page)).params;
+    const { height } = (await page
+      .locator('.string-mode__canvas')
+      .boundingBox())!;
+    const right = stage.x + (width * (1 + now)) / 2;
+    expect(Math.abs(icon.x + icon.width / 2 - right)).toBeLessThan(2);
+    const middle = stage.y + height / 2;
+    expect(Math.abs(icon.y + icon.height / 2 - middle)).toBeLessThan(2);
+  }).toPass();
+});
+
+/** Of a pixel at the top, far from the ribbons, on either side of the beam. */
+async function readBackground(page: Page) {
+  return page.locator('.string-mode__canvas').evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    const copy = new OffscreenCanvas(canvas.width, canvas.height);
+    const context = copy.getContext('2d')!;
+    context.drawImage(canvas, 0, 0);
+    const at = (x: number) => [
+      ...context.getImageData(x * canvas.width, 0, 1, 1).data.slice(0, 3),
+    ];
+    return { left: at(0.02), right: at(0.98) };
+  });
+}
+
+const sum = (rgb: number[]) => rgb.reduce((total, value) => total + value, 0);
+const spread = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb);
+
+/** All the way, not while it fades in. */
+async function isTinted(page: Page): Promise<boolean> {
+  const before = await readBackground(page);
+  await passFrames(page, 3);
+  const after = await readBackground(page);
+  return (
+    sum(before.right) > sum(before.left) &&
+    sum(before.right) === sum(after.right)
+  );
+}
 
 /** Drags and rests before letting go. Returns by how many seconds it moved. */
 async function dragLater(page: Page): Promise<number> {
@@ -237,11 +335,4 @@ async function readView(page: Page) {
     time: await getEngineTime(page),
     opacities: await readOpacities(page),
   };
-}
-
-async function expectFocus(page: Page, trackId: string): Promise<void> {
-  await expect(page.locator('.track-switcher__dot--current')).toHaveAttribute(
-    'data-dot-of',
-    trackId,
-  );
 }

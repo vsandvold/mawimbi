@@ -1,5 +1,9 @@
 import { type TrackId } from '../tracks/types';
-import { type FlowLayer, type FlowSelection } from './flowRenderer';
+import {
+  type Backdrop,
+  type FlowLayer,
+  type FlowSelection,
+} from './flowRenderer';
 import { RESTING_LINES, type TrackLines } from './trackLines';
 
 /** How a track is shown. Changes with the mixer, never with playback. */
@@ -32,6 +36,7 @@ export class FlowScene {
   private cache: { version: number; layers: FlowLayer[] } | null = null;
   private light: SceneLight | null = null;
   private _selection: FlowSelection | null = null;
+  private _backdrop: Backdrop | null = null;
 
   setTrack(trackId: TrackId, track: SceneTrack): void {
     this.tracks.set(trackId, track);
@@ -68,6 +73,17 @@ export class FlowScene {
   setSelection(selection: FlowSelection | null): void {
     if (selection === this._selection) return;
     this._selection = selection;
+    this.version++;
+  }
+
+  /** The tint of the background, or null while it is as dark as ever. */
+  get backdrop(): Backdrop | null {
+    return this._backdrop;
+  }
+
+  setBackdrop(backdrop: Backdrop | null): void {
+    if (backdrop === this._backdrop) return;
+    this._backdrop = backdrop;
     this.version++;
   }
 
