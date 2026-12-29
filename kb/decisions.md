@@ -4,6 +4,13 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — The mix is at the top of what one swipes through
+
+**Decision (the owner):** Right of the beam, the whole mix is at the top, then the oldest track, and the newest is at the bottom. The lower button goes on from the mix to the first track, as a finger that moves up does. The swipe itself did not change.
+**Good to know:** The mixer lists the tracks the other way round, newest first.
+**Low screens:** The song strip ends at the beam where the screen is up to 600 px high, because the buttons need the space right of it.
+**Source:** Owner in the project chat, 2026-12-29.
+
 ## 2026-12-29 — Interactive elements are native or from a library, not our own
 
 **Decision:** The owner prefers native HTML or third-party components for interactive elements, whenever reasonably practical. All sliders are therefore one component on Radix (`shared/ui/slider.tsx`), a wrapper that lets the base be replaced later: nothing of Radix is in its props or in the code that uses it. The hand-written `DrawerSlider` is only a row with a name.
@@ -27,8 +34,8 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-29 — Every panel has the same header, and nothing but it
 
-**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a short screen, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.
-**Why:** The owner asked for each of these. Messages about a drawer show at the top (`isAtTop`), because at the bottom they would cover the sliders. While recording, the header's buttons are disabled instead of gone, so that it looks the same everywhere.
+**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a screen up to 480 px high, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.
+**Why:** The owner asked for each of these. All messages show at the bottom, also those about a slider there (owner, 2026-12-29 23:51 UTC). While recording, the header's buttons are disabled instead of gone, so that it looks the same everywhere.
 **Source:** Owner in the project chat, 2026-12-29.
 
 ## 2026-12-29 — Edit and Effects are two panels, and the mix comes first

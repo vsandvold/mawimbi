@@ -101,7 +101,7 @@ function Slider(props: SliderProps) {
 
   const sayReason = () => {
     if (isOff) {
-      message(reason, { type: 'info', key: REASON_KEY, isAtTop: true });
+      message(reason, { type: 'info', key: REASON_KEY });
     }
   };
 

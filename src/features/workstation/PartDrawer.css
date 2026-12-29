@@ -122,7 +122,7 @@
 }
 
 /* A phone that is turned: wide and low. */
-@media (max-height: 424px) {
+@media (max-height: 480px) {
   .part-drawer {
     padding-inline: 6px;
   }

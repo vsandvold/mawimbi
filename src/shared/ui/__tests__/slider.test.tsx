@@ -179,7 +179,7 @@ describe('Slider', () => {
     expect(thumb()).toHaveAttribute('tabindex', '0');
     expect(message).toHaveBeenLastCalledWith(
       'Hits have no pitch',
-      expect.objectContaining({ type: 'info', isAtTop: true }),
+      expect.objectContaining({ type: 'info' }),
     );
     expect(handlers.onChange).not.toHaveBeenCalled();
     expect(container.querySelector(VALUE)).toBeNull();

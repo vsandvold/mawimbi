@@ -665,7 +665,7 @@ test.describe('by the drawer', () => {
     await hearToTheEnd(page);
 
     // One track of the two, and less of it.
-    await stepTrack(page, 'up');
+    await stepTrack(page, 'down');
     await select(page, 'Section');
     await dragEffect(page, 'Space', 40);
     await hearToTheEnd(page);

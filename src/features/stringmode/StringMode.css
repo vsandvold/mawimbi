@@ -48,6 +48,15 @@
   }
 }
 
+/* On a low screen, the buttons for the tracks need the space right of the beam
+   (`STRING_MODE.now`). The strip leaves it to them also without a drawer, so
+   that it does not jump when one opens. */
+@media (max-height: 600px) {
+  .overview-strip {
+    right: calc(25% + 8px);
+  }
+}
+
 .overview-strip--shown {
   opacity: 1;
 }
@@ -133,8 +142,8 @@
 }
 
 /* A phone held sideways has no height for all three below each other. They are
-   beside each other then, and as far below the song strip as there is room. */
-@media (max-height: 480px) {
+   beside each other then, right above the transport buttons. */
+@media (max-height: 480px), (max-height: 560px) and (orientation: landscape) {
   .track-switcher {
     flex-direction: row;
     align-items: flex-end;

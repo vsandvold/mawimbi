@@ -27,7 +27,7 @@ it('calls sonner toast with type, message, and id', () => {
   });
 });
 
-it('keeps a lasting message until it is closed, away from the toolbar', () => {
+it('keeps a lasting message until it is closed', () => {
   const { result } = renderHook(() => useMessage());
 
   result.current('not saved', { type: 'warning', key: 'a', isLasting: true });
@@ -36,18 +36,6 @@ it('keeps a lasting message until it is closed, away from the toolbar', () => {
     id: 'a',
     duration: Infinity,
     closeButton: true,
-    position: 'top-center',
-  });
-});
-
-it('shows a message at the top when it is about something at the bottom', () => {
-  const { result } = renderHook(() => useMessage());
-
-  result.current('not yet', { type: 'info', key: 'a', isAtTop: true });
-
-  expect(toast.info).toHaveBeenCalledWith('not yet', {
-    id: 'a',
-    position: 'top-center',
   });
 });
 

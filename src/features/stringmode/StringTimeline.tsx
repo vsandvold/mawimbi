@@ -260,7 +260,7 @@ StringTimeline.displayName = 'StringTimeline';
 
 export default StringTimeline;
 
-/** What a swipe up or down goes through, from the bottom to the top. */
+/** What a swipe goes through, from the top to the bottom. */
 function getStops(tracks: Track[]): FocusStop[] {
   return [WHOLE_MIX, ...tracks.map(({ trackId }) => trackId)];
 }

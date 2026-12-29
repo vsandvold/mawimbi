@@ -9,6 +9,7 @@ import { resetAllSignals } from '../../tracks/__tests__/testUtils';
 import {
   getTrackInFocus,
   isMixInFocus,
+  resetFocus,
   setTrackInFocus,
 } from '../../selection/trackInFocus';
 import { type FocusSheet } from '../../timeline/timelineTrackTier';
@@ -309,25 +310,34 @@ describe('right of the beam, with a drawer open', () => {
     setTrackInFocus('track-1');
     mount({ sheet: 'edit' });
     expect(screen.getByRole('img', { name: 'track-1' })).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle('Track below'));
+    fireEvent.click(screen.getByTitle('Track above'));
     expect(
       screen.getByRole('img', { name: 'The whole mix' }),
     ).toBeInTheDocument();
-    expect(screen.getByTitle('Track below')).toBeDisabled();
+    expect(screen.getByTitle('Track above')).toBeDisabled();
   });
 
   it('the buttons change the track, and stop at the last', () => {
     setTrackInFocus('track-1');
     mount({ sheet: 'effects' });
-    fireEvent.click(screen.getByTitle('Track above'));
+    fireEvent.click(screen.getByTitle('Track below'));
     expect(getTrackInFocus()).toBe('track-2');
+    expect(screen.getByTitle('Track below')).toBeDisabled();
+  });
+
+  it('with the whole mix, which is at the top, only down goes on', () => {
+    resetFocus();
+    mount({ sheet: 'effects' });
     expect(screen.getByTitle('Track above')).toBeDisabled();
+    fireEvent.click(screen.getByTitle('Track below'));
+    expect(getTrackInFocus()).toBe('track-1');
+    expect(isMixInFocus()).toBe(false);
   });
 
   it('a swipe that begins on a button changes the track once', () => {
     setTrackInFocus('track-1');
     mount({ sheet: 'effects' });
-    const button = screen.getByTitle('Track above');
+    const button = screen.getByTitle('Track below');
     drag(button, { from: [450, 60], to: [452, 160] });
     fireEvent.click(button);
     expect(isMixInFocus()).toBe(true);
