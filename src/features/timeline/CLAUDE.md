@@ -13,3 +13,7 @@ Adding _any_ `useState` whose setter fires from an effect in this hook (directly
 ## A scroll position is whole pixels, a rest is an exact time
 
 Zoomed out, a pixel is a second or more. Where a swipe comes to rest is therefore passed on as a time (`scroller.moveTo`), and `readTime` gives that very time back until somebody scrolls or zooms. Working it out from `scrollLeft` instead ends in the part beside the one that was meant.
+
+## A timer can go before the touch that should have stopped it
+
+When the page is busy, as it is for up to 1.5 s in software rendering when playback starts, a `pointerup` waits, and a `setTimeout` that has become due can run before it. A tap to pause with Edit open became a hold that way, and the song went on. A timer that a touch should cancel therefore checks how late it is, and lets what is waiting go first (`liftUnlessReleased` in `useTimelineGesture.ts`).

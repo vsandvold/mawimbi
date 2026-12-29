@@ -22,6 +22,8 @@ const FLICK_MS = 260;
 const MIN_FLICK_PX = 24;
 /** Longer than a tap, and short enough not to wait for. */
 const HOLD_MS = 330;
+/** Later than this, the page was busy, and has not heard of a release yet. */
+const MAX_DELAY_MS = 50;
 
 const HOLDING: readonly Intent[] = ['lift', 'pitch', 'time', 'length'];
 
@@ -79,6 +81,14 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
     isClaimedRef.current = isClaimed(gestureRef.current);
   };
 
+  /** A tap must not become a hold because the page was busy meanwhile. */
+  const liftUnlessReleased = (pointerId: number, dueAt: number) => {
+    const isLate = performance.now() - dueAt > MAX_DELAY_MS;
+    if (!isLate) return lift(pointerId);
+    // What the finger did in the meantime comes first.
+    holdTimerRef.current = setTimeout(() => lift(pointerId), MAX_DELAY_MS);
+  };
+
   const lift = (pointerId: number) => {
     const at = pointsRef.current.get(pointerId);
     if (!at) return;
@@ -94,7 +104,11 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
     clearTimeout(holdTimerRef.current);
     if (gestureRef.current.pointers.length === 0) {
       pointsRef.current.clear();
-      holdTimerRef.current = setTimeout(() => lift(pointerId), HOLD_MS);
+      const dueAt = performance.now() + HOLD_MS;
+      holdTimerRef.current = setTimeout(
+        () => liftUnlessReleased(pointerId, dueAt),
+        HOLD_MS,
+      );
       swipeRef.current = {
         startedAt: event.timeStamp,
         fullPx: stage.height * FULL_SWIPE_SHARE,
