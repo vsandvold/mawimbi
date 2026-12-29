@@ -68,6 +68,8 @@ const MORE = [
   'Move to',
   'Begin here',
   'End here',
+  'Section earlier',
+  'Section later',
   'Alone',
 ];
 

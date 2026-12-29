@@ -28,6 +28,7 @@ import PartDrawer, { type DrawerName } from './PartDrawer';
 import PartSliders from './PartSliders';
 import PlaceStepper from './PlaceStepper';
 import PlacingControls from './PlacingControls';
+import SectionShift from './SectionShift';
 import { useNoteEditing } from './useNoteEditing';
 
 /** Two or three names say what a chord is. More do not fit. */
@@ -185,7 +186,7 @@ type MoreActionsProps = {
   hasBeat: boolean;
 };
 
-/** Each in the same place, whatever is selected. */
+/** In the same places, but where a whole track begins and ends, a section does. */
 const MoreActions = ({
   editing,
   isAlone,
@@ -245,18 +246,28 @@ const MoreActions = ({
         onClick={() => arranging.startPlacing(false)}
         disabled={!canChange || isAll}
       />
-      <ActionButton
-        label="Begin here"
-        icon={<ArrowLeftToLine />}
-        onClick={arranging.startHere}
-        disabled={!canChange || !isAll}
-      />
-      <ActionButton
-        label="End here"
-        icon={<ArrowRightToLine />}
-        onClick={arranging.endHere}
-        disabled={!canChange || !isAll}
-      />
+      {extent.width === 'section' ? (
+        <SectionShift
+          unit={editing.shiftUnit}
+          canShift={editing.canShiftSection}
+          onShift={editing.shiftSection}
+        />
+      ) : (
+        <>
+          <ActionButton
+            label="Begin here"
+            icon={<ArrowLeftToLine />}
+            onClick={arranging.startHere}
+            disabled={!canChange || !isAll}
+          />
+          <ActionButton
+            label="End here"
+            icon={<ArrowRightToLine />}
+            onClick={arranging.endHere}
+            disabled={!canChange || !isAll}
+          />
+        </>
+      )}
       <ToggleButton
         label="Alone"
         title="Hear this track alone"

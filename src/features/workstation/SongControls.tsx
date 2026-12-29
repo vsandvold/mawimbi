@@ -18,6 +18,7 @@ import PartDrawer, { type DrawerName } from './PartDrawer';
 import PartSliders from './PartSliders';
 import PlaceStepper from './PlaceStepper';
 import PlacingControls from './PlacingControls';
+import SectionShift from './SectionShift';
 import { type SongPlacing, useSongEditing } from './useSongEditing';
 
 type SongControlsProps = {
@@ -157,6 +158,11 @@ const SongControls = ({
             icon={<MoveHorizontal />}
             onClick={() => editing.startPlacing(false)}
             disabled={isEmpty || isAll}
+          />
+          <SectionShift
+            unit={isOnBeat ? 'beat' : 'moment'}
+            canShift={editing.canShiftSection}
+            onShift={editing.shiftSection}
           />
         </div>
       ) : (
