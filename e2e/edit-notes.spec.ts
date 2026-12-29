@@ -320,6 +320,11 @@ test.describe('what is heard', () => {
 });
 
 test.describe('pitch and length', () => {
+  // Several edits and exports take 25 s here, and longer on a slow CI machine.
+  test.beforeEach(() => {
+    test.setTimeout(60_000);
+  });
+
   /** The last one of a phrase, with a second of silence after it. */
   const LAST = 3;
   const begin = noteStart(LAST);
