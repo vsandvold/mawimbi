@@ -44,7 +44,13 @@ A browser stops working on nodes that nothing plays into. A change of volume tha
 
 `retrieveAudioBuffer` returns the original, which melody, rhythm, instrument, lyrics, gain and the fader are made from. `getPitchState(trackId).sound` is what plays now, and is `null` while a track that was loaded shifted is rendered. What shows the sound has to use the second.
 
-Notes with their own pitch or length are on top of that: `TrackPieces` renders each from the original, and `retrieveSound(trackId)` gives the recording and these pieces, which is what plays and is exported. An edit is only heard once its pieces are ready. Until then `getPiecesState(trackId).clips` are the ones from before, and `whenSoundReady` waits for them. A change that makes one of the two wait for the other has to be in one `batch`, or an export in between gets the old notes.
+Parts with their own pitch, length, Crush or Tone are on top of that: `TrackPieces` renders each, and `retrieveSound(trackId)` gives the recording and these pieces, which is what plays and is exported. An edit is only heard once its pieces are ready. Until then `getPiecesState(trackId).clips` are the ones from before, and `whenSoundReady` waits for them. A change that makes one of the two wait for the other has to be in one `batch`, or an export in between gets the old notes.
+
+## A rendered piece that nobody finds is silent
+
+`toSegments` joins clips that run on, and asks for the piece of the joined clip by its key. `TrackPieces` has to render the same joined clips (`joinForPlaying`), not those of the track, or the part is silent without a word. What changes the sound of a piece belongs in `getPieceKey`.
+
+`isReshaped` is a pitch or length of its own, `isRendered` also Crush or Tone. Only reshaped clips stay apart when they are joined, because each begins with its own attack.
 
 ## `Tone.FeedbackDelay`'s `maxDelay` defaults to 1 second, and the native `DelayNode` clamps rather than errors
 

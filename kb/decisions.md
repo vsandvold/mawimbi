@@ -4,6 +4,18 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — Crush and Tone of a part are worked into its sound beforehand
+
+**Decision:** A clip can have `crush` and `tone`, 0 to 100 (spec 014, step 7). `TrackPieces` renders such a part with the same nodes and maps as the track's effects, starting 0.05 s early so that the filter has settled. In a test, the part comes out as it does with the same amounts on the whole track, within the rounding of a 16-bit file.
+**Chosen while building, not confirmed by the owner:**
+- **A part without a pitch or length of its own is cut from the track as it sounds,** at the pitch of the track. So it is shifted once, together with its neighbours.
+- **Parts that follow each other with the same amounts are rendered as one,** so a section is one piece per track and not one per note.
+- **A lot of Crush makes a part louder,** as it does a whole track: Tone's mix of dry and wet is made for sounds that differ. 90 of 100 gave a steady tone 2.6 dB.
+- **The change is heard after letting go,** like echo and space of a part. The drawer says "changing…" until then.
+- **The project file stays version 4,** as for echo and space.
+**What it costs:** nothing while playing, and about 0.35 MB per second of stereo. Measured in desktop Chromium, stereo, both effects: 12 ms for 0.3 s, 70 ms for 8 s, 1 s for two minutes. 400 renders in a row stayed equally fast, so a crusher does not have the trouble of the pitch library (`tracks/CLAUDE.md`). Not measured on a phone.
+**Source:** `specs/014-editing-by-touch.md` (decision 6), issue #703.
+
 ## 2026-12-29 — A part sends into an echo and a reverb that it shares
 
 **Decision:** A clip can have `echo` and `space`, 0 to 100, stored by `SET_TRACK_CLIPS` (spec 014, step 6). `playClips` sends each clip into them, live and in the export. A track has one echo for its parts (`PartSends`), made when a clip first needs it, which plays into the track's own effects. Space goes to the reverb that all tracks share, by a fader of its own with the volume, mute and solo of the track. So both sound on after the part, and its neighbours stay as they are.
@@ -12,7 +24,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **How often the echo repeats is fixed** (feedback 0.45, as in the prototype), because all parts of a track share it. The amount only says how loud it is. The note length is that of the track's Echo.
 - **A slider shows the highest amount in what is selected.** So 0 takes the effect away everywhere in it.
 - **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe, or the arrows at the beam.
-- **Crush and Tone are off for a part** until step 7 (#703). For those of the whole track, one taps "Track" first.
+- **Crush and Tone are off for a part** until step 7 (#703). **Superseded** by the entry above.
 - **The project file stays version 4.** An app of a few hours earlier, which knows version 4 but not these fields, calls such a file damaged.
 **What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.
 **Not shown:** the picture does not show effects of parts (spec 014, open question 3), and the agent does not know them yet (#704).
