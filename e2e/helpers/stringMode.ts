@@ -414,18 +414,18 @@ export function readZoom(page: Page): Promise<number> {
   });
 }
 
-/**
- * Right of the beam while a drawer is open. What a swipe does there, it does
- * with the arrow keys.
- */
+/** Right of the beam while a drawer is open. */
 export const trackSwitcher = (page: Page) =>
-  page.getByRole('slider', { name: 'Track', exact: true });
+  page.getByRole('group', { name: 'Track', exact: true });
 
+/** By its buttons. At either end, nothing happens. */
 export async function stepTrack(
   page: Page,
   direction: 'up' | 'down',
 ): Promise<void> {
-  await trackSwitcher(page).press(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
+  const title = direction === 'up' ? 'Track above' : 'Track below';
+  const button = trackSwitcher(page).getByTitle(title);
+  if (await button.isEnabled()) await button.click();
 }
 
 /** By its id, or 'mix'. */

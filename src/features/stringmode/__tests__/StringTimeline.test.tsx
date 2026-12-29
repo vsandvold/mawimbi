@@ -6,7 +6,11 @@ import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AudioService from '../../audio/AudioService';
 import { resetAllSignals } from '../../tracks/__tests__/testUtils';
-import { getTrackInFocus, setTrackInFocus } from '../../selection/trackInFocus';
+import {
+  getTrackInFocus,
+  isMixInFocus,
+  setTrackInFocus,
+} from '../../selection/trackInFocus';
 import { type FocusSheet } from '../../timeline/timelineTrackTier';
 import StringTimeline, { type StringTimelineHandle } from '../StringTimeline';
 
@@ -304,27 +308,29 @@ describe('right of the beam, with a drawer open', () => {
   it('shows which track is in focus, or the whole mix', () => {
     setTrackInFocus('track-1');
     mount({ sheet: 'edit' });
-    expect(queryTrackSwitcher()).toHaveAttribute('aria-valuetext', 'track-1');
-    fireEvent.keyDown(queryTrackSwitcher()!, { key: 'ArrowDown' });
-    expect(queryTrackSwitcher()).toHaveAttribute(
-      'aria-valuetext',
-      'The whole mix',
-    );
+    expect(screen.getByRole('img', { name: 'track-1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Track below'));
+    expect(
+      screen.getByRole('img', { name: 'The whole mix' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTitle('Track below')).toBeDisabled();
   });
 
-  it('the arrow keys change the track, for those who cannot swipe', () => {
+  it('the buttons change the track, and stop at the last', () => {
     setTrackInFocus('track-1');
     mount({ sheet: 'effects' });
-    fireEvent.keyDown(queryTrackSwitcher()!, { key: 'ArrowUp' });
+    fireEvent.click(screen.getByTitle('Track above'));
     expect(getTrackInFocus()).toBe('track-2');
-    fireEvent.keyDown(queryTrackSwitcher()!, { key: 'ArrowUp' });
-    expect(getTrackInFocus()).toBe('track-2');
+    expect(screen.getByTitle('Track above')).toBeDisabled();
   });
 
-  it('there is no button', () => {
+  it('a swipe that begins on a button changes the track once', () => {
     setTrackInFocus('track-1');
     mount({ sheet: 'effects' });
-    expect(queryTrackSwitcher()!.querySelector('button')).toBeNull();
+    const button = screen.getByTitle('Track above');
+    drag(button, { from: [450, 60], to: [452, 160] });
+    fireEvent.click(button);
+    expect(isMixInFocus()).toBe(true);
   });
 });
 
@@ -504,5 +510,5 @@ function settle() {
 }
 
 function queryTrackSwitcher(): HTMLElement | null {
-  return screen.queryByRole('slider', { name: 'Track' });
+  return screen.queryByRole('group', { name: 'Track' });
 }
