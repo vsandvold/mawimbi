@@ -9,7 +9,7 @@ import {
   MIN_STRETCH,
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
-import { type SliderScale } from './DrawerSlider';
+import { type SliderScale } from '../../shared/ui/slider';
 import { AMOUNT_SCALE, formatAmount } from './effectAmounts';
 
 export type ChangeKind = 'pitch' | 'length' | 'volume' | 'time' | ClipEffectId;
@@ -27,6 +27,7 @@ export const CHANGING = 'changing…';
 export const FINE_MOVE_S = 0.02;
 
 const PERCENT = 100;
+/** For a finger that holds the part. The slider is finer. */
 const LENGTH_STEP = 5;
 /** Four beats. */
 const MAX_HALF_BEATS = 8;
@@ -34,8 +35,10 @@ const MAX_HALF_BEATS = 8;
 const MAX_MOMENTS = 25;
 const MS_PER_MOMENT = 1000 * FINE_MOVE_S;
 
-const LOG_SHORTEST = Math.log2(MIN_STRETCH);
-const LOG_RANGE = Math.log2(MAX_STRETCH) - LOG_SHORTEST;
+/** Steps of the slider on each side of the recorded length. */
+const LENGTH_POSITIONS = 50;
+const PER_SHORTER = (PERCENT - PERCENT * MIN_STRETCH) / LENGTH_POSITIONS;
+const PER_LONGER = (PERCENT * MAX_STRETCH - PERCENT) / LENGTH_POSITIONS;
 
 const SCALES: Record<Exclude<ChangeKind, 'time'>, SliderScale> = {
   pitch: {
@@ -50,8 +53,14 @@ const SCALES: Record<Exclude<ChangeKind, 'time'>, SliderScale> = {
     zero: PERCENT,
     step: LENGTH_STEP,
     // Twice as long is as far from the middle as half as long.
-    toShare: (value) => (Math.log2(value / PERCENT) - LOG_SHORTEST) / LOG_RANGE,
-    fromShare: (share) => PERCENT * 2 ** (LOG_SHORTEST + share * LOG_RANGE),
+    even: {
+      min: -LENGTH_POSITIONS,
+      max: LENGTH_POSITIONS,
+      toEven: (value) =>
+        (value - PERCENT) / (value < PERCENT ? PER_SHORTER : PER_LONGER),
+      fromEven: (position) =>
+        PERCENT + position * (position < 0 ? PER_SHORTER : PER_LONGER),
+    },
   },
   volume: {
     min: MIN_CLIP_GAIN_DB,
@@ -86,6 +95,11 @@ export function toTimeSteps(
   beat: number,
 ): number {
   return isOnBeat ? Math.round((2 * seconds) / beat) : seconds / FINE_MOVE_S;
+}
+
+/** The step next to a value, within the scale. */
+export function toStep(scale: SliderScale, value: number): number {
+  return limitTo(scale, Math.round(value / scale.step) * scale.step);
 }
 
 export function limitTo({ min, max }: SliderScale, value: number): number {

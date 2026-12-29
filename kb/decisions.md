@@ -4,6 +4,12 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — Interactive elements are native or from a library, not our own
+
+**Decision:** The owner prefers native HTML or third-party components for interactive elements, whenever reasonably practical. All sliders are therefore one component on Radix (`shared/ui/slider.tsx`), and the hand-written `DrawerSlider` is only a row with a name.
+**Why:** Ours lacked Home, End, Page Up, Page Down and right-to-left. What Radix has no part for is added around it: the value above the thumb, the way back after an interrupted drag, the reason of a disabled slider, and Length, which has steps of 1 % below the recorded length and 2 % above, so that it is in the middle of an even scale. `<input type="range">` was not chosen, because it cannot be filled from the middle and looks different in each browser. Not tried with a screen reader.
+**Source:** Owner in the project chat, 2026-12-29.
+
 ## 2026-12-29 — Every panel has the same header, and nothing but it
 
 **Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a short screen, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.

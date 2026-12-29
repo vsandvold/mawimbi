@@ -23,6 +23,7 @@ import {
   type Sound,
   tap,
 } from './helpers/editSheet';
+import { getTrack } from './helpers/drawerSlider';
 import { cut, getOnsetTimes, getTuningCents } from './helpers/measureSound';
 import { seedAnalysis } from './helpers/seedAnalysis';
 import { seedProject } from './helpers/seedProject';
@@ -207,7 +208,7 @@ async function expectReason(
 ): Promise<void> {
   const found = slider(page, name);
   await expect(found).toHaveAttribute('aria-disabled', 'true');
-  const box = (await found.boundingBox())!;
+  const box = (await getTrack(found).boundingBox())!;
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + box.width / 2, y);
   await page.mouse.down();

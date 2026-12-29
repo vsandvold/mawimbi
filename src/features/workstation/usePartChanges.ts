@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Span } from '../arrange/arrangeParts';
 import { type ClipsPreview, previewClips } from '../selection/clipsPreview';
 import { usePartEditor } from '../selection/usePartEditor';
-import { toStep } from './DrawerSlider';
 import {
   type ChangeKind,
   getScale,
   type PartValues,
   sayChange,
+  toStep,
 } from './partChanges';
 
 /** What a change makes of the song, before it is one. */

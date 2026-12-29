@@ -14,73 +14,7 @@
 
 /* All of the row can be touched, and not only the thin line. */
 .drawer-slider__control {
-  position: relative;
-  display: flex;
   flex: 1;
-  align-items: center;
   align-self: stretch;
   min-width: 0;
-  outline: none;
-  cursor: pointer;
-  /* Dragged by JS. The browser must not take the finger away. */
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.drawer-slider__control[aria-disabled='true'] {
-  cursor: default;
-}
-
-.drawer-slider__track {
-  position: relative;
-  flex: 1;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--muted);
-}
-
-.drawer-slider__range {
-  position: absolute;
-  inset-block: 0;
-  background: var(--primary);
-}
-
-.drawer-slider__thumb {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--primary);
-  border-radius: 50%;
-  background: white;
-  transition: box-shadow 0.15s;
-}
-
-.drawer-slider__control:hover .drawer-slider__thumb,
-.drawer-slider__control:focus-visible .drawer-slider__thumb {
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent);
-}
-
-/* On the page and not in the row, because the drawer cuts off what is above it. */
-.drawer-slider__tooltip {
-  position: fixed;
-  z-index: 1;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--foreground);
-  color: var(--background);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  white-space: nowrap;
-  pointer-events: none;
-  /* Above the finger. */
-  transform: translate(-50%, calc(-100% - 10px));
-}
-
-.drawer-slider__control[aria-disabled='true'] .drawer-slider__track,
-.drawer-slider__control[aria-disabled='true'] .drawer-slider__thumb {
-  opacity: 0.35;
 }

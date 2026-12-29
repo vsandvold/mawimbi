@@ -229,7 +229,7 @@ export async function expectReachableNow(page: Page): Promise<void> {
   await waitForSheet(page);
   const screen = page.viewportSize()!;
   const buttons = page.locator(
-    '.part-drawer button, .part-drawer [role=slider], .bottom-sheet__history button, .track-switcher button',
+    '.part-drawer button, .part-drawer [data-slot=slider], .bottom-sheet__history button, .track-switcher button',
   );
   for (const found of await buttons.all()) {
     const box = (await found.boundingBox())!;
