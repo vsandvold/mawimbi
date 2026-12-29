@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useTrackService } from '../tracks/useTrackService';
 import { DEFAULT_VOLUME, type TrackId } from '../tracks/types';
 import {
@@ -15,11 +15,10 @@ export function useChannelControls(trackId: TrackId) {
   const volume = trackSignals?.volume.value ?? DEFAULT_VOLUME;
   const mute = trackSignals?.mute.value ?? false;
   const solo = trackSignals?.solo.value ?? false;
-  const volumeDirtyRef = useRef(false);
 
   // Focus is driven purely by the pointer lifecycle (down → up/cancel/
-  // lost capture), never by slider value events: Radix's onValueCommit
-  // does not fire when an interaction ends without a value change (press
+  // lost capture), never by slider value events: none
+  // comes when an interaction ends without a value change (press
   // the thumb, release), which left the timeline focus stuck after a
   // plain fader tap. Deliberate tradeoff: keyboard volume changes (arrow
   // keys on the focused thumb) get no timeline lift — they have no
@@ -48,37 +47,19 @@ export function useChannelControls(trackId: TrackId) {
   }, [trackId]);
 
   // Live update for immediate audio feedback while dragging — not
-  // persisted, so a drag that's abandoned mid-gesture never dirties
-  // project state.
+  // persisted. A drag that is interrupted, also by the sheet closing, ends
+  // with the volume from before it (`onCancel` of the slider).
   const updateVolume = (value: number) => {
     if (trackSignals) {
       trackSignals.volume.value = value;
-      volumeDirtyRef.current = true;
     }
   };
 
   // Persists once per gesture (fader release), like the effects sliders —
   // not per tick, so a drag doesn't spam undo history or autosave.
   const commitVolume = (value: number) => {
-    volumeDirtyRef.current = false;
     edit([[SET_TRACK_VOLUME, { trackId, volume: value }]]);
   };
-
-  // Safety net for a fader drag that ends without ever reaching the
-  // slider's own release handler (see useEffectControls.ts's identical
-  // pattern, #493) — without this, an audible, uncommitted volume change
-  // silently never reaches project state and disappears on reload.
-  useEffect(() => {
-    return () => {
-      if (!volumeDirtyRef.current) return;
-      volumeDirtyRef.current = false;
-      const signals = trackHook.getSignals(trackId);
-      if (!signals) return;
-      edit([[SET_TRACK_VOLUME, { trackId, volume: signals.volume.value }]]);
-    };
-    // trackHook/edit delegate to stable service/context singletons
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackId]);
 
   // Each transition is a discrete click (not a drag), so it commits
   // immediately — no separate live/commit split like volume or effects.

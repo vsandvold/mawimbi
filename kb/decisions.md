@@ -4,6 +4,12 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — Interactive elements are native or from a library, not our own
+
+**Decision:** The owner prefers native HTML or third-party components for interactive elements, whenever reasonably practical. All sliders are therefore one component on Radix (`shared/ui/slider.tsx`), a wrapper that lets the base be replaced later: nothing of Radix is in its props or in the code that uses it. The hand-written `DrawerSlider` is only a row with a name.
+**Why:** Ours lacked Home, End, Page Up, Page Down and right-to-left. What Radix has no part for is added around it: the value above the thumb, the way back after an interrupted drag, the reason of a disabled slider, and Length, which has steps of 1 % below the recorded length and 2 % above, so that it is in the middle of an even scale. `<input type="range">` was not chosen, because it cannot be filled from the middle and looks different in each browser. Not tried with a screen reader.
+**Source:** Owner in the project chat, 2026-12-29.
+
 ## 2026-12-29 — Play is about the selected part while Edit or Effects is open
 
 **Decision (the owner):** With Edit or Effects open, Play goes back to the start of the selected part, and can repeat it. Before, it went on from the beam (spec 014, decision 2).
@@ -57,7 +63,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Decision (the owner):** The sliders of both drawers look and act as those of Effects did before #712: a name, a thin line and a round thumb, four rows below each other. Pitch, Length and Time begin in the middle. The four buttons for the note lengths of Echo are one button in the row of Echo, which goes to the next one with each tap.
 **Why:** the 50 px high fields with a step at either end, which replaced them for a day, were felt as step buttons and not as sliders.
 **Chosen while building, not confirmed by the owner:**
-- **`DrawerSlider` stays our own** and only looks like the Radix one. It can say that a drag was interrupted, begin in the middle, and have twice as long as far from the middle as half as long.
+- **Superseded** (see "Interactive elements are native or from a library", 2026-12-29): **`DrawerSlider` stays our own** and only looks like the Radix one. It can say that a drag was interrupted, begin in the middle, and have twice as long as far from the middle as half as long.
 - **A touch beside the thumb brings it there,** as before. The thumb itself can be held without changing anything. An arrow key is the smallest step: 1, or 5 % of length.
 - **A row is 26 px high,** as it was, below the 44 px that spec 014 asked for (goal 9). All of the row can be touched. So the drawers are as high as they were, and the picture keeps its place.
 - **Volume in Edit has the same slider.** Its 0 dB is not in the middle, because it goes from −24 to +9 dB.

@@ -16,6 +16,7 @@ import {
   openTrackEffects,
   select,
 } from './helpers/editSheet';
+import { getTrack } from './helpers/drawerSlider';
 import { dragEffect, effectSlider, readEffect } from './helpers/effectSlider';
 import {
   expectTracks,
@@ -111,11 +112,13 @@ for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT])
 
       // One button goes through all of them, and back to the fixed delay. The
       // slider beside it stays as long as it is.
-      const { width } = (await effectSlider(page, 'Echo').boundingBox())!;
+      const { width } = (await getTrack(
+        effectSlider(page, 'Echo'),
+      ).boundingBox())!;
       for (const text of ['♩', '♪.', '♪', '♪³', '0.25 s']) {
         await delay.click();
         await expect(delay).toHaveText(text);
-        const box = (await effectSlider(page, 'Echo').boundingBox())!;
+        const box = (await getTrack(effectSlider(page, 'Echo')).boundingBox())!;
         expect(box.width).toBeCloseTo(width, 1);
       }
     });

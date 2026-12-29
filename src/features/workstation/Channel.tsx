@@ -5,7 +5,7 @@ import {
   Volume,
   Volume2,
 } from 'lucide-react';
-import { Slider } from '../../shared/ui/slider';
+import { Slider, type SliderScale } from '../../shared/ui/slider';
 import { Button } from '../../shared/ui/button';
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ import {
   type InstrumentLabel,
 } from '../classification/instrumentLabels';
 import { resolveInstrument } from '../classification/resolveInstrument';
+import { getTrackName } from '../classification/trackName';
 import { type Track } from '../tracks/types';
 import { SET_INSTRUMENT } from '../project/projectPageReducer';
 import useProjectDispatch from '../project/useProjectDispatch';
@@ -40,6 +41,8 @@ type ChannelProps = {
 };
 
 const PERCENT_DIVISOR = 100;
+const VOLUME_SCALE: SliderScale = { min: 0, max: 100, zero: 0, step: 1 };
+const formatVolume = String;
 const PRIMARY_POINTER_BUTTON = 0;
 
 const Channel = ({
@@ -75,14 +78,6 @@ const Channel = ({
 
   const handleSelectInstrument = (label: InstrumentLabel) => {
     dispatch([SET_INSTRUMENT, { trackId, instrument: label }]);
-  };
-
-  const handleValueChange = (values: number[]) => {
-    updateVolume(values[0]);
-  };
-
-  const handleValueCommit = (values: number[]) => {
-    commitVolume(values[0]);
   };
 
   const handleFocusPointerDown = (event: React.PointerEvent) => {
@@ -166,7 +161,7 @@ const Channel = ({
       </div>
       {/* Focus follows the pointer lifecycle, not slider value events —
           why: see useChannelControls. The terminal events bubble here from
-          Radix's pointer capture; lostpointercapture covers interruptions
+          the slider; lostpointercapture covers interruptions
           (OS focus steal) that deliver neither up nor cancel. */}
       <div
         className="channel__volume"
@@ -177,11 +172,13 @@ const Channel = ({
       >
         <Slider
           className="channel-slider"
-          value={[volume]}
-          min={0}
-          max={100}
-          onValueChange={handleValueChange}
-          onValueCommit={handleValueCommit}
+          label={`Volume of ${getTrackName(track)}`}
+          value={volume}
+          scale={VOLUME_SCALE}
+          format={formatVolume}
+          onChange={updateVolume}
+          onCommit={commitVolume}
+          onCancel={updateVolume}
         />
       </div>
       <div className="channel__move" {...dragHandleProps}>

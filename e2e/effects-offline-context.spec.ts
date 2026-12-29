@@ -5,6 +5,7 @@ import {
   EARLY_BURST_AUDIO_14S,
 } from './fixtures';
 import { openTrackEffects } from './helpers/editSheet';
+import { getTrack } from './helpers/drawerSlider';
 import { effectSlider } from './helpers/effectSlider';
 import type { Page } from '@playwright/test';
 import { waitForRibbons } from './helpers/stringMode';
@@ -89,7 +90,7 @@ test.describe('Effects offline render context isolation', () => {
     await page.locator('.floating-toolbar').getByTitle('Rewind').click();
     await page.getByTitle('Play').click();
 
-    const box = await effectSlider(page, 'Space').boundingBox();
+    const box = await getTrack(effectSlider(page, 'Space')).boundingBox();
     if (!box) throw new Error('Space slider not found');
     const y = box.y + box.height / 2;
 

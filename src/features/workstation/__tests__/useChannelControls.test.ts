@@ -100,49 +100,6 @@ describe('useChannelControls', () => {
     });
   });
 
-  describe('uncommitted-drag safety net', () => {
-    it('commits a live but uncommitted volume on unmount', () => {
-      const edit = vi.fn();
-      const { result, unmount } = renderHook(
-        () => useChannelControls('track-1'),
-        { wrapper: withEdit(edit) },
-      );
-
-      result.current.updateVolume(33);
-      unmount();
-
-      expect(edit).toHaveBeenCalledWith([
-        [SET_TRACK_VOLUME, { trackId: 'track-1', volume: 33 }],
-      ]);
-    });
-
-    it('does not commit again on unmount once the volume was already committed', () => {
-      const edit = vi.fn();
-      const { result, unmount } = renderHook(
-        () => useChannelControls('track-1'),
-        { wrapper: withEdit(edit) },
-      );
-
-      result.current.updateVolume(33);
-      result.current.commitVolume(33);
-      edit.mockClear();
-      unmount();
-
-      expect(edit).not.toHaveBeenCalled();
-    });
-
-    it('does not commit on unmount when volume was never touched', () => {
-      const edit = vi.fn();
-      const { unmount } = renderHook(() => useChannelControls('track-1'), {
-        wrapper: withEdit(edit),
-      });
-
-      unmount();
-
-      expect(edit).not.toHaveBeenCalled();
-    });
-  });
-
   describe('cycleState', () => {
     it('commits a single SET_TRACK_MUTE_SOLO when cycling from on to solo', () => {
       const edit = vi.fn();

@@ -23,9 +23,15 @@ describe('partChanges', () => {
   });
 
   it('has the recorded length in the middle', () => {
-    const { toShare, fromShare } = getScale('length', true);
-    expect([50, 100, 200].map(toShare!)).toEqual([0, 0.5, 1]);
-    expect([0, 0.5, 1].map(fromShare!)).toEqual([50, 100, 200]);
+    const { min, max, toEven, fromEven } = getScale('length', true).even!;
+    expect([50, 75, 100, 150, 200].map(toEven)).toEqual([
+      min,
+      min / 2,
+      0,
+      max / 2,
+      max,
+    ]);
+    expect([min, -1, 0, 1, max].map(fromEven)).toEqual([50, 99, 100, 102, 200]);
   });
 
   it('counts in half beats, or in moments of 20 ms', () => {

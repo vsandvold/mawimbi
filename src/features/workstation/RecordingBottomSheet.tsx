@@ -1,12 +1,14 @@
 import { Headphones, Mic, Square } from 'lucide-react';
 import classNames from 'classnames';
 import { Button } from '../../shared/ui/button';
-import { Slider } from '../../shared/ui/slider';
+import { Slider, type SliderScale } from '../../shared/ui/slider';
 import BottomSheet, {
   type HistoryControls,
 } from '../../shared/bottomSheet/BottomSheet';
 import MicLevelMeter from './MicLevelMeter';
 import './RecordingBottomSheet.css';
+
+const VOLUME_SCALE: SliderScale = { min: 0, max: 100, zero: 0, step: 1 };
 
 type RecordingBottomSheetProps = {
   isOpen: boolean;
@@ -43,10 +45,6 @@ const RecordingBottomSheet = ({
       ? 'Counting in…'
       : 'Ready to record';
 
-  const handleMonitorVolumeChange = (values: number[]) => {
-    onMonitorVolumeChange(values[0]);
-  };
-
   return (
     <BottomSheet
       isOpen={isOpen}
@@ -82,11 +80,13 @@ const RecordingBottomSheet = ({
           </Button>
           <Slider
             className="recording-bottom-sheet__monitor-slider"
-            aria-label="Monitor volume"
-            value={[monitorVolume]}
-            min={0}
-            max={100}
-            onValueChange={handleMonitorVolumeChange}
+            label="Monitor volume"
+            value={monitorVolume}
+            scale={VOLUME_SCALE}
+            format={String}
+            onChange={onMonitorVolumeChange}
+            onCommit={onMonitorVolumeChange}
+            onCancel={onMonitorVolumeChange}
           />
         </div>
       </div>

@@ -2,7 +2,7 @@
 // part, a track and the whole mix.
 
 import { MAX_EFFECT_AMOUNT, MIN_EFFECT_AMOUNT } from '../tracks/EffectsChain';
-import { type SliderScale } from './DrawerSlider';
+import { type SliderScale } from '../../shared/ui/slider';
 
 export const AMOUNT_SCALE: SliderScale = {
   min: MIN_EFFECT_AMOUNT,
