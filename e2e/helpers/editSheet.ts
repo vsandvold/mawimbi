@@ -3,7 +3,11 @@ import type { Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { passFrames, readStage } from './stringMode';
 import { cut, getLevelAt, getPeak } from './measureSound';
+import { holdThumb, moveThumb, readScale } from './drawerSlider';
 import { catchWavDownload } from './wavFile';
+
+const MIN_TOUCH_PX = 44;
+const MIN_ROW_PX = 24;
 
 export type Sound = { samples: Float32Array; sampleRate: number };
 
@@ -19,16 +23,17 @@ export async function openTrackEffects(page: Page): Promise<void> {
   await select(page, 'Track');
 }
 
-/** What a tap at one end of a slider does, by its name. */
-const SLIDER_STEPS: Record<string, [string, 'less' | 'more']> = {
-  Lower: ['Pitch', 'less'],
-  Higher: ['Pitch', 'more'],
-  Shorter: ['Length', 'less'],
-  Longer: ['Length', 'more'],
-  Softer: ['Volume', 'less'],
-  Louder: ['Volume', 'more'],
-  Earlier: ['Time', 'less'],
-  Later: ['Time', 'more'],
+/** A slider, and how far one drag of it goes. */
+const SLIDER_STEPS: Record<string, [string, (value: number) => number]> = {
+  Lower: ['Pitch', (semitones) => semitones - 1],
+  Higher: ['Pitch', (semitones) => semitones + 1],
+  // Four of them halve or double it. It comes to rest at the next 5 %.
+  Shorter: ['Length', (percent) => percent / 2 ** (1 / 4)],
+  Longer: ['Length', (percent) => percent * 2 ** (1 / 4)],
+  Softer: ['Volume', (db) => db - 3],
+  Louder: ['Volume', (db) => db + 3],
+  Earlier: ['Time', (steps) => steps - 1],
+  Later: ['Time', (steps) => steps + 1],
 };
 /** Under "More", where the sliders are otherwise. */
 const MORE = [
@@ -43,17 +48,20 @@ const MORE = [
   'Alone',
 ];
 
+/** A button by its name, or a small change by a slider. One edit for each. */
 export async function tap(page: Page, name: string): Promise<void> {
   await reach(page, name);
   if (!SLIDER_STEPS[name]) {
     await button(page, name).click();
     return;
   }
-  const [label, end] = SLIDER_STEPS[name];
+  const [label, change] = SLIDER_STEPS[name];
   const found = slider(page, label);
-  const { width, height } = (await found.boundingBox())!;
-  const x = end === 'less' ? 0.1 * width : 0.9 * width;
-  await found.click({ position: { x, y: height / 2 } });
+  await holdThumb(page, found, label === 'Length');
+  const { value } = await readScale(found);
+  const goal = change(value);
+  await moveThumb(page, found, goal, label === 'Length');
+  await page.mouse.up();
 }
 
 export function slider(page: Page, name: string) {
@@ -82,12 +90,12 @@ export async function expectUsable(
     await expect(button(page, name)).toBeEnabled({ enabled: isUsable });
     return;
   }
-  const [label, end] = SLIDER_STEPS[name];
+  const [label, change] = SLIDER_STEPS[name];
   await expect(async () => {
     const found = slider(page, label);
     const isOff = (await found.getAttribute('aria-disabled')) === 'true';
-    const reached = `.drawer-slider__end--${end}[data-reached=true]`;
-    const isAtEnd = (await found.locator(reached).count()) > 0;
+    const { value, min, max } = await readScale(found);
+    const isAtEnd = value === (change(value) > value ? max : min);
     expect(!isOff && !isAtEnd).toBe(isUsable);
   }).toPass();
 }
@@ -141,7 +149,8 @@ export async function expectSelected(page: Page, name: string): Promise<void> {
 
 /**
  * Every button and slider can be hit with a finger, is in view, and shows its
- * label, on both pages of the drawer.
+ * label, on both pages of the drawer. The sliders are four rows as high as they
+ * were before spec 014, which the owner asked to have back.
  */
 export async function expectReachable(page: Page): Promise<void> {
   await expectReachableNow(page);
@@ -160,8 +169,13 @@ export async function expectReachableNow(page: Page): Promise<void> {
   );
   for (const found of await buttons.all()) {
     const box = (await found.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    const isInRow = await found.evaluate(
+      (element) => element.closest('.drawer-slider') !== null,
+    );
+    expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
+    expect(box.height).toBeGreaterThanOrEqual(
+      isInRow ? MIN_ROW_PX : MIN_TOUCH_PX,
+    );
     expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
     expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
     const isCut = await found.evaluate((element) =>

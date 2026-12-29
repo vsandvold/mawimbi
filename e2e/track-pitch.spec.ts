@@ -241,7 +241,7 @@ test.describe('in a project', () => {
     return longest * WINDOW_S;
   }
 
-  test('a tap while playing is heard without a gap, at the same volume', async ({
+  test('a change while playing is heard without a gap, at the same volume', async ({
     page,
   }) => {
     await openProject(page, LONG_TONE);
@@ -251,7 +251,7 @@ test.describe('in a project', () => {
 
     const stop = await recordOutput(page);
     await tap(page, 'Higher');
-    await expect(slider(page, 'Pitch')).toContainText('+1');
+    await expect(slider(page, 'Pitch')).toHaveAttribute('aria-valuetext', '+1');
     await expectOnly(page, 1, [0, 1]);
     const recording = await stop();
 
@@ -263,7 +263,7 @@ test.describe('in a project', () => {
     expect(getRms(after) / getRms(before)).toBeCloseTo(1, 1);
   });
 
-  test('of several quick taps, only the last value is heard', async ({
+  test('of several quick changes, only the last value is heard', async ({
     page,
   }) => {
     await openProject(page, LONG_TONE);

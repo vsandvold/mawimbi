@@ -10,7 +10,7 @@ import {
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type SliderScale } from './DrawerSlider';
-import { AMOUNT_SCALE, formatAmount, stepAmount } from './effectAmounts';
+import { AMOUNT_SCALE, formatAmount } from './effectAmounts';
 
 export type ChangeKind = 'pitch' | 'length' | 'volume' | 'time' | ClipEffectId;
 
@@ -27,10 +27,7 @@ export const CHANGING = 'changing…';
 export const FINE_MOVE_S = 0.02;
 
 const PERCENT = 100;
-const GAIN_STEP_DB = 3;
-/** Four of them double it. */
-const LENGTH_STEP = 2 ** (1 / 4);
-const LENGTH_DRAG_STEP = 5;
+const LENGTH_STEP = 5;
 /** Four beats. */
 const MAX_HALF_BEATS = 8;
 /** Half a second. */
@@ -45,13 +42,13 @@ const SCALES: Record<Exclude<ChangeKind, 'time'>, SliderScale> = {
     min: MIN_SEMITONES,
     max: MAX_SEMITONES,
     zero: ORIGINAL_PITCH,
-    snap: Math.round,
+    step: 1,
   },
   length: {
     min: PERCENT * MIN_STRETCH,
     max: PERCENT * MAX_STRETCH,
     zero: PERCENT,
-    snap: (value) => Math.round(value / LENGTH_DRAG_STEP) * LENGTH_DRAG_STEP,
+    step: LENGTH_STEP,
     // Twice as long is as far from the middle as half as long.
     toShare: (value) => (Math.log2(value / PERCENT) - LOG_SHORTEST) / LOG_RANGE,
     fromShare: (share) => PERCENT * 2 ** (LOG_SHORTEST + share * LOG_RANGE),
@@ -60,7 +57,7 @@ const SCALES: Record<Exclude<ChangeKind, 'time'>, SliderScale> = {
     min: MIN_CLIP_GAIN_DB,
     max: MAX_CLIP_GAIN_DB,
     zero: 0,
-    snap: Math.round,
+    step: 1,
   },
   crush: AMOUNT_SCALE,
   tone: AMOUNT_SCALE,
@@ -72,7 +69,7 @@ const makeTimeScale = (max: number): SliderScale => ({
   min: -max,
   max,
   zero: 0,
-  snap: Math.round,
+  step: 1,
 });
 const ON_BEAT_SCALE = makeTimeScale(MAX_HALF_BEATS);
 const OFF_BEAT_SCALE = makeTimeScale(MAX_MOMENTS);
@@ -95,29 +92,7 @@ export function limitTo({ min, max }: SliderScale, value: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** What a tap makes of it. What is too far is up to the edit. */
-export function takeStep(
-  kind: ChangeKind,
-  value: number,
-  direction: -1 | 1,
-): number {
-  switch (kind) {
-    case 'pitch':
-    case 'time':
-      return value + direction;
-    case 'volume':
-      return value + direction * GAIN_STEP_DB;
-    case 'length':
-      return value * LENGTH_STEP ** direction;
-    case 'crush':
-    case 'tone':
-    case 'echo':
-    case 'space':
-      return stepAmount(value, direction);
-  }
-}
-
-/** On the slider, where there is little room. */
+/** Beside the slider, where there is little room. */
 export function formatChange(
   kind: ChangeKind,
   value: number,

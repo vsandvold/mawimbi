@@ -10,7 +10,7 @@ const LABELS: readonly [ChangeKind, string][] = [
   ['time', 'Time'],
 ];
 
-/** The same changes that a finger makes to the part it holds, in exact steps. */
+/** The same changes that a finger makes to the part it holds, as sliders. */
 const PartSliders = ({ changes }: { changes: PartChanges }) => {
   const { values, reasons, isOnBeat } = changes;
   return (
@@ -26,8 +26,13 @@ const PartSliders = ({ changes }: { changes: PartChanges }) => {
           onChange={(value) => changes.drag(kind, value)}
           onCommit={changes.commit}
           onCancel={changes.revert}
-          onStep={(direction) => changes.step(kind, direction)}
-        />
+        >
+          {reasons[kind] === null && (
+            <span className="part-drawer__value">
+              {formatChange(kind, values[kind], isOnBeat)}
+            </span>
+          )}
+        </DrawerSlider>
       ))}
     </SliderGrid>
   );

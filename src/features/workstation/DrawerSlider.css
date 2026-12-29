@@ -1,17 +1,27 @@
 .drawer-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.drawer-slider__label {
+  flex: 0 0 56px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+/* All of the row can be touched, and not only the thin line. */
+.drawer-slider__control {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex: 1;
   align-items: center;
-  justify-content: center;
+  align-self: stretch;
   min-width: 0;
-  height: 50px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--muted);
-  color: var(--foreground);
-  line-height: 1.2;
-  cursor: ew-resize;
+  outline: none;
+  cursor: pointer;
   /* Dragged by JS. The browser must not take the finger away. */
   touch-action: none;
   user-select: none;
@@ -19,79 +29,49 @@
   -webkit-touch-callout: none;
 }
 
-.drawer-slider:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: 1px;
-}
-
-.drawer-slider[aria-disabled='true'] {
+.drawer-slider__control[aria-disabled='true'] {
   cursor: default;
 }
 
-.drawer-slider[aria-disabled='true'] > * {
-  opacity: 0.6;
+.drawer-slider__track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--muted);
 }
 
-.drawer-slider__fill {
+.drawer-slider__range {
   position: absolute;
   inset-block: 0;
-  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+  background: var(--primary);
 }
 
-.drawer-slider__mark {
+.drawer-slider__thumb {
   position: absolute;
-  bottom: 0;
-  width: 3px;
-  height: 9px;
-  border-radius: 2px;
-  background: var(--foreground);
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--primary);
+  border-radius: 50%;
+  background: white;
+  transition: box-shadow 0.15s;
 }
 
-.drawer-slider__end {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted-foreground);
-  font-size: 18px;
+.drawer-slider__control:hover .drawer-slider__thumb,
+.drawer-slider__control:focus-visible .drawer-slider__thumb {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent);
 }
 
-.drawer-slider__end--less {
-  left: 9px;
-}
-
-.drawer-slider__end--more {
-  right: 9px;
-}
-
-.drawer-slider__label,
-.drawer-slider__value,
 .drawer-slider__reason {
-  position: relative;
-  max-width: 100%;
   overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.drawer-slider__label {
-  font-size: 13px;
-}
-
-.drawer-slider__value {
-  font-size: 16px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* In two lines, if it has to be. */
-.drawer-slider__reason {
-  padding-inline: 6px;
-  font-size: 12px;
-  line-height: 1.15;
-  text-align: center;
-  white-space: normal;
-}
-
-.drawer-slider__end[data-reached='true'] {
-  opacity: 0.3;
+/* Without a slider, the outline shows where one is. */
+.drawer-slider__control[aria-disabled='true']:focus-visible {
+  outline: 2px solid var(--ring);
 }

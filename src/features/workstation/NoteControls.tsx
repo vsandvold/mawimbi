@@ -20,7 +20,7 @@ import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import DrawerActions from './DrawerActions';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
-import EchoSubdivisions from './EchoSubdivisions';
+import EchoSyncButton from './EchoSyncButton';
 import EditPath from './EditPath';
 import { PartEffectSliders, TrackEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
@@ -144,9 +144,8 @@ const NoteControls = ({
         />
       }
       actions={
-        isEffects ? (
-          <EchoSubdivisions track={track} />
-        ) : placing ? null : (
+        !isEffects &&
+        !placing && (
           <DrawerActions
             canListen={isEditable}
             onListen={editing.listen}
@@ -183,7 +182,10 @@ const NoteControls = ({
         width === 'all' ? (
           <TrackEffectSliders track={track} />
         ) : (
-          <PartEffectSliders changes={editing.changes} />
+          <PartEffectSliders
+            changes={editing.changes}
+            echoControl={<EchoSyncButton track={track} />}
+          />
         )
       ) : placing ? (
         <PlacingControls

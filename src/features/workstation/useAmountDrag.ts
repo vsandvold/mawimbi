@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { type EffectAmounts, type EffectId } from '../tracks/EffectsChain';
-import { stepAmount } from './effectAmounts';
 
 type AmountActions = {
   /** At once, while it is dragged. Nothing is saved. */
@@ -42,11 +41,6 @@ export function useAmountDrag(
     cancel: (effectId: EffectId) => {
       const drag = endDrag(effectId);
       if (drag) revert(effectId, drag.from);
-    },
-    step: (effectId: EffectId, direction: -1 | 1) => {
-      const amount = stepAmount(amounts[effectId], direction);
-      hear(effectId, amount);
-      save(effectId, amount);
     },
   };
 }

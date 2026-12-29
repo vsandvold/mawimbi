@@ -1,8 +1,10 @@
+import { type ReactNode } from 'react';
 import { EFFECT_ORDER } from '../tracks/EffectsChain';
 import { EFFECT_LABELS } from '../tracks/effectLabels';
 import { type Track } from '../tracks/types';
 import DrawerSlider from './DrawerSlider';
 import { AMOUNT_SCALE, formatAmount } from './effectAmounts';
+import EchoSyncButton from './EchoSyncButton';
 import { SliderGrid } from './PartDrawer';
 import { type useAmountDrag } from './useAmountDrag';
 import { useEffectControls } from './useEffectControls';
@@ -13,6 +15,7 @@ import { type PartChanges } from './usePartChanges';
 export const TrackEffectSliders = ({ track }: { track: Track }) => (
   <LiveSliders
     controls={useEffectControls(track.trackId, track.tempo, track.echoSync)}
+    echoControl={<EchoSyncButton track={track} />}
   />
 );
 
@@ -21,11 +24,13 @@ export const MixEffectSliders = () => (
   <LiveSliders controls={useMixEffectControls()} />
 );
 
-const LiveSliders = ({
-  controls,
-}: {
+type LiveSlidersProps = {
   controls: ReturnType<typeof useAmountDrag>;
-}) => (
+  /** Shares the row of Echo. */
+  echoControl?: ReactNode;
+};
+
+const LiveSliders = ({ controls, echoControl }: LiveSlidersProps) => (
   <SliderGrid>
     {EFFECT_ORDER.map((effectId) => (
       <DrawerSlider
@@ -37,14 +42,24 @@ const LiveSliders = ({
         onChange={(amount) => controls.drag(effectId, amount)}
         onCommit={() => controls.commit(effectId)}
         onCancel={() => controls.cancel(effectId)}
-        onStep={(direction) => controls.step(effectId, direction)}
-      />
+      >
+        {effectId === 'echo' && echoControl}
+      </DrawerSlider>
     ))}
   </SliderGrid>
 );
 
+type PartEffectSlidersProps = {
+  changes: PartChanges;
+  /** Shares the row of Echo. */
+  echoControl?: ReactNode;
+};
+
 /** Of a note, a phrase or a section. Letting go makes an edit of its clips. */
-export const PartEffectSliders = ({ changes }: { changes: PartChanges }) => (
+export const PartEffectSliders = ({
+  changes,
+  echoControl,
+}: PartEffectSlidersProps) => (
   <SliderGrid>
     {EFFECT_ORDER.map((effectId) => (
       <DrawerSlider
@@ -57,8 +72,9 @@ export const PartEffectSliders = ({ changes }: { changes: PartChanges }) => (
         onChange={(amount) => changes.drag(effectId, amount)}
         onCommit={changes.commit}
         onCancel={changes.revert}
-        onStep={(direction) => changes.step(effectId, direction)}
-      />
+      >
+        {effectId === 'echo' && echoControl}
+      </DrawerSlider>
     ))}
   </SliderGrid>
 );

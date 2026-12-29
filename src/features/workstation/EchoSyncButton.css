@@ -1,0 +1,22 @@
+/* As wide for each value, so that the slider beside it keeps its length. */
+.echo-sync {
+  flex: 0 0 52px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  /* Quick taps must not zoom the page. */
+  touch-action: manipulation;
+}
+
+.echo-sync--on {
+  background: var(--muted);
+  border-color: var(--muted-foreground);
+  color: var(--foreground);
+  font-size: 16px;
+}

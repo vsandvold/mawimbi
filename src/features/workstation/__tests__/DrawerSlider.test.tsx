@@ -1,26 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import DrawerSlider from '../DrawerSlider';
+import DrawerSlider, { type SliderScale } from '../DrawerSlider';
 
-const WIDTH = 200;
-const SCALE = { min: -12, max: 12, zero: 0, snap: Math.round };
-/** 0.9 of the width is the whole scale. */
-const PX_PER_STEP = (0.9 * WIDTH) / 24;
+const LEFT = 100;
+/** The middle of the thumb travels 240 px, 10 for each step. */
+const WIDTH = 256;
+const MIDDLE = LEFT + WIDTH / 2;
+const PX_PER_STEP = 10;
+const SCALE: SliderScale = { min: -12, max: 12, zero: 0, step: 1 };
 
-const handlers = {
-  onChange: vi.fn(),
-  onCommit: vi.fn(),
-  onCancel: vi.fn(),
-  onStep: vi.fn(),
-};
+const handlers = { onChange: vi.fn(), onCommit: vi.fn(), onCancel: vi.fn() };
 
-const show = (value = 0, reason: string | null = null) =>
+const show = (value = 0, reason: string | null = null, scale = SCALE) =>
   render(
     <DrawerSlider
       label="Pitch"
       value={value}
-      scale={SCALE}
-      format={String}
+      scale={scale}
+      format={(value) => `${value} st`}
       reason={reason}
       {...handlers}
     />,
@@ -30,60 +27,74 @@ const press = (x: number) =>
   fireEvent.pointerDown(slider(), { pointerId: 1, clientX: x, button: 0 });
 const move = (x: number) =>
   fireEvent.pointerMove(slider(), { pointerId: 1, clientX: x });
-const release = (x: number) =>
-  fireEvent.pointerUp(slider(), { pointerId: 1, clientX: x });
+const release = () => fireEvent.pointerUp(slider(), { pointerId: 1 });
 
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, WIDTH, 50),
+    new DOMRect(LEFT, 0, WIDTH, 26),
   );
 });
 
 describe('DrawerSlider', () => {
-  it('is dragged from the value it has, wherever it is touched', () => {
-    show(3);
-    press(20);
-    move(26);
-    move(26 + 2 * PX_PER_STEP);
+  it('goes to where it is touched, and follows the finger', () => {
+    show();
+    press(MIDDLE + 5 * PX_PER_STEP);
     expect(handlers.onChange).toHaveBeenLastCalledWith(5);
-    release(26 + 2 * PX_PER_STEP);
+    move(MIDDLE - 3 * PX_PER_STEP);
+    expect(handlers.onChange).toHaveBeenLastCalledWith(-3);
+    move(0);
+    expect(handlers.onChange).toHaveBeenLastCalledWith(-12);
+    expect(handlers.onCommit).not.toHaveBeenCalled();
+    release();
     expect(handlers.onCommit).toHaveBeenCalledOnce();
-    expect(handlers.onStep).not.toHaveBeenCalled();
   });
 
-  it('takes a step by a tap at an end, and none in the middle', () => {
-    show();
-    for (const x of [10, 190, 100]) {
-      press(x);
-      release(x);
-    }
-    expect(handlers.onStep.mock.calls).toEqual([[-1], [1]]);
+  it('changes nothing when only its thumb is held, wherever on it', () => {
+    show(3.4);
+    press(MIDDLE + 3.4 * PX_PER_STEP + 7);
+    release();
     expect(handlers.onChange).not.toHaveBeenCalled();
+    expect(handlers.onCommit).not.toHaveBeenCalled();
   });
 
-  it('takes a step by an arrow key', () => {
+  it('keeps the thumb where the finger has it', () => {
     show();
+    press(MIDDLE + 7);
+    move(MIDDLE + 7 + 2 * PX_PER_STEP);
+    expect(handlers.onChange).toHaveBeenLastCalledWith(2);
+  });
+
+  it('is filled from its zero, which can be in the middle', () => {
+    const { container } = show(-6);
+    expect(container.querySelector('.drawer-slider__range')).toHaveStyle({
+      left: '25%',
+      width: '25%',
+    });
+  });
+
+  it('takes the smallest step by an arrow key, up to its end', () => {
+    show(11);
     fireEvent.keyDown(slider(), { key: 'ArrowRight' });
     fireEvent.keyDown(slider(), { key: 'ArrowDown' });
-    expect(handlers.onStep.mock.calls).toEqual([[1], [-1]]);
+    expect(handlers.onChange.mock.calls).toEqual([[12], [10]]);
+    expect(handlers.onCommit).toHaveBeenCalledTimes(2);
   });
 
   it('does not go past its end', () => {
     show(12);
-    press(190);
-    release(190);
-    expect(handlers.onStep).not.toHaveBeenCalled();
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' });
+    expect(handlers.onChange).not.toHaveBeenCalled();
+    expect(handlers.onCommit).not.toHaveBeenCalled();
   });
 
   it('gives up a drag that is interrupted, or that it does not survive', () => {
     const { unmount } = show();
-    press(100);
-    move(120);
+    press(MIDDLE);
+    move(MIDDLE + 20);
     fireEvent.pointerCancel(slider(), { pointerId: 1 });
     expect(handlers.onCancel).toHaveBeenCalledOnce();
-    press(100);
-    move(120);
+    press(MIDDLE);
+    move(MIDDLE + 20);
     unmount();
     expect(handlers.onCancel).toHaveBeenCalledTimes(2);
     expect(handlers.onCommit).not.toHaveBeenCalled();
@@ -93,9 +104,9 @@ describe('DrawerSlider', () => {
     show(0, 'Hits have no pitch');
     expect(slider()).toHaveTextContent('Hits have no pitch');
     expect(slider()).toHaveAttribute('aria-disabled', 'true');
-    press(10);
-    release(10);
+    press(LEFT);
+    release();
     fireEvent.keyDown(slider(), { key: 'ArrowUp' });
-    expect(handlers.onStep).not.toHaveBeenCalled();
+    expect(handlers.onChange).not.toHaveBeenCalled();
   });
 });

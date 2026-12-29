@@ -99,23 +99,10 @@ describe('usePartChanges', () => {
   });
 
   it('says why not', () => {
-    const { result } = setUp({ pitch: 'Hits have no pitch' });
+    setUp({ pitch: 'Hits have no pitch' });
     expect(change('pitch', 2)).toBe('Hits have no pitch');
-    act(() => result.current.step('pitch', 1));
     act(() => getPartEditor()!.commit());
     expect(store).not.toHaveBeenCalled();
-  });
-
-  it('goes to the next step of an effect from in between two', () => {
-    const { result } = setUp();
-    act(() => result.current.step('echo', 1));
-    act(() => result.current.step('echo', -1));
-    act(() => result.current.step('space', -1));
-    expect(store.mock.calls).toEqual([
-      ['echo', 65],
-      ['echo', 60],
-      ['space', 0],
-    ]);
   });
 
   it('is gone with the drawer', () => {

@@ -179,6 +179,7 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 3. **Sliders in Edit:** Pitch (±12 semitones), Length (50 to 200 %), Volume (−24 to +9 dB), Time (±4 beats). **In Effects:** Crush, Tone, Echo, Space. Echo keeps its choice of note lengths. The pitch of a whole track moves from the effects sheet to Edit, because it changes the source.
 
 - **"…" holds what is used less:** Split, Join, Fade in, Fade out, Copy to, Move to, Begin here, End here, On the beat, Alone. Copy to and Move to work as today: go there, then confirm.
+- **Changed by the owner on 2026-12-29:** plain sliders in four rows, as Effects had before, with one button for the note lengths of Echo (`kb/decisions.md`). The next point is how it was planned.
 - **The slider is one of our own,** 50 px high, dragged anywhere on it, with a tap at either end for one step. Dragging is relative, so touching it changes nothing. That avoids the traps of the Radix slider listed in `workstation/CLAUDE.md`.
 - **Time shows how far a part was moved by hand** and starts at 0 again when the project is opened. The place itself is saved, as today.
 - **A short hint** names the next gesture that has not been used yet, until each was used once. This is remembered in the browser.
