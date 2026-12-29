@@ -10,6 +10,9 @@
 //
 // Version 3 has clips at another pitch or length (spec 013, N5). A Mawimbi that
 // knows only version 2 would leave both out. The same rule holds.
+//
+// Version 4 has effects on the whole mix (spec 014, decision 6), which an older
+// Mawimbi would leave out as well.
 
 import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import {
@@ -36,7 +39,8 @@ import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 const FORMAT = 'mawimbi-project';
 const VERSION_WITHOUT_CLIPS = 1;
 const VERSION_WITHOUT_NOTE_SOUNDS = 2;
-const VERSION = 3;
+const VERSION_WITHOUT_MIX_EFFECTS = 3;
+const VERSION = 4;
 const MAX_COLOR = 255;
 
 /** The ids are left out, because opening gives new ones. */
@@ -58,9 +62,10 @@ export function formatContent(project: FileProject): string {
 }
 
 /** The oldest that plays it right. */
-function getVersion({ tracks }: FileProject): number {
+function getVersion({ tracks, mixEffects }: FileProject): number {
+  if (mixEffects) return VERSION;
   const clips = tracks.flatMap((track) => track.clips ?? []);
-  if (clips.some(isRendered)) return VERSION;
+  if (clips.some(isRendered)) return VERSION_WITHOUT_MIX_EFFECTS;
   return tracks.some((track) => track.clips !== undefined)
     ? VERSION_WITHOUT_NOTE_SOUNDS
     : VERSION_WITHOUT_CLIPS;
@@ -72,7 +77,8 @@ export function parseContent(text: string): FileProject {
   if (!isObject(content) || content.format !== FORMAT) {
     throw new ProjectFileError('This is not a Mawimbi project file.');
   }
-  const { version, title, nextColorId, nextIndex, tracks } = content;
+  const { version, title, nextColorId, nextIndex, tracks, mixEffects } =
+    content;
   refuse(version === 0 ? 'version is wrong' : checkCount('version', version));
   if ((version as number) > VERSION) {
     throw new ProjectFileError(
@@ -82,16 +88,21 @@ export function parseContent(text: string): FileProject {
   refuse(
     checkTitle(title) ??
       checkCount('nextColorId', nextColorId) ??
-      checkCount('nextIndex', nextIndex),
+      checkCount('nextIndex', nextIndex) ??
+      ifGiven(mixEffects, checkEffects),
   );
   if (!Array.isArray(tracks)) throw damaged('tracks must be a list');
-  return {
+  return withoutUndefined({
     title: title as string,
     // The palette may be shorter one day.
     nextColorId: (nextColorId as number) % COLOR_PALETTE.length,
     nextIndex: nextIndex as number,
     tracks: tracks.map(parseTrack),
-  };
+    mixEffects:
+      mixEffects === undefined
+        ? undefined
+        : pickEffects(mixEffects as EffectAmounts),
+  });
 }
 
 function parseTrack(track: unknown): FileTrack {

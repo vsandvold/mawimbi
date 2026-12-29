@@ -37,10 +37,11 @@ export type Mix = {
 /** Renders what these tracks sound like together, from the start to the end. */
 export default async function renderMix(
   tracks: MixTrack[],
+  mixEffects: EffectAmounts,
   sampleRate: number,
 ): Promise<Mix> {
   const endSeconds = Math.max(...tracks.map(getEndSeconds));
-  const maxSeconds = Math.max(
+  const maxTrackSeconds = Math.max(
     ...tracks.map(
       (track) =>
         getEndSeconds(track) +
@@ -48,6 +49,7 @@ export default async function renderMix(
         getMaxTailSeconds(track.effects, track.echoSync),
     ),
   );
+  const maxSeconds = maxTrackSeconds + getMaxTailSeconds(mixEffects, null);
   // Never the global context, see renderTrackOffline.
   // Not one that Tone makes, which cannot be suspended.
   const nativeContext = new OfflineAudioContext(
@@ -56,9 +58,10 @@ export default async function renderMix(
     sampleRate,
   );
   const context = new Tone.OfflineContext(nativeContext);
-  const space = new SharedSpace(context.destination);
+  const mixInput = await addMixEffects(mixEffects, context);
+  const space = new SharedSpace(mixInput);
   const playbacks = await Promise.all(
-    tracks.map((track) => addTrack(track, context, space)),
+    tracks.map((track) => addTrack(track, context, mixInput, space)),
   );
   await space.ready;
   scheduleWhileRendering(playbacks, nativeContext);
@@ -133,9 +136,24 @@ function scheduleWhileRendering(
   }
 }
 
+/** What `MixBus` does live. Resolves to where the tracks play into. */
+async function addMixEffects(
+  effects: EffectAmounts,
+  context: Tone.OfflineContext,
+): Promise<Tone.ToneAudioNode> {
+  const input = new Tone.Gain({ context });
+  const output = new Tone.Gain({ context });
+  input.chain(...(await buildInserts(effects, context, null)), output);
+  const space = new SharedSpace(context.destination);
+  new SpaceSend(output, space, context.destination, effects.space);
+  await space.ready;
+  return input;
+}
+
 async function addTrack(
   { sound, clips, volumeDb, effects, echoSync }: MixTrack,
   context: Tone.OfflineContext,
+  mixInput: Tone.ToneAudioNode,
   space: SharedSpace,
 ): Promise<ClipPlayback> {
   const output = new Tone.Gain({ context });
@@ -146,11 +164,20 @@ async function addTrack(
     channelCount: TRACK_CHANNEL_COUNT,
     context,
   });
-  const inserts = { ...effects, space: MIN_EFFECT_AMOUNT };
-  const nodes = await buildEffectsChain(inserts, context, echoSync);
+  const nodes = await buildInserts(effects, context, echoSync);
   output.chain(...nodes, channel);
-  new SpaceSend(channel, space, context.destination, effects.space);
+  new SpaceSend(channel, space, mixInput, effects.space);
   return playClips(context, sound, clips, output, 0, 0);
+}
+
+/** All but Space, which is a send. */
+function buildInserts(
+  effects: EffectAmounts,
+  context: Tone.OfflineContext,
+  echoSync: EchoSync | null,
+): Promise<Tone.ToneAudioNode[]> {
+  const inserts = { ...effects, space: MIN_EFFECT_AMOUNT };
+  return buildEffectsChain(inserts, context, echoSync);
 }
 
 function getPeak(samples: Float32Array): number {

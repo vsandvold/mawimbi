@@ -9,6 +9,7 @@ import {
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  SET_MIX_EFFECT,
   SET_TRACK_CLIPS,
   SET_TRACK_BOUNDARIES,
   SET_TRACK_ECHO_SYNC,
@@ -50,6 +51,11 @@ export function checkEdit(
     case SET_TRACK_EFFECT:
       return (
         checkTrack(state, command[1].trackId) ??
+        checkOneOf('effectId', command[1].effectId, EFFECT_ORDER) ??
+        checkAmount('amount', command[1].amount)
+      );
+    case SET_MIX_EFFECT:
+      return (
         checkOneOf('effectId', command[1].effectId, EFFECT_ORDER) ??
         checkAmount('amount', command[1].amount)
       );

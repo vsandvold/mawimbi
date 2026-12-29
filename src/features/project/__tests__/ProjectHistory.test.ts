@@ -11,6 +11,7 @@ import {
   MOVE_TRACK,
   RENAME_PROJECT,
   SET_INSTRUMENT,
+  SET_MIX_EFFECT,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_BOUNDARIES,
   SET_TRACK_EFFECT,
@@ -120,6 +121,10 @@ describe('ProjectHistory', () => {
       [
         'an effect that is off already',
         [[SET_TRACK_EFFECT, { trackId: 'a', effectId: 'echo', amount: 0 }]],
+      ],
+      [
+        'an effect of the mix that is off already',
+        [[SET_MIX_EFFECT, { effectId: 'echo', amount: 0 }]],
       ],
       [
         'a move to the same place',
@@ -527,6 +532,14 @@ function createRandomCommand(random: Random): EditCommand {
     case 3:
       return [RENAME_PROJECT, { title: `Song ${random(3)}` }];
     case 4:
+      return [
+        SET_MIX_EFFECT,
+        {
+          effectId: EFFECT_ORDER[random(EFFECT_ORDER.length)],
+          // Often off, which takes the last one away with it.
+          amount: random(3) * 50,
+        },
+      ];
     case 5:
       return [
         SET_TRACK_EFFECT,

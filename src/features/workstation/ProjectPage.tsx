@@ -14,6 +14,7 @@ import {
   useAutoSave,
   useStoredTrackData,
   useFullscreen,
+  useMixEffectsSync,
   useLoadProject,
   usePitchMessages,
   useProjectBridge,
@@ -71,6 +72,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   );
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
+  useMixEffectsSync(state.mixEffects);
   usePitchMessages(state.tracks);
   useStoredTrackData(state.tracks);
   useProjectTeardown();

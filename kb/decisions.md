@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-28 — The whole mix has one set of effects, after all tracks
+
+**Decision:** `MixBus` takes in all tracks and the reverb they share, and has the same four effects in the same order as a track. The project keeps them in `mixEffects`, which is absent while all are off, and a project file with them is version 4. `renderMix` builds the same (`addMixEffects`).
+**Why its Space is a second reverb:** the shared one plays into the bus. Sending the bus there as well would feed the reverb with itself. It is made when Space on the mix is first used.
+**What it costs:** measured in headless Chromium with eight tracks playing and one reverb in use already: the sound threads took 15 to 20 % of a core without effects on the mix, 18 % with Crush, Tone and Echo, 23 % with Space, 26 % with all four. It does not grow with the number of tracks. Not measured on a phone.
+**Not affected by them:** the microphone while one monitors it, and the picture, which shows the effects of each track only (spec 014, open question 3).
+**Not built:** note lengths for the echo of the mix. It has the fixed delay of 0.25 s. The spec names only `SET_MIX_EFFECT`, and a song has no tempo of its own in the project: the tempo belongs to each track.
+**Source:** `specs/014-editing-by-touch.md` (decision 6), issue #701.
+
 ## 2026-12-28 — What the picture shows is what is selected
 
 **Decision:** The edit sheet has no buttons for the width of a selection. The zoom chooses it (spec 014, step 3): the part whose length is nearest to what is in view. Below the tracks, the whole mix is one more stop.
