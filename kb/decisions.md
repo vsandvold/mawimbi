@@ -19,6 +19,12 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **How:** Tone's transport loops, which is exact to a few ms. A timer that seeks would be late by a different amount each time. `TrackPlayer` listens to `loopStart`, `PlaybackService` keeps the times right for what is drawn, and `usePartPlayback` says what repeats.
 **Source:** the owner in the project thread "Play and loop the selected part".
 
+## 2026-12-29 — Every panel has the same header, and nothing but it
+
+**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a short screen, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.
+**Why:** The owner asked for each of these. Messages about a drawer show at the top (`isAtTop`), because at the bottom they would cover the sliders. While recording, the header's buttons are disabled instead of gone, so that it looks the same everywhere.
+**Source:** Owner in the project chat, 2026-12-29.
+
 ## 2026-12-29 — Edit and Effects are two panels, and the mix comes first
 
 **Decision (the owner):** The row that chose between the mix or track and a part of it, and the switch between Edit and Effects, are gone. Edit and Effects are two panels, each opened from the toolbar and closed like the mixer and the lyrics. The whole mix is the first stop of the swipe right of the beam, and what a project opens with.

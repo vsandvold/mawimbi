@@ -5,15 +5,15 @@ import RecordingBottomSheet from '../RecordingBottomSheet';
 vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({
     title,
-    showClose,
+    isLocked,
     children,
   }: {
     title: string;
-    showClose?: boolean;
+    isLocked?: boolean;
     children: React.ReactNode;
   }) => (
     <div data-testid="bottom-sheet" data-title={title}>
-      {showClose !== false && <button title="Close" />}
+      <button title="Close" disabled={isLocked} />
       {children}
     </div>
   ),
@@ -31,6 +31,7 @@ const mockOnToggleMonitoring = vi.fn();
 const mockOnMonitorVolumeChange = vi.fn();
 
 const defaultProps = {
+  history: { undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false },
   isOpen: true,
   onOpenChange: vi.fn(),
   onHeightChange: vi.fn(),
@@ -93,20 +94,20 @@ it('calls onToggleRecord when the record control is clicked', () => {
   expect(mockOnToggleRecord).toHaveBeenCalledOnce();
 });
 
-it('hides the close control while counting in or recording', () => {
-  const { queryByTitle, rerender } = render(
+it('locks the header while counting in or recording', () => {
+  const { getByTitle, rerender } = render(
     <RecordingBottomSheet {...defaultProps} isCountingIn={true} />,
   );
-  expect(queryByTitle('Close')).not.toBeInTheDocument();
+  expect(getByTitle('Close')).toBeDisabled();
 
   rerender(<RecordingBottomSheet {...defaultProps} isRecording={true} />);
-  expect(queryByTitle('Close')).not.toBeInTheDocument();
+  expect(getByTitle('Close')).toBeDisabled();
 });
 
-it('shows the close control when idle', () => {
+it('can be closed when idle', () => {
   const { getByTitle } = render(<RecordingBottomSheet {...defaultProps} />);
 
-  expect(getByTitle('Close')).toBeInTheDocument();
+  expect(getByTitle('Close')).toBeEnabled();
 });
 
 it('renders the mic level meter', () => {

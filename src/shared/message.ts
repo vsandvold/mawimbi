@@ -11,14 +11,17 @@ type MessageOptions = {
    * It shows at the top, because at the bottom it would cover the toolbar.
    */
   isLasting?: boolean;
+  /** For a message about something at the bottom, which it would cover there. */
+  isAtTop?: boolean;
 };
 
 // Also set for other messages, as undefined: one that replaces a lasting
 // message would inherit what it does not set.
+const TOP = 'top-center' as const;
 const LASTING = {
   duration: Infinity,
   closeButton: true,
-  position: 'top-center',
+  position: TOP,
 } as const;
 const NOT_LASTING = {
   duration: undefined,
@@ -28,8 +31,9 @@ const NOT_LASTING = {
 
 const useMessage = () => {
   return useCallback(
-    (msg: string, { type, key, isLasting }: MessageOptions) => {
-      toast[type](msg, { id: key, ...(isLasting ? LASTING : NOT_LASTING) });
+    (msg: string, { type, key, isLasting, isAtTop }: MessageOptions) => {
+      const usual = isAtTop ? { ...NOT_LASTING, position: TOP } : NOT_LASTING;
+      toast[type](msg, { id: key, ...(isLasting ? LASTING : usual) });
     },
     [],
   );

@@ -424,7 +424,7 @@ test.describe('String mode: tracks', () => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    await page.locator('.part-drawer__history').getByTitle('Undo').click();
+    await page.locator('.bottom-sheet__history').getByTitle('Undo').click();
     await expect(page.locator('.string-mode__track')).toHaveCount(1);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT]);
   });

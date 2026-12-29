@@ -1,0 +1,30 @@
+/* Beside the transport buttons, over the timeline. Touches go through it. */
+.edit-status {
+  flex: 1;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: left;
+  text-shadow: 0 0 6px #000;
+}
+
+/* On a narrow phone, it takes two lines. */
+.edit-status__detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.edit-status__name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}

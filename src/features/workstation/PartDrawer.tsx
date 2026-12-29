@@ -4,14 +4,6 @@ import './PartDrawer.css';
 
 export type DrawerName = NonNullable<FocusSheet>;
 
-type Height = { usual: number; onShortScreen: number };
-
-/** Edit has a row of buttons above its sliders. */
-export const PART_DRAWER_HEIGHT_PX: Record<DrawerName, Height> = {
-  edit: { usual: 168, onShortScreen: 112 },
-  effects: { usual: 118, onShortScreen: 62 },
-};
-
 type PartDrawerProps = {
   drawer: DrawerName;
   /** What one can do beside the sliders. */

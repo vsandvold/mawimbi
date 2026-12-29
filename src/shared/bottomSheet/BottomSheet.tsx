@@ -6,15 +6,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { X } from 'lucide-react';
+import { Redo, Undo, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import './BottomSheet.css';
 import { useBottomSheetDrag } from './useBottomSheetDrag';
 
-// Height of the header area with title row (handle + title row)
-const HEADER_HEIGHT_WITH_TITLE = 56;
-// Height of the header area without title row (handle bar only)
-const HEADER_HEIGHT_COMPACT = 20;
+// Handle and title row
+const HEADER_HEIGHT = 56;
 
 // Default snap point heights (px)
 const SNAP_POINT_PX = 280;
@@ -24,77 +22,68 @@ const SMALL_SCREEN_BREAKPOINT = 425;
 // Near-top snap point (fraction of viewport)
 const TOP_SNAP_RATIO = 0.85;
 
+/** Those of the toolbar are behind the sheet. */
+export type HistoryControls = {
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+};
+
 type BottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
-  title?: ReactNode;
-  showClose?: boolean;
-  /** Buttons beside the one to close it. */
-  actions?: ReactNode;
-  snapPoints?: number[];
-  /** Opening height, for content that needs less than usual. */
-  snapPoint?: number;
-  /** Opening height on a short screen, for content that needs more. */
-  smallSnapPoint?: number;
+  title: string;
+  history: HistoryControls;
+  /** While it can neither be closed nor anything be undone. */
+  isLocked?: boolean;
   /** Distance from the bottom, to stay above an on-screen keyboard. */
   bottomInset?: number;
   children: ReactNode;
 };
 
+/**
+ * All panels are this one. Its header holds the title, undo, redo and close,
+ * and nothing more, and all have the same heights. What a panel needs has to fit
+ * into the smallest of them, or it has to scroll.
+ */
 const BottomSheet = ({
   isOpen,
   onOpenChange,
   onHeightChange,
   title,
-  showClose = true,
-  actions,
-  snapPoints: customSnapPoints,
-  snapPoint = SNAP_POINT_PX,
-  smallSnapPoint = SNAP_POINT_SMALL_PX,
+  history,
+  isLocked = false,
   bottomInset = 0,
   children,
 }: BottomSheetProps) => {
-  const [defaultSnap, setDefaultSnap] = useState(() =>
-    getDefaultSnap(snapPoint, smallSnapPoint),
-  );
+  const [defaultSnap, setDefaultSnap] = useState(getDefaultSnap);
   const [sheetHeight, setSheetHeight] = useState(0);
   const isDraggingRef = useRef(false);
 
-  // Also when the content needs more or less than before
   useEffect(() => {
-    const handleResize = () =>
-      setDefaultSnap(getDefaultSnap(snapPoint, smallSnapPoint));
+    const handleResize = () => setDefaultSnap(getDefaultSnap());
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [snapPoint, smallSnapPoint]);
-
-  const hasTitleRow = !!(title || showClose);
-  const headerHeight = hasTitleRow
-    ? HEADER_HEIGHT_WITH_TITLE
-    : HEADER_HEIGHT_COMPACT;
+  }, []);
 
   const topSnap = Math.round(window.innerHeight * TOP_SNAP_RATIO);
   const snapPoints = useMemo(
-    () => customSnapPoints ?? [0, defaultSnap, topSnap],
-    [customSnapPoints, defaultSnap, topSnap],
+    () => [0, defaultSnap, topSnap],
+    [defaultSnap, topSnap],
   );
-  const totalHeight = sheetHeight + headerHeight;
-
-  // For timeline scaling, cap height at the default snap point.
-  // Beyond that the sheet overlays the timeline.
-  const heightCap = customSnapPoints
-    ? customSnapPoints[customSnapPoints.length - 1]
-    : defaultSnap;
+  const totalHeight = sheetHeight + HEADER_HEIGHT;
 
   const handleHeightChange = useCallback(
     (height: number) => {
       setSheetHeight(height);
-      const clamped = Math.min(height, heightCap);
-      onHeightChange(clamped + headerHeight);
+      // Beyond its usual height, the sheet overlays the timeline.
+      const clamped = Math.min(height, defaultSnap);
+      onHeightChange(clamped + HEADER_HEIGHT);
     },
-    [onHeightChange, heightCap, headerHeight],
+    [onHeightChange, defaultSnap],
   );
 
   const handleClose = useCallback(() => {
@@ -108,22 +97,18 @@ const BottomSheet = ({
       onHeightChange: handleHeightChange,
     });
 
-  // The initial open height is the first snap point for custom snap points,
-  // or the default snap for built-in snap points.
-  const initialSnap = customSnapPoints ? customSnapPoints[0] : defaultSnap;
-
   // Animate open/close
   useEffect(() => {
     if (isOpen) {
-      setSheetHeight(initialSnap);
-      setHeight(initialSnap);
-      onHeightChange(initialSnap + headerHeight);
+      setSheetHeight(defaultSnap);
+      setHeight(defaultSnap);
+      onHeightChange(defaultSnap + HEADER_HEIGHT);
     } else {
       setSheetHeight(0);
       setHeight(0);
       onHeightChange(0);
     }
-  }, [isOpen, initialSnap, headerHeight, setHeight, onHeightChange]);
+  }, [isOpen, defaultSnap, setHeight, onHeightChange]);
 
   if (!isOpen) return null;
 
@@ -137,31 +122,46 @@ const BottomSheet = ({
       }}
     >
       <div
-        className={`bottom-sheet__header ${hasTitleRow ? 'bottom-sheet__header--with-title' : 'bottom-sheet__header--compact'}`}
+        className="bottom-sheet__header"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
         <div className="bottom-sheet__handle-bar" />
-        {(title || showClose) && (
-          <div className="bottom-sheet__title-row">
-            {title && <h2 className="bottom-sheet__title">{title}</h2>}
-            {!title && <div className="bottom-sheet__title" />}
-            {actions}
-            {showClose && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="bottom-sheet__close"
-                title="Close"
-                onClick={handleClose}
-              >
-                <X size={16} />
-              </Button>
-            )}
+        <div className="bottom-sheet__title-row">
+          <h2 className="bottom-sheet__title">{title}</h2>
+          <div className="bottom-sheet__history">
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              title="Undo"
+              onClick={history.undo}
+              disabled={isLocked || !history.canUndo}
+            >
+              <Undo />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              title="Redo"
+              onClick={history.redo}
+              disabled={isLocked || !history.canRedo}
+            >
+              <Redo />
+            </Button>
           </div>
-        )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="bottom-sheet__close"
+            title="Close"
+            onClick={handleClose}
+            disabled={isLocked}
+          >
+            <X size={16} />
+          </Button>
+        </div>
       </div>
       <div className="bottom-sheet__content" style={{ height: sheetHeight }}>
         {children}
@@ -170,11 +170,11 @@ const BottomSheet = ({
   );
 };
 
-function getDefaultSnap(snapPoint: number, smallSnapPoint: number): number {
+function getDefaultSnap(): number {
   if (window.innerHeight < SMALL_SCREEN_BREAKPOINT) {
-    return smallSnapPoint;
+    return SNAP_POINT_SMALL_PX;
   }
-  return snapPoint;
+  return SNAP_POINT_PX;
 }
 
 export default BottomSheet;

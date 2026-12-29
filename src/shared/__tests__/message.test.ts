@@ -40,6 +40,17 @@ it('keeps a lasting message until it is closed, away from the toolbar', () => {
   });
 });
 
+it('shows a message at the top when it is about something at the bottom', () => {
+  const { result } = renderHook(() => useMessage());
+
+  result.current('not yet', { type: 'info', key: 'a', isAtTop: true });
+
+  expect(toast.info).toHaveBeenCalledWith('not yet', {
+    id: 'a',
+    position: 'top-center',
+  });
+});
+
 it('supports all message types', () => {
   const { result } = renderHook(() => useMessage());
 

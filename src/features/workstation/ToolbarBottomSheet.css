@@ -9,6 +9,20 @@
   transition: bottom 0.25s ease-out;
 }
 
+/* On top of the dock, over the timeline. Touches beside the buttons go through. */
+.toolbar-dock__floating {
+  position: absolute;
+  right: 16px;
+  bottom: 100%;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+  pointer-events: none;
+}
+
 /* The toolbar sheet itself — styled like a bottom sheet but not position:fixed
    (the dock provides that). */
 .toolbar-sheet {
