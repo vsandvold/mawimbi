@@ -12,13 +12,17 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { type ReactNode, useLayoutEffect } from 'react';
 import { type PlacedNote } from '../arrange/placedNotes';
 import { getPitchName } from '../notes/pitchName';
+import { formatBpm, selectConfidentTempo } from '../rhythm/tempo';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
 import DrawerActions from './DrawerActions';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
+import EchoSubdivisions from './EchoSubdivisions';
 import EditPath from './EditPath';
+import { PartEffectSliders, TrackEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
 import { type MovedByHand } from './MovedByHand';
@@ -50,13 +54,14 @@ type NoteControlsProps = {
   onOnBeatChange: (isOnBeat: boolean) => void;
   movedByHand: MovedByHand;
   onGoTo: (time: number, history?: number) => void;
+  drawer: DrawerName;
   onDrawerChange: (drawer: DrawerName) => void;
   statusSlot: StatusSlot;
   settings: NoteSettings;
   onSettingsChange: (settings: NoteSettings) => void;
 };
 
-/** Edits a note, a phrase, a section or all of the track in focus. */
+/** Changes a note, a phrase, a section or all of the track in focus. */
 const NoteControls = ({
   track,
   beats,
@@ -64,6 +69,7 @@ const NoteControls = ({
   onOnBeatChange,
   movedByHand,
   onGoTo,
+  drawer,
   onDrawerChange,
   statusSlot,
   settings,
@@ -78,11 +84,20 @@ const NoteControls = ({
     isOnBeat,
     isAlone,
     movedByHand,
+    isHoldable: drawer === 'edit',
     onGoTo,
   });
   const { isRemoved, isEditable, beatCount, place, arranging } = editing;
   const { width } = editing.extent;
   const { placing } = arranging;
+  const isEffects = drawer === 'effects';
+  useLayoutEffect(() => {
+    // What was begun in Edit ends with it.
+    arranging.cancelPlacing();
+    editing.changes.revert();
+    // Only going from one drawer to the other may trigger this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawer]);
   const hasBeat = beats.length > 1;
 
   const stepName =
@@ -94,8 +109,8 @@ const NoteControls = ({
 
   return (
     <PartDrawer
-      className="edit-sheet"
-      drawer="edit"
+      className={isEffects ? 'effects-drawer' : 'edit-sheet'}
+      drawer={drawer}
       onDrawerChange={onDrawerChange}
       path={
         <EditPath
@@ -129,7 +144,9 @@ const NoteControls = ({
         />
       }
       actions={
-        !placing && (
+        isEffects ? (
+          <EchoSubdivisions track={track} />
+        ) : placing ? null : (
           <DrawerActions
             canListen={isEditable}
             onListen={editing.listen}
@@ -152,9 +169,21 @@ const NoteControls = ({
             ? `To ${formatPosition(placing.span.start)}`
             : describeSelection(editing)
         }
-        detail={placing ? '' : describeState(editing, track)}
+        detail={
+          isEffects
+            ? showTempo(track)
+            : placing
+              ? ''
+              : describeState(editing, track)
+        }
       />
-      {placing ? (
+      {isEffects ? (
+        width === 'all' ? (
+          <TrackEffectSliders track={track} />
+        ) : (
+          <PartEffectSliders changes={editing.changes} />
+        )
+      ) : placing ? (
         <PlacingControls
           isCopy={placing.isCopy}
           onPlace={arranging.place}
@@ -178,6 +207,15 @@ const NoteControls = ({
     </PartDrawer>
   );
 };
+
+/**
+ * Not there unless it is certain enough. Showing the number keeps an octave
+ * error visible, twice or half as fast, which such estimates often have.
+ */
+function showTempo(track: Track): ReactNode {
+  const tempo = selectConfidentTempo(track.tempo);
+  return tempo && <span title="Estimated tempo">{formatBpm(tempo.bpm)}</span>;
+}
 
 type Editing = ReturnType<typeof useNoteEditing>;
 

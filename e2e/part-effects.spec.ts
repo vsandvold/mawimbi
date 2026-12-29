@@ -1,15 +1,31 @@
 /**
- * Effects on more than a track (spec 014, goals 11 and 12). So far those of the
- * whole mix: what is played, what is exported and what is saved are the same.
+ * Effects on the whole mix, and on a part of a track (spec 014, goals 11 and
+ * 12): what is played, what is exported and what is saved are the same.
  */
 import type { Page } from '@playwright/test';
+import type { Clip } from '../src/features/tracks/clips';
 import {
+  dismissFullscreenOverlay,
   expect,
   makeStereoWavFixture,
   makeWavFixture,
   test,
   type WavSegment,
 } from './fixtures';
+import {
+  expectReachableNow,
+  expectSame,
+  exportSound,
+  getTracks,
+  goToMix,
+  isPlaying,
+  levelIn,
+  openSheet,
+  select,
+  type Sound,
+  step,
+} from './helpers/editSheet';
+import { dragEffect, effectSlider, readEffect } from './helpers/effectSlider';
 import { getEngineTime } from './helpers/mawimbiBridge';
 import {
   cut,
@@ -18,6 +34,12 @@ import {
   getPeak,
   getRms,
 } from './helpers/measureSound';
+import {
+  openFreshPage,
+  openProjectFile,
+  saveProjectFile,
+} from './helpers/projectFile';
+import { seedAnalysis } from './helpers/seedAnalysis';
 import { seedProject } from './helpers/seedProject';
 import {
   getOutputLevel,
@@ -25,7 +47,7 @@ import {
   listenToOutput,
   recordOutput,
 } from './helpers/soundOutput';
-import { expectTracks } from './helpers/stringMode';
+import { expectTracks, scrubTo, waitForRibbons } from './helpers/stringMode';
 import { catchWavDownload, type WavFile } from './helpers/wavFile';
 
 const PROJECT = { id: 'mix-effects', title: 'Mix effects' };
@@ -259,4 +281,306 @@ test('the next project does not get the effects of the mix', async ({
   await expect
     .poll(() => getOutputLevel(page, HIGH_HZ), { timeout: LEVEL_TIMEOUT_MS })
     .toBeGreaterThan(0.05);
+});
+
+/** Silence at first: a recording begins a moment after a press of Play. */
+const LEAD_S = 1;
+/** Three tones in a row, and a clip for each. The second has the effects. */
+const [BEFORE_HZ, PART_HZ, AFTER_HZ] = [440, 1000, 660];
+const PART_FROM_S = LEAD_S + 1;
+const PART_TO_S = PART_FROM_S + 1;
+const threeClips = (effects: Pick<Clip, 'echo' | 'space'>): Clip[] => [
+  { id: 'before', start: LEAD_S, offset: 0, length: 1 },
+  { id: 'part', start: PART_FROM_S, offset: 1, length: 1, ...effects },
+  { id: 'after', start: PART_TO_S, offset: 2, length: 3 },
+];
+const inARow = () =>
+  makeWavFixture([
+    ...tone(BEFORE_HZ, 1),
+    ...tone(PART_HZ, 1),
+    ...tone(AFTER_HZ, 3),
+  ]);
+
+const setClips = (page: Page, clips: Clip[]) =>
+  page.evaluate(
+    (clips) =>
+      window.__mawimbi!.project!.edit([
+        ['SET_TRACK_CLIPS', { trackId: 'track-0', clips }],
+      ]),
+    clips,
+  );
+
+/** From the beginning of the song, less the moment until it runs. */
+async function recordFromStart(page: Page, until: number): Promise<Sound> {
+  await play(page, 0);
+  const takeRecording = await recordOutput(page);
+  await expect
+    .poll(() => getEngineTime(page), { timeout: LEVEL_TIMEOUT_MS })
+    .toBeGreaterThan(until);
+  const recording = await takeRecording();
+  await page.getByTitle('Pause').click();
+  return recording;
+}
+
+test('the echo of a part is heard after it, and its neighbours stay as they are', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await listenToOutput(page);
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [{ file: inARow(), volume: 85, clips: threeClips({}) }],
+  });
+  await open(page, 1);
+  const plain = await exportSound(page);
+  await setClips(page, threeClips({ echo: 60 }));
+  const wet = await exportSound(page);
+
+  const echoes: [number, number][] = [
+    [PART_TO_S + 0.05, PART_TO_S + 0.2],
+    [PART_TO_S + 0.55, PART_TO_S + 0.7],
+  ];
+  const [first, later] = echoes.map((time) => levelIn(wet, time, PART_HZ));
+  expect(first).toBeGreaterThan(0.02);
+  expect(later).toBeGreaterThan(0.001);
+  expect(later).toBeLessThan(first / 2);
+  expect(levelIn(plain, echoes[0], PART_HZ)).toBeLessThan(ABSENT);
+  // Sample by sample as before, until the first echo, and once they are gone.
+  expectSame(wet, plain, 0, PART_FROM_S);
+  for (const time of echoes) {
+    const change =
+      levelIn(wet, time, AFTER_HZ) / levelIn(plain, time, AFTER_HZ);
+    expect(Math.abs(db(change))).toBeLessThan(0.1);
+  }
+
+  const heard = await recordFromStart(page, PART_TO_S + 1.2);
+  const [firstSound] = getOnsetTimes(heard.samples, heard.sampleRate);
+  const start = firstSound - LEAD_S;
+  for (const [hz, [from, to]] of [
+    [BEFORE_HZ, [LEAD_S + 0.4, LEAD_S + 0.6]],
+    [PART_HZ, [PART_TO_S - 0.2, PART_TO_S - 0.05]],
+    [PART_HZ, echoes[0]],
+    [AFTER_HZ, echoes[1]],
+  ] as [number, [number, number]][]) {
+    const played = levelIn(heard, [start + from, start + to], hz);
+    const off = db(played / levelIn(wet, [from, to], hz));
+    expect(Math.abs(off), `${hz} Hz at ${from}`).toBeLessThan(MAX_DB_OFF);
+  }
+
+  await page.evaluate(() => window.__mawimbi!.project!.undo());
+  const undone = await exportSound(page);
+  expectSame(undone, plain, 0, plain.samples.length / plain.sampleRate);
+  await page.evaluate(() => window.__mawimbi!.project!.redo());
+  await expect
+    .poll(async () => (await getTracks(page))[0].clips?.[1].echo)
+    .toBe(60);
+  await open(page, 1);
+  const reloaded = await exportSound(page);
+  expect(reloaded.samples).toHaveLength(wet.samples.length);
+  expectSame(reloaded, wet, 0, wet.samples.length / wet.sampleRate);
+});
+
+test('the space of a part follows the volume and the mute of its track', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  // Noise, which has all tones: see `CHORD_HZ`.
+  const BURST_S = 0.5;
+  const burst: Clip = {
+    id: 'burst',
+    start: LEAD_S,
+    offset: 0,
+    length: BURST_S,
+  };
+  const rest: Clip = { id: 'rest', start: 2, offset: 1, length: SECONDS - 1 };
+  await listenToOutput(page);
+  await seedProject(page, {
+    ...PROJECT,
+    tracks: [
+      {
+        file: makeWavFixture([
+          { kind: 'burst', seconds: BURST_S },
+          { kind: 'silence', seconds: SECONDS - BURST_S },
+        ]),
+        volume: 40,
+        clips: [{ ...burst, space: 80 }, rest],
+      },
+    ],
+  });
+  await open(page, 1);
+  const loud = await exportSound(page);
+  const loudTail = getTailDb(loud.samples, loud.sampleRate);
+  expect(loudTail).toBeGreaterThan(-45);
+  await setClips(page, [burst, rest]);
+  const plain = await exportSound(page);
+  expect(getRms(cut(plain.samples, plain.sampleRate, 1.6, 2))).toBe(0);
+  await page.evaluate(() => window.__mawimbi!.project!.undo());
+
+  await page.evaluate(() =>
+    window.__mawimbi!.project!.edit([
+      ['SET_TRACK_VOLUME', { trackId: 'track-0', volume: 15 }],
+    ]),
+  );
+  const quiet = await exportSound(page);
+  const softerDb = db(getPeak(quiet.samples) / getPeak(loud.samples));
+  // Below full scale, where a file is cut off.
+  expect(getPeak(loud.samples)).toBeLessThan(0.9);
+  expect(softerDb).toBeLessThan(-3);
+  // The reverb is as much quieter as the sound itself.
+  const quietTail = getTailDb(quiet.samples, quiet.sampleRate);
+  expect(Math.abs(quietTail - loudTail)).toBeLessThan(2);
+  const heard = await recordFromStart(page, 2.2);
+  const heardTail = getTailDb(heard.samples, heard.sampleRate);
+  // Made of noise, and of other noise in each context.
+  expect(Math.abs(heardTail - quietTail)).toBeLessThan(3);
+
+  await page.evaluate(() =>
+    window.__mawimbi!.project!.edit([
+      ['SET_TRACK_MUTE_SOLO', { trackId: 'track-0', mute: true, solo: false }],
+    ]),
+  );
+  const muted = await recordFromStart(page, 2.2);
+  // The reverb of the last time has not quite gone when it begins.
+  const { samples, sampleRate } = muted;
+  const seconds = samples.length / sampleRate;
+  expect(getPeak(cut(samples, sampleRate, 0.5, seconds))).toBeLessThan(ABSENT);
+});
+
+test.describe('by the drawer', () => {
+  const PHONE = { width: 360, height: 640 };
+  test.use({ viewport: PHONE, hasTouch: true });
+
+  const BEAT_S = 0.25;
+  const SECTION_S = 16 * BEAT_S;
+  const LEAD = [72, 76, 79];
+  const BASS = [45, 50, 52];
+  const SONG_S = LEAD.length * SECTION_S;
+  const IN_SECTION_2_S = SECTION_S + 0.05;
+  const ONSET_LEAD_S = 0.013;
+
+  test('a section of the mix gets an echo on every track, as one step', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    await openSong(page);
+    const plain = await exportSound(page);
+    await openSheet(page);
+    await goToMix(page);
+    await scrubTo(page, IN_SECTION_2_S);
+    await select(page, 'Section');
+
+    // What is selected stays, from one drawer to the other.
+    await page
+      .getByRole('group', { name: 'Drawer' })
+      .getByRole('button', { name: 'Effects' })
+      .click();
+    await expect(step(page, 'Section')).toHaveAttribute('aria-pressed', 'true');
+    await expect(effectSlider(page, 'Crush')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    for (const screen of [{ width: 568, height: 320 }, PHONE]) {
+      await page.setViewportSize(screen);
+      await expectReachableNow(page);
+    }
+    await dragEffect(page, 'Echo', 50);
+    const echo = await readEffect(page, 'Echo');
+    await hearToTheEnd(page);
+    for (const { clips } of await getTracks(page)) {
+      const withEcho = clips!.filter((clip) => clip.echo);
+      expect(withEcho).toHaveLength(1);
+      expect(withEcho[0].echo).toBe(echo);
+      expect(withEcho[0].start).toBeCloseTo(SECTION_S, 1);
+      expect(withEcho[0].length).toBeCloseTo(SECTION_S, 1);
+    }
+
+    const history = page.locator('.part-drawer__history');
+    await history.getByTitle('Undo').click();
+    await hearToTheEnd(page);
+    for (const { clips } of await getTracks(page)) {
+      expect(clips?.some((clip) => clip.echo) ?? false).toBe(false);
+    }
+    await expect.poll(() => readEffect(page, 'Echo')).toBe(0);
+    await history.getByTitle('Redo').click();
+    await expect.poll(() => readEffect(page, 'Echo')).toBe(echo);
+    await hearToTheEnd(page);
+
+    // One track of the two, and less of it.
+    await page.getByTitle('Track above').click();
+    await select(page, 'Section');
+    await dragEffect(page, 'Space', 40);
+    await hearToTheEnd(page);
+    const [bass, lead] = await getTracks(page);
+    expect(bass.clips!.filter((clip) => clip.space)).toHaveLength(1);
+    expect(lead.clips!.some((clip) => clip.space)).toBe(false);
+
+    await page.getByTitle('Close').click();
+    const wet = await exportSound(page);
+    expectSame(wet, plain, 0, SECTION_S - 0.1);
+    const file = await saveProjectFile(page);
+    const other = await openFreshPage(browser);
+    await openProjectFile(other, file);
+    await expectTracks(other, 2);
+    const opened = await exportSound(other);
+    expect(opened.samples).toHaveLength(wet.samples.length);
+    // The reverb is made of other noise each time, so not after the section.
+    expectSame(opened, wet, 0, SECTION_S - 0.1);
+    const echoes: [number, number] = [
+      2 * SECTION_S + 0.05,
+      2 * SECTION_S + 0.2,
+    ];
+    const leadHz = 440 * 2 ** ((LEAD[1] - 69) / 12);
+    const level = levelIn(wet, echoes, leadHz);
+    expect(level).toBeGreaterThan(0.005);
+    expect(Math.abs(db(levelIn(opened, echoes, leadHz) / level))).toBeLessThan(
+      0.5,
+    );
+    await other.context().close();
+  });
+
+  /** An edit is played. Then the beam goes back to what was selected. */
+  async function hearToTheEnd(page: Page): Promise<void> {
+    await expect.poll(() => isPlaying(page)).toBe(true);
+    await expect
+      .poll(() => isPlaying(page), { timeout: LEVEL_TIMEOUT_MS })
+      .toBe(false);
+  }
+
+  async function openSong(page: Page): Promise<void> {
+    const parts = [BASS, LEAD];
+    await seedProject(page, {
+      ...PROJECT,
+      tracks: parts.map((midis, i) => ({
+        file: makeWavFixture(
+          midis.map((midi) => ({
+            kind: 'note' as const,
+            seconds: SECTION_S,
+            midis: [midi],
+            level: 0.3,
+          })),
+        ),
+        duration: SONG_S,
+        tempo: { bpm: 60 / BEAT_S, confidence: 4 },
+        // So few notes for so many beats would be taken for hits.
+        unit: 'note' as const,
+        instrument: i === 0 ? 'bass' : 'vocals',
+      })),
+    });
+    for (const [i, midis] of parts.entries()) {
+      await seedAnalysis(page, `track-${i}`, {
+        notes: midis.map((midi, section) => ({
+          midi,
+          start: section * SECTION_S,
+          seconds: SECTION_S,
+        })),
+        beatSeconds: BEAT_S,
+        seconds: SONG_S,
+        firstBeat: -ONSET_LEAD_S,
+      });
+    }
+    await open(page, 2);
+    await dismissFullscreenOverlay(page);
+    await waitForRibbons(page, 2);
+  }
 });

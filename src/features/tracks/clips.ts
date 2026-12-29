@@ -20,7 +20,15 @@ export type Clip = {
   /** Higher if positive, on top of the pitch of the track. */
   semitones?: number;
   stretch?: number;
+  /** How much of it goes into the echo and the reverb, from 0 to 100. */
+  echo?: number;
+  space?: number;
 };
+
+/** Effects that a clip can have, and that sound on after it. */
+export const SEND_EFFECTS = ['echo', 'space'] as const;
+export type SendEffectId = (typeof SEND_EFFECTS)[number];
+export const MAX_SEND_AMOUNT = 100;
 
 export const MIN_CLIP_SECONDS = 0.05;
 export const MAX_CLIPS = 2000;
@@ -61,6 +69,11 @@ export function toSongTime(
 /** Whether it needs a sound of its own instead of a part of the recording. */
 export function isRendered({ semitones = 0, stretch = 1 }: Clip): boolean {
   return semitones !== 0 || stretch !== 1;
+}
+
+/** Whether it has an effect of its own. */
+export function hasEffect(clip: Clip): boolean {
+  return SEND_EFFECTS.some((effectId) => clip[effectId]);
 }
 
 /**
@@ -119,6 +132,7 @@ function runsOn(before: Clip, clip: Clip, tolerance: number): boolean {
     Math.abs(clip.start - getClipEnd(before)) < tolerance &&
     Math.abs(shift) < tolerance &&
     (clip.gainDb ?? 0) === (before.gainDb ?? 0) &&
+    SEND_EFFECTS.every((id) => (clip[id] ?? 0) === (before[id] ?? 0)) &&
     !before.fadeOut &&
     !clip.fadeIn
   );

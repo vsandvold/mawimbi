@@ -12,6 +12,13 @@ export async function openSheet(page: Page): Promise<void> {
   await expect(page.locator('.edit-sheet')).toBeVisible();
 }
 
+/** The drawer Effects, at the track in focus. It opens on the part in view. */
+export async function openTrackEffects(page: Page): Promise<void> {
+  await page.getByTitle('Show effects').click();
+  await expect(page.locator('.effects-drawer')).toBeVisible();
+  await select(page, 'Track');
+}
+
 /** What a tap at one end of a slider does, by its name. */
 const SLIDER_STEPS: Record<string, [string, 'less' | 'more']> = {
   Lower: ['Pitch', 'less'],

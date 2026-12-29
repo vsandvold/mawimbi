@@ -534,6 +534,39 @@ test('a file of version 4 opens and sounds as it did', async ({ page }) => {
   }
 });
 
+/** The same version, where parts of a track have echo and space of their own. */
+test('a file with effects on parts opens and sounds as it did', async ({
+  page,
+}) => {
+  const file = path.join(FIXTURES_DIR, 'project-v4-parts.mawimbi');
+  await openProjectFile(page, file);
+  await expectTracks(page, 2);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings.title).toBe('Version 4, parts');
+  expect(tracks).toMatchObject([
+    { fileName: 'guitar.wav', clips: [{ id: 'dry' }, { start: 1, echo: 60 }] },
+    { fileName: 'vocals.wav', clips: [{ start: 2, space: 50 }] },
+  ]);
+  expect(tracks[0].clips![0]).not.toHaveProperty('echo');
+
+  const mix = await exportMix(page);
+  const recorded: [name: string, from: number, level: number][] = [
+    ['without echo', 0.05, 0.1203],
+    ['with echo', 1.05, 0.1203],
+    ['first echo', 1.32, 0.0546],
+    ['second echo', 1.6, 0.0245],
+  ];
+  for (const [name, from, level] of recorded) {
+    const dbOff = 20 * Math.log10(levelAt(mix, GUITAR_HZ, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+  expect(levelAt(mix, GUITAR_HZ, 0.6)).toBeLessThan(ABSENT);
+  // A reverb is made of noise, so how loud one tone is in it is chance.
+  const afterVocals = cut(mix.channels[0], mix.sampleRate, 2.45, 2.65);
+  expect(getRms(afterVocals)).toBeGreaterThan(AUDIBLE / 2);
+});
+
 async function deleteFromList(page: Page, project: Locator) {
   await project.getByLabel('Delete project').click();
   const dialog = page.getByRole('alertdialog');

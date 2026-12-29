@@ -22,10 +22,10 @@ import SongControls from './SongControls';
 import { getEvenBeats } from '../selection/parts';
 import { getPartFinder } from '../selection/partFinder';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
-import './EditBottomSheet.css';
 
-type EditBottomSheetProps = HistoryButtonsProps & {
-  isOpen: boolean;
+type PartBottomSheetProps = HistoryButtonsProps & {
+  /** Which one is open, if any. */
+  drawer: DrawerName | null;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
   /** With `history`, it also shows that many seconds of what was heard. */
@@ -36,12 +36,14 @@ type EditBottomSheetProps = HistoryButtonsProps & {
 };
 
 /**
- * Edits what the picture shows (spec 014): a note, more of its track, or a
- * section of the whole song. Which kind of part stays while one looks at other
- * tracks. When the sheet opens, and from the mix to a track, the zoom decides.
+ * The drawers Edit and Effects (spec 014). Both change what the picture shows: a
+ * note, more of its track, or a section of the whole song. They are one sheet,
+ * so what is selected stays from one to the other. Which kind of part stays
+ * while one looks at other tracks. When the sheet opens, and from the mix to a
+ * track, the zoom decides.
  */
-const EditBottomSheet = ({
-  isOpen,
+const PartBottomSheet = ({
+  drawer,
   onOpenChange,
   onHeightChange,
   onGoTo,
@@ -49,7 +51,7 @@ const EditBottomSheet = ({
   tracks,
   beats,
   ...history
-}: EditBottomSheetProps) => {
+}: PartBottomSheetProps) => {
   const { trackInFocus, isMixInFocus } = useTrackInFocus();
   const { totalTime } = usePlaybackService();
   const [noteSettings, setNoteSettings] = useState(DEFAULT_NOTE_SETTINGS);
@@ -74,13 +76,19 @@ const EditBottomSheet = ({
   };
   return (
     <BottomSheet
-      isOpen={isOpen}
+      isOpen={drawer !== null}
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
       title={
         <DrawerTitle
           name={
-            isMixInFocus ? MIX_NAME : track ? getTrackName(track) : 'Edit notes'
+            isMixInFocus
+              ? MIX_NAME
+              : track
+                ? getTrackName(track)
+                : drawer === 'effects'
+                  ? 'Effects'
+                  : 'Edit notes'
           }
         >
           <span
@@ -94,10 +102,11 @@ const EditBottomSheet = ({
       smallSnapPoint={PART_DRAWER_SMALL_HEIGHT_PX}
       actions={<HistoryButtons {...history} />}
     >
-      {track && isMixInFocus && (
+      {drawer && track && isMixInFocus && (
         <SelectWhatIsShown key="mix">
           <SongControls
             {...common}
+            drawer={drawer}
             tracks={tracks}
             beats={mixBeats}
             hasBeat={hasBeat}
@@ -108,11 +117,12 @@ const EditBottomSheet = ({
           />
         </SelectWhatIsShown>
       )}
-      {track && !isMixInFocus && (
+      {drawer && track && !isMixInFocus && (
         <SelectWhatIsShown key="track">
           <NoteControls
             key={track.trackId}
             {...common}
+            drawer={drawer}
             beats={beats}
             settings={noteSettings}
             onSettingsChange={setNoteSettings}
@@ -131,4 +141,4 @@ const SelectWhatIsShown = ({ children }: { children: ReactNode }) => {
   return children;
 };
 
-export default EditBottomSheet;
+export default PartBottomSheet;

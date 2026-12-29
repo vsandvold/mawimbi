@@ -5,9 +5,11 @@
 import * as Tone from 'tone';
 import { type Clip } from './clips';
 import {
+  NO_SENDS,
   playClips,
   SCHEDULE_INTERVAL_SECONDS,
   type ClipPlayback,
+  type ClipSends,
   type ClipSound,
 } from './playClips';
 import { type NoteSound, soundNote } from './soundNote';
@@ -21,7 +23,6 @@ const HOLD_SECONDS = 1;
 const MS_PER_SECOND = 1000;
 
 class TrackPlayer {
-  readonly output = new Tone.Gain();
   private readonly transport = Tone.getTransport();
   private readonly context = Tone.getContext();
   private sound: ClipSound | null = null;
@@ -35,7 +36,10 @@ class TrackPlayer {
   private stopNote: (() => void) | null = null;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor() {
+  constructor(
+    readonly output = new Tone.Gain(),
+    private readonly sends: ClipSends = NO_SENDS,
+  ) {
     this.transport.on('start', this.handleStart);
     this.transport.on('stop', this.stop);
     this.transport.on('pause', this.stop);
@@ -125,6 +129,7 @@ class TrackPlayer {
       this.output,
       position,
       when,
+      this.sends,
     );
     this.playback = playback;
     this.timer = this.context.setInterval(

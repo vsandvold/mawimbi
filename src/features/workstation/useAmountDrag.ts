@@ -1,13 +1,6 @@
 import { useRef } from 'react';
-import {
-  MAX_EFFECT_AMOUNT,
-  MIN_EFFECT_AMOUNT,
-  type EffectAmounts,
-  type EffectId,
-} from '../tracks/EffectsChain';
-
-/** What a tap at the end of a slider changes. */
-const AMOUNT_STEP = 5;
+import { type EffectAmounts, type EffectId } from '../tracks/EffectsChain';
+import { stepAmount } from './effectAmounts';
 
 type AmountActions = {
   /** At once, while it is dragged. Nothing is saved. */
@@ -51,19 +44,9 @@ export function useAmountDrag(
       if (drag) revert(effectId, drag.from);
     },
     step: (effectId: EffectId, direction: -1 | 1) => {
-      const amount = getNextStep(amounts[effectId], direction);
+      const amount = stepAmount(amounts[effectId], direction);
       hear(effectId, amount);
       save(effectId, amount);
     },
   };
-}
-
-/** To the next multiple of a step, also from in between two. */
-function getNextStep(amount: number, direction: -1 | 1): number {
-  const steps = amount / AMOUNT_STEP;
-  const next = direction === 1 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1;
-  return Math.min(
-    MAX_EFFECT_AMOUNT,
-    Math.max(MIN_EFFECT_AMOUNT, next * AMOUNT_STEP),
-  );
 }

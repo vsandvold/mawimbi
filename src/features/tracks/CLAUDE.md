@@ -53,3 +53,11 @@ Notes with their own pitch or length are on top of that: `TrackPieces` renders e
 ## `restoreTrack` fires the same `onTrackCreated` hook `createTrack` does — anything hooked there re-runs on every page load
 
 `TrackService.createTrack` and `restoreTrack` both end with `this.onTrackCreated?.(trackId, audioBuffer)`, and `AudioService` hooks instrument classification to it. A restored track therefore re-ran the full essentia + ONNX pass on every reload to recompute a label already sitting on its track record, because the service's cache is in-memory only (there is no `classifications` store). The fix shape is a persisted-result short-circuit _seeded before_ the restore, not a check inside the hook: `useRestoreAudio` calls `classificationService.hydrate(trackId, track.instrument)` before `restoreTrack`, and `classify()`'s existing `done` check does the rest (mawimbi#584). Any future per-track background job hooked to `onTrackCreated` needs the same treatment — the hook alone cannot tell a first upload from a reload, and nothing about the call site hints that it runs twice in a track's life.
+
+## A track with Space on a clip has two faders
+
+The reverb of a clip leaves the track before its effects, so it does not pass the track's channel. `PartSends` therefore has a second one, and whatever changes volume, mute, solo or gain has to change both: in `AudioChannel` live, and in `renderMix`. `playClips` asks `PartSends` for its nodes when it starts a clip, so `prepare(clips)` has to be called before new clips play, or they sound without their effects.
+
+## A tone in a reverb is as loud as chance has it
+
+The reverb is made from noise, new in each audio context. Two exports of one tone with Space differed by 6 dB at the same moment. Measure Space with noise (`kind: 'burst'`), where they agree within 0.3 dB, and do not compare such exports sample by sample.

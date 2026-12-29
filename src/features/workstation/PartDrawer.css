@@ -247,3 +247,14 @@
     font-size: 12px;
   }
 }
+
+.edit-status__detail::before {
+  content: ' · ';
+}
+
+/* As wide as the four actions of Edit, so that the switch stays where it is. */
+@media (min-height: 425px) {
+  .effects-drawer .part-drawer__actions {
+    min-width: 194px;
+  }
+}

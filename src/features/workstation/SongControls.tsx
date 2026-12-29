@@ -7,11 +7,12 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { type Track } from '../tracks/types';
 import DrawerActions from './DrawerActions';
 import { ActionButton, IconButton, ToggleButton } from './EditButtons';
 import EditPath from './EditPath';
+import { MixEffectSliders, PartEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
 import { type MovedByHand } from './MovedByHand';
@@ -29,13 +30,14 @@ type SongControlsProps = {
   hasBeat: boolean;
   movedByHand: MovedByHand;
   onGoTo: (time: number, history?: number) => void;
+  drawer: DrawerName;
   onDrawerChange: (drawer: DrawerName) => void;
   statusSlot: StatusSlot;
   isMoreOpen: boolean;
   onMoreChange: (isOpen: boolean) => void;
 };
 
-/** Edits a section of the whole song, or all of it. */
+/** Changes a section of the whole song, or all of it. */
 const SongControls = ({
   tracks,
   beats,
@@ -44,6 +46,7 @@ const SongControls = ({
   hasBeat,
   movedByHand,
   onGoTo,
+  drawer,
   onDrawerChange,
   statusSlot,
   isMoreOpen,
@@ -55,11 +58,20 @@ const SongControls = ({
     beats,
     isOnBeat,
     movedByHand,
+    isHoldable: drawer === 'edit',
     placing: asked,
     onPlacingChange: setAsked,
     onGoTo,
   });
   const { part, placing, isAll } = editing;
+  const isEffects = drawer === 'effects';
+  useLayoutEffect(() => {
+    // What was begun in Edit ends with it.
+    setAsked(null);
+    editing.changes.revert();
+    // Only going from one drawer to the other may trigger this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawer]);
   const isEmpty = part.end <= part.start;
   const common = {
     isOnBeat,
@@ -70,8 +82,8 @@ const SongControls = ({
 
   return (
     <PartDrawer
-      className="edit-sheet"
-      drawer="edit"
+      className={isEffects ? 'effects-drawer' : 'edit-sheet'}
+      drawer={drawer}
       onDrawerChange={onDrawerChange}
       path={
         <EditPath
@@ -109,6 +121,7 @@ const SongControls = ({
         />
       }
       actions={
+        !isEffects &&
         !placing && (
           <DrawerActions
             canListen={!isEmpty}
@@ -134,7 +147,13 @@ const SongControls = ({
           placing ? '' : describeLength(part, isOnBeat, editing.isRendering)
         }
       />
-      {placing ? (
+      {isEffects ? (
+        isAll ? (
+          <MixEffectSliders />
+        ) : (
+          <PartEffectSliders changes={editing.changes} />
+        )
+      ) : placing ? (
         <PlacingControls
           {...common}
           isCopy={placing.isCopy}

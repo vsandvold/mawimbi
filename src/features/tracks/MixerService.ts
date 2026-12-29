@@ -10,6 +10,7 @@ import { type Clip } from './clips';
 import { type ClipSound } from './playClips';
 import { type NoteSound } from './soundNote';
 import MixBus from './MixBus';
+import PartSends from './PartSends';
 import SharedSpace, { SpaceSend } from './SharedSpace';
 import TrackPlayer from './TrackPlayer';
 
@@ -31,10 +32,15 @@ class MixerService {
 
   // Silent until it gets a sound.
   createChannel(trackId: string, normalizationGainDb = 0): void {
-    const player = new TrackPlayer();
     const channel = new Tone.Channel({
       channelCount: TRACK_CHANNEL_COUNT,
     });
+    const partSpaceFader = new Tone.Channel({
+      channelCount: TRACK_CHANNEL_COUNT,
+    });
+    const output = new Tone.Gain();
+    const partSends = new PartSends(output, partSpaceFader, this.space);
+    const player = new TrackPlayer(output, partSends);
     const spaceSend = new SpaceSend(channel, this.space, this.mixBus.input);
     // The chain owns the player → channel segment and splices effect
     // nodes into it as their amounts activate.
@@ -46,6 +52,8 @@ class MixerService {
         channel,
         effectsChain,
         spaceSend,
+        partSends,
+        partSpaceFader,
         normalizationGainDb,
       ),
     );
@@ -104,6 +112,9 @@ export class AudioChannel {
   private channel: Tone.Channel;
   private effectsChain: EffectsChain;
   private spaceSend: SpaceSend;
+  private partSends: PartSends;
+  /** Goes along with `channel`. */
+  private partSpaceFader: Tone.Channel;
   private normalizationGainDb: number;
   private restTimer: ReturnType<typeof setTimeout> | undefined;
   private isResting = false;
@@ -114,6 +125,8 @@ export class AudioChannel {
     channel: Tone.Channel,
     effectsChain: EffectsChain,
     spaceSend: SpaceSend,
+    partSends: PartSends,
+    partSpaceFader: Tone.Channel,
     normalizationGainDb = 0,
   ) {
     this.id = id;
@@ -121,11 +134,14 @@ export class AudioChannel {
     this.channel = channel;
     this.effectsChain = effectsChain;
     this.spaceSend = spaceSend;
+    this.partSends = partSends;
+    this.partSpaceFader = partSpaceFader;
     this.normalizationGainDb = normalizationGainDb;
   }
 
   dispose(): void {
     clearTimeout(this.restTimer);
+    this.partSends.dispose();
     this.player.dispose();
     this.effectsChain.dispose();
     this.channel.dispose();
@@ -142,6 +158,7 @@ export class AudioChannel {
     this.restTimer = setTimeout(() => {
       this.isResting = true;
       this.player.rest();
+      this.partSends.rest();
       this.effectsChain.rest();
     }, REST_DELAY_MS);
   }
@@ -151,11 +168,13 @@ export class AudioChannel {
     if (!this.isResting) return;
     this.isResting = false;
     this.effectsChain.wake();
+    this.partSends.wake();
     this.player.wake();
   }
 
   /** Exchanges what is played, at the same place in the song. */
   setSound(sound: ClipSound, clips: Clip[]): void {
+    this.partSends.prepare(clips);
     this.player.setSound(sound, clips);
   }
 
@@ -176,6 +195,7 @@ export class AudioChannel {
 
   setEchoSync(echoSync: EchoSync | null): void {
     this.effectsChain.setEchoSync(echoSync);
+    this.partSends.setEchoSync(echoSync);
   }
 
   getEchoSync(): EchoSync | null {
@@ -188,6 +208,7 @@ export class AudioChannel {
 
   set mute(mute: boolean) {
     this.channel.mute = mute;
+    this.partSpaceFader.mute = mute;
   }
 
   get solo(): boolean {
@@ -196,13 +217,14 @@ export class AudioChannel {
 
   set solo(solo: boolean) {
     this.channel.solo = solo;
+    this.partSpaceFader.solo = solo;
   }
 
   set volume(volume: number) {
-    this.channel.volume.rampTo(
-      getChannelVolumeDb(volume, this.normalizationGainDb),
-      VOLUME_RAMP_SECONDS,
-    );
+    const volumeDb = getChannelVolumeDb(volume, this.normalizationGainDb);
+    for (const { volume } of [this.channel, this.partSpaceFader]) {
+      volume.rampTo(volumeDb, VOLUME_RAMP_SECONDS);
+    }
   }
 }
 

@@ -14,10 +14,9 @@ const HINTS: readonly { gesture: HintedGesture; text: string }[] = [
   { gesture: 'swipe', text: 'Swipe sideways for the next part' },
   { gesture: 'hold', text: 'Hold, then drag or pinch to change it' },
 ];
-/** What the zoom shows is only selected in Edit, so far. */
 const HINTED: Record<NonNullable<FocusSheet>, readonly HintedGesture[]> = {
   edit: ['pinch', 'track', 'swipe', 'hold'],
-  effects: ['track'],
+  effects: ['pinch', 'track', 'swipe'],
 };
 
 const _usedGestures = signal<ReadonlySet<HintedGesture>>(load());

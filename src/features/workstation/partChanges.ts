@@ -1,4 +1,4 @@
-// The four things that one changes about a part in the drawer Edit (spec 014,
+// What one changes about a part in the drawers Edit and Effects (spec 014,
 // decision 5): how far each goes, in which steps, and how to say it.
 
 import {
@@ -6,15 +6,17 @@ import {
   MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_STRETCH,
+  type SendEffectId,
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type SliderScale } from './DrawerSlider';
+import { AMOUNT_SCALE, formatAmount, stepAmount } from './effectAmounts';
 
-export type ChangeKind = 'pitch' | 'length' | 'volume' | 'time';
+export type ChangeKind = 'pitch' | 'length' | 'volume' | 'time' | SendEffectId;
 
 /**
- * Semitones, percent of the recorded length, dB, and steps in time: half beats,
- * or moments of `FINE_MOVE_S` off the beat.
+ * Semitones, percent of the recorded length, dB, steps in time (half beats, or
+ * moments of `FINE_MOVE_S` off the beat), and amounts of effects.
  */
 export type PartValues = Record<ChangeKind, number>;
 
@@ -57,6 +59,8 @@ const SCALES: Record<Exclude<ChangeKind, 'time'>, SliderScale> = {
     zero: 0,
     snap: Math.round,
   },
+  echo: AMOUNT_SCALE,
+  space: AMOUNT_SCALE,
 };
 
 const makeTimeScale = (max: number): SliderScale => ({
@@ -100,6 +104,9 @@ export function takeStep(
       return value + direction * GAIN_STEP_DB;
     case 'length':
       return value * LENGTH_STEP ** direction;
+    case 'echo':
+    case 'space':
+      return stepAmount(value, direction);
   }
 }
 
@@ -118,6 +125,9 @@ export function formatChange(
       return formatDb(value);
     case 'time':
       return isOnBeat ? formatBeats(value) : formatMoments(value);
+    case 'echo':
+    case 'space':
+      return formatAmount(value);
   }
 }
 

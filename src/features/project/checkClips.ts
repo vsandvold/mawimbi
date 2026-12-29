@@ -1,6 +1,7 @@
 import {
   MAX_CLIP_GAIN_DB,
   MAX_CLIPS,
+  MAX_SEND_AMOUNT,
   MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_CLIP_SECONDS,
@@ -22,6 +23,8 @@ const FIELDS: Record<keyof Clip, true> = {
   gainDb: true,
   semitones: true,
   stretch: true,
+  echo: true,
+  space: true,
 };
 
 /**
@@ -62,7 +65,7 @@ function checkClip(clip: unknown, duration: number): string | null {
     keyof Clip,
     unknown
   >;
-  const { fadeIn, fadeOut, gainDb, semitones, stretch } = rest;
+  const { fadeIn, fadeOut, gainDb, semitones, stretch, echo, space } = rest;
   if (typeof id !== 'string' || id === '') return 'id must be a text';
   const reason =
     checkRange('start', start, 0, Infinity) ??
@@ -88,7 +91,9 @@ function checkClip(clip: unknown, duration: number): string | null {
     checkOptional('semitones', semitones, MIN_SEMITONES, MAX_SEMITONES) ??
     checkOptional('fadeIn', fadeIn, 0, soundingLength) ??
     checkOptional('fadeOut', fadeOut, 0, soundingLength) ??
-    checkOptional('gainDb', gainDb, MIN_CLIP_GAIN_DB, MAX_CLIP_GAIN_DB)
+    checkOptional('gainDb', gainDb, MIN_CLIP_GAIN_DB, MAX_CLIP_GAIN_DB) ??
+    checkOptional('echo', echo, 0, MAX_SEND_AMOUNT) ??
+    checkOptional('space', space, 0, MAX_SEND_AMOUNT)
   );
 }
 

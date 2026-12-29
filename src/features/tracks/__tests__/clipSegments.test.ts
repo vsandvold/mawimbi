@@ -16,7 +16,14 @@ const clip = (
 
 const segments = (...clips: Clip[]) => toSegments(clips, RECORDING, RATE);
 
-const whole = { offset: 0, length: RECORDING, fadeIn: 0, fadeOut: 0, gain: 1 };
+const whole = {
+  offset: 0,
+  length: RECORDING,
+  fadeIn: 0,
+  fadeOut: 0,
+  gain: 1,
+  sends: { echo: 0, space: 0 },
+};
 
 it('plays a track without clips as it was recorded', () => {
   for (const duration of [10, undefined]) {
@@ -44,6 +51,8 @@ it.each([
   ['another place of the recording', clip(1, 5, 1)],
   ['another level', clip(1, 1, 1, { gainDb: -3 })],
   ['a fade', clip(1, 1, 1, { fadeIn: 0.1 })],
+  ['an echo', clip(1, 1, 1, { echo: 10 })],
+  ['a reverb', clip(1, 1, 1, { space: 10 })],
 ])('does not join over %s', (_name, second) => {
   expect(segments(clip(0, 0, 1), second)).toHaveLength(2);
 });

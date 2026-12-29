@@ -1,7 +1,7 @@
 // What one does to a part of the song (spec 013, decision 3): all tracks at
 // once, and time is taken out or put in, so the song gets shorter or longer.
 
-import { type Clip } from '../tracks/clips';
+import { type Clip, type SendEffectId } from '../tracks/clips';
 import {
   arrangeParts,
   type Part,
@@ -12,7 +12,7 @@ import {
 } from './arrangeParts';
 import { selectRange } from './arrangeTrack';
 import { getSpans } from './noteSelection';
-import { changeGain, type NewId } from './operations';
+import { changeEffect, changeGain, getEffect, type NewId } from './operations';
 
 /** For each track in the order given, `null` for one that is as recorded. */
 export type ArrangedClips = (Clip[] | null)[];
@@ -113,6 +113,35 @@ export function changeSongGain(
       : getSpans([], 'all', clips, recording);
     return changeGain(clips, spans, changeDb, recording, newId);
   });
+}
+
+/** On top of what each note has there. */
+export function changeSongEffect(
+  parts: readonly Part[],
+  span: Span,
+  effectId: SendEffectId,
+  change: number,
+  timing: Timing,
+  newId?: NewId,
+): ArrangedClips {
+  return parts.map((part) => {
+    const { clips, recording } = part;
+    const { spans } = selectRange(part, span, timing);
+    return changeEffect(clips, spans, effectId, change, recording, newId);
+  });
+}
+
+/** The most that any track has there. */
+export function getSongEffect(
+  parts: readonly Part[],
+  span: Span,
+  effectId: SendEffectId,
+  timing: Timing,
+): number {
+  const amounts = parts.map((part) =>
+    getEffect(part.clips, selectRange(part, span, timing).spans, effectId),
+  );
+  return Math.max(0, ...amounts);
 }
 
 function take(span: Span, at: number): Stretch {

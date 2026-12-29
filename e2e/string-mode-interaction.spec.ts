@@ -22,6 +22,7 @@ import {
   tracePlaybackState,
   uploadAudioFile,
 } from './fixtures';
+import { openTrackEffects } from './helpers/editSheet';
 import { dragEffect, holdEffect } from './helpers/effectSlider';
 import type { Locator, Page } from '@playwright/test';
 import {
@@ -369,16 +370,16 @@ test.describe('String mode: tracks', () => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await page.getByTitle('Show effects').click();
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    await expect(page.getByTitle('Next track')).toBeDisabled();
+    await expect(page.getByTitle('Track above')).toBeDisabled();
     await swipeTimeline(page, SWIPE_PX / 2); // nor does a swipe go further
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
 
-    await page.getByTitle('Previous track').click();
+    await page.getByTitle('Track below').click();
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
     // The whole mix is below the first track.
-    await page.getByTitle('The whole mix').click();
+    await page.getByTitle('Track below').click();
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
-    await expect(page.getByTitle('Previous track')).toBeDisabled();
+    await expect(page.getByTitle('Track below')).toBeDisabled();
     await swipeTimeline(page, -SWIPE_PX / 2);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });
@@ -412,7 +413,7 @@ test.describe('String mode: tracks', () => {
     await page.getByTitle('Close').click();
     await page.getByTitle('Show effects').click();
     await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
-    await page.getByTitle('Previous track').click();
+    await page.getByTitle('Track below').click();
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
   });
 
@@ -690,7 +691,7 @@ test.describe('String mode: effects', () => {
         ),
       );
     const dry = await sharpness();
-    await page.getByTitle('Show effects').click();
+    await openTrackEffects(page);
     await dragEffect(page, 'Crush', 100);
     await expect
       .poll(sharpness, { timeout: ANALYSIS_TIMEOUT_MS })
@@ -756,7 +757,7 @@ async function openInSilence(page: Page) {
   );
   const trackId = await getFirstTrackId(page);
   await waitForBackgroundAnalysis(page, trackId);
-  await page.getByTitle('Show effects').click();
+  await openTrackEffects(page);
   await scrubTo(page, 1.35);
   await expectSharpAt(page, 1.35);
   return {

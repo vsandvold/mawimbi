@@ -1,9 +1,10 @@
+import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 /** Set by the drawer. What is selected stands beside the track's name. */
 export type StatusSlot = HTMLElement | null;
 
-type EditStatusProps = { slot: StatusSlot; name: string; detail: string };
+type EditStatusProps = { slot: StatusSlot; name: string; detail: ReactNode };
 
 /** What is selected, and what was changed about it. */
 const EditStatus = ({ slot, name, detail }: EditStatusProps) =>

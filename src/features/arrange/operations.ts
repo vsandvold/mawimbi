@@ -5,13 +5,16 @@
 import {
   type Clip,
   getPlacement,
+  hasEffect,
   isRendered,
   joinClips,
   MAX_CLIP_GAIN_DB,
+  MAX_SEND_AMOUNT,
   MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_CLIP_SECONDS,
   MIN_STRETCH,
+  type SendEffectId,
   toSongTime,
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
@@ -98,6 +101,36 @@ export function changePitch(
     recording,
     newId,
   );
+}
+
+/** More if `change` is positive, on top of what each of them has. */
+export function changeEffect(
+  clips: readonly Clip[],
+  spans: readonly NoteSpan[],
+  effectId: SendEffectId,
+  change: number,
+  recording: Recording,
+  newId: NewId = createId,
+): Clip[] | null {
+  return changeNotes(
+    clips,
+    spans,
+    (clip) => withEffect(clip, effectId, (clip[effectId] ?? 0) + change),
+    recording,
+    newId,
+  );
+}
+
+/** The most that any piece of the spans has. With that at 0, none has any. */
+export function getEffect(
+  clips: readonly Clip[],
+  spans: readonly NoteSpan[],
+  effectId: SendEffectId,
+): number {
+  const amounts = cutAtSpans(clips, spans, () => '')
+    .filter((clip) => isPieceOf(clip, spans))
+    .map((clip) => clip[effectId] ?? 0);
+  return Math.max(0, ...amounts);
 }
 
 /**
@@ -259,6 +292,13 @@ function withPitch(clip: Clip, semitones: number): Clip {
   return limited === 0 ? rest : { ...rest, semitones: limited };
 }
 
+function withEffect(clip: Clip, effectId: SendEffectId, amount: number): Clip {
+  const { [effectId]: before, ...rest } = clip;
+  void before;
+  const limited = Math.min(MAX_SEND_AMOUNT, Math.max(0, amount));
+  return limited === 0 ? rest : { ...rest, [effectId]: limited };
+}
+
 /** Longer from `begin` on, which is a time in the song. */
 function withLength(clip: Clip, ratio: number, begin: number): Clip {
   const { stretch: before = 1, fadeIn, fadeOut, ...rest } = clip;
@@ -292,6 +332,7 @@ function isUntouched(
     Math.abs(start - homeShift) < JOIN_TOLERANCE_S &&
     !gainDb &&
     !isRendered(clip) &&
+    !hasEffect(clip) &&
     !fadeIn &&
     !fadeOut
   );

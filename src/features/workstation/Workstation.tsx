@@ -9,8 +9,7 @@ import { useFileDropzone } from '../../shared/dropzone/useFileDropzone';
 import EmptyTimeline from './EmptyTimeline';
 import AgentBottomSheet from '../agent/AgentBottomSheet';
 import { useCancelAgentRequest, useIsAfterSignIn } from '../agent/useAgentChat';
-import EditBottomSheet from './EditBottomSheet';
-import EffectsBottomSheet from './EffectsBottomSheet';
+import PartBottomSheet from './PartBottomSheet';
 import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
 import RecordingBottomSheet from './RecordingBottomSheet';
@@ -95,6 +94,7 @@ const Workstation = (props: WorkstationProps) => {
   const isLyricsOpen = activeSheet === 'lyrics';
   const isEffectsOpen = activeSheet === 'effects';
   const isEditOpen = activeSheet === 'edit';
+  const openDrawer = isEffectsOpen ? 'effects' : isEditOpen ? 'edit' : null;
   const isRecordingOpen = activeSheet === 'recording';
 
   const { isDragActive, isDragAccept, isDragReject, rootProps, inputProps } =
@@ -177,12 +177,9 @@ const Workstation = (props: WorkstationProps) => {
     setActiveSheet(open ? 'lyrics' : null);
   }, []);
 
-  const handleEffectsOpenChange = useCallback((open: boolean) => {
-    setActiveSheet(open ? 'effects' : null);
-  }, []);
-
-  const handleEditOpenChange = useCallback((open: boolean) => {
-    setActiveSheet(open ? 'edit' : null);
+  /** It opens from the toolbar only. */
+  const handlePartOpenChange = useCallback((open: boolean) => {
+    if (!open) setActiveSheet(null);
   }, []);
 
   const handleRecordingOpenChange = useCallback((open: boolean) => {
@@ -254,7 +251,7 @@ const Workstation = (props: WorkstationProps) => {
                 onStopRecording={handleStopRecording}
                 pixelsPerSecond={pixelsPerSecond}
                 recordingColor={recordingColor}
-                sheet={isEffectsOpen ? 'effects' : isEditOpen ? 'edit' : null}
+                sheet={openDrawer}
                 tracks={tracks}
               />
             </Suspense>
@@ -307,20 +304,9 @@ const Workstation = (props: WorkstationProps) => {
         onHeightChange={handleContentSheetHeightChange}
         tracks={tracks}
       />
-      <EffectsBottomSheet
-        isOpen={isEffectsOpen}
-        onOpenChange={handleEffectsOpenChange}
-        onHeightChange={handleContentSheetHeightChange}
-        onDrawerChange={setActiveSheet}
-        tracks={tracks}
-        undo={undo}
-        redo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-      />
-      <EditBottomSheet
-        isOpen={isEditOpen}
-        onOpenChange={handleEditOpenChange}
+      <PartBottomSheet
+        drawer={openDrawer}
+        onOpenChange={handlePartOpenChange}
         onHeightChange={handleContentSheetHeightChange}
         onGoTo={handleGoTo}
         onDrawerChange={setActiveSheet}

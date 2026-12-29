@@ -11,8 +11,9 @@
 // Version 3 has clips at another pitch or length (spec 013, N5). A Mawimbi that
 // knows only version 2 would leave both out. The same rule holds.
 //
-// Version 4 has effects on the whole mix (spec 014, decision 6), which an older
-// Mawimbi would leave out as well.
+// Version 4 has effects on the whole mix or on clips (spec 014, decision 6). An
+// older Mawimbi would leave out the first, and call the second damaged. So does
+// one from the few hours in which version 4 had no effects on clips yet.
 
 import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import {
@@ -20,7 +21,7 @@ import {
   EFFECT_ORDER,
   type EffectAmounts,
 } from '../tracks/EffectsChain';
-import { type Clip, isRendered } from '../tracks/clips';
+import { type Clip, hasEffect, isRendered } from '../tracks/clips';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { type Track } from '../tracks/types';
 import { checkClips } from './checkClips';
@@ -39,7 +40,7 @@ import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 const FORMAT = 'mawimbi-project';
 const VERSION_WITHOUT_CLIPS = 1;
 const VERSION_WITHOUT_NOTE_SOUNDS = 2;
-const VERSION_WITHOUT_MIX_EFFECTS = 3;
+const VERSION_WITHOUT_WIDER_EFFECTS = 3;
 const VERSION = 4;
 const MAX_COLOR = 255;
 
@@ -63,9 +64,9 @@ export function formatContent(project: FileProject): string {
 
 /** The oldest that plays it right. */
 function getVersion({ tracks, mixEffects }: FileProject): number {
-  if (mixEffects) return VERSION;
   const clips = tracks.flatMap((track) => track.clips ?? []);
-  if (clips.some(isRendered)) return VERSION_WITHOUT_MIX_EFFECTS;
+  if (mixEffects || clips.some(hasEffect)) return VERSION;
+  if (clips.some(isRendered)) return VERSION_WITHOUT_WIDER_EFFECTS;
   return tracks.some((track) => track.clips !== undefined)
     ? VERSION_WITHOUT_NOTE_SOUNDS
     : VERSION_WITHOUT_CLIPS;
@@ -160,7 +161,7 @@ function parseTrack(track: unknown): FileTrack {
 
 function pickClip(clip: Clip): Clip {
   const { id, start, offset, length, ...rest } = clip;
-  const { fadeIn, fadeOut, gainDb, semitones, stretch } = rest;
+  const { fadeIn, fadeOut, gainDb, semitones, stretch, echo, space } = rest;
   return withoutUndefined({
     id,
     start,
@@ -171,6 +172,8 @@ function pickClip(clip: Clip): Clip {
     gainDb,
     semitones,
     stretch,
+    echo,
+    space,
   });
 }
 

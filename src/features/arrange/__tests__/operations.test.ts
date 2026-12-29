@@ -3,9 +3,11 @@ import { type NoteEvent } from '../../notes/events';
 import { checkClips } from '../../project/checkClips';
 import { type Clip, getClipEnd, getClips } from '../../tracks/clips';
 import {
+  changeEffect,
   changeGain,
   changeLength,
   changePitch,
+  getEffect,
   moveNotes,
   removeNotes,
   restoreNotes,
@@ -61,6 +63,27 @@ describe('removing', () => {
       [2, true],
       [3, false],
     ]);
+  });
+});
+
+describe('effects of a note', () => {
+  it('stay with it when it is changed otherwise, and stop at the ends', () => {
+    const second = (clips: Clip[]) => [note(clips, 1)];
+    const wet = changeEffect(whole(), second(whole()), 'echo', 70, RECORDING)!;
+    expect(wet.map(({ echo }) => echo)).toEqual([undefined, 70, undefined]);
+    const moved = moveNotes(wet, second(wet), 0.25, RECORDING)!;
+    const higher = changePitch(moved, second(moved), 2, RECORDING)!;
+    expect(getEffect(higher, second(higher), 'echo')).toBe(70);
+    expect(getEffect(higher, [note(higher, 0)], 'echo')).toBe(0);
+    const most = changeEffect(wet, second(wet), 'echo', 70, RECORDING)!;
+    expect(getEffect(most, place(most), 'echo')).toBe(100);
+    expect(checkClips(most, DURATION)).toBeNull();
+  });
+
+  it('leave no trace when they are taken away', () => {
+    const wet = changeEffect(whole(), place(whole()), 'space', 5, RECORDING)!;
+    expect(wet).not.toBeNull();
+    expect(changeEffect(wet, place(wet), 'space', -9, RECORDING)).toBeNull();
   });
 });
 

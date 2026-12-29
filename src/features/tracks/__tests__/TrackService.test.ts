@@ -797,6 +797,7 @@ describe('TrackService', () => {
       const original = service.retrieveAudioBuffer(trackId);
       const channel = service.retrieveChannel(trackId)!;
       channel.setEffectAmount('echo', 40);
+      vi.mocked(Tone.Channel).mockClear();
 
       service.setPitch(trackId, 1);
       expect(lastPlayed()).toBe(original);
@@ -805,7 +806,7 @@ describe('TrackService', () => {
       expect(lastPlayed()).toBe(shifted);
       expect(getSound(trackId)).toEqual({ audioBuffer: shifted, semitones: 1 });
       expect(service.retrieveChannel(trackId)).toBe(channel);
-      expect(Tone.Channel).toHaveBeenCalledOnce();
+      expect(Tone.Channel).not.toHaveBeenCalled();
       expect(channel.getEffectAmount('echo')).toBe(40);
       expect(service.retrieveAudioBuffer(trackId)).toBe(original);
     });
