@@ -161,7 +161,7 @@ const Channel = ({
       </div>
       {/* Focus follows the pointer lifecycle, not slider value events —
           why: see useChannelControls. The terminal events bubble here from
-          Radix's pointer capture; lostpointercapture covers interruptions
+          the slider; lostpointercapture covers interruptions
           (OS focus steal) that deliver neither up nor cancel. */}
       <div
         className="channel__volume"

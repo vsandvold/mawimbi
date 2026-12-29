@@ -17,8 +17,8 @@ export function useChannelControls(trackId: TrackId) {
   const solo = trackSignals?.solo.value ?? false;
 
   // Focus is driven purely by the pointer lifecycle (down → up/cancel/
-  // lost capture), never by slider value events: Radix's onValueCommit
-  // does not fire when an interaction ends without a value change (press
+  // lost capture), never by slider value events: none
+  // comes when an interaction ends without a value change (press
   // the thumb, release), which left the timeline focus stuck after a
   // plain fader tap. Deliberate tradeoff: keyboard volume changes (arrow
   // keys on the focused thumb) get no timeline lift — they have no
