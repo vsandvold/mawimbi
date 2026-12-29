@@ -69,6 +69,9 @@ const noteStart = (index: number) =>
 const toHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 const db = (ratio: number) => 20 * Math.log10(ratio);
 
+/** CI draws without a graphics card, and takes twice as long as here. */
+test.describe.configure({ timeout: 60_000 });
+
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe('the note at the beam', () => {

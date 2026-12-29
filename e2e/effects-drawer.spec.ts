@@ -41,6 +41,9 @@ async function openEffectsDrawer(page: Page) {
 const SMALL_SNAP_VIEWPORT = { width: 800, height: 400 };
 const PHONE_VIEWPORT = { width: 360, height: 640 };
 
+/** CI draws without a graphics card, and takes twice as long as here. */
+test.describe.configure({ timeout: 60_000 });
+
 for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT]) {
   test(`everything is in view and big enough at ${viewport.width} × ${viewport.height}`, async ({
     page,

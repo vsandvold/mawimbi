@@ -44,6 +44,9 @@ const SECTION_S = 16 * BEAT_S;
 const PRECISION_S = 0.05;
 const BEFORE_END_S = 0.04;
 
+/** CI draws without a graphics card, and takes twice as long as here. */
+test.describe.configure({ timeout: 60_000 });
+
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
