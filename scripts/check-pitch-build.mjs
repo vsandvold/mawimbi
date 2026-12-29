@@ -37,7 +37,7 @@ try {
   });
   await page.getByTitle('Edit notes').click();
   // It opens with the mix. The track is the next one.
-  await page.getByRole('slider', { name: 'Track' }).press('ArrowUp');
+  await page.getByTitle('Track above').click();
   const zoomOut = page.getByTitle('Zoom out');
   while (await zoomOut.isEnabled()) await zoomOut.click();
   const pitch = page.getByRole('slider', { name: 'Pitch' });

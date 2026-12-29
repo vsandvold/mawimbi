@@ -538,7 +538,7 @@ test.describe('changing tracks right of the beam', () => {
     await expectTrackInFocus(page, PAD);
     await stepTrack(page, 'down');
     await expectTrackInFocus(page, 'mix');
-    await stepTrack(page, 'down'); // goes no further
+    await expect(page.getByTitle('Track below')).toBeDisabled();
     await stepTrack(page, 'up');
     await expectTrackInFocus(page, PAD);
     await stepTrack(page, 'up');

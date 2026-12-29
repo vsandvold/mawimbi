@@ -7,7 +7,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 ## 2026-12-29 — Edit and Effects are two panels, and the mix comes first
 
 **Decision (the owner):** The row that chose between the mix or track and a part of it, and the switch between Edit and Effects, are gone. Edit and Effects are two panels, each opened from the toolbar and closed like the mixer and the lyrics. The whole mix is the first stop of the swipe right of the beam, and what a project opens with.
-**What follows from it:** What is selected is chosen only by gestures: the zoom for how much, a swipe sideways for which part, a swipe up or down for whose. For those who cannot swipe, the zoom buttons and the arrow keys on the track icon do the first and the last. The head of the panel says all of it: "Edit · Guitar", and under it "Section 2 · 16 beats".
+**What follows from it:** What is selected is chosen only by gestures: the zoom for how much, a swipe sideways for which part, a swipe up or down for whose. For those who cannot swipe, the zoom buttons and the buttons above and below the track icon do the first and the last. The head of the panel says all of it: "Edit · Guitar", and under it "Section 2 · 16 beats".
 **Moved:** the arrows could make sections begin a beat, or a phrase, earlier or later. The owner agreed to keep this under "More" in Edit: "Section earlier" and "Section later". They change what is selected and nothing one hears, so they are no undo step. In a track they take the place of "Begin here" and "End here", which are only for a whole track.
 **Chosen while building, not confirmed by the owner:**
 
@@ -21,13 +21,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-29 — The background shows which track is selected
 
-**Decision (the owner):** While Edit or Effects is open, the timeline has a slightly tinted background in the colour of the selected track. Right of the beam it is tinted more, with the icon of the track in the middle. The arrows and dots that were there are gone.
+**Decision (the owner):** While Edit or Effects is open, the timeline has a slightly tinted background in the colour of the selected track. Right of the beam it is tinted more, with the icon of the track in the middle. The dots that were there are gone. The two buttons for the next track were gone as well for some hours, and are back above and below the icon.
 **Chosen while building, not confirmed by the owner:**
 - **The tint is there as long as the drawer is open,** whatever part of the track is selected, because a swipe can change the track all that time.
 - **Every track is tinted equally strongly:** only the hue is the track's, not how light its colour is (`TrackTint`).
 - **The whole mix is grey,** with the icon of a sound wave. It has no colour.
 - **The tint goes along with the finger,** and fades in and out in 0.24 s. The icon changes when the finger lets go.
-- **The icon can be reached with the keyboard,** and the up and down arrow keys change the track. The buttons were the only way for those who cannot swipe.
+- **A swipe can begin on a button** and is then no tap on it.
+- **On a phone held sideways,** the buttons are beside the icon, because there is no height for them above and below it.
 **Source:** the owner in the project thread "Tint timeline in selected track's color".
 
 ## 2026-12-29 — Plain sliders in Edit and Effects again

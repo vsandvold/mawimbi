@@ -72,6 +72,14 @@ class TrackPlayer {
     this.update();
   }
 
+  /**
+   * To be called with every change of volume, mute or an effect. It takes
+   * effect a moment later, and would be lost if `output` fell idle before.
+   */
+  awaitChange(): void {
+    if (this.hold && !this.playback) this.releaseOutputLater();
+  }
+
   dispose(): void {
     this.transport.off('start', this.handleStart);
     this.transport.off('stop', this.stop);
@@ -143,11 +151,7 @@ class TrackPlayer {
     this.playback = null;
     if (this.timer !== null) this.context.clearInterval(this.timer);
     this.timer = null;
-    clearTimeout(this.holdTimer);
-    this.holdTimer = setTimeout(
-      () => this.releaseOutput(),
-      HOLD_SECONDS * MS_PER_SECOND,
-    );
+    this.releaseOutputLater();
   };
 
   /**
@@ -162,6 +166,14 @@ class TrackPlayer {
     this.hold.offset.value = 0;
     Tone.connect(this.hold, this.output);
     this.hold.start();
+  }
+
+  private releaseOutputLater(): void {
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(
+      () => this.releaseOutput(),
+      HOLD_SECONDS * MS_PER_SECOND,
+    );
   }
 
   private releaseOutput(): void {

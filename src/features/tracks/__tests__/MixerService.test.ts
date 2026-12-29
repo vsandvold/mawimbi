@@ -147,6 +147,7 @@ describe('AudioChannel', () => {
     player = {
       dispose: vi.fn(),
       setSound: vi.fn(),
+      awaitChange: vi.fn(),
     } as unknown as TrackPlayer;
     toneChannel = {
       mute: false,
@@ -167,6 +168,17 @@ describe('AudioChannel', () => {
 
   it('exposes the channel id', () => {
     expect(audioChannel.id).toBe('ch-1');
+  });
+
+  it.each<[string, () => void]>([
+    ['mute', () => (audioChannel.mute = false)],
+    ['solo', () => (audioChannel.solo = false)],
+    ['volume', () => (audioChannel.volume = 50)],
+    ['effects', () => audioChannel.setEffectAmount('echo', 0)],
+    ['wake', () => audioChannel.wake()],
+  ])('lets the player wait for a change of %s', (_, change) => {
+    change();
+    expect(player.awaitChange).toHaveBeenCalled();
   });
 
   describe('mute', () => {
@@ -318,7 +330,12 @@ describe('AudioChannel', () => {
 
 describe('rest', () => {
   function makeChannel() {
-    const player = { rest: vi.fn(), wake: vi.fn(), dispose: vi.fn() };
+    const player = {
+      rest: vi.fn(),
+      wake: vi.fn(),
+      dispose: vi.fn(),
+      awaitChange: vi.fn(),
+    };
     const effects = makeEffectsChain();
     const channel = new AudioChannel(
       'track-1',

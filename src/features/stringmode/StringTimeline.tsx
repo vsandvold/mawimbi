@@ -243,6 +243,10 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
             stops={stops}
             stopInFocus={stopInFocus}
             onStep={stepTrack}
+            isClaimedRef={isClaimedRef}
+            onPointerDown={gestureHandlers.handlePointerDown}
+            onPointerMove={gestureHandlers.handlePointerMove}
+            onPointerEnd={gestureHandlers.handlePointerEnd}
             style={getDrawerBottomStyle(drawerHeight)}
           />
         )}

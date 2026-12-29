@@ -268,7 +268,10 @@ test('the icon of the track is in the middle right of the beam', async ({
     .locator('.string-mode__canvas')
     .boundingBox())!;
   await expect(async () => {
-    const icon = (await trackSwitcher(page).locator('svg').boundingBox())!;
+    const icon = (await trackSwitcher(page)
+      .getByRole('img')
+      .first()
+      .boundingBox())!;
     const { now } = (await readStage(page)).params;
     const { height } = (await page
       .locator('.string-mode__canvas')

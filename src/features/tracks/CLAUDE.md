@@ -36,6 +36,8 @@ A source with a start in the past begins as soon as it can, from its given offse
 
 A browser stops working on nodes that nothing plays into. A change of volume that was under way then stays where it was, for good: a track was 2 dB too loud after a pause right after the first play. `TrackPlayer` plays silence along until a second after it stops.
 
+The end of that silence had the same trap. Tone schedules a change 0.05 s ahead, and one that was made just before the silence ended never took effect: a track that was heard again two seconds after it was silenced stayed mute. So every setter of `AudioChannel` calls `TrackPlayer.awaitChange`, which puts the end off. A change that is made after the end is not lost (measured in Chromium).
+
 ## Set a gain's `value` as well, not only its first event
 
 `setValueAtTime(0, begin)` can take effect one sample after a source that starts at `begin`. Until then the gain is 1, so one sample came through at full level: a click, and only where the sound is not at zero there. `ClipPlayback.setLevels` sets both.

@@ -373,7 +373,7 @@ test.describe('String mode: tracks', () => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    await stepTrack(page, 'up'); // goes no further
+    await expect(page.getByTitle('Track above')).toBeDisabled();
     await swipeTimeline(page, TRACK_SWIPE_PX); // nor does a swipe go further
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
 
@@ -382,7 +382,7 @@ test.describe('String mode: tracks', () => {
     // The whole mix is below the first track.
     await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
-    await stepTrack(page, 'down'); // goes no further
+    await expect(page.getByTitle('Track below')).toBeDisabled();
     await swipeTimeline(page, -TRACK_SWIPE_PX);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
   });

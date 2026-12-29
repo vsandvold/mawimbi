@@ -138,6 +138,36 @@ it('keeps its output at work for a while after it stops', () => {
   vi.useRealTimers();
 });
 
+// A change is scheduled a little ahead, and was lost when the silence ended
+// before it: a track that was heard again after two seconds stayed mute.
+it('keeps its output busy a while longer when something is changed', () => {
+  vi.useFakeTimers();
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
+  emit('start', 0.1, 0);
+  emit('pause', 0.7);
+  const hold = vi.mocked(context.createConstantSource).mock.results[0].value;
+  vi.advanceTimersByTime(990);
+  player.awaitChange();
+  vi.advanceTimersByTime(990);
+  expect(hold.disconnect).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(20);
+  expect(hold.disconnect).toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
+it('does not end the silence of a track that plays', () => {
+  vi.useFakeTimers();
+  const player = new TrackPlayer();
+  player.setSound(sound, clips);
+  emit('start', 0.1, 0);
+  player.awaitChange();
+  vi.advanceTimersByTime(5000);
+  const hold = vi.mocked(context.createConstantSource).mock.results[0].value;
+  expect(hold.disconnect).not.toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
 it('leaves the transport when it goes', () => {
   const player = new TrackPlayer();
   player.setSound(sound, clips);

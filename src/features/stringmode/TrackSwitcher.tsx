@@ -1,5 +1,5 @@
-import { AudioLines } from 'lucide-react';
-import { type CSSProperties, type KeyboardEvent } from 'react';
+import { AudioLines, ChevronDown, ChevronUp } from 'lucide-react';
+import { type CSSProperties, type RefObject } from 'react';
 import { getInstrumentIcon } from '../classification/instrumentIcons';
 import { getTrackName } from '../classification/trackName';
 import {
@@ -11,10 +11,7 @@ import { type Track } from '../tracks/types';
 import { STRING_MODE } from './flowParams';
 import { trackHue } from './trackLook';
 
-const STEP_OF_KEY: Record<string, TrackStep> = {
-  ArrowUp: 'next',
-  ArrowDown: 'previous',
-};
+type PointerHandler = (event: React.PointerEvent) => void;
 
 type TrackSwitcherProps = {
   tracks: Track[];
@@ -22,48 +19,76 @@ type TrackSwitcherProps = {
   stops: readonly FocusStop[];
   stopInFocus: FocusStop;
   onStep: (step: TrackStep) => void;
+  /** A swipe that begins on a button is a swipe as well. */
+  onPointerDown: PointerHandler;
+  onPointerMove: PointerHandler;
+  onPointerEnd: PointerHandler;
+  isClaimedRef: RefObject<boolean>;
   style?: CSSProperties;
 };
 
 /**
- * Right of the beam, while a drawer is open: the icon of the track in focus
- * (spec 014, goal 6). Touches go through it to the timeline, where a swipe
- * changes the track. The arrow keys do so here, for those who cannot swipe.
+ * Right of the beam, while a drawer is open: the icon of the track in focus,
+ * between two buttons that go to the others (spec 014, goal 6). Everywhere else
+ * touches go through to the timeline, where a swipe does the same.
  */
 const TrackSwitcher = ({
   tracks,
   stops,
   stopInFocus,
   onStep,
+  onPointerDown,
+  onPointerMove,
+  onPointerEnd,
+  isClaimedRef,
   style,
 }: TrackSwitcherProps) => {
   const track = tracks.find(({ trackId }) => trackId === stopInFocus);
-  const handleKeyDown = (event: KeyboardEvent) => {
-    const step = STEP_OF_KEY[event.key];
-    if (!step) return;
-    event.preventDefault();
-    onStep(step);
+  const index = stops.indexOf(stopInFocus);
+  const step = (direction: TrackStep) => () => {
+    if (!isClaimedRef.current) onStep(direction);
   };
   return (
     <div
       className="track-switcher"
-      role="slider"
-      tabIndex={0}
+      role="group"
       aria-label="Track"
-      aria-orientation="vertical"
-      aria-valuemin={0}
-      aria-valuemax={stops.length - 1}
-      aria-valuenow={stops.indexOf(stopInFocus)}
-      aria-valuetext={track ? getTrackName(track) : 'The whole mix'}
       data-stop={stopInFocus === WHOLE_MIX ? 'mix' : stopInFocus}
-      onKeyDown={handleKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
       style={{
         ...style,
         left: `${100 * STRING_MODE.now}%`,
         color: track && `oklch(0.8 0.17 ${trackHue(track.color)})`,
       }}
     >
-      {track ? getInstrumentIcon(track.instrument) : <AudioLines />}
+      <button
+        type="button"
+        className="track-switcher__button"
+        title="Track above"
+        disabled={index >= stops.length - 1}
+        onClick={step('next')}
+      >
+        <ChevronUp />
+      </button>
+      <span
+        className="track-switcher__icon"
+        role="img"
+        aria-label={track ? getTrackName(track) : 'The whole mix'}
+      >
+        {track ? getInstrumentIcon(track.instrument) : <AudioLines />}
+      </span>
+      <button
+        type="button"
+        className="track-switcher__button"
+        title="Track below"
+        disabled={index <= 0}
+        onClick={step('previous')}
+      >
+        <ChevronDown />
+      </button>
     </div>
   );
 };
