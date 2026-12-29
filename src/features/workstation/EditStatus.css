@@ -10,15 +10,19 @@
   text-shadow: 0 0 6px #000;
 }
 
-.edit-status__name,
+/* On a narrow phone, it takes two lines. */
 .edit-status__detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.edit-status__name {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.edit-status__name {
   color: white;
   font-size: 14px;
   font-weight: 500;
