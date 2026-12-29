@@ -41,6 +41,7 @@ class TrackPlayer {
     private readonly sends: ClipSends = NO_SENDS,
   ) {
     this.transport.on('start', this.handleStart);
+    this.transport.on('loopStart', this.handleLoop);
     this.transport.on('stop', this.stop);
     this.transport.on('pause', this.stop);
   }
@@ -82,6 +83,7 @@ class TrackPlayer {
 
   dispose(): void {
     this.transport.off('start', this.handleStart);
+    this.transport.off('loopStart', this.handleLoop);
     this.transport.off('stop', this.stop);
     this.transport.off('pause', this.stop);
     this.stop(this.context.now());
@@ -105,8 +107,19 @@ class TrackPlayer {
   private readonly handleStart = (time: number, position: number): void => {
     // Known already, see `startTransport`, or outdated by a seek since.
     if (time <= this.latestStart) return;
-    this.latestStart = time;
     this.stop(time);
+    this.begin(time, position);
+  };
+
+  /** The end of the loop gives way to its start, which nothing softens. */
+  private readonly handleLoop = (time: number, position: number): void => {
+    this.playback?.fadeAway(time);
+    this.stop(time);
+    this.begin(time, position);
+  };
+
+  private begin(time: number, position: number): void {
+    this.latestStart = time;
     this.play(time, position);
     // On a busy page this can come too late. The first clips are then late,
     // but not those that follow, nor other tracks. So it joins in later, where
@@ -118,7 +131,7 @@ class TrackPlayer {
       this.play(when, position + when - time);
       notice *= 2;
     }
-  };
+  }
 
   /** Also when the browser is at work on the moment that it begins. */
   private isTooLate(): boolean {

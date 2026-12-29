@@ -1,6 +1,6 @@
 import { type RefObject } from 'react';
-import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
+import { usePlayToggle } from '../selection/usePlayToggle';
 
 type GestureHandlers = {
   handlePointerDown: (e: React.PointerEvent) => void;
@@ -32,7 +32,7 @@ export function usePhantomHandlers({
   isUserScrubbing,
   onStopRecording,
 }: PhantomHandlersOptions) {
-  const playback = usePlaybackService();
+  const togglePlay = usePlayToggle();
   const recording = useRecordingService();
 
   // What the touch means has to be known before the scrub's own distance check
@@ -70,7 +70,7 @@ export function usePhantomHandlers({
       onStopRecording();
       return;
     }
-    playback.togglePlayback();
+    togglePlay();
   };
 
   return {

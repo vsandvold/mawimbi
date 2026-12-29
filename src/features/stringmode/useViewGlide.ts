@@ -4,6 +4,8 @@ import { smoothstep } from './flowLine';
 
 /** Long enough to follow, short enough not to wait for. */
 const GLIDE_MS = 200;
+/** Less is no jump back. */
+const MIN_JUMP_S = 0.1;
 /** Finite, because `smoothstep` takes an infinite time for none at all. */
 const LONG_AGO = -GLIDE_MS;
 
@@ -24,6 +26,7 @@ export function useViewGlide(options: ViewGlideOptions) {
   const latestRef = useRef(options);
   latestRef.current = options;
   const glideRef = useRef({ from: 0, startedAt: LONG_AGO });
+  const goalRef = useRef(0);
 
   const getShare = () => {
     const passed = performance.now() - glideRef.current.startedAt;
@@ -31,7 +34,14 @@ export function useViewGlide(options: ViewGlideOptions) {
   };
 
   const getShownTime = () => {
-    const goal = latestRef.current.getTime();
+    const { getTime, isReduced } = latestRef.current;
+    const goal = getTime();
+    const before = goalRef.current;
+    goalRef.current = goal;
+    // A loop begins again. It is no tap, but would be as sudden.
+    if (playback.isLooping && before - goal > MIN_JUMP_S && !isReduced) {
+      glideRef.current = { from: before, startedAt: performance.now() };
+    }
     const share = getShare();
     if (share === 1) return goal;
     const { from } = glideRef.current;
