@@ -4,6 +4,7 @@ import { useClassificationService } from '../classification/useClassificationSer
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { planCountIn } from '../rhythm/planCountIn';
+import { usePlayToggle } from '../selection/usePlayToggle';
 import { useTrackService } from '../tracks/useTrackService';
 
 import useKeypress from '../../shared/hooks/useKeypress';
@@ -21,14 +22,14 @@ const RECORDING_FILE_NAME = 'Recording';
 const noop = () => {};
 
 export const useSpacebarPlaybackToggle = () => {
-  const playback = usePlaybackService();
+  const togglePlay = usePlayToggle();
   const recording = useRecordingService();
   useKeypress(
     () => {
       // Prevent spacebar from toggling playback when the transport is
       // locked by the recording lifecycle (count-in or active recording).
       if (!recording.isTransportLocked) {
-        playback.togglePlayback();
+        togglePlay();
       }
     },
     { targetKey: ' ' },

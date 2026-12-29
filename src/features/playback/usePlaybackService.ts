@@ -12,7 +12,7 @@
 import { useSignals } from '@preact/signals-react/runtime';
 import { useContext } from 'react';
 import { AudioServiceContext } from '../audio/useAudioService';
-import { type PlaybackState } from './PlaybackService';
+import { type Loop, type PlaybackState } from './PlaybackService';
 
 export function usePlaybackService() {
   useSignals();
@@ -48,6 +48,10 @@ export function usePlaybackService() {
     togglePlayback: () => service.togglePlayback(),
     rewind: () => service.rewind(),
     seekTo: (time: number) => service.seekTo(time),
+    setLoop: (loop: Loop | null) => service.setLoop(loop),
+    get isLooping(): boolean {
+      return service.isLooping;
+    },
 
     // --- Engine access (for animation loops and workflow coordination) ---
 

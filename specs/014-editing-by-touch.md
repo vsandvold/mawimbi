@@ -132,7 +132,7 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 - **Only a pinch or a tap on the path changes the kind of part.** So an edit that makes a phrase longer moves neither the view nor the selection to something else, and nor does a swipe to a shorter phrase.
 - **Opening a drawer in the middle of a phrase** selects it where it is. It comes to rest with its end at the beam only after the first swipe.
 - **The ribbons get less height when a drawer opens,** as today. This follows the drawer as it slides, without a jump, and Edit and Effects are equally high, so going from one to the other moves nothing.
-- **Playing moves on from the beam,** also with a part selected. "Hear it" in the drawer plays the part.
+- **Play is about the selected part** (changed by the owner on 2026-12-29): it begins at its start and stops at its end, or repeats it. With everything selected, it moves on from the beam.
 - **Reduced motion:** ribbons lie level at the close zoom, as today. Zoomed out, the picture changes only with the position, and settles without animation.
 
 ### 3. Drawing further back

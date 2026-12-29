@@ -4,6 +4,21 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — Play is about the selected part while Edit or Effects is open
+
+**Decision (the owner):** With Edit or Effects open, Play goes back to the start of the selected part, and can repeat it. Before, it went on from the beam (spec 014, decision 2).
+**Chosen while building, not confirmed by the owner:**
+
+- **Without the loop, it stops at the end of the part,** where the beam rests anyway, so the same part is still selected.
+- **With the whole track or the whole mix selected, Play goes on from the beam.** Going back to the beginning after each pause would lose one's place, and Rewind does that already.
+- **The loop is a button in the group with Play,** there only while one of the panels is open, and off at first. It can be switched while playing.
+- **What is selected is what repeats,** also after a pinch, a swipe or a change of track. Edits do not interrupt it. When the panel closes, the song plays on.
+- **A phrase or section of a track repeats in whole beats,** with the pause after it up to a full bar, or up to where the next one begins. Otherwise it would come back out of time.
+- **"Hear it" stays:** it has two beats before and one after, and "Alone".
+
+**How:** Tone's transport loops, which is exact to a few ms. A timer that seeks would be late by a different amount each time. `TrackPlayer` listens to `loopStart`, `PlaybackService` keeps the times right for what is drawn, and `usePartPlayback` says what repeats.
+**Source:** the owner in the project thread "Play and loop the selected part".
+
 ## 2026-12-29 — Edit and Effects are two panels, and the mix comes first
 
 **Decision (the owner):** The row that chose between the mix or track and a part of it, and the switch between Edit and Effects, are gone. Edit and Effects are two panels, each opened from the toolbar and closed like the mixer and the lyrics. The whole mix is the first stop of the swipe right of the beam, and what a project opens with.

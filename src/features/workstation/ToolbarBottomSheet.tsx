@@ -133,6 +133,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
       <FloatingToolbar
         isEmpty={isEmpty}
         isRecordingOpen={isRecordingOpen}
+        isPartSelected={isEffectsOpen || isEditOpen}
         isRecordingLocked={isRecordingLocked}
         onRewind={onRewind}
         onToggleRecording={onToggleRecording}

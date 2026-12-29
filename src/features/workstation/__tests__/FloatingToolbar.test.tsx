@@ -13,6 +13,7 @@ const mockToggleRecording = vi.fn();
 const defaultProps = {
   isEmpty: false,
   isRecordingOpen: false,
+  isPartSelected: false,
   isRecordingLocked: false,
   onRewind: mockRewind,
   onToggleRecording: mockToggleRecording,
@@ -108,4 +109,16 @@ it('applies floating-button-group class', () => {
 
   const toolbar = container.querySelector('.floating-toolbar');
   expect(toolbar).toHaveClass('floating-button-group');
+});
+
+it('offers the loop only while a part is selected', () => {
+  const { queryByTitle, getByTitle, rerender } = render(
+    <FloatingToolbar {...defaultProps} />,
+  );
+  expect(queryByTitle('Loop')).toBeNull();
+  rerender(<FloatingToolbar {...defaultProps} isPartSelected />);
+  expect(getByTitle('Loop')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(getByTitle('Loop'));
+  expect(getByTitle('Loop')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(getByTitle('Loop'));
 });

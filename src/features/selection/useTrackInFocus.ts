@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { type Track, type TrackId } from '../tracks/types';
 import { resetExtent } from './extent';
 import { keepSelection } from './keptSelection';
+import { resetLoop } from './loopMode';
 import {
   getTrackInFocus,
   replaceTrackInFocus,
@@ -45,6 +46,7 @@ export function useKeepTrackInFocus(tracks: Track[]): void {
       resetFocus();
       keepSelection(null);
       resetExtent();
+      resetLoop();
     },
     [],
   );
