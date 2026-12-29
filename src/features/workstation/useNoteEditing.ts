@@ -83,9 +83,13 @@ import {
   type PartValues,
   toTimeSteps,
 } from './partChanges';
-import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
 import { type Outcome, usePartChanges } from './usePartChanges';
+import {
+  getLoopOnBeat,
+  useListening,
+  usePartPlayback,
+} from './usePartPlayback';
 import { useTrackArranging } from './useTrackArranging';
 
 const UNIT_LABELS: Record<EventUnit, string> = {
@@ -97,6 +101,8 @@ const LEAD_IN_BEATS = 2;
 const TAIL_BEATS = 1;
 /** Of a long selection, only its beginning is played. */
 const MAX_AUDITION_BEATS = 16;
+/** What a phrase or a section that repeats is a multiple of. */
+const BAR_BEATS = 4;
 const MESSAGE_KEY = 'edit-notes';
 const NO_NOTE = -1;
 
@@ -143,7 +149,10 @@ export function useNoteEditing({
   const edit = useProjectEdit();
   const message = useMessage();
   const { soundNote } = useTrackService();
-  const { isAuditioning, audition, cancel } = useAudition(onGoTo);
+  const listening = useListening(onGoTo);
+  const { isAuditioning, isLooping, audition, cancel } = listening;
+  /** The beam moves meanwhile, but not what is selected. */
+  const isKept = isAuditioning || isLooping;
   const { events, unit, analysis } = useNoteEvents(track);
   const isRefining = useFinerNotes(trackId, analysis?.melody);
   const clips = useClips(track);
@@ -160,7 +169,7 @@ export function useNoteEditing({
     [events, clips, duration, homeShift],
   );
   const currentIndex = usePlaybackPosition((time) => {
-    const isPinned = pin && (isAuditioning || pin.time === time);
+    const isPinned = pin && (isKept || pin.time === time);
     const note =
       (isPinned && findNoteAgain(notes, pin.current)) ||
       findNoteAt(notes, time);
@@ -169,7 +178,7 @@ export function useNoteEditing({
   const current = notes[currentIndex] ?? null;
   const isPinned =
     usePlaybackPosition((time) =>
-      pin && (isAuditioning || pin.time === time) ? 1 : 0,
+      pin && (isKept || pin.time === time) ? 1 : 0,
     ) === 1;
 
   const grid = useMemo<Grid>(
@@ -252,9 +261,9 @@ export function useNoteEditing({
     });
   };
 
-  /** What is changed of a whole track is heard anyway while it plays. */
+  /** What is changed of a whole track, or in a loop, is heard anyway. */
   const isPlayedThrough = () =>
-    width === 'all' && playback.isPlaying && !isAuditioning;
+    isLooping || (width === 'all' && playback.isPlaying && !isAuditioning);
 
   const semitones = track.pitchSemitones ?? ORIGINAL_PITCH;
   const heardTracks = useMemo(() => [track], [track]);
@@ -476,6 +485,34 @@ export function useNoteEditing({
     ]);
 
   const isEditable = duration > 0 && (width === 'all' || current !== null);
+  const nextStart = part
+    ? (parts[parts.indexOf(part) + 1]?.start ?? null)
+    : null;
+  usePartPlayback({
+    listening,
+    // With something to place, the beam says where.
+    span: isEditable && !placing ? span : null,
+    loop:
+      width === 'all' || !isOnBeat || beats.length < 2
+        ? span
+        : (part?.counted ??
+          getLoopOnBeat(
+            span,
+            beats,
+            width === 'note' ? 1 : BAR_BEATS,
+            nextStart,
+          )),
+    isWhole: width === 'all',
+    rest:
+      width !== 'all' && selected.length > 0
+        ? getTrackRest(notes, toPart(selected), width)
+        : span.end,
+    onKeep: (time) => {
+      landingRef.current = time;
+      if (selected.length > 0) pinTo(selected, time);
+    },
+    onGoTo,
+  });
   const isSearching = events === null || isRefining;
 
   /** The selection follows the beam, which has to rest for that. */
@@ -586,6 +623,8 @@ export function useNoteEditing({
     onChange: (kind, value) => {
       const [note] = selected;
       if (kind !== 'pitch' || width !== 'note' || !note) return;
+      // It is heard in the loop, once the finger lifts.
+      if (playback.isPlaying) return;
       const { event, to, gainDb } = note;
       soundNote(trackId, {
         offset: event.start,
@@ -603,7 +642,7 @@ export function useNoteEditing({
     // To show where it would go.
     whole: placing?.span ?? (width === 'all' ? (changes.span ?? whole) : null),
     changed: changes.span,
-    isLit: isAuditioning || !playback.isPlaying,
+    isLit: isKept || !playback.isPlaying,
     semitones,
   });
 

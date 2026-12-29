@@ -9,10 +9,13 @@ const CHECK_MS = 20;
 type Audition = {
   /** The only track to be heard, or `null` for the mix. */
   aloneTrackId: TrackId | null;
-  from: number;
+  /** `null` to go on from where it is. */
+  from: number | null;
   to: number;
   /** Where the beam goes back to. */
   landing: number;
+  /** What becomes of it when the drawer closes. It returns by default. */
+  onClose?: 'return' | 'stay';
 };
 
 /**
@@ -24,16 +27,20 @@ export function useAudition(onSeekTo: (time: number) => void) {
   const { setAlone } = useTrackService();
   const [isAuditioning, setIsAuditioning] = useState(false);
   const stopRef = useRef<((landing: 'return' | 'stay') => void) | null>(null);
+  const onCloseRef = useRef<'return' | 'stay'>('return');
   const onSeekToRef = useRef(onSeekTo);
   onSeekToRef.current = onSeekTo;
 
   const audition = useCallback(
-    ({ aloneTrackId, from, to, landing }: Audition) => {
+    ({ aloneTrackId, from, to, landing, onClose = 'return' }: Audition) => {
       stopRef.current?.('stay');
-      playback.pause();
+      onCloseRef.current = onClose;
       setAlone(aloneTrackId);
-      onSeekToRef.current(from);
-      playback.play();
+      if (from !== null) {
+        playback.pause();
+        onSeekToRef.current(from);
+        playback.play();
+      }
       const epoch = playback.commandEpoch;
 
       const check = () => {
@@ -63,7 +70,9 @@ export function useAudition(onSeekTo: (time: number) => void) {
 
   /** Ends it at once, and goes back. */
   const cancel = useCallback(() => stopRef.current?.('return'), []);
-  useEffect(() => cancel, [cancel]);
+  /** Plays on as if nobody had asked for an end. */
+  const release = useCallback(() => stopRef.current?.('stay'), []);
+  useEffect(() => () => stopRef.current?.(onCloseRef.current), []);
 
-  return { isAuditioning, audition, cancel };
+  return { isAuditioning, audition, cancel, release };
 }

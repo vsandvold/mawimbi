@@ -145,6 +145,13 @@ export class ClipPlayback {
     this.nextIndex = 0;
   }
 
+  /** Like `stop`, but what sounds then is not cut off with a click. */
+  fadeAway(when: number): void {
+    for (const voice of this.voices) this.fadeOut(voice, when);
+    this.segments = [];
+    this.nextIndex = 0;
+  }
+
   private toSegments({ recording }: ClipSound, clips: Clip[]): Segment[] {
     const length = Math.round(recording.duration * this.sampleRate);
     return toSegments(clips, length, this.sampleRate).filter(

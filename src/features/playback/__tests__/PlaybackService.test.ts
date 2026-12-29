@@ -487,4 +487,58 @@ describe('PlaybackService', () => {
       expect(service.getHeardTime()).toBe(2);
     });
   });
+
+  describe('loop', () => {
+    const DELAY_S = 0.2;
+    const transport = Tone.getTransport();
+    const goBack = () => {
+      for (const [name, listener] of vi.mocked(transport.on).mock.calls) {
+        if (name === 'loopStart') (listener as () => void)();
+      }
+    };
+
+    beforeEach(() => {
+      service = new PlaybackService(transport, () => DELAY_S);
+      service.setTotalTime(20);
+      service.seekTo(5);
+      service.play();
+      service.setLoop({ start: 4, end: 8 });
+    });
+
+    it('is played by the transport until it is taken back', () => {
+      expect(transport).toMatchObject({ loop: true, loopStart: 4, loopEnd: 8 });
+      expect(transport.seconds).toBe(5);
+      service.setLoop(null);
+      expect(transport.loop).toBe(false);
+    });
+
+    it('never reads a position that is behind its end', () => {
+      transport.seconds = 8.03;
+      expect(service.getEngineTime()).toBeCloseTo(4.03);
+    });
+
+    it('hears its end while its start is on the way to the speaker', () => {
+      transport.seconds = 7.9;
+      expect(service.getHeardTime()).toBeCloseTo(7.7);
+      transport.seconds = 4.05;
+      goBack();
+      expect(service.getHeardTime()).toBeCloseTo(7.85);
+      transport.seconds = 4.3;
+      expect(service.getHeardTime()).toBeCloseTo(4.1);
+    });
+
+    it('begins at its start when another one is set elsewhere', () => {
+      service.setLoop({ start: 10, end: 12 });
+      expect(transport.seconds).toBe(10);
+      expect(service.isLooping).toBe(true);
+    });
+
+    it('ends with a seek to somewhere else', () => {
+      service.seekTo(6);
+      expect(service.isLooping).toBe(true);
+      service.seekTo(9);
+      expect(service.isLooping).toBe(false);
+      expect(transport.seconds).toBe(9);
+    });
+  });
 });

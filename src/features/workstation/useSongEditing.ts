@@ -64,9 +64,9 @@ import {
   type PartValues,
   toTimeSteps,
 } from './partChanges';
-import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
 import { type Outcome, usePartChanges } from './usePartChanges';
+import { useListening, usePartPlayback } from './usePartPlayback';
 import { FINE_STEP_S } from './useTrackArranging';
 
 const LEAD_IN_BEATS = 2;
@@ -113,7 +113,8 @@ export function useSongEditing({
   const edit = useProjectEdit();
   const message = useMessage();
   const getParts = useParts();
-  const { isAuditioning, audition, cancel } = useAudition(onGoTo);
+  const listening = useListening(onGoTo);
+  const { isAuditioning, isLooping, audition, cancel } = listening;
   const { extent, sectionShift, setExtent, shiftSections } = useExtent();
   const isAll = extent.width === 'all';
   // An edit or an undo takes away what was to be placed.
@@ -133,10 +134,12 @@ export function useSongEditing({
     return [{ start, end, count: beats.length - 1 }];
   }, [isAll, grid, beats, extent]);
 
-  // While a cut is played, the beam moves, but not what is selected.
+  // While a cut or a part is played, the beam moves, but not what is selected.
   const restRef = useRef(playback.transportTime);
   const index = usePlaybackPosition((time) =>
-    parts.indexOf(findPartAt(parts, isAuditioning ? restRef.current : time)!),
+    parts.indexOf(
+      findPartAt(parts, isAuditioning || isLooping ? restRef.current : time)!,
+    ),
   );
   const part = parts[index];
   const { start, end } = part;
@@ -166,8 +169,9 @@ export function useSongEditing({
     });
   };
 
-  /** What is changed of the whole mix is heard anyway while it plays. */
-  const isPlayedThrough = () => isAll && playback.isPlaying && !isAuditioning;
+  /** What is changed of the whole mix, or in a loop, is heard anyway. */
+  const isPlayedThrough = () =>
+    isLooping || (isAll && playback.isPlaying && !isAuditioning);
 
   // Every edit is heard where it was made, and so is its undo.
   const isHeard = useIsHeard(tracks);
@@ -186,8 +190,10 @@ export function useSongEditing({
     cutRef.current = null;
     const end = hear + AFTER_CUT_BEATS * beat;
     const shown = isAll ? null : findPartAt(parts, show);
+    // What repeats is then the part where it was moved to.
+    if (isLooping && shown) restRef.current = getRest(shown);
     listenRef.current({ start: hear, end }, shown && getRest(shown));
-  }, [tracks, isHeard, start, beat, parts, isAll]);
+  }, [tracks, isHeard, start, beat, parts, isAll, isLooping]);
 
   const kept = placing ?? part;
   useLayoutEffect(
@@ -405,6 +411,18 @@ export function useSongEditing({
   };
 
   const isEmpty = end <= start;
+  const all = { start: 0, end: playback.totalTime };
+  usePartPlayback({
+    listening,
+    // With something to place, the beam says where.
+    span: isEmpty || placing ? null : isAll ? all : part,
+    isWhole: isAll,
+    rest: isAll ? all.end : getRest(part),
+    onKeep: (time) => {
+      restRef.current = time;
+    },
+    onGoTo,
+  });
   const why = placing
     ? 'Place it first'
     : isLoading

@@ -11,6 +11,7 @@ vi.mock('../playClips', () => ({
     schedule: vi.fn(),
     exchange: vi.fn(),
     stop: vi.fn(),
+    fadeAway: vi.fn(),
   })),
   NO_SENDS: { echo: null, space: null },
   SCHEDULE_INTERVAL_SECONDS: 1,
@@ -201,4 +202,13 @@ it('does not play while it rests', () => {
   expect(playClips).not.toHaveBeenCalled();
   player.wake();
   expect(playClips).not.toHaveBeenCalled();
+});
+
+it('goes back to the start of a loop at the very moment that it ends', () => {
+  new TrackPlayer().setSound(sound, clips);
+  emit('start', 0.1, 3);
+  emit('loopStart', 1.1, 3);
+  expect(playbacks()[0].fadeAway).toHaveBeenCalledWith(1.1);
+  expect(playClips).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4, 6)).toEqual([3, 1.1]);
 });

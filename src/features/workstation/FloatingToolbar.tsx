@@ -1,12 +1,16 @@
-import { Mic, Pause, Play, SkipBack } from 'lucide-react';
+import { Infinity as Loop, Mic, Pause, Play, SkipBack } from 'lucide-react';
 import { Button } from '../../shared/ui/button';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
+import { useLoopMode } from '../selection/useLoopMode';
+import { usePlayToggle } from '../selection/usePlayToggle';
 import './FloatingToolbar.css';
 
 type FloatingToolbarProps = {
   isEmpty: boolean;
   isRecordingOpen: boolean;
+  /** While Edit or Effects is open, Play is about the selected part. */
+  isPartSelected: boolean;
   /** True while counting in or actively recording. Workstation's own
    *  isCountingIn/isRecording state, not the service's isTransportLocked —
    *  that signal only flips after RecordingService.startCountIn() runs
@@ -22,11 +26,14 @@ type FloatingToolbarProps = {
 };
 
 const FloatingToolbar = (props: FloatingToolbarProps) => {
-  const { isPlaying, togglePlayback } = usePlaybackService();
+  const { isPlaying } = usePlaybackService();
+  const togglePlay = usePlayToggle();
+  const { isLoopOn, toggleLoop } = useLoopMode();
   const { isTransportLocked, recordingState } = useRecordingService();
   const {
     isEmpty,
     isRecordingOpen,
+    isPartSelected,
     isRecordingLocked,
     onRewind,
     onToggleRecording,
@@ -35,6 +42,19 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
 
   return (
     <div className="floating-toolbar floating-button-group">
+      {isPartSelected && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="button floating-toolbar__button--loop"
+          title="Loop"
+          aria-pressed={isLoopOn}
+          onClick={toggleLoop}
+          disabled={isEmpty || isTransportLocked}
+        >
+          <Loop />
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"
@@ -50,7 +70,7 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
         size="icon-lg"
         className="button floating-toolbar__button--play"
         title={isPlaying ? 'Pause' : 'Play'}
-        onClick={togglePlayback}
+        onClick={togglePlay}
         disabled={isEmpty || isTransportLocked}
       >
         {isPlaying ? <Pause /> : <Play />}

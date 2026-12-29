@@ -14,9 +14,19 @@ export type PlaybackState = 'stopped' | 'playing' | 'paused';
 type Transport = StartableTransport & {
   stop: () => void;
   pause: () => void;
+  on: (event: 'loopStart', callback: () => void) => void;
   seconds: number;
   state: string;
+  loop: boolean;
+  loopStart: unknown;
+  loopEnd: unknown;
 };
+
+/** Tone counts in ticks, 2.6 ms each, and may begin a loop that much early. */
+const ROUNDING_S = 0.01;
+
+/** In seconds of the song. */
+export type Loop = { start: number; end: number };
 
 class PlaybackService {
   // --- Private signals (only the service writes these) ---
@@ -56,10 +66,17 @@ class PlaybackService {
   readonly getOutputDelay: () => number;
   // Where the sound now playing began. Nothing before it is ever heard.
   private playedFrom = 0;
+  private loop: Loop | null = null;
+  /** Whether what was heard before the start of the loop was its end. */
+  private hasLooped = false;
 
   constructor(transport: Transport, getOutputDelay: () => number = () => 0) {
     this.transport = transport;
     this.getOutputDelay = getOutputDelay;
+    transport.on('loopStart', () => {
+      this.hasLooped = true;
+      this.playedFrom = this.loop?.start ?? 0;
+    });
     this._isPlaying = computed(() => this._playbackState.value === 'playing');
     this.signals = {
       playbackState: this._playbackState,
@@ -117,6 +134,7 @@ class PlaybackService {
     }
 
     this.playedFrom = this.getEngineTime();
+    this.hasLooped = false;
     this._playbackState.value = 'playing';
     // Skip starting the transport if it is already running.  During
     // recording, startOverdubRecording() starts the transport before
@@ -170,14 +188,49 @@ class PlaybackService {
     this.setEngineTime(time);
   }
 
+  /**
+   * Plays this part again and again, until `null` or a seek to somewhere else.
+   * What plays outside of it goes to its start at once.
+   */
+  setLoop(loop: Loop | null): void {
+    if (loop?.start === this.loop?.start && loop?.end === this.loop?.end) {
+      return;
+    }
+    const position = this.getEngineTime();
+    this.loop = null;
+    this.hasLooped = false;
+    this.transport.loop = false;
+    if (!loop) {
+      this.playedFrom = Math.min(this.playedFrom, position);
+      return;
+    }
+    if (!isInside(loop, position)) this.seekTo(loop.start);
+    this.loop = loop;
+    this.transport.loopStart = loop.start;
+    this.transport.loopEnd = loop.end;
+    this.transport.loop = true;
+  }
+
+  get isLooping(): boolean {
+    return this.loop !== null;
+  }
+
   // --- Engine access ---
 
   getEngineTime(): number {
     // Tone adds up fractions, so after a stop it can read just below zero.
-    return Math.max(0, this.transport.seconds);
+    const position = Math.max(0, this.transport.seconds);
+    if (!this.loop || !this.isPlaying || position < this.loop.end) {
+      return position;
+    }
+    // Tone goes back only the next time that its timer runs.
+    const { start, end } = this.loop;
+    return start + ((position - end) % (end - start));
   }
 
   setEngineTime(time: number): void {
+    if (this.loop && !isInside(this.loop, time)) this.setLoop(null);
+    this.hasLooped = false;
     this.playedFrom = time;
     this.transport.seconds = time;
   }
@@ -191,7 +244,13 @@ class PlaybackService {
   getHeardTime(): number {
     const position = this.getEngineTime();
     if (!this.isPlaying) return position;
-    const heard = Math.max(this.playedFrom, position - this.getOutputDelay());
+    const played = position - this.getOutputDelay();
+    if (this.loop && this.hasLooped && played < this.loop.start) {
+      // The end of the last time is still on its way to the speaker.
+      const { start, end } = this.loop;
+      return Math.max(start, end - (start - played));
+    }
+    const heard = Math.max(this.playedFrom, played);
     // A take that ends has put the position back to where it began, which is
     // just before `playedFrom`.
     return Math.min(position, heard);
@@ -210,6 +269,7 @@ class PlaybackService {
   // --- Reset (used in tests and when navigating away) ---
 
   reset(): void {
+    this.setLoop(null);
     this._playbackState.value = 'stopped';
     this._transportTime.value = 0;
     this._totalTime.value = 0;
@@ -241,6 +301,10 @@ class PlaybackService {
       this._transportTime.value >= this._totalTime.value
     );
   }
+}
+
+function isInside({ start, end }: Loop, time: number): boolean {
+  return time >= start - ROUNDING_S && time < end;
 }
 
 export default PlaybackService;
