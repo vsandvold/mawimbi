@@ -133,8 +133,9 @@ test.describe('the note at the beam', () => {
 
   test('is the last one heard after a pause', async ({ page }) => {
     await openMelody(page);
-    await openSheet(page);
+    // With the sheet open, only the selected note would play.
     await page.getByTitle('Play', { exact: true }).click();
+    await openSheet(page);
     await expect.poll(() => getEngineTime(page)).toBeGreaterThan(1.2);
     await page.getByTitle('Pause').click();
     const time = await getEngineTime(page);
