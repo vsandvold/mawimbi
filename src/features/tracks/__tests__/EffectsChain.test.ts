@@ -396,6 +396,8 @@ describe('per-track isolation', () => {
   /** Made first (`MixBus`). */
   const GAINS_OF_THE_MIX = 4;
   const OTHER_PLAYER = GAINS_OF_THE_MIX + GAINS_PER_TRACK;
+  /** Each track has one, and one more for the reverb of its parts. */
+  const OTHER_CHANNEL = 2;
   let mixer: MixerService;
 
   beforeEach(() => {
@@ -411,7 +413,8 @@ describe('per-track isolation', () => {
 
     // What each track's player goes into
     const otherPlayer = vi.mocked(Tone.Gain).mock.results[OTHER_PLAYER].value;
-    const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
+    const otherChannel = vi.mocked(Tone.Channel).mock.results[OTHER_CHANNEL]
+      .value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
 
@@ -423,7 +426,8 @@ describe('per-track isolation', () => {
 
     // What each track's player goes into
     const otherPlayer = vi.mocked(Tone.Gain).mock.results[OTHER_PLAYER].value;
-    const otherChannel = vi.mocked(Tone.Channel).mock.results[1].value;
+    const otherChannel = vi.mocked(Tone.Channel).mock.results[OTHER_CHANNEL]
+      .value;
     expect(otherPlayer.chain).toHaveBeenLastCalledWith(otherChannel);
   });
 

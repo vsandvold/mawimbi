@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_EFFECT_AMOUNTS } from '../../tracks/EffectsChain';
-import { getMaxTailSeconds } from '../mixTail';
+import { getClipTailSeconds, getMaxTailSeconds } from '../mixTail';
 import { finishMix } from '../renderMix';
 
 const mix = (...samples: number[]) => Float32Array.from(samples);
@@ -58,5 +58,17 @@ describe('getMaxTailSeconds', () => {
   it('grows with the feedback and with a slower tempo', () => {
     expect(tail({ echo: 100 })).toBeGreaterThan(tail({ echo: 10 }));
     expect(tail({ echo: 50 }, 60)).toBeCloseTo(4 * tail({ echo: 50 }));
+  });
+});
+
+describe('getClipTailSeconds', () => {
+  it('is as long as the longer of both effects', () => {
+    const slow = { subdivision: 'quarter', bpm: 40 } as const;
+    expect(getClipTailSeconds({}, slow)).toBe(0);
+    const space = getClipTailSeconds({ space: 1 }, slow);
+    const echo = getClipTailSeconds({ echo: 1 }, slow);
+    expect(space).toBeGreaterThan(4);
+    expect(echo).toBeGreaterThan(space);
+    expect(getClipTailSeconds({ echo: 1, space: 1 }, slow)).toBe(echo);
   });
 });

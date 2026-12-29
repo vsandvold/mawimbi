@@ -4,6 +4,7 @@ import {
   uploadAudioFile,
   EARLY_BURST_AUDIO_14S,
 } from './fixtures';
+import { openTrackEffects } from './helpers/editSheet';
 import { effectSlider } from './helpers/effectSlider';
 import type { Page } from '@playwright/test';
 import { waitForRibbons } from './helpers/stringMode';
@@ -83,7 +84,7 @@ test.describe('Effects offline render context isolation', () => {
 
     expect(await loudestMoment(page, trackId)).toBeLessThan(EARLY_S);
 
-    await page.getByTitle('Show effects').click();
+    await openTrackEffects(page);
     await page.waitForTimeout(350);
     await page.locator('.floating-toolbar').getByTitle('Rewind').click();
     await page.getByTitle('Play').click();

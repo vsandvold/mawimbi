@@ -2,7 +2,14 @@
 // the recording simply runs on, and with a short fade at every other edge.
 
 import * as Tone from 'tone';
-import { getClipEnd, isRendered, joinClips, type Clip } from './clips';
+import {
+  getClipEnd,
+  isRendered,
+  joinClips,
+  type Clip,
+  type SendEffectId,
+} from './clips';
+import { getMixLevels, mapEchoAmount, mapSpaceAmount } from './EffectsChain';
 
 /** Short enough not to be heard as a fade, long enough not to click. */
 export const EDGE_FADE_SECONDS = 0.01;
@@ -19,6 +26,8 @@ export type Segment = {
   fadeIn: number;
   fadeOut: number;
   gain: number;
+  /** How much of it goes into the echo and the reverb, as factors. */
+  sends: Record<SendEffectId, number>;
   /** The key of the rendered piece to play instead of the recording. */
   piece?: string;
 };
@@ -78,6 +87,7 @@ function toSegment(
     fadeIn: Math.min(toSamples(clip.fadeIn ?? 0), length),
     fadeOut: Math.min(toSamples(clip.fadeOut ?? 0), length),
     gain: Tone.dbToGain(clip.gainDb ?? 0),
+    sends: getSends(clip),
   };
 
   // Where the recording itself begins or ends, it sounds as it was recorded.
@@ -107,6 +117,18 @@ function toPieceSegment(clip: Clip, sampleRate: number): Segment {
     fadeIn: Math.min(fadeIn ? toSamples(fadeIn) : startFade, length),
     fadeOut: Math.min(fadeOut ? toSamples(fadeOut) : edgeFade, length),
     gain: Tone.dbToGain(clip.gainDb ?? 0),
+    sends: getSends(clip),
     piece: getPieceKey(clip),
+  };
+}
+
+/**
+ * As loud as the same amount makes it on a whole track. The part itself is not
+ * turned down for it, or it would step back behind its neighbours.
+ */
+function getSends({ echo = 0, space = 0 }: Clip): Record<SendEffectId, number> {
+  return {
+    echo: getMixLevels(mapEchoAmount(echo).wet).wet,
+    space: getMixLevels(mapSpaceAmount(space).wet).wet,
   };
 }

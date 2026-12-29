@@ -421,6 +421,12 @@ export function mapSpaceAmount(amount: number): { wet: number } {
   return { wet: normalize(amount) * SPACE_MAX_WET };
 }
 
+/** Equal power, as Tone mixes an effect with the sound that goes into it. */
+export function getMixLevels(wet: number): { dry: number; wet: number } {
+  const angle = (wet * Math.PI) / 2;
+  return { dry: Math.cos(angle), wet: Math.sin(angle) };
+}
+
 export function mapEchoAmount(amount: number): {
   wet: number;
   feedback: number;

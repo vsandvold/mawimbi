@@ -8,11 +8,12 @@ import {
   SET_TRACK_ECHO_SYNC,
 } from '../../project/projectPageReducer';
 import { type Track, type TrackId } from '../../tracks/types';
-import EffectsBottomSheet from '../EffectsBottomSheet';
+import PartBottomSheet from '../PartBottomSheet';
 import {
-  getTrackInFocus,
-  isMixInFocus,
+  type FocusStop,
   setTrackInFocus,
+  stepFocus,
+  WHOLE_MIX,
 } from '../../selection/trackInFocus';
 
 vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
@@ -47,8 +48,10 @@ const others = {
 function renderDrawer(tracks: Track[], activeTrackId?: TrackId) {
   setTrackInFocus(activeTrackId ?? tracks[0].trackId);
   return render(
-    <EffectsBottomSheet
-      isOpen
+    <PartBottomSheet
+      drawer="effects"
+      onGoTo={vi.fn()}
+      beats={[]}
       onOpenChange={vi.fn()}
       onHeightChange={vi.fn()}
       {...others}
@@ -197,31 +200,30 @@ describe('Echo subdivision control', () => {
 });
 
 describe('The whole mix', () => {
-  const goToMix = () => userEvent.click(screen.getByTitle('The whole mix'));
+  const STOPS: FocusStop[] = [WHOLE_MIX, 'track-1'];
+  const goToMix = () => act(() => stepFocus(STOPS, 'previous'));
+  const goToTrack = () => act(() => stepFocus(STOPS, 'next'));
   const getEcho = () => screen.getByRole('slider', { name: 'Echo' });
 
-  it('is the stop before the first track', async () => {
-    renderDrawer([mockTrack({ trackId: 'track-1' })]);
-    await goToMix();
-    expect(isMixInFocus()).toBe(true);
+  it('says so, and nothing about a tempo', () => {
+    renderDrawer([
+      mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 4 } }),
+    ]);
+    goToMix();
     expect(screen.getByText('The whole mix')).toBeInTheDocument();
-    expect(screen.getByTitle('Previous track')).toBeDisabled();
-
-    await userEvent.click(screen.getByTitle('Next track'));
-    expect(isMixInFocus()).toBe(false);
-    expect(getTrackInFocus()).toBe('track-1');
+    expect(screen.queryByRole('group', { name: 'Echo sync' })).toBeNull();
   });
 
   it('gets the change of a slider, and no track does', async () => {
     renderDrawer([mockTrack({ trackId: 'track-1' })]);
-    await goToMix();
+    goToMix();
     act(() => getEcho().focus());
     await userEvent.keyboard('{ArrowRight}');
     expect(getEcho()).toHaveAttribute('aria-valuenow', '5');
     expect(mockEdit).toHaveBeenCalledExactlyOnceWith([
       [SET_MIX_EFFECT, { effectId: 'echo', amount: 5 }],
     ]);
-    await userEvent.click(screen.getByTitle('Next track'));
+    goToTrack();
     expect(getEcho()).toHaveAttribute('aria-valuenow', '0');
     // It was saved already.
     expect(mockEdit).toHaveBeenCalledOnce();

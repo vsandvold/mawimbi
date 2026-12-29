@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { getTiming, type Part, type Span } from '../arrange/arrangeParts';
 import {
   type ArrangedClips,
+  changeSongEffect,
   changeSongGain,
   copyTime,
+  getSongEffect,
   moveTime,
   removeTime,
   repeatTime,
@@ -29,7 +31,12 @@ import {
   SET_TRACK_CLIPS,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import { type Clip, getClipEnd, getClips } from '../tracks/clips';
+import {
+  type Clip,
+  getClipEnd,
+  getClips,
+  type SendEffectId,
+} from '../tracks/clips';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
@@ -83,6 +90,8 @@ type SongEditingOptions = {
   beats: readonly number[];
   isOnBeat: boolean;
   movedByHand: MovedByHand;
+  /** Whether a finger can hold it, as in Edit. */
+  isHoldable: boolean;
   /** What is about to be moved or copied, if anything is. */
   placing: SongPlacing | null;
   onPlacingChange: (placing: SongPlacing | null) => void;
@@ -98,6 +107,7 @@ export function useSongEditing({
   beats,
   isOnBeat,
   movedByHand,
+  isHoldable,
   placing: asked,
   onPlacingChange,
   onGoTo,
@@ -292,7 +302,18 @@ export function useSongEditing({
   /** The one that the beam is in, whatever is selected. */
   const sectionNumber = sections.indexOf(findPartAt(sections, start)!) + 1;
 
+  // Not read at the moment of an edit, but on every beat that passes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tracksParts = useMemo(() => getParts(tracks), [tracks]);
+
+  const effects = useMemo(() => {
+    const get = (effectId: SendEffectId) =>
+      getSongEffect(tracksParts, part, effectId, getTiming(beat, isOnBeat));
+    return { echo: get('echo'), space: get('space') };
+  }, [tracksParts, part, beat, isOnBeat]);
+
   const values: PartValues = {
+    ...effects,
     pitch: 0,
     length: 100,
     volume: findFirstPiece(tracks, part)?.gainDb ?? 0,
@@ -314,6 +335,22 @@ export function useSongEditing({
       store: () => store(clips, cut),
     };
   };
+
+  /** Of a section. All of the mix has effects of its own. */
+  const planEffect =
+    (effectId: SendEffectId) =>
+    (value: number): Outcome => {
+      const change = value - values[effectId];
+      const parts = getParts(tracks);
+      const clips = changeSongEffect(parts, part, effectId, change, timing);
+      return {
+        value,
+        // The picture does not show it.
+        clips: new Map(),
+        span: part,
+        store: () => store(clips, at(start)),
+      };
+    };
 
   /** All tracks go together, so on the beat that is by whole ones. */
   const planTime = (value: number): Outcome => {
@@ -351,6 +388,16 @@ export function useSongEditing({
     };
   };
 
+  const plans = {
+    // Neither can be asked for, see `reasons`.
+    pitch: planVolume,
+    length: planVolume,
+    volume: planVolume,
+    time: planTime,
+    echo: planEffect('echo'),
+    space: planEffect('space'),
+  };
+
   const isEmpty = end <= start;
   const why = placing
     ? 'Place it first'
@@ -361,7 +408,7 @@ export function useSongEditing({
         : null;
   const changes = usePartChanges({
     name:
-      placing || isEmpty
+      placing || isEmpty || !isHoldable
         ? null
         : isAll
           ? 'The mix'
@@ -372,9 +419,11 @@ export function useSongEditing({
       length: why ?? 'Not for the mix yet',
       volume: why,
       time: why ?? (isAll ? 'Only for a section' : null),
+      echo: why,
+      space: why,
     },
     isOnBeat,
-    plan: (kind) => (kind === 'time' ? planTime : planVolume),
+    plan: (kind) => plans[kind],
     onHold: () => {
       if (isAuditioning) cancel();
       else if (!isPlayedThrough()) playback.pause();
@@ -416,10 +465,6 @@ export function useSongEditing({
     },
     onZoom: (history) => setExtent(chooseMixExtent(getViews(), history)),
   });
-
-  // Not read at the moment of an edit, but on every beat that passes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tracksParts = useMemo(() => getParts(tracks), [tracks]);
 
   const toggleFade = (kind: FadeKind) =>
     apply(

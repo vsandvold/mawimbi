@@ -3,6 +3,7 @@ import * as Tone from 'tone';
 import { STEREO_GAIN_DB } from '../channelVolume';
 import EffectsChain from '../EffectsChain';
 import MixerService, { AudioChannel, REST_DELAY_MS } from '../MixerService';
+import type PartSends from '../PartSends';
 import SharedSpace, { SpaceSend } from '../SharedSpace';
 import type TrackPlayer from '../TrackPlayer';
 
@@ -23,6 +24,20 @@ function makeSpaceSend(): SpaceSend {
   const output = makeChainEndpoint();
   return new SpaceSend(makeChainEndpoint(), new SharedSpace(output), output);
 }
+
+/** How it sounds is measured in `e2e/part-effects.spec.ts`. */
+const partSends = {
+  prepare: vi.fn(),
+  setEchoSync: vi.fn(),
+  rest: vi.fn(),
+  wake: vi.fn(),
+  dispose: vi.fn(),
+} as unknown as PartSends;
+const partSpaceFader = {
+  mute: false,
+  solo: false,
+  volume: { rampTo: vi.fn() },
+} as unknown as Tone.Channel;
 
 let mixer: MixerService;
 
@@ -145,6 +160,8 @@ describe('AudioChannel', () => {
       toneChannel,
       makeEffectsChain(),
       makeSpaceSend(),
+      partSends,
+      partSpaceFader,
     );
   });
 
@@ -161,6 +178,7 @@ describe('AudioChannel', () => {
     it('sets mute state on Tone.Channel', () => {
       audioChannel.mute = true;
       expect(toneChannel.mute).toBe(true);
+      expect(partSpaceFader.mute).toBe(true);
     });
   });
 
@@ -173,6 +191,7 @@ describe('AudioChannel', () => {
     it('sets solo state on Tone.Channel', () => {
       audioChannel.solo = true;
       expect(toneChannel.solo).toBe(true);
+      expect(partSpaceFader.solo).toBe(true);
     });
   });
 
@@ -190,6 +209,10 @@ describe('AudioChannel', () => {
       // volume=100 → 20 * Math.log((100+1)/101) = 20 * Math.log(1) = 0 dB, before the stereo gain
       audioChannel.volume = 100;
       expect(toneChannel.volume.rampTo).toHaveBeenCalledWith(
+        STEREO_GAIN_DB,
+        0.1,
+      );
+      expect(partSpaceFader.volume.rampTo).toHaveBeenCalledWith(
         STEREO_GAIN_DB,
         0.1,
       );
@@ -223,6 +246,8 @@ describe('AudioChannel', () => {
         toneChannel,
         makeEffectsChain(),
         makeSpaceSend(),
+        partSends,
+        partSpaceFader,
         normGainDb,
       );
 
@@ -243,6 +268,8 @@ describe('AudioChannel', () => {
         toneChannel,
         makeEffectsChain(),
         makeSpaceSend(),
+        partSends,
+        partSpaceFader,
         normGainDb,
       );
 
@@ -262,6 +289,8 @@ describe('AudioChannel', () => {
         toneChannel,
         makeEffectsChain(),
         makeSpaceSend(),
+        partSends,
+        partSpaceFader,
       );
 
       channel.volume = 100;
@@ -297,6 +326,8 @@ describe('rest', () => {
       makeChainEndpoint() as Tone.Channel,
       effects,
       makeSpaceSend(),
+      partSends,
+      partSpaceFader,
     );
     return { player, channel };
   }

@@ -4,6 +4,20 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — A part sends into an echo and a reverb that it shares
+
+**Decision:** A clip can have `echo` and `space`, 0 to 100, stored by `SET_TRACK_CLIPS` (spec 014, step 6). `playClips` sends each clip into them, live and in the export. A track has one echo for its parts (`PartSends`), made when a clip first needs it, which plays into the track's own effects. Space goes to the reverb that all tracks share, by a fader of its own with the volume, mute and solo of the track. So both sound on after the part, and its neighbours stay as they are.
+**Chosen while building, not confirmed by the owner:**
+- **The sound of the part itself is not turned down.** What is added is as loud as the wet share of a whole track at the same amount.
+- **How often the echo repeats is fixed** (feedback 0.45, as in the prototype), because all parts of a track share it. The amount only says how loud it is. The note length is that of the track's Echo.
+- **A slider shows the highest amount in what is selected.** So 0 takes the effect away everywhere in it.
+- **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe, or the arrows at the beam.
+- **Crush and Tone are off for a part** until step 7 (#703). For those of the whole track, one taps "Track" first.
+- **The project file stays version 4.** An app of a few hours earlier, which knows version 4 but not these fields, calls such a file damaged.
+**What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.
+**Not shown:** the picture does not show effects of parts (spec 014, open question 3), and the agent does not know them yet (#704).
+**Source:** `specs/014-editing-by-touch.md` (decision 6), issue #702.
+
 ## 2026-12-29 — The Effects drawer has the form of Edit
 
 **Decision:** Both drawers are a `PartDrawer` with four `DrawerSlider`s and are equally high, with a switch between them (spec 014, decision 5). Undo and Redo are in both.
@@ -11,7 +25,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **A drag that is interrupted is taken back,** as in Edit. It used to be saved, because a Radix slider does not say that it was interrupted.
 - **A tap at an end of a slider is a step of 5,** a drag goes by 1.
 - **The note lengths of Echo are beside the switch,** where Edit has its actions, and not on the slider. They exist only for a track with a known tempo.
-- **The arrows go from track to track,** as long as effects are only of a whole track or the mix. In Edit they move along the track. This should become one once parts can have effects (#702).
+- **The arrows go from track to track,** as long as effects are only of a whole track or the mix. In Edit they move along the track. **Superseded** by the entry above: they go along the track in both (#702).
 - **"The whole mix"** is the name in both.
 **Source:** issue #701.
 

@@ -12,6 +12,7 @@ vi.mock('../playClips', () => ({
     exchange: vi.fn(),
     stop: vi.fn(),
   })),
+  NO_SENDS: { echo: null, space: null },
   SCHEDULE_INTERVAL_SECONDS: 1,
 }));
 
@@ -52,6 +53,7 @@ it('plays from where the transport starts, until it stops', () => {
     player.output,
     3,
     0.1,
+    { echo: null, space: null },
   );
   emit('pause', 0.7);
   expect(playbacks()[0].stop).toHaveBeenCalledWith(0.7);
@@ -72,7 +74,7 @@ it('is silent until it has a sound, and then joins in', () => {
   emit('start', 0.1, 0);
   expect(playClips).not.toHaveBeenCalled();
   player.setSound(sound, clips);
-  expect(vi.mocked(playClips).mock.calls[0].slice(4)).toEqual([7, NOW]);
+  expect(vi.mocked(playClips).mock.calls[0].slice(4, 6)).toEqual([7, NOW]);
 });
 
 // A track that arrives between a press of play and the news of it would
@@ -91,7 +93,7 @@ it('joins in where the transport is when the page was too busy', () => {
   vi.mocked(context.immediate).mockReturnValue(0.3);
   emit('start', 0.1, 2);
   expect(playbacks()[0].stop).toHaveBeenCalledWith(0);
-  expect(vi.mocked(playClips).mock.lastCall!.slice(4)).toEqual([2.21, 0.31]);
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4, 6)).toEqual([2.21, 0.31]);
 });
 
 it('joins in later still when that was not enough', () => {
@@ -102,7 +104,7 @@ it('joins in later still when that was not enough', () => {
     .mockReturnValueOnce(0.3);
   emit('start', 0.1, 2);
   expect(playClips).toHaveBeenCalledTimes(3);
-  expect(vi.mocked(playClips).mock.lastCall!.slice(4)).toEqual([
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4, 6)).toEqual([
     expect.closeTo(2.42),
     0.52,
   ]);
@@ -158,7 +160,7 @@ it('stops for a rest, and joins in after it where the transport is', () => {
   vi.mocked(transport.getSecondsAtTime).mockReturnValue(7);
   player.wake();
   expect(playClips).toHaveBeenCalledTimes(2);
-  expect(vi.mocked(playClips).mock.lastCall!.slice(4)).toEqual([7, NOW]);
+  expect(vi.mocked(playClips).mock.lastCall!.slice(4, 6)).toEqual([7, NOW]);
 });
 
 it('does not play while it rests', () => {

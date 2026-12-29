@@ -11,8 +11,9 @@ import {
   type ClipPlayback,
   type ClipSound,
 } from '../tracks/playClips';
+import PartSends from '../tracks/PartSends';
 import SharedSpace, { SpaceSend } from '../tracks/SharedSpace';
-import { getMaxTailSeconds, TAIL_END_DB } from './mixTail';
+import { getClipTailSeconds, getMaxTailSeconds, TAIL_END_DB } from './mixTail';
 
 const MIX_CHANNEL_COUNT = 2;
 const FULL_SCALE = 1;
@@ -44,7 +45,7 @@ export default async function renderMix(
   const maxTrackSeconds = Math.max(
     ...tracks.map(
       (track) =>
-        getEndSeconds(track) +
+        getMaxEndSeconds(track) +
         EDGE_FADE_SECONDS +
         getMaxTailSeconds(track.effects, track.echoSync),
     ),
@@ -98,14 +99,20 @@ export function finishMix(
 }
 
 function getEndSeconds({ sound, clips }: MixTrack): number {
-  const { duration } = sound.recording;
-  const ends = clips.map((clip) =>
-    getClipEnd({
-      ...clip,
-      length: Math.min(clip.length, duration - clip.offset),
-    }),
+  return Math.max(...clips.map((clip) => getHeardEnd(clip, sound)));
+}
+
+/** With the echoes and the reverb of its clips. */
+function getMaxEndSeconds({ sound, clips, echoSync }: MixTrack): number {
+  const ends = clips.map(
+    (clip) => getHeardEnd(clip, sound) + getClipTailSeconds(clip, echoSync),
   );
   return Math.max(...ends);
+}
+
+function getHeardEnd(clip: Clip, { recording }: ClipSound): number {
+  const length = Math.min(clip.length, recording.duration - clip.offset);
+  return getClipEnd({ ...clip, length });
 }
 
 /**
@@ -159,15 +166,20 @@ async function addTrack(
   const output = new Tone.Gain({ context });
   // What a Tone.Channel consists of, but for solo. Tone keeps every context
   // that a solo was made in, and with it the memory of each export.
-  const channel = new Tone.PanVol({
-    volume: volumeDb,
-    channelCount: TRACK_CHANNEL_COUNT,
-    context,
-  });
+  const makeFader = () =>
+    new Tone.PanVol({
+      volume: volumeDb,
+      channelCount: TRACK_CHANNEL_COUNT,
+      context,
+    });
+  const channel = makeFader();
   const nodes = await buildInserts(effects, context, echoSync);
   output.chain(...nodes, channel);
   new SpaceSend(channel, space, mixInput, effects.space);
-  return playClips(context, sound, clips, output, 0, 0);
+  const partSends = new PartSends(output, makeFader(), space);
+  partSends.setEchoSync(echoSync);
+  partSends.prepare(clips);
+  return playClips(context, sound, clips, output, 0, 0, partSends);
 }
 
 /** All but Space, which is a send. */

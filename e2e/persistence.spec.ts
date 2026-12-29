@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, SHORT_AUDIO } from './fixtures';
+import { openTrackEffects } from './helpers/editSheet';
 import { dragEffect, readEffect } from './helpers/effectSlider';
 import { expectTracks } from './helpers/stringMode';
 
@@ -39,7 +40,7 @@ test.describe('Effect settings persistence across page reload (spec 004)', () =>
   // Comfortably larger than Radix Slider's drag-activation threshold.
 
   async function openEffectsDrawer(page: import('@playwright/test').Page) {
-    await page.getByTitle('Show effects').click();
+    await openTrackEffects(page);
     await page.waitForTimeout(DRAWER_ANIMATION_MS);
   }
 

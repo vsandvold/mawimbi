@@ -21,7 +21,7 @@ import { CLICK_120BPM } from './fixtures/rhythmGroundTruth.mjs';
  * The "no confident tempo ⇒ no badge" half deliberately lives at cheaper
  * levels: real essentia scores `test-tone-long.wav` at exactly 0 confidence
  * in Vitest (`RhythmAnalyser.fixtures.test.ts`), and the drawer's
- * absent-badge rendering is covered in `EffectsBottomSheet.test.tsx`. A
+ * absent-badge rendering is covered in `PartBottomSheet.test.tsx`. A
  * second full upload would re-prove both at the slowest available level.
  */
 

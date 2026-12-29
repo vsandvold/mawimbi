@@ -8,14 +8,20 @@ import {
   LONG_AUDIO,
 } from './fixtures';
 import type { Page } from '@playwright/test';
-import { expectReachableNow } from './helpers/editSheet';
+import {
+  expectReachableNow,
+  goToMix,
+  openTrackEffects,
+  select,
+  step,
+} from './helpers/editSheet';
 import { dragEffect, readEffect } from './helpers/effectSlider';
 import { expectTracks, readStage } from './helpers/stringMode';
 
 const DRAWER_ANIMATION_MS = 350;
 
 async function openEffectsDrawer(page: Page) {
-  await page.getByTitle('Show effects').click();
+  await openTrackEffects(page);
   await page.waitForTimeout(DRAWER_ANIMATION_MS);
 }
 
@@ -128,15 +134,15 @@ test.describe('The whole mix', () => {
     await openEffectsDrawer(page);
 
     await swipeTimeline(page, -100);
-    await expect(page.getByText('The whole mix')).toBeVisible();
+    await expect(step(page, 'Mix')).toHaveAttribute('aria-pressed', 'true');
     await expectReachableNow(page);
     expect(await readEffect(page, 'Echo')).toBe(0);
     await dragEffect(page, 'Echo', 50);
     const echo = await readEffect(page, 'Echo');
 
-    await page.getByTitle('Next track').click();
+    await page.getByTitle('Track above').click();
     expect(await readEffect(page, 'Echo')).toBe(0);
-    await page.getByTitle('The whole mix').click();
+    await goToMix(page);
     expect(await readEffect(page, 'Echo')).toBe(echo);
 
     const history = page.locator('.part-drawer__history');
@@ -148,8 +154,9 @@ test.describe('The whole mix', () => {
     await page.reload();
     await expectTracks(page);
     await dismissFullscreenOverlay(page);
-    await openEffectsDrawer(page);
-    await page.getByTitle('The whole mix').click();
+    await page.getByTitle('Show effects').click();
+    await goToMix(page);
+    await select(page, 'Mix');
     expect(await readEffect(page, 'Echo')).toBe(echo);
   });
 });

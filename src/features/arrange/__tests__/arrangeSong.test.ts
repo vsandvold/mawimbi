@@ -4,8 +4,10 @@ import { checkClips } from '../../project/checkClips';
 import { type Clip, getClipEnd } from '../../tracks/clips';
 import { getTiming, type Part } from '../arrangeParts';
 import {
+  changeSongEffect,
   changeSongGain,
   copyTime,
+  getSongEffect,
   moveTime,
   removeTime,
   repeatTime,
@@ -51,6 +53,42 @@ describe('changing the volume of the song', () => {
     for (const clips of changeSongGain(parts, null, -3, ON_BEAT)) {
       expect(gains(clips)).toEqual([[0, -3]]);
     }
+  });
+});
+
+describe('an effect on a section', () => {
+  it('goes to every track, on top of what is there, and can be taken away', () => {
+    const span = { start: 4, end: 8 };
+    const parts = [makePart(ON_EACH()), makePart(ON_EACH(-0.03))];
+    const amounts = (clips: Clip[] | null) =>
+      clips!.map(({ start, echo = 0 }) => [Math.round(start), echo]);
+    const change = (from: typeof parts, by: number) =>
+      from.map((part, i) => ({
+        ...part,
+        clips: changeSongEffect(from, span, 'echo', by, ON_BEAT)[i] ?? [WHOLE],
+      }));
+
+    const [first, second] = change(parts, 40);
+    for (const { clips } of [first, second]) {
+      expect(amounts([...clips])).toEqual([
+        [0, 0],
+        [4, 40],
+        [8, 0],
+      ]);
+    }
+    // Only one of them has it from before.
+    const mixed = [first, parts[1]];
+    expect(getSongEffect(mixed, span, 'echo', ON_BEAT)).toBe(40);
+    expect(getSongEffect(mixed, span, 'space', ON_BEAT)).toBe(0);
+    const later = { start: 8, end: 12 };
+    expect(getSongEffect(mixed, later, 'echo', ON_BEAT)).toBe(0);
+    const [more, less] = change(mixed, 10);
+    expect(amounts([...more.clips])[1]).toEqual([4, 50]);
+    expect(amounts([...less.clips])[1]).toEqual([4, 10]);
+    expect(changeSongEffect(mixed, span, 'echo', -40, ON_BEAT)).toEqual([
+      null,
+      null,
+    ]);
   });
 });
 

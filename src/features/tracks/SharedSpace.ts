@@ -7,6 +7,7 @@
 
 import * as Tone from 'tone';
 import {
+  getMixLevels,
   mapSpaceAmount,
   MIN_EFFECT_AMOUNT,
   PARAM_RAMP_SECONDS,
@@ -88,10 +89,8 @@ export class SpaceSend {
   }
 }
 
-/** Equal power, as Tone mixes an effect with the sound that goes into it. */
 export function getSpaceLevels(amount: number): { dry: number; wet: number } {
-  const angle = (mapSpaceAmount(amount).wet * Math.PI) / 2;
-  return { dry: Math.cos(angle), wet: Math.sin(angle) };
+  return getMixLevels(mapSpaceAmount(amount).wet);
 }
 
 export default SharedSpace;

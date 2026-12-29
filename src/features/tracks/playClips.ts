@@ -8,7 +8,7 @@
 // `schedule` again and again, always some seconds ahead.
 
 import * as Tone from 'tone';
-import { type Clip } from './clips';
+import { type Clip, SEND_EFFECTS, type SendEffectId } from './clips';
 import { getSegmentEnd, toSegments, type Segment } from './clipSegments';
 
 /** How far ahead to schedule. A page can be busy for a second or two. */
@@ -30,11 +30,19 @@ export type ClipSound = {
   pieces: ReadonlyMap<string, AudioBuffer>;
 };
 
+/** Where a clip plays into beside the track, if it has such an effect. */
+export type ClipSends = Readonly<
+  Record<SendEffectId, Tone.ToneAudioNode | null>
+>;
+
+export const NO_SENDS: ClipSends = { echo: null, space: null };
+
 type Voice = {
   key: string;
   segment: Segment;
   source: AudioBufferSourceNode;
   gain: GainNode;
+  sends: GainNode[];
   /** In samples of the song. */
   begin: number;
   getLevel: (position: number) => number;
@@ -51,8 +59,9 @@ export function playClips(
   output: Tone.ToneAudioNode,
   position: number,
   when: number,
+  sends = NO_SENDS,
 ): ClipPlayback {
-  return new ClipPlayback(context, sound, clips, output, position, when);
+  return new ClipPlayback(context, sound, clips, output, position, when, sends);
 }
 
 export class ClipPlayback {
@@ -74,6 +83,7 @@ export class ClipPlayback {
     private readonly output: Tone.ToneAudioNode,
     position: number,
     when: number,
+    private readonly sends: ClipSends,
   ) {
     this.sampleRate = context.sampleRate;
     this.earliest = Math.round(position * this.sampleRate);
@@ -176,6 +186,7 @@ export class ClipPlayback {
       segment,
       source,
       gain,
+      sends: this.connectSends(gain, segment),
       begin,
       getLevel: (position) => segment.gain * getRampLevel(ramps, position),
     };
@@ -194,6 +205,20 @@ export class ClipPlayback {
       (segment.length - skipped - LENGTH_MARGIN_SAMPLES) / this.sampleRate,
     );
     this.voices.add(voice);
+  }
+
+  /** After volume and fades, so that these count for the effects as well. */
+  private connectSends(gain: GainNode, segment: Segment): GainNode[] {
+    return SEND_EFFECTS.flatMap((effectId) => {
+      const target = this.sends[effectId];
+      const level = segment.sends[effectId];
+      if (!target || level === 0) return [];
+      const send = this.context.createGain();
+      send.gain.value = level;
+      gain.connect(send);
+      Tone.connect(send, target);
+      return [send];
+    });
   }
 
   private setLevels(
@@ -234,16 +259,19 @@ export class ClipPlayback {
     voice.source.stop(fadeEnd);
   }
 
-  private release({ source, gain }: Voice): void {
+  private release({ source, gain, sends }: Voice): void {
     source.onended = null;
     source.disconnect();
     gain.disconnect();
+    for (const send of sends) send.disconnect();
   }
 }
 
 function getKey(segment: Segment): string {
   const { start, offset, length, fadeIn, fadeOut, gain, piece } = segment;
-  return [start, offset, length, fadeIn, fadeOut, gain, piece].join();
+  const { echo, space } = segment.sends;
+  const how = [fadeIn, fadeOut, gain, echo, space, piece];
+  return [start, offset, length, ...how].join();
 }
 
 /** Rises, or falls, from silence at `from` to the full level at `to`. */

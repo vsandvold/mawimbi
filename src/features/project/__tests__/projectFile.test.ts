@@ -42,6 +42,8 @@ const FULL_TRACK: Required<Track> = {
       gainDb: -3,
       semitones: 2,
       stretch: 1.25,
+      echo: 35.5,
+      space: 100,
     } satisfies Required<Clip>,
   ],
   effects: { crush: 1, tone: 20.5, echo: 30, space: 100 },
@@ -137,11 +139,15 @@ it('needs a Mawimbi that is as new as what it uses, and not newer', async () => 
     const content = new TextDecoder().decode(files.get('project.json'));
     return JSON.parse(content).version;
   };
-  const [cut] = FULL_TRACK.clips;
+  const [uncut] = FULL_TRACK.clips;
   const versionWith = (change: Partial<Clip>) =>
-    versionOf([PLAIN_TRACK, { ...FULL_TRACK, clips: [{ ...cut, ...change }] }]);
+    versionOf([
+      PLAIN_TRACK,
+      { ...FULL_TRACK, clips: [{ ...uncut, ...change }] },
+    ]);
   expect(await versionOf([PLAIN_TRACK], PROJECT.mixEffects)).toBe(4);
-  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(3);
+  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(4);
+  expect(await versionWith({ echo: 0, space: 1 })).toBe(4);
   expect(await versionWith({ semitones: -1 })).toBe(3);
   expect(await versionWith({ stretch: 0.5 })).toBe(3);
   expect(await versionWith({ gainDb: -3 })).toBe(2);

@@ -10,9 +10,11 @@ import {
   type TrackWidth,
 } from '../arrange/noteSelection';
 import {
+  changeEffect,
   changeGain,
   changeLength,
   changePitch,
+  getEffect,
   limitMove,
   moveNotes,
   type Recording,
@@ -41,7 +43,12 @@ import {
   SET_TRACK_PITCH,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import { type Clip, getClipEnd, getClips } from '../tracks/clips';
+import {
+  type Clip,
+  getClipEnd,
+  getClips,
+  type SendEffectId,
+} from '../tracks/clips';
 import { type EventUnit } from '../tracks/eventUnit';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
@@ -114,6 +121,8 @@ type NoteEditingOptions = {
   isOnBeat: boolean;
   isAlone: boolean;
   movedByHand: MovedByHand;
+  /** Whether a finger can hold it, as in Edit. */
+  isHoldable: boolean;
   /** With `history`, it also shows that many seconds of what was heard. */
   onGoTo: (time: number, history?: number) => void;
 };
@@ -129,6 +138,7 @@ export function useNoteEditing({
   isOnBeat,
   isAlone,
   movedByHand,
+  isHoldable,
   onGoTo,
 }: NoteEditingOptions) {
   const { trackId, startTime: homeShift, duration = 0 } = track;
@@ -340,7 +350,16 @@ export function useNoteEditing({
   const pieces: readonly Piece[] = width === 'all' ? clips : selected;
   const [{ gainDb = 0, semitones: ownSemitones = 0, stretch = 1 } = NO_PIECE] =
     pieces;
+  // Those of a whole track are not in its clips.
+  const effects = useMemo(
+    () => ({
+      echo: getEffect(clips, selected, 'echo'),
+      space: getEffect(clips, selected, 'space'),
+    }),
+    [clips, selected],
+  );
   const values: PartValues = {
+    ...effects,
     pitch: width === 'all' ? semitones : ownSemitones,
     length: 100 * stretch,
     volume: gainDb,
@@ -379,6 +398,20 @@ export function useNoteEditing({
       store: () => editClips(next),
     };
   };
+
+  const planEffect =
+    (effectId: SendEffectId) =>
+    (value: number): Outcome => {
+      const change = value - values[effectId];
+      const next = changeEffect(clips, spans, effectId, change, recording);
+      return {
+        value,
+        // The picture does not show it.
+        clips: new Map(),
+        span,
+        store: () => editClips(next),
+      };
+    };
 
   const cuts = notes.map(({ from }) => from);
   const planLength = (value: number): Outcome => {
@@ -429,6 +462,8 @@ export function useNoteEditing({
     length: planLength,
     volume: planVolume,
     time: planTime,
+    echo: planEffect('echo'),
+    space: planEffect('space'),
   };
 
   const toPreview = (next: Clip[] | null) =>
@@ -568,7 +603,9 @@ export function useNoteEditing({
   const unitLabel = UNIT_LABELS[unit ?? 'note'];
   const changes = usePartChanges({
     name:
-      placing || !isEditable ? null : namePart(extent.width, unitLabel, place),
+      placing || !isEditable || !isHoldable
+        ? null
+        : namePart(extent.width, unitLabel, place),
     values,
     reasons: getReasons({
       isEditable,
@@ -729,7 +766,7 @@ type Situation = {
   unit: EventUnit | null;
 };
 
-/** Why each of the four cannot be changed, or null if it can. */
+/** Why each of them cannot be changed, or null if it can. */
 function getReasons({
   isEditable,
   isSearching,
@@ -756,6 +793,8 @@ function getReasons({
       (isAll ? 'Not for a whole track yet' : isHit ? 'Not for hits' : null),
     volume: why,
     time: why,
+    echo: why,
+    space: why,
   };
 }
 
