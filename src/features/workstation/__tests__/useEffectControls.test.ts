@@ -81,20 +81,6 @@ describe('useEffectControls', () => {
     expect([heard('tone'), heard('echo')]).toEqual([0, 50]);
     expect(edit).toHaveBeenCalledExactlyOnceWith(setsTo('echo', 50));
   });
-
-  it.each([
-    [37, 1, 40],
-    [37, -1, 35],
-    [40, 1, 45],
-    [98, 1, 100],
-    [3, -1, 0],
-  ] as const)('goes from %i by a tap (%i) to %i', (from, direction, to) => {
-    trackService.getSignals('track-1')!.effects.crush.value = from;
-    const result = setUp();
-    result.current.step('crush', direction);
-    expect(heard('crush')).toBe(to);
-    expect(edit).toHaveBeenCalledExactlyOnceWith(setsTo('crush', to));
-  });
 });
 
 // Tempo-synced Echo (spec 007 Goal 5, #560). Discrete taps, not a drag.

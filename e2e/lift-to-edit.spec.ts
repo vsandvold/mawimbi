@@ -196,7 +196,7 @@ test('a slider follows the finger, and is one edit', async ({ page }) => {
 
   // For what a drag is too rough for.
   await volume.press('ArrowRight');
-  await expect(volume).toHaveAttribute('aria-valuenow', '3');
+  await expect(volume).toHaveAttribute('aria-valuenow', '1');
 });
 
 test('what cannot be changed says why', async ({ page }) => {

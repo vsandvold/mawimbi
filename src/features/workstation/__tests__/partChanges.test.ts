@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatChange,
-  getScale,
-  sayChange,
-  takeStep,
-  toTimeSteps,
-} from '../partChanges';
+import { formatChange, getScale, sayChange, toTimeSteps } from '../partChanges';
 
 describe('partChanges', () => {
   it.each([
@@ -26,14 +20,6 @@ describe('partChanges', () => {
     expect(sayChange('pitch', 1, true)).toBe('+1 semitone');
     expect(sayChange('pitch', -2, true)).toBe('−2 semitones');
     expect(sayChange('time', 0, true)).toBe('Where it was');
-  });
-
-  it('is twice as long after four taps, and half as long after four back', () => {
-    let length = 100;
-    for (let i = 0; i < 4; i++) length = takeStep('length', length, 1);
-    expect(length).toBeCloseTo(200);
-    for (let i = 0; i < 8; i++) length = takeStep('length', length, -1);
-    expect(length).toBeCloseTo(50);
   });
 
   it('has the recorded length in the middle', () => {

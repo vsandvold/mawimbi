@@ -61,8 +61,22 @@
   min-width: 0;
 }
 
+/*
+ * No gap between the rows: each slider can be touched in all of its row. The
+ * numbers in Edit have a column, so that all four sliders are equally long.
+ */
 .part-drawer__sliders {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0 20px;
+}
+
+.part-drawer__value {
+  width: 64px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .part-drawer__more {
@@ -220,7 +234,7 @@
   }
 
   .part-drawer__sliders {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .part-drawer__more {

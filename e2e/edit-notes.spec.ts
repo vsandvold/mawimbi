@@ -393,7 +393,7 @@ test.describe('pitch and length', () => {
     await select(page, 'Phrase');
     await tap(page, 'Lower');
     await tap(page, 'Shorter');
-    const ratio = 2 ** -0.25;
+    const ratio = 0.85;
     await expectFrame(page, 0, 4 * NOTE_S * ratio);
     const sound = await exportMelody(page);
     for (let i = 0; i < 4; i++) {

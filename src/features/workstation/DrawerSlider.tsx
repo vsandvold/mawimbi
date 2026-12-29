@@ -1,26 +1,22 @@
 import {
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useRef,
 } from 'react';
 import './DrawerSlider.css';
 
-/** Less than this, and it was a tap. */
-const DRAG_THRESHOLD_PX = 5;
-/** Of the width, what a finger moves from one end to the other. */
-const FULL_DRAG_SHARE = 0.9;
-/** Of the width, where a tap is one step. In the middle, it does nothing. */
-const TAP_SHARE = 0.36;
-const ROUNDING = 1e-6;
+/** As wide as in the CSS. Its middle is at the value. */
+const THUMB_PX = 16;
 
 export type SliderScale = {
   min: number;
   max: number;
   /** Where the filled part begins. */
   zero: number;
-  /** To what a drag can come to rest at. */
-  snap: (value: number) => number;
+  /** What a drag can come to rest at are multiples of it. */
+  step: number;
   /** Where a value is, from 0 to 1, and back. Even, if it is not said. */
   toShare?: (value: number) => number;
   fromShare?: (share: number) => number;
@@ -31,18 +27,24 @@ type DrawerSliderProps = {
   value: number;
   scale: SliderScale;
   format: (value: number) => string;
-  /** Why it cannot be used, in a few words. They take the place of the value. */
+  /** Why it cannot be used, in a few words. They take the place of the slider. */
   reason?: string | null;
-  /** While it is dragged. `onCommit` or `onCancel` always follows. */
+  /** At the end of the row. */
+  children?: ReactNode;
+  /** Every new value on the way. `onCommit` or `onCancel` always follows. */
   onChange: (value: number) => void;
   onCommit: () => void;
   /** Something came in between, and all has to be as it was. */
   onCancel: () => void;
-  /** A tap at one of the ends, or an arrow key. */
-  onStep: (direction: -1 | 1) => void;
 };
 
-type Press = { pointerId: number; x: number; share: number; isDrag: boolean };
+type Press = {
+  pointerId: number;
+  /** From the finger to the middle of the thumb, if it holds that. */
+  offsetPx: number;
+  asked: number;
+  isChanged: boolean;
+};
 
 const ARROW_KEYS: Record<string, -1 | 1> = {
   ArrowLeft: -1,
@@ -52,11 +54,13 @@ const ARROW_KEYS: Record<string, -1 | 1> = {
 };
 
 /**
- * A slider for a thumb (spec 014, decision 5). It is dragged anywhere on it, and
- * relative to where it is, so touching it changes nothing.
+ * A slider with its name in front of it. It looks and acts like the `Slider` of
+ * the mixer: it goes to where it is touched, and an arrow key is the smallest
+ * step. Unlike that one, it says when a drag was interrupted, it can begin in
+ * the middle, and its scale need not be even.
  */
 const DrawerSlider = (props: DrawerSliderProps) => {
-  const { label, value, scale, format, reason = null } = props;
+  const { label, value, scale, format, reason = null, children } = props;
   const pressRef = useRef<Press | null>(null);
   const onCancelRef = useRef(props.onCancel);
   onCancelRef.current = props.onCancel;
@@ -64,56 +68,48 @@ const DrawerSlider = (props: DrawerSliderProps) => {
   const cancel = () => {
     const press = pressRef.current;
     pressRef.current = null;
-    if (press?.isDrag) onCancelRef.current();
+    if (press?.isChanged) onCancelRef.current();
   };
   // The drawer can close under the finger.
   useEffect(() => cancel, []);
 
-  const isLowest = value <= scale.min + ROUNDING;
-  const isHighest = value >= scale.max - ROUNDING;
-  const step = (direction: -1 | 1) => {
-    if (direction === -1 ? !isLowest : !isHighest) props.onStep(direction);
+  const ask = (press: Press, next: number) => {
+    if (next === press.asked) return;
+    press.asked = next;
+    press.isChanged = true;
+    props.onChange(next);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (reason !== null || pressRef.current || event.button !== 0) return;
-    const { pointerId, clientX: x } = event;
-    event.currentTarget.setPointerCapture(pointerId);
-    pressRef.current = {
+    const { pointerId, clientX, currentTarget } = event;
+    currentTarget.setPointerCapture(pointerId);
+    const { left, travel } = measureTravel(currentTarget);
+    const offsetPx = left + toShare(scale, value) * travel - clientX;
+    const isOnThumb = Math.abs(offsetPx) <= THUMB_PX / 2;
+    const press: Press = {
       pointerId,
-      x,
-      share: toShare(scale, value),
-      isDrag: false,
+      offsetPx: isOnThumb ? offsetPx : 0,
+      asked: value,
+      isChanged: false,
     };
+    pressRef.current = press;
+    // Holding the thumb changes nothing yet, also not a value between two steps.
+    if (!isOnThumb) ask(press, getValueAt(clientX, currentTarget, scale));
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const press = pressRef.current;
     if (!press || event.pointerId !== press.pointerId) return;
-    const { clientX } = event;
-    if (!press.isDrag) {
-      if (Math.abs(clientX - press.x) < DRAG_THRESHOLD_PX) return;
-      press.isDrag = true;
-      press.x = clientX;
-    }
-    const full = FULL_DRAG_SHARE * event.currentTarget.clientWidth;
-    const share = limit(press.share + (clientX - press.x) / full, 0, 1);
-    const next = scale.snap(fromShare(scale, share));
-    props.onChange(limit(next, scale.min, scale.max));
+    const x = event.clientX + press.offsetPx;
+    ask(press, getValueAt(x, event.currentTarget, scale));
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const press = pressRef.current;
     if (!press || event.pointerId !== press.pointerId) return;
     pressRef.current = null;
-    if (press.isDrag) {
-      props.onCommit();
-      return;
-    }
-    const { left, width } = event.currentTarget.getBoundingClientRect();
-    const share = (event.clientX - left) / width;
-    if (share < TAP_SHARE) step(-1);
-    else if (share > 1 - TAP_SHARE) step(1);
+    if (press.isChanged) props.onCommit();
   };
 
   const handlePointerLost = (event: PointerEvent<HTMLDivElement>) => {
@@ -124,67 +120,75 @@ const DrawerSlider = (props: DrawerSliderProps) => {
     const direction = ARROW_KEYS[event.key];
     if (!direction || reason !== null || pressRef.current) return;
     event.preventDefault();
-    step(direction);
+    const next = toStep(scale, value + direction * scale.step);
+    if (next === value) return;
+    props.onChange(next);
+    props.onCommit();
   };
 
   const text = reason ?? format(value);
-  const [at, zero] = [value, scale.zero].map((v) => 100 * toShare(scale, v));
+  const [at, zero] = [value, scale.zero].map((v) => toShare(scale, v));
   return (
-    <div
-      className="drawer-slider"
-      role="slider"
-      tabIndex={0}
-      aria-label={label}
-      aria-valuemin={scale.min}
-      aria-valuemax={scale.max}
-      aria-valuenow={Math.round(100 * value) / 100}
-      aria-valuetext={text}
-      aria-disabled={reason !== null}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerLost}
-      onLostPointerCapture={handlePointerLost}
-      onKeyDown={handleKeyDown}
-    >
-      {reason === null && (
-        <>
-          <span
-            className="drawer-slider__fill"
-            style={{
-              left: `${Math.min(at, zero)}%`,
-              width: `${Math.abs(at - zero)}%`,
-            }}
-          />
-          <span
-            className="drawer-slider__mark"
-            style={{ left: `clamp(0px, ${at}% - 1.5px, 100% - 3px)` }}
-          />
-          <span
-            className="drawer-slider__end drawer-slider__end--less"
-            data-reached={isLowest}
-          >
-            −
-          </span>
-          <span
-            className="drawer-slider__end drawer-slider__end--more"
-            data-reached={isHighest}
-          >
-            +
-          </span>
-        </>
-      )}
+    <div className="drawer-slider">
       <span className="drawer-slider__label">{label}</span>
-      <span
-        className={
-          reason === null ? 'drawer-slider__value' : 'drawer-slider__reason'
-        }
+      <div
+        className="drawer-slider__control"
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={scale.min}
+        aria-valuemax={scale.max}
+        aria-valuenow={Math.round(100 * value) / 100}
+        aria-valuetext={text}
+        aria-disabled={reason !== null}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerLost}
+        onLostPointerCapture={handlePointerLost}
+        onKeyDown={handleKeyDown}
       >
-        {text}
-      </span>
+        {reason === null ? (
+          <>
+            <span className="drawer-slider__track">
+              <span
+                className="drawer-slider__range"
+                style={{
+                  left: `${100 * Math.min(at, zero)}%`,
+                  width: `${100 * Math.abs(at - zero)}%`,
+                }}
+              />
+            </span>
+            <span
+              className="drawer-slider__thumb"
+              style={{ left: `calc(${at} * (100% - ${THUMB_PX}px))` }}
+            />
+          </>
+        ) : (
+          <span className="drawer-slider__reason">{reason}</span>
+        )}
+      </div>
+      {children}
     </div>
   );
 };
+
+/** Of the middle of the thumb. Measured each time: the row can change. */
+function measureTravel(element: HTMLElement) {
+  const { left, width } = element.getBoundingClientRect();
+  return { left: left + THUMB_PX / 2, travel: width - THUMB_PX };
+}
+
+function getValueAt(x: number, element: HTMLElement, scale: SliderScale) {
+  const { left, travel } = measureTravel(element);
+  const share = limit((x - left) / travel, 0, 1);
+  return toStep(scale, fromShare(scale, share));
+}
+
+/** The step next to a value, within the scale. */
+export function toStep({ min, max, step }: SliderScale, value: number): number {
+  return limit(Math.round(value / step) * step, min, max);
+}
 
 function toShare({ min, max, toShare }: SliderScale, value: number): number {
   const limited = limit(value, min, max);

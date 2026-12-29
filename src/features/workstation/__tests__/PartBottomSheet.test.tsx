@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
@@ -127,88 +127,37 @@ describe('BPM badge', () => {
 // Tempo-synced Echo (spec 007 Goal 5, #560). Gated on the same
 // `selectConfidentTempo` call as the BPM badge above, so the two can never
 // disagree about whether this track has a tempo.
-describe('Echo subdivision control', () => {
-  function syncGroup() {
-    return screen.queryByRole('group', { name: 'Echo sync' });
-  }
-
-  it('offers the four subdivisions when the track has a confident tempo', () => {
-    renderDrawer([
-      mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 3.77 } }),
-    ]);
-
-    const group = syncGroup();
-    expect(group).not.toBeNull();
-    expect(within(group!).getAllByRole('button')).toHaveLength(4);
-  });
+describe('The delay of the echo', () => {
+  const TEMPO = { bpm: 120, confidence: 3.77 };
+  const getButton = () => screen.queryByRole('button', { name: /^Echo delay/ });
 
   // Absent, not disabled: there is nothing to sync to, and a dead control
   // would read as something broken rather than something inapplicable.
-  it('is absent when the estimate is not confident enough', () => {
-    renderDrawer([
-      mockTrack({
-        trackId: 'track-1',
-        tempo: { bpm: 120, confidence: MIN_TEMPO_CONFIDENCE - 0.01 },
-      }),
-    ]);
+  it.each([undefined, { bpm: 120, confidence: MIN_TEMPO_CONFIDENCE - 0.01 }])(
+    'cannot be chosen without a tempo that is certain enough (%o)',
+    (tempo) => {
+      renderDrawer([mockTrack({ trackId: 'track-1', tempo })]);
+      expect(getButton()).toBeNull();
+    },
+  );
 
-    expect(syncGroup()).toBeNull();
-  });
-
-  it('is absent while analysis has not produced an estimate yet', () => {
-    renderDrawer([mockTrack({ trackId: 'track-1' })]);
-
-    expect(syncGroup()).toBeNull();
-  });
-
-  it('marks the committed subdivision as pressed', () => {
-    renderDrawer([
-      mockTrack({
-        trackId: 'track-1',
-        tempo: { bpm: 120, confidence: 3.77 },
-        echoSync: 'dottedEighth',
-      }),
-    ]);
-
-    const pressed = within(syncGroup()!)
-      .getAllByRole('button')
-      .filter((button) => button.getAttribute('aria-pressed') === 'true');
-    expect(pressed).toHaveLength(1);
-    expect(pressed[0]).toHaveAttribute('title', 'Echo in dotted eighth notes');
-  });
-
-  it('commits the tapped subdivision', async () => {
-    const user = userEvent.setup();
-    renderDrawer([
-      mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 3.77 } }),
-    ]);
-
-    await user.click(screen.getByTitle('Echo in eighth-note triplets'));
-
-    expect(mockEdit).toHaveBeenCalledWith([
-      [
-        SET_TRACK_ECHO_SYNC,
-        { trackId: 'track-1', subdivision: 'eighthTriplet' },
-      ],
-    ]);
-  });
-
-  it('turns sync off when the pressed subdivision is tapped again', async () => {
-    const user = userEvent.setup();
-    renderDrawer([
-      mockTrack({
-        trackId: 'track-1',
-        tempo: { bpm: 120, confidence: 3.77 },
-        echoSync: 'quarter',
-      }),
-    ]);
-
-    await user.click(screen.getByTitle('Echo in quarter notes'));
-
-    expect(mockEdit).toHaveBeenCalledWith([
-      [SET_TRACK_ECHO_SYNC, { trackId: 'track-1', subdivision: null }],
-    ]);
-  });
+  it.each([
+    [undefined, '0.25 seconds', 'quarter'],
+    ['quarter', 'quarter notes', 'dottedEighth'],
+    ['dottedEighth', 'dotted eighth notes', 'eighth'],
+    ['eighth', 'eighth notes', 'eighthTriplet'],
+    ['eighthTriplet', 'eighth-note triplets', null],
+  ] as const)(
+    'with %s, says %s, and a tap goes on to %s',
+    async (echoSync, name, next) => {
+      renderDrawer([mockTrack({ trackId: 'track-1', tempo: TEMPO, echoSync })]);
+      expect(getButton()).toHaveAccessibleName(`Echo delay: ${name}`);
+      await userEvent.click(getButton()!);
+      expect(mockEdit).toHaveBeenCalledExactlyOnceWith([
+        [SET_TRACK_ECHO_SYNC, { trackId: 'track-1', subdivision: next }],
+      ]);
+    },
+  );
 });
 
 describe('The whole mix', () => {
@@ -223,7 +172,7 @@ describe('The whole mix', () => {
     ]);
     goToMix();
     expect(screen.getByText('The whole mix')).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Echo sync' })).toBeNull();
+    expect(screen.queryByTitle(/^Echo delay/)).toBeNull();
   });
 
   it('gets the change of a slider, and no track does', async () => {
@@ -231,9 +180,9 @@ describe('The whole mix', () => {
     goToMix();
     act(() => getEcho().focus());
     await userEvent.keyboard('{ArrowRight}');
-    expect(getEcho()).toHaveAttribute('aria-valuenow', '5');
+    expect(getEcho()).toHaveAttribute('aria-valuenow', '1');
     expect(mockEdit).toHaveBeenCalledExactlyOnceWith([
-      [SET_MIX_EFFECT, { effectId: 'echo', amount: 5 }],
+      [SET_MIX_EFFECT, { effectId: 'echo', amount: 1 }],
     ]);
     goToTrack();
     expect(getEcho()).toHaveAttribute('aria-valuenow', '0');

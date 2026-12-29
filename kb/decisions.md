@@ -4,6 +4,18 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — Plain sliders in Edit and Effects again
+
+**Decision (the owner):** The sliders of both drawers look and act as those of Effects did before #712: a name, a thin line and a round thumb, four rows below each other. Pitch, Length and Time begin in the middle. The four buttons for the note lengths of Echo are one button in the row of Echo, which goes to the next one with each tap.
+**Why:** the 50 px high fields with a step at either end, which replaced them for a day, were felt as step buttons and not as sliders.
+**Chosen while building, not confirmed by the owner:**
+- **`DrawerSlider` stays our own** and only looks like the Radix one. It can say that a drag was interrupted, begin in the middle, and have twice as long as far from the middle as half as long.
+- **A touch beside the thumb brings it there,** as before. The thumb itself can be held without changing anything. An arrow key is the smallest step: 1, or 5 % of length.
+- **A row is 26 px high,** as it was, below the 44 px that spec 014 asked for (goal 9). All of the row can be touched. So the drawers are as high as they were, and the picture keeps its place.
+- **Volume in Edit has the same slider.** Its 0 dB is not in the middle, because it goes from −24 to +9 dB.
+- **The delay button begins with 0.25 s,** the fixed delay without a note length. The mix has no such button, because it has no tempo of its own.
+**Source:** the owner in the project thread "Bring back effect and edit sliders".
+
 ## 2026-12-29 — The agent sets effects by amount, on the mix, a track or a part
 
 **Decision:** `set_effect` takes `"song"` as the track for the whole mix (`SET_MIX_EFFECT`). A new edit, `set_part_effect`, is for notes, a phrase, a time or the selection, of one track or of all (spec 014, step 8). The agent sees the effects of the mix with the song, and those of parts as `partEffects`, by seconds and by note number.
@@ -43,6 +55,8 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-29 — The Effects drawer has the form of Edit
 
+**Partly superseded** by "Plain sliders in Edit and Effects again" above: steps by a tap, and where the note lengths are.
+
 **Decision:** Both drawers are a `PartDrawer` with four `DrawerSlider`s and are equally high, with a switch between them (spec 014, decision 5). Undo and Redo are in both.
 **Chosen while building, not confirmed by the owner:**
 - **A drag that is interrupted is taken back,** as in Edit. It used to be saved, because a Radix slider does not say that it was interrupted.
@@ -56,7 +70,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision:** Pitch, length, volume and time of a part are changed by holding it in the timeline or by a slider in the drawer Edit (spec 014, step 4). Both go through `usePartChanges`: while one drags, only the picture follows, and letting go is one checked edit.
 **Found while building:**
-- **A tap on a slider is the step that the buttons had** (a quarter of a doubling, 3 dB), a drag is finer (5 %, 1 dB).
+- **A tap on a slider is the step that the buttons had** (a quarter of a doubling, 3 dB), a drag is finer (5 %, 1 dB). **Superseded** on 2026-12-29: a tap brings the thumb there.
 - **The slider Time is not stored.** How far a part was moved is known only since the project was opened, found by where the part is, so an undo needs no code of its own.
 - **All tracks move by whole beats.** Half a beat would put the rest of the song off the grid.
 - **A whole track or the mix goes on playing while it is changed.** Smaller parts are paused and played afterwards. The pitch of a track used to be in Effects, where it could be heard on the way, and that should not be lost.

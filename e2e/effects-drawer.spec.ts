@@ -15,7 +15,7 @@ import {
   select,
   step,
 } from './helpers/editSheet';
-import { dragEffect, readEffect } from './helpers/effectSlider';
+import { dragEffect, effectSlider, readEffect } from './helpers/effectSlider';
 import { expectTracks, readStage } from './helpers/stringMode';
 
 const DRAWER_ANIMATION_MS = 350;
@@ -51,24 +51,22 @@ for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT]) {
 
 /**
  * Tempo-synced Echo (spec 007 milestone 4, #560) — the drawer half of
- * Goal 5: with a confident tempo the Echo row gains subdivision choices,
- * and tapping one commits.
+ * Goal 5: with a confident tempo the Echo row gains a button for how far apart
+ * the echoes are.
  *
- * Runs at both sizes, because the choices share a row with something else at
- * each: with the path on a short screen, with the switch to Edit otherwise.
+ * Runs at both sizes, because the rows are arranged differently at each.
  *
  * The audible half — that a synced delay reaches the rendered audio — is
  * asserted at unit level instead (`EffectsChain.test.ts`, offline/live
  * agreement on the shared param source).
  */
 const BADGE_TIMEOUT_MS = 60_000;
-const DOTTED_EIGHTH_TITLE = 'Echo in dotted eighth notes';
 
 for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT])
   test.describe(`Tempo-synced Echo at ${viewport.width} × ${viewport.height}`, () => {
     test.use({ viewport });
 
-    test('a confident tempo adds a subdivision control that commits, and the drawer still fits the smallest snap', async ({
+    test('a confident tempo adds a button for the delay, and the drawer still fits the smallest snap', async ({
       page,
     }) => {
       test.setTimeout(BADGE_TIMEOUT_MS + 30_000);
@@ -92,31 +90,25 @@ for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT])
       await expect(page.getByTitle('Estimated tempo')).toBeVisible({
         timeout: BADGE_TIMEOUT_MS,
       });
-      const subdivisions = page.getByRole('group', { name: 'Echo sync' });
-      await expect(subdivisions).toBeVisible();
-      await expect(subdivisions.getByRole('button')).toHaveCount(4);
+      const delay = page.getByRole('button', { name: /^Echo delay/ });
+      await expect(delay).toHaveText('0.25 s');
 
       await expectReachableNow(page);
 
       // Dragging Echo must not touch the sync state. It once did, when both were
       // in one `<label>` (`/code-review` on PR #582).
-      const quarter = page.getByTitle('Echo in quarter notes');
       await dragEffect(page, 'Echo', 40);
-      await expect(quarter).toHaveAttribute('aria-pressed', 'false');
+      await expect(delay).toHaveText('0.25 s');
 
-      await page.getByTitle(DOTTED_EIGHTH_TITLE).click();
-      await expect(page.getByTitle(DOTTED_EIGHTH_TITLE)).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-
-      // Tapping the selected subdivision again turns sync off — the control
-      // is its own on/off switch, with no separate toggle to disagree with.
-      await page.getByTitle(DOTTED_EIGHTH_TITLE).click();
-      await expect(page.getByTitle(DOTTED_EIGHTH_TITLE)).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
+      // One button goes through all of them, and back to the fixed delay. The
+      // slider beside it stays as long as it is.
+      const { width } = (await effectSlider(page, 'Echo').boundingBox())!;
+      for (const text of ['♩', '♪.', '♪', '♪³', '0.25 s']) {
+        await delay.click();
+        await expect(delay).toHaveText(text);
+        const box = (await effectSlider(page, 'Echo').boundingBox())!;
+        expect(box.width).toBeCloseTo(width, 1);
+      }
     });
   });
 
