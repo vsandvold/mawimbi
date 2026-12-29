@@ -50,14 +50,16 @@ async function leaveMix(page: Page): Promise<void> {
 const SLIDER_STEPS: Record<string, [string, (value: number) => number]> = {
   Lower: ['Pitch', (semitones) => semitones - 1],
   Higher: ['Pitch', (semitones) => semitones + 1],
-  // Four of them halve or double it. It comes to rest at the next 5 %.
-  Shorter: ['Length', (percent) => percent / 2 ** (1 / 4)],
-  Longer: ['Length', (percent) => percent * 2 ** (1 / 4)],
+  // Four of them halve or double it.
+  Shorter: ['Length', (percent) => toNext5(percent / 2 ** (1 / 4))],
+  Longer: ['Length', (percent) => toNext5(percent * 2 ** (1 / 4))],
   Softer: ['Volume', (db) => db - 3],
   Louder: ['Volume', (db) => db + 3],
   Earlier: ['Time', (steps) => steps - 1],
   Later: ['Time', (steps) => steps + 1],
 };
+const toNext5 = (percent: number) => 5 * Math.round(percent / 5);
+
 /** Under "More", where the sliders are otherwise. */
 const MORE = [
   'Split',
