@@ -16,18 +16,20 @@ const isOneOf = (id: TestRequest['id'], ...ids: TestRequest['id'][]) =>
   ids.includes(id);
 
 describe('the test requests', () => {
-  it('are the 65 of the specs, 21 of them held out', () => {
+  it('are the 82 of the specs, 27 of them held out', () => {
     // A1 took the place of 38.
     const first = Array.from({ length: 40 }, (_, i) => i + 1);
     const added = Array.from({ length: 26 }, (_, i) => `A${i + 1}`);
     expect(REQUESTS.map(({ id }) => id)).toEqual([
       ...first.filter((id) => id !== 38),
       ...added,
+      ...Array.from({ length: 17 }, (_, i) => `E${i + 1}`),
     ]);
     const heldOut = REQUESTS.filter(({ isHeldOut }) => isHeldOut);
     expect(heldOut.map(({ id }) => id)).toEqual([
       ...[3, 6, 9, 15, 18, 21, 25, 30, 34, 36, 39, 40],
       ...['A3', 'A6', 'A9', 'A12', 'A15', 'A17', 'A21', 'A23', 'A25'],
+      ...['E3', 'E5', 'E8', 'E11', 'E14', 'E16'],
     ]);
   });
 });
@@ -39,11 +41,11 @@ describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
   it('passes every run of a model that is always right', async () => {
     const results = await runEvaluation(RIGHT_MODEL, REQUESTS, 2);
 
-    expect(results).toHaveLength(130);
+    expect(results).toHaveLength(164);
     expect(results.flatMap(({ problems }) => problems)).toEqual([]);
     expect(getPassRate(results)).toBe(1);
     expect(formatReport('right', results)).toContain(
-      '- All: 100 % (130 of 130',
+      '- All: 100 % (164 of 164',
     );
   });
 
@@ -51,9 +53,10 @@ describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
     const results = await runEvaluation(IDLE_MODEL, REQUESTS, 1);
 
     const passed = results.filter(({ problems }) => problems.length === 0);
-    // 35 and 36 expect no change either, but an answer.
+    // 35, 36 and E15 expect no change either, but an answer.
     expect(passed.map(({ request }) => request.id)).toEqual([
       ...[11, 27, 32, 34, 37, 'A14', 'A15', 'A24'],
+      ...['E6', 'E15', 'E16'],
     ]);
     expect(results.some((result) => result.hasUnwantedChange)).toBe(false);
   });
@@ -70,6 +73,7 @@ describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
     const passed = results.filter(({ problems }) => problems.length === 0);
     expect(passed.map(({ request }) => request.id)).toEqual([
       ...[11, 27, 32, 34, 35, 36, 37, 'A14', 'A15', 'A24'],
+      ...['E6', 'E15', 'E16'],
     ]);
   });
 
@@ -164,7 +168,7 @@ describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
     const results = await runEvaluation(model, REQUESTS, 1);
 
     expect(getPassRate(results)).toBe(0);
-    expect(results).toHaveLength(65);
+    expect(results).toHaveLength(82);
     expect(results[10].problems).toEqual(['ended as notSent: Error: offline']);
   });
 });
@@ -255,6 +259,13 @@ describe('arrangement checks', () => {
     ['A21', 'it is a bar later', { to: { type: 'beats_later', value: 4 } }],
     ['A22', 'it is a semitone', { semitones: 1 }],
     ['A23', 'it is shorter', { factor: 0.7 }],
+    ['E7', 'all of the phrase has it', { what: { type: 'phrase', number: 4 } }],
+    ['E9', 'it is another effect', { effect: 'tone' }],
+    ['E10', 'only one track has it', { track: 't1' }],
+    ['E10', 'it goes on for too long', { what: seconds(32, 60) }],
+    ['E11', 'all tracks have it', { track: 'song' }],
+    ['E12', 'it is hardly heard', { amount: 2 }],
+    ['E13', 'some of it is left', { amount: 10 }],
     ['A25', 'another edit is lost', { what: { type: 'phrase', number: 1 } }],
   ])('fails %s if %s', async (id, _name, change) => {
     expect(await answer(id, () => ({}))).toEqual([]);

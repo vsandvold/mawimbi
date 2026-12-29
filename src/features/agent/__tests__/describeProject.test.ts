@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   DELETE_TRACK,
+  SET_MIX_EFFECT,
   SET_TRACK_CLIPS,
   RENAME_PROJECT,
   SET_INSTRUMENT,
@@ -150,6 +151,37 @@ it('lists the notes of the track in focus, as they are heard', () => {
   expect(notes[0]).toBe('1 1 10 0.5 D4');
   expect(notes[3]).toBe('4 3 15 0.5 C4');
   expect(drums).not.toHaveProperty('notes');
+});
+
+it('tells the effects of the mix and of parts, also where notes are not known', () => {
+  const project = createProject();
+  const cut = [
+    { id: 'a', start: 0, offset: 0, length: 9.99 },
+    { id: 'b', start: 9.99, offset: 9.99, length: 1, echo: 30 },
+    { id: 'c', start: 10.99, offset: 10.99, length: 1, echo: 30, tone: 20 },
+    { id: 'd', start: 11.99, offset: 11.99, length: 168.01 },
+  ];
+  project.edit([
+    [SET_MIX_EFFECT, { effectId: 'space', amount: 40 }],
+    [SET_TRACK_CLIPS, { trackId: 'guitar', clips: cut }],
+    [SET_TRACK_CLIPS, { trackId: 'drums', clips: cut }],
+  ]);
+
+  const { song, tracksFromTopToBottom } = describeWith(
+    { sounds: { guitar: createSound([10, 10.5, 11, 12]) } },
+    project,
+  );
+
+  expect(song.effects).toEqual({ crush: 0, tone: 0, echo: 0, space: 40 });
+  const [drums, guitar] = tracksFromTopToBottom;
+  expect(guitar.partEffects).toEqual([
+    { seconds: [9.99, 10.99], notes: '1-2', echo: 30 },
+    { seconds: [10.99, 11.99], notes: '3', tone: 20, echo: 30 },
+  ]);
+  expect(drums.partEffects).toEqual([
+    { seconds: [9.99, 10.99], echo: 30 },
+    { seconds: [10.99, 11.99], tone: 20, echo: 30 },
+  ]);
 });
 
 it('lists at most 200 notes, those that are selected first', () => {

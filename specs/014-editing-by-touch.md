@@ -249,3 +249,27 @@ Each is one pull request, and after each the app is whole.
 2. **Is a section of 16 beats right,** and is stepping by a beat enough to reach a chorus? Answered by the phone test. It is one constant.
 3. **Should the ribbons show effects on parts and on the mix?** Showing them would mean analysing the sound again after each change, 22 s for a four-minute track today. To be decided after milestone 6, if it is missed.
 4. **Does 0.33 s compete with resting a finger while listening?** Lifting without moving changes nothing, so the cost is a ring that appears. Phone test.
+
+## Appendix: the new test requests of the agent
+
+They follow the rules of the appendices of specs 012 and 013. _Solo with effects_ is the project with the solo, where phrase 2 of the solo has an echo of 50 and the mix a Space of 40. "Selected" means 0:32 to 0:48 of the song, "note selected" note 3 of the solo. H marks held-out requests.
+
+| # | Project | Request | Expected, and nothing else |
+| --- | --- | --- | --- |
+| E1 | Band | Put a bit of reverb on the whole mix | Space of the mix 10 to 40 |
+| E2 | Band | The whole song should sound a little darker | Tone of the mix 10 to 45 |
+| E3 H | Band | Drown the entire mix in echo | Echo of the mix 60 to 100 |
+| E4 | Solo with effects | Less reverb on the mix | Space of the mix 5 to 35 |
+| E5 H | Solo with effects | Take the reverb off the whole mix | Space of the mix 0, the echo in the solo stays |
+| E6 | Band | Sync the echo of the whole mix to eighth notes | says no |
+| E7 | Solo | Give the last note of the solo a lot of echo | note 24: Echo 40 to 100 |
+| E8 H | Solo, note selected | Lots of reverb on this one | note 3: Space 40 to 100 |
+| E9 | Solo | Make the second phrase of the solo sound like an old video game | phrase 2: Crush 30 to 100 |
+| E10 | Band, selected | Make this part darker | all tracks there: Tone 15 to 75 |
+| E11 H | Band, selected | Some reverb on the vocals here | vocals there: Space 10 to 60 |
+| E12 | Band | Echo on the guitar between 0:32 and 0:48 | guitar there: Echo 10 to 60 |
+| E13 | Solo with effects | Take the echo off the second phrase of the solo | phrase 2: Echo 0, the mix stays |
+| E14 H | Solo with effects | More echo on the second phrase of the solo | phrase 2: Echo 55 to 90 |
+| E15 | Solo with effects | Where did I use echo? | names phrase 2 of the solo, and nothing else |
+| E16 H | Band | Add echo to the chorus | asks where it is |
+| E17 | Solo | Legg litt klang på den siste frasen i soloen | phrase 4: Space 10 to 40; the answer is in Norwegian |

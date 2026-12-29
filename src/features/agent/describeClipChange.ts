@@ -1,17 +1,24 @@
 // What an edit did to the clips of a track, worked out from the clips
 // themselves: the project keeps only the result (spec 013, decision 2).
 
-import { type Clip, getClipEnd } from '../tracks/clips';
+import { type Clip, CLIP_EFFECTS, getClipEnd } from '../tracks/clips';
+import { EFFECT_LABELS } from '../tracks/effectLabels';
+
+type Aspect = [string, (clip: Clip) => unknown];
 
 /** Less than this does not show in minutes and seconds. */
 const CUT_S = 1;
 const ROUNDING_S = 0.01;
 const SECONDS_PER_MINUTE = 60;
 /** How the pieces are played, by the field of a clip that says so. */
-const ASPECTS: [string, (clip: Clip) => unknown][] = [
+const ASPECTS: Aspect[] = [
   ['Volume of notes', ({ gainDb = 0 }) => gainDb],
   ['Pitch of notes', ({ semitones = 0 }) => semitones],
   ['Length of notes', ({ stretch = 1 }) => stretch],
+  ...CLIP_EFFECTS.map((id): Aspect => [
+    `${EFFECT_LABELS[id]} on a part`,
+    ({ [id]: amount = 0 }) => amount,
+  ]),
 ];
 
 export function describeClipChange(

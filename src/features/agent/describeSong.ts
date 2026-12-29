@@ -10,7 +10,12 @@ import {
 } from '../arrange/placedNotes';
 import { getBeatLength, getBeatPosition } from '../arrange/songBeats';
 import { getPitchName } from '../notes/pitchName';
-import { getClipEnd } from '../tracks/clips';
+import {
+  type Clip,
+  CLIP_EFFECTS,
+  getClipEnd,
+  hasEffect,
+} from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
 import { WHOLE_SONG } from './arrangingEdits';
@@ -64,9 +69,11 @@ export function describeSelection(draft: SongDraft, trackNames: TrackNames) {
 export function describeArrangement(draft: SongDraft, trackId: TrackId) {
   const part = draft.getPart(trackId);
   const changed = describeChangedNotes(part.notes);
+  const partEffects = describePartEffects(part);
   return {
     playsSeconds: limit(describeStretches(part)),
     ...(changed.length > 0 && { changedNotes: limit(changed) }),
+    ...(partEffects.length > 0 && { partEffects: limit(partEffects) }),
   };
 }
 
@@ -174,6 +181,36 @@ function describeStretches({ clips }: Part): number[][] {
     }
   }
   return stretches.map((times) => times.map(round));
+}
+
+/** By time, because there can be sound without notes, or with unknown ones. */
+function describePartEffects({ clips, notes }: Part) {
+  const parts: { start: number; end: number; effects: string }[] = [];
+  for (const clip of clips.filter(hasEffect)) {
+    const effects = JSON.stringify(getEffects(clip));
+    const last = parts.at(-1);
+    const runsOn =
+      last?.effects === effects && clip.start - last.end < SAME_STRETCH_S;
+    if (runsOn) last.end = Math.max(last.end, getClipEnd(clip));
+    else parts.push({ start: clip.start, end: getClipEnd(clip), effects });
+  }
+  return parts.map(({ start, end, effects }) => {
+    const numbers = notes.flatMap((note, i) => {
+      const time = getNoteStart(note);
+      return !note.isRemoved && time >= start && time < end ? [i + 1] : [];
+    });
+    return {
+      seconds: [start, end].map(round),
+      ...(numbers.length > 0 && { notes: toRanges(numbers).join() }),
+      ...JSON.parse(effects),
+    };
+  });
+}
+
+function getEffects(clip: Clip) {
+  return Object.fromEntries(
+    CLIP_EFFECTS.filter((id) => clip[id]).map((id) => [id, clip[id]]),
+  );
 }
 
 function describeChangedNotes(notes: readonly PlacedNote[]) {

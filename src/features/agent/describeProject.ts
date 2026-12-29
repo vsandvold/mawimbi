@@ -23,7 +23,7 @@ import type TrackNames from './TrackNames';
  * cannot leave their place.
  */
 export function describeProject(
-  { title, tracks }: ProjectState,
+  { title, tracks, mixEffects = DEFAULT_EFFECT_AMOUNTS }: ProjectState,
   trackNames: TrackNames,
   knowledge: SongKnowledge,
 ): string {
@@ -41,7 +41,7 @@ export function describeProject(
   });
   const json = JSON.stringify({
     title,
-    song: describeSong(draft),
+    song: { ...describeSong(draft), effects: mixEffects },
     playhead: describePosition(draft, knowledge.getPlayhead()),
     selection: describeSelection(draft, trackNames),
     tracksFromTopToBottom: topToBottom,

@@ -33,6 +33,7 @@ import {
   limitMove,
   moveNotes,
   removeNotes,
+  setEffect,
   tidy,
 } from '../arrange/operations';
 import { type PlacedNote } from '../arrange/placedNotes';
@@ -46,6 +47,9 @@ import {
 } from '../arrange/songBeats';
 import {
   type Clip,
+  CLIP_EFFECTS,
+  type ClipEffectId,
+  MAX_CLIP_EFFECT,
   MAX_CLIP_GAIN_DB,
   MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
@@ -232,6 +236,16 @@ const TRACK_EDITS = new Map<unknown, TrackEdit>([
     },
   ],
   [
+    'set_part_effect',
+    ({ part, target, edit }) => {
+      refuseWholeTrack(target, 'set_effect');
+      const { effectId, amount } = readEffect(edit);
+      const { spans } = target.selection;
+      if (spans.length === 0) throw new Refusal('It is silent there');
+      return setEffect(part.clips, spans, effectId, amount, part.recording);
+    },
+  ],
+  [
     'fade',
     ({ part, target, timing, edit }) =>
       fadeParts([part], target.span, readFadeKind(edit), timing)[0],
@@ -271,6 +285,19 @@ const SONG_EDITS = new Map<unknown, SongEdit>([
         throw new Refusal('It is there already');
       }
       return moveTime(parts, span, to, timing);
+    },
+  ],
+  [
+    'set_part_effect',
+    ({ parts, span, timing, edit }) => {
+      if (isObject(edit.what) && edit.what.type === 'everything') {
+        throw new Refusal('For the whole song, use set_effect');
+      }
+      const { effectId, amount } = readEffect(edit);
+      return parts.map((part) => {
+        const { spans } = selectRange(part, span, timing);
+        return setEffect(part.clips, spans, effectId, amount, part.recording);
+      });
     },
   ],
   [
@@ -532,6 +559,14 @@ function readNumber(
   const value = edit[name];
   if (typeof value === 'number' && value >= min && value <= max) return value;
   throw new Refusal(`${name} must be a number from ${min} to ${max}`);
+}
+
+function readEffect(edit: Edit): { effectId: ClipEffectId; amount: number } {
+  const effectId = CLIP_EFFECTS.find((id) => id === edit.effect);
+  if (!effectId) {
+    throw new Refusal(`effect must be one of: ${CLIP_EFFECTS.join(', ')}`);
+  }
+  return { effectId, amount: readNumber(edit, 'amount', 0, MAX_CLIP_EFFECT) };
 }
 
 function readFadeKind({ direction }: Edit): FadeKind {

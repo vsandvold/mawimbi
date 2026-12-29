@@ -17,7 +17,7 @@ npm run coverage         # Tests with coverage report
 npm run test:e2e         # Playwright e2e tests (e2e/)
 npm run test:e2e:update  # Playwright with --update-snapshots
 npm run test:e2e:webkit  # The e2e tests tagged @webkit, in Safari's engine
-npm run eval:agent       # Mix agent against its 65 test requests (evals/agent/README.md)
+npm run eval:agent       # Mix agent against its 82 test requests (evals/agent/README.md)
 npm run eval:notes       # Found notes against notes that people wrote down (evals/notes/README.md)
 ```
 

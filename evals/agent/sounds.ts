@@ -56,9 +56,17 @@ export const SOUNDS: Partial<Record<string, FoundInSound>> = {
   },
 };
 
-const [, , THIRD, FOURTH, , SIXTH, SEVENTH] = SOLO_NOTES.map(
-  ({ startTime }) => startTime - 0.01,
+/** By track, in seconds of the recording: notes, chords and hits. */
+export const NOTE_STARTS: Record<string, number[]> = Object.fromEntries(
+  Object.entries(SOUNDS).map(([trackId, sound]) => [
+    trackId,
+    sound!.rhythm!.onsets.map((onset) => onset + ONSET_LEAD_S),
+  ]),
 );
+
+const CUTS = SOLO_NOTES.map(({ startTime }) => startTime - 0.01);
+const [, , THIRD, FOURTH, , SIXTH, SEVENTH] = CUTS;
+const THIRTEENTH = CUTS[2 * NOTES_PER_PHRASE];
 
 export const EDITED_SOLO: Clip[] = [
   { id: 'before', start: 0, offset: 0, length: THIRD },
@@ -76,6 +84,24 @@ export const EDITED_SOLO: Clip[] = [
     start: SEVENTH,
     offset: SEVENTH,
     length: DURATION_SECONDS - SEVENTH,
+  },
+];
+
+/** The second phrase has an echo. */
+export const SOLO_WITH_ECHO: Clip[] = [
+  { id: 'before', start: 0, offset: 0, length: SEVENTH },
+  {
+    id: 'second phrase',
+    start: SEVENTH,
+    offset: SEVENTH,
+    length: THIRTEENTH - SEVENTH,
+    echo: 50,
+  },
+  {
+    id: 'after',
+    start: THIRTEENTH,
+    offset: THIRTEENTH,
+    length: DURATION_SECONDS - THIRTEENTH,
   },
 ];
 

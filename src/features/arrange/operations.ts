@@ -121,6 +121,24 @@ export function changeEffect(
   );
 }
 
+/** The same for all of them, whatever each had. */
+export function setEffect(
+  clips: readonly Clip[],
+  spans: readonly NoteSpan[],
+  effectId: ClipEffectId,
+  amount: number,
+  recording: Recording,
+  newId: NewId = createId,
+): Clip[] | null {
+  return changeNotes(
+    clips,
+    spans,
+    (clip) => withEffect(clip, effectId, amount),
+    recording,
+    newId,
+  );
+}
+
 /** The most that any piece of the spans has. With that at 0, none has any. */
 export function getEffect(
   clips: readonly Clip[],

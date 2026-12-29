@@ -1,6 +1,7 @@
 import type ProjectHistory from '../project/ProjectHistory';
 import {
   RENAME_PROJECT,
+  SET_MIX_EFFECT,
   SET_TRACK_CLIPS,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
@@ -11,7 +12,11 @@ import {
   type EditCommand,
 } from '../project/projectPageReducer';
 import { type TrackId } from '../tracks/types';
-import { applyArrangingEdit, isArrangingEdit } from './arrangingEdits';
+import {
+  applyArrangingEdit,
+  isArrangingEdit,
+  WHOLE_SONG,
+} from './arrangingEdits';
 import {
   describeArrangement,
   describeNoteCount,
@@ -132,6 +137,10 @@ function toCommand(
   }
   if (edit.type === 'set_track_order') {
     return toOrderCommand(edit.tracks, trackNames);
+  }
+  if (edit.type === 'set_effect' && edit.track === WHOLE_SONG) {
+    const payload = { effectId: edit.effect, amount: edit.amount };
+    return [SET_MIX_EFFECT, payload] as EditCommand;
   }
 
   const toTrackCommand = TRACK_EDITS.get(edit.type);

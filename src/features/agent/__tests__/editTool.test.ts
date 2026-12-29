@@ -71,6 +71,20 @@ describe('runEditTool', () => {
     expect(getTrack(project.getState(), 'drums').echoSync).toBeUndefined();
   });
 
+  it('sets an effect of the whole mix, and leaves the tracks alone', () => {
+    const { project, run } = setUp();
+    const before = project.getState();
+
+    const effect = { type: 'set_effect', track: 'song', effect: 'space' };
+    const result = run({ ...effect, amount: 30 });
+
+    const { tracks, mixEffects } = project.getState();
+    expect(mixEffects).toEqual({ crush: 0, tone: 0, echo: 0, space: 30 });
+    expect(tracks).toEqual(before.tracks);
+    expect(result.changes).toEqual([{ setting: 'space', from: 0, to: 30 }]);
+    expect(run({ ...effect, amount: 101 }).message).toContain('0 to 100');
+  });
+
   it('renames the project', () => {
     const { project, run } = setUp();
     run({ type: 'rename_project', title: 'Midnight Train' });
@@ -219,6 +233,7 @@ describe('edits of notes and of the arrangement', () => {
   const notes = (...numbers: number[]) => ({ type: 'notes', numbers });
   const repeat = { type: 'repeat', times: null, until_second: null };
   const move = { type: 'move', copy: false };
+  const partEcho = { type: 'set_part_effect', effect: 'echo', amount: 30 };
   const PART: KeptSelection = { kind: 'song', start: 32, end: 48 };
 
   it('takes time out of all tracks, in one undo step', () => {
@@ -381,6 +396,46 @@ describe('edits of notes and of the arrangement', () => {
     expect(plays('guitar').at(-1)).toEqual([21.2, 180.3, 21]);
   });
 
+  it('gives notes the same amount of an effect, whatever each had', () => {
+    const { project, run } = setUpSong();
+    const echo = { type: 'set_part_effect', track: GUITAR, effect: 'echo' };
+    const phrase = { type: 'phrase', number: 1 };
+    run({ ...echo, what: notes(2), amount: 80 });
+
+    const result = run({ ...echo, what: phrase, amount: 30 });
+
+    const guitar = () => getTrack(project.getState(), 'guitar').clips;
+    expect(guitar()).toMatchObject([
+      { offset: 0, length: 9.99 },
+      { offset: 9.99, length: expect.closeTo(10), echo: 30 },
+      { offset: 19.99 },
+    ]);
+    expect(result.message).toContain(
+      '"partEffects":[{"seconds":[9.99,19.99],"notes":"1-3","echo":30}]',
+    );
+    run({ ...echo, what: phrase, amount: 0 });
+    expect(guitar()).toBeUndefined();
+  });
+
+  it('gives a part of all tracks an effect', () => {
+    const { project, run } = setUpSong(PART);
+    const tone = { type: 'set_part_effect', effect: 'tone', amount: 40 };
+
+    run({ ...tone, track: 'song', what: SELECTION });
+
+    const { tracks, mixEffects } = project.getState();
+    expect(mixEffects).toBeUndefined();
+    for (const { clips } of tracks) {
+      expect(clips!.map(({ tone }) => tone)).toEqual([
+        undefined,
+        40,
+        undefined,
+      ]);
+      expect(clips![1].start).toBeCloseTo(32, 1);
+      expect(clips![2].start).toBeCloseTo(48, 1);
+    }
+  });
+
   it('fades all tracks', () => {
     const { project, run } = setUpSong();
     run({
@@ -436,6 +491,18 @@ describe('edits of notes and of the arrangement', () => {
       { type: 'change_length', factor: 2, what: { type: 'everything' } },
       'whole track',
     ],
+    [
+      'an effect of a whole track as one of a part',
+      { ...partEcho, what: { type: 'everything' } },
+      'use set_effect',
+    ],
+    [
+      'an effect of the whole song as one of a part',
+      { ...partEcho, track: 'song', what: { type: 'everything' } },
+      'use set_effect',
+    ],
+    ['too much of an effect', { ...partEcho, amount: 101 }, '0 to 100'],
+    ['an unknown effect', { ...partEcho, effect: 'gainDb' }, 'one of: crush'],
     ['no number of copies', { ...repeat }, 'times'],
     [
       'a move to where it is',
@@ -507,6 +574,13 @@ describe('EDIT_TOOL_DEFINITION', () => {
       },
       { type: 'change_pitch', track: GUITAR, what: FIRST_BAR, semitones: 2 },
       { type: 'change_length', track: GUITAR, what: FIRST_BAR, factor: 1.5 },
+      {
+        type: 'set_part_effect',
+        track: 'song',
+        what: FIRST_BAR,
+        effect: 'echo',
+        amount: 30,
+      },
       { type: 'fade', track: 'song', what: FIRST_BAR, direction: 'in' },
     ];
     const offered = edits.items.anyOf.map(({ properties }) => [
