@@ -13,6 +13,8 @@ import './DrawerSlider.css';
 const THUMB_PX = 16;
 /** One message, however many sliders are tried. */
 const REASON_KEY = 'slider-reason';
+/** A finger that only rests on a slider moves less. */
+const DRAG_PX = 6;
 
 export type SliderScale = {
   min: number;
@@ -31,7 +33,7 @@ type DrawerSliderProps = {
   value: number;
   scale: SliderScale;
   format: (value: number) => string;
-  /** Why it cannot be used, in a few words. Said to whoever tries. */
+  /** Why it cannot be used, in a few words. Said to whoever tries to drag it. */
   reason?: string | null;
   /** At the end of the row. */
   children?: ReactNode;
@@ -71,6 +73,8 @@ const DrawerSlider = (props: DrawerSliderProps) => {
   const { label, value, scale, format, reason = null, children } = props;
   const message = useMessage();
   const pressRef = useRef<Press | null>(null);
+  /** Where a press on a slider that cannot be used began. */
+  const triedAtRef = useRef<number | null>(null);
   const [heldAt, setHeldAt] = useState<Place | null>(null);
   const onCancelRef = useRef(props.onCancel);
   onCancelRef.current = props.onCancel;
@@ -96,12 +100,12 @@ const DrawerSlider = (props: DrawerSliderProps) => {
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (pressRef.current || event.button !== 0) return;
-    if (reason !== null) {
-      sayReason(reason);
-      return;
-    }
     const { pointerId, clientX, currentTarget } = event;
     currentTarget.setPointerCapture(pointerId);
+    if (reason !== null) {
+      triedAtRef.current = clientX;
+      return;
+    }
     const { left, travel } = measureTravel(currentTarget);
     const offsetPx = left + toShare(scale, value) * travel - clientX;
     const isOnThumb = Math.abs(offsetPx) <= THUMB_PX / 2;
@@ -118,6 +122,11 @@ const DrawerSlider = (props: DrawerSliderProps) => {
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const triedAt = triedAtRef.current;
+    if (triedAt !== null && Math.abs(event.clientX - triedAt) >= DRAG_PX) {
+      triedAtRef.current = null;
+      if (reason !== null) sayReason(reason);
+    }
     const press = pressRef.current;
     if (!press || event.pointerId !== press.pointerId) return;
     const x = event.clientX + press.offsetPx;
@@ -125,6 +134,7 @@ const DrawerSlider = (props: DrawerSliderProps) => {
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    triedAtRef.current = null;
     const press = pressRef.current;
     if (!press || event.pointerId !== press.pointerId) return;
     pressRef.current = null;
@@ -133,6 +143,7 @@ const DrawerSlider = (props: DrawerSliderProps) => {
   };
 
   const handlePointerLost = (event: PointerEvent<HTMLDivElement>) => {
+    triedAtRef.current = null;
     if (event.pointerId === pressRef.current?.pointerId) cancel();
   };
 

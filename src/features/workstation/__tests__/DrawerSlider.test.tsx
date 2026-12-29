@@ -117,14 +117,21 @@ describe('DrawerSlider', () => {
     expect(tooltip()).toBeNull();
   });
 
-  it('says why it cannot be used when one tries, and does nothing', () => {
+  it('says why it cannot be used when one drags it, and does nothing', () => {
     const { container } = show(0, 'Hits have no pitch');
     expect(slider()).toHaveAttribute('aria-disabled', 'true');
     expect(slider()).toHaveAttribute('aria-valuetext', 'Hits have no pitch');
     expect(container).not.toHaveTextContent('Hits have no pitch');
+    press(LEFT);
+    move(LEFT + 2);
+    release();
+    move(LEFT + 50);
     expect(message).not.toHaveBeenCalled();
     press(LEFT);
+    move(LEFT + 20);
+    move(LEFT + 40);
     release();
+    expect(message).toHaveBeenCalledOnce();
     fireEvent.keyDown(slider(), { key: 'ArrowUp' });
     expect(message).toHaveBeenCalledTimes(2);
     expect(message).toHaveBeenLastCalledWith(

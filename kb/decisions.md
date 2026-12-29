@@ -6,7 +6,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-29 — Every panel has the same header, and nothing but it
 
-**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a short screen, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries it.
+**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a short screen, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.
 **Why:** The owner asked for each of these. Messages about a drawer show at the top (`isAtTop`), because at the bottom they would cover the sliders. While recording, the header's buttons are disabled instead of gone, so that it looks the same everywhere.
 **Source:** Owner in the project chat, 2026-12-29.
 

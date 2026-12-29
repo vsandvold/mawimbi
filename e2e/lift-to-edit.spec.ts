@@ -199,7 +199,7 @@ test('a slider follows the finger, and is one edit', async ({ page }) => {
   await expect(volume).toHaveAttribute('aria-valuenow', '1');
 });
 
-/** The slider is there, but a tap on it only says why. */
+/** The slider is there, but a drag of it only says why. */
 async function expectReason(
   page: Page,
   name: string,
@@ -207,8 +207,12 @@ async function expectReason(
 ): Promise<void> {
   const found = slider(page, name);
   await expect(found).toHaveAttribute('aria-disabled', 'true');
-  // Playwright would wait for it to be enabled.
-  await found.click({ force: true });
+  const box = (await found.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, y, { steps: 4 });
+  await page.mouse.up();
   await expect(page.locator('[data-sonner-toast]')).toHaveText(reason);
 }
 
