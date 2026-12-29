@@ -383,7 +383,9 @@ test.describe('in a project', () => {
         await getOutputLevel(page, shiftedHz(TONE_HZ, semitones)),
       ).toBeLessThan(ABSENT);
     }
-    expect(messages.filter((text) => text.includes('[pitch]'))).toEqual([]);
+    expect(messages.filter((text) => /\[(pitch|pieces)\]/.test(text))).toEqual(
+      [],
+    );
   });
 
   test('the ribbon moves along, the stored notes stay', async ({ page }) => {

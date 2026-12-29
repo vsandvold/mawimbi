@@ -89,7 +89,7 @@ it('says the same of single notes', () => {
   expect(dismiss).toHaveBeenCalledOnce();
   expect(message).toHaveBeenCalledTimes(2);
   expect(message).toHaveBeenLastCalledWith(
-    'Could not change a note of test.wav. It plays as recorded.',
+    'Could not change a part of test.wav. It plays as recorded.',
     expect.objectContaining({ type: 'error' }),
   );
 });

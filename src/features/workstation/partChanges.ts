@@ -2,23 +2,26 @@
 // decision 5): how far each goes, in which steps, and how to say it.
 
 import {
+  type ClipEffectId,
   MAX_CLIP_GAIN_DB,
   MAX_STRETCH,
   MIN_CLIP_GAIN_DB,
   MIN_STRETCH,
-  type SendEffectId,
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type SliderScale } from './DrawerSlider';
 import { AMOUNT_SCALE, formatAmount, stepAmount } from './effectAmounts';
 
-export type ChangeKind = 'pitch' | 'length' | 'volume' | 'time' | SendEffectId;
+export type ChangeKind = 'pitch' | 'length' | 'volume' | 'time' | ClipEffectId;
 
 /**
  * Semitones, percent of the recorded length, dB, steps in time (half beats, or
  * moments of `FINE_MOVE_S` off the beat), and amounts of effects.
  */
 export type PartValues = Record<ChangeKind, number>;
+
+/** While the sound of a change is being made, which can take seconds. */
+export const CHANGING = 'changing…';
 
 /** To put right what was played a little early or late. */
 export const FINE_MOVE_S = 0.02;
@@ -59,6 +62,8 @@ const SCALES: Record<Exclude<ChangeKind, 'time'>, SliderScale> = {
     zero: 0,
     snap: Math.round,
   },
+  crush: AMOUNT_SCALE,
+  tone: AMOUNT_SCALE,
   echo: AMOUNT_SCALE,
   space: AMOUNT_SCALE,
 };
@@ -104,6 +109,8 @@ export function takeStep(
       return value + direction * GAIN_STEP_DB;
     case 'length':
       return value * LENGTH_STEP ** direction;
+    case 'crush':
+    case 'tone':
     case 'echo':
     case 'space':
       return stepAmount(value, direction);
@@ -125,6 +132,8 @@ export function formatChange(
       return formatDb(value);
     case 'time':
       return isOnBeat ? formatBeats(value) : formatMoments(value);
+    case 'crush':
+    case 'tone':
     case 'echo':
     case 'space':
       return formatAmount(value);

@@ -19,7 +19,8 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on('console', (message) => {
-    if (message.text().includes('[pitch]')) console.error(message.text());
+    if (/\[(pitch|pieces)\]/.test(message.text()))
+      console.error(message.text());
   });
   await page.route('**/models/**/*.onnx', (route) =>
     route.fulfill({ status: 200, body: '' }),

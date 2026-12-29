@@ -249,8 +249,8 @@ export const useMixEffectsSync = (
 
 const PITCH_LOADING_KEY = 'pitch-loading';
 
-// Says when a track that was loaded shifted, or notes of it, are not to be heard
-// yet, and when shifting failed. A change made in the drawer shows its progress there.
+// Says when a track that was loaded shifted, or parts of it that were changed, are
+// not to be heard yet, and when that failed. A change made in the drawer shows its progress there.
 export const usePitchMessages = (tracks: Track[]) => {
   const trackHook = useTrackService();
   const message = useMessage();
@@ -262,7 +262,7 @@ export const usePitchMessages = (tracks: Track[]) => {
   );
   useEffect(() => {
     if (!isLoading) return;
-    message('Shifting the pitch', { type: 'loading', key: PITCH_LOADING_KEY });
+    message('Preparing the sound', { type: 'loading', key: PITCH_LOADING_KEY });
     // Also when the page closes: a loading message stays until then.
     return () => dismissMessage(PITCH_LOADING_KEY);
   }, [isLoading, message]);
@@ -277,7 +277,7 @@ export const usePitchMessages = (tracks: Track[]) => {
     tracks,
     ({ trackId }) => trackHook.getPiecesState(trackId)?.status === 'failed',
     'notes',
-    (name) => `Could not change a note of ${name}. It plays as recorded.`,
+    (name) => `Could not change a part of ${name}. It plays as recorded.`,
   );
 };
 

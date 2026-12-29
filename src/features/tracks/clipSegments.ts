@@ -38,8 +38,18 @@ export function getPieceKey({
   length,
   semitones = 0,
   stretch = 1,
+  crush = 0,
+  tone = 0,
 }: Clip): string {
-  return [offset, length, semitones, stretch].join();
+  return [offset, length, semitones, stretch, crush, tone].join();
+}
+
+/**
+ * Those that are played as one. A cut that nothing was done about is then not
+ * heard, whatever the browser does. `clips` have to be in order.
+ */
+export function joinForPlaying(clips: Clip[], sampleRate: number): Clip[] {
+  return joinClips(clips, 0.5 / sampleRate);
 }
 
 /**
@@ -51,9 +61,7 @@ export function toSegments(
   recordingLength: number,
   sampleRate: number,
 ): Segment[] {
-  // Played as one, a cut that nothing was done about is not heard, whatever
-  // the browser does.
-  return joinClips(clips, 0.5 / sampleRate)
+  return joinForPlaying(clips, sampleRate)
     .map((clip) =>
       isRendered(clip)
         ? toPieceSegment(clip, sampleRate)

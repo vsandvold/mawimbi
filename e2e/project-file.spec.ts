@@ -567,6 +567,39 @@ test('a file with effects on parts opens and sounds as it did', async ({
   expect(getRms(afterVocals)).toBeGreaterThan(AUDIBLE / 2);
 });
 
+/** The same version, where parts have Crush and Tone of their own. */
+test('a file with crush and tone on parts opens and sounds as it did', async ({
+  page,
+}) => {
+  const file = path.join(FIXTURES_DIR, 'project-v4-crush-tone.mawimbi');
+  await openProjectFile(page, file);
+  await expectTracks(page, 2);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings.title).toBe('Version 4, crush and tone');
+  expect(tracks).toMatchObject([
+    {
+      fileName: 'guitar.wav',
+      clips: [{ id: 'dry' }, { start: 1, crush: 90 }, { start: 2, tone: 80 }],
+    },
+    { fileName: 'vocals.wav', clips: [{ semitones: 12, tone: 60 }] },
+  ]);
+
+  const mix = await exportMix(page);
+  const recorded: [name: string, hz: number, from: number, level: number][] = [
+    ['dry', 1000, 0.4, 0.1381],
+    ['crushed', 1000, 1.4, 0.1873],
+    ['overtone of the crushed', 3000, 1.4, 0.0032],
+    ['dark', 1000, 2.4, 0.0318],
+    ['higher and darker', 3000, 3.9, 0.0167],
+  ];
+  for (const [name, hz, from, level] of recorded) {
+    const dbOff = 20 * Math.log10(levelAt(mix, hz, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+  expect(levelAt(mix, 3000, 0.4)).toBeLessThan(ABSENT / 4);
+});
+
 async function deleteFromList(page: Page, project: Locator) {
   await project.getByLabel('Delete project').click();
   const dialog = page.getByRole('alertdialog');

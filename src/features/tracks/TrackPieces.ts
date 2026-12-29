@@ -1,14 +1,16 @@
-// TrackPieces — the sounds of the notes of a track that have a pitch or length
-// of their own (spec 013, N5).
+// TrackPieces — the sounds of the parts of a track that have a pitch or length
+// (spec 013, N5), or Crush or Tone (spec 014, decision 6) of their own.
 //
-// Each piece is rendered alone, from the original, so that it is shifted only
-// once however the track is shifted. What is played changes when all pieces are
-// ready, so nothing is ever heard half changed. Only those in use are kept.
+// Each piece is rendered alone. One at another pitch is made from the original,
+// so that it is shifted only once however the track is shifted. What is played
+// changes when all pieces are ready, so nothing is ever heard half changed. Only
+// those in use are kept.
 
 import { signal, type ReadonlySignal } from '@preact/signals-react';
-import { type Clip, getClipEnd, isRendered } from './clips';
-import { EDGE_FADE_SECONDS, getPieceKey } from './clipSegments';
+import { type Clip, getClipEnd, isRendered, isReshaped } from './clips';
+import { EDGE_FADE_SECONDS, getPieceKey, joinForPlaying } from './clipSegments';
 import { type ClipSound } from './playClips';
+import renderPartEffects from './renderPartEffects';
 import { renderPiece } from './renderPitch';
 import { renderQueue } from './renderQueue';
 import { type TrackSound } from './TrackPitch';
@@ -66,12 +68,12 @@ class TrackPieces {
 
   private async update(): Promise<void> {
     this.cancel();
-    const { sound, pieces, clips } = this;
+    const { sound, pieces } = this;
     if (!sound) return;
     const request = this.requestCount;
     const isVoid = () => request !== this.requestCount;
-    const missing = clips.filter(
-      (clip) => isRendered(clip) && !pieces.has(getPieceKey(clip)),
+    const missing = this.getRenderedClips().filter(
+      (clip) => !pieces.has(getPieceKey(clip)),
     );
     if (missing.length === 0) {
       this.finish('ready');
@@ -88,15 +90,15 @@ class TrackPieces {
       if (pieces.has(key)) continue;
       try {
         const piece = await renderQueue.run(async () =>
-          isVoid() ? null : this.render(clip, sound.semitones),
+          isVoid() ? null : this.render(clip, sound),
         );
         // Kept also if it came too late: most of an edit is often the same.
         if (piece) pieces.set(key, piece);
         if (isVoid()) return;
       } catch (error) {
         if (isVoid()) return;
-        console.warn('[pitch] Could not change a note', error);
-        pieces.set(key, this.copy(clip));
+        console.warn('[pieces] Could not change a part', error);
+        pieces.set(key, this.copy(clip, sound));
         failed.add(key);
       }
     }
@@ -106,7 +108,7 @@ class TrackPieces {
   }
 
   private finish(status: 'ready' | 'failed'): void {
-    const used = new Set(this.clips.filter(isRendered).map(getPieceKey));
+    const used = new Set(this.getRenderedClips().map(getPieceKey));
     for (const key of this.pieces.keys()) {
       if (!used.has(key)) this.pieces.delete(key);
     }
@@ -124,16 +126,33 @@ class TrackPieces {
     this.onSound(sound, clips);
   }
 
-  private render(clip: Clip, trackSemitones: number): Promise<AudioBuffer> {
-    return renderPiece(this.original, {
-      ...this.measure(clip),
-      semitones: (clip.semitones ?? 0) + trackSemitones,
-    });
+  /** As they are played, or their keys would not be those that are asked for. */
+  private getRenderedClips(): Clip[] {
+    const { sampleRate } = this.original;
+    return joinForPlaying(this.clips, sampleRate).filter(isRendered);
   }
 
-  /** As it was recorded, for want of anything better. */
-  private copy(clip: Clip): AudioBuffer {
-    const { numberOfChannels, sampleRate } = this.original;
+  private async render(clip: Clip, sound: TrackSound): Promise<AudioBuffer> {
+    const { crush = 0, tone = 0 } = clip;
+    const measured = this.measure(clip);
+    const length = measured.outputLength + measured.tail;
+    if (!isReshaped(clip)) {
+      const part = { offset: measured.offset, length };
+      return renderPartEffects(sound.audioBuffer, part, { crush, tone });
+    }
+    const piece = await renderPiece(this.original, {
+      ...measured,
+      semitones: (clip.semitones ?? 0) + sound.semitones,
+    });
+    return crush > 0 || tone > 0
+      ? renderPartEffects(piece, { offset: 0, length }, { crush, tone })
+      : piece;
+  }
+
+  /** Without its changes, for want of anything better. */
+  private copy(clip: Clip, { audioBuffer }: TrackSound): AudioBuffer {
+    const source = isReshaped(clip) ? this.original : audioBuffer;
+    const { numberOfChannels, sampleRate } = source;
     const { offset, length, outputLength, tail } = this.measure(clip);
     const piece = new AudioBuffer({
       numberOfChannels,
@@ -142,7 +161,7 @@ class TrackPieces {
     });
     const end = offset + Math.min(length, outputLength) + tail;
     for (let channel = 0; channel < numberOfChannels; channel++) {
-      const samples = this.original.getChannelData(channel);
+      const samples = source.getChannelData(channel);
       piece.copyToChannel(samples.subarray(offset, end), channel);
     }
     return piece;

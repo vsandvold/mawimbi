@@ -20,15 +20,21 @@ export type Clip = {
   /** Higher if positive, on top of the pitch of the track. */
   semitones?: number;
   stretch?: number;
-  /** How much of it goes into the echo and the reverb, from 0 to 100. */
+  /** Effects of its own, from 0 to 100, before those of the track. */
+  crush?: number;
+  tone?: number;
   echo?: number;
   space?: number;
 };
 
-/** Effects that a clip can have, and that sound on after it. */
+/** Worked into its sound beforehand, so they cost nothing while it plays. */
+const RENDERED_EFFECTS = ['crush', 'tone'] as const;
+/** Shared with other clips, because they sound on after it. */
 export const SEND_EFFECTS = ['echo', 'space'] as const;
 export type SendEffectId = (typeof SEND_EFFECTS)[number];
-export const MAX_SEND_AMOUNT = 100;
+const CLIP_EFFECTS = [...RENDERED_EFFECTS, ...SEND_EFFECTS] as const;
+export type ClipEffectId = (typeof CLIP_EFFECTS)[number];
+export const MAX_CLIP_EFFECT = 100;
 
 export const MIN_CLIP_SECONDS = 0.05;
 export const MAX_CLIPS = 2000;
@@ -66,14 +72,19 @@ export function toSongTime(
   return recordingTime * stretch + shift;
 }
 
-/** Whether it needs a sound of its own instead of a part of the recording. */
-export function isRendered({ semitones = 0, stretch = 1 }: Clip): boolean {
+/** Whether it has a pitch or length of its own. */
+export function isReshaped({ semitones = 0, stretch = 1 }: Clip): boolean {
   return semitones !== 0 || stretch !== 1;
+}
+
+/** Whether it needs a sound of its own instead of a part of the recording. */
+export function isRendered(clip: Clip): boolean {
+  return isReshaped(clip) || RENDERED_EFFECTS.some((id) => clip[id]);
 }
 
 /** Whether it has an effect of its own. */
 export function hasEffect(clip: Clip): boolean {
-  return SEND_EFFECTS.some((effectId) => clip[effectId]);
+  return CLIP_EFFECTS.some((effectId) => clip[effectId]);
 }
 
 /**
@@ -101,7 +112,7 @@ export function getClips({
 
 /**
  * Makes one clip of those that are played as if they had never been cut. Those
- * with a sound of their own stay apart, so that each note keeps its attack.
+ * at another pitch or length stay apart, so that each note keeps its attack.
  * `clips` have to be in the order of their start, and `tolerance` is in
  * seconds.
  */
@@ -127,12 +138,12 @@ export function joinClips(clips: readonly Clip[], tolerance: number): Clip[] {
 function runsOn(before: Clip, clip: Clip, tolerance: number): boolean {
   const shift = getPlacement(clip).shift - getPlacement(before).shift;
   return (
-    !isRendered(before) &&
-    !isRendered(clip) &&
+    !isReshaped(before) &&
+    !isReshaped(clip) &&
     Math.abs(clip.start - getClipEnd(before)) < tolerance &&
     Math.abs(shift) < tolerance &&
     (clip.gainDb ?? 0) === (before.gainDb ?? 0) &&
-    SEND_EFFECTS.every((id) => (clip[id] ?? 0) === (before[id] ?? 0)) &&
+    CLIP_EFFECTS.every((id) => (clip[id] ?? 0) === (before[id] ?? 0)) &&
     !before.fadeOut &&
     !clip.fadeIn
   );
