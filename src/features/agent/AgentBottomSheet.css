@@ -14,25 +14,18 @@
   padding: 0 16px;
 }
 
-.agent-sheet__header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  /* The close button may reach further than it looks. */
-  padding: 0 4px 0 16px;
-}
-
 .agent-sheet__request {
-  flex: 1;
-  min-width: 0;
+  flex-shrink: 0;
+  padding: 0 16px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
+  line-height: 20px;
   color: var(--muted-foreground);
 }
 
-.agent-sheet__close {
+.agent-selection__forget {
   flex-shrink: 0;
   color: var(--foreground-muted);
 }

@@ -4,11 +4,15 @@ import {
   type ReactNode,
   useEffect,
   useRef,
+  useState,
 } from 'react';
+import useMessage from '../../shared/message';
 import './DrawerSlider.css';
 
 /** As wide as in the CSS. Its middle is at the value. */
 const THUMB_PX = 16;
+/** One message, however many sliders are tried. */
+const REASON_KEY = 'slider-reason';
 
 export type SliderScale = {
   min: number;
@@ -27,7 +31,7 @@ type DrawerSliderProps = {
   value: number;
   scale: SliderScale;
   format: (value: number) => string;
-  /** Why it cannot be used, in a few words. They take the place of the slider. */
+  /** Why it cannot be used, in a few words. Said to whoever tries. */
   reason?: string | null;
   /** At the end of the row. */
   children?: ReactNode;
@@ -46,6 +50,9 @@ type Press = {
   isChanged: boolean;
 };
 
+/** Of the slider, on the page. */
+type Place = Pick<DOMRect, 'left' | 'top' | 'width'>;
+
 const ARROW_KEYS: Record<string, -1 | 1> = {
   ArrowLeft: -1,
   ArrowDown: -1,
@@ -57,17 +64,21 @@ const ARROW_KEYS: Record<string, -1 | 1> = {
  * A slider with its name in front of it. It looks and acts like the `Slider` of
  * the mixer: it goes to where it is touched, and an arrow key is the smallest
  * step. Unlike that one, it says when a drag was interrupted, it can begin in
- * the middle, and its scale need not be even.
+ * the middle, its scale need not be even, and it shows its value while it is
+ * dragged.
  */
 const DrawerSlider = (props: DrawerSliderProps) => {
   const { label, value, scale, format, reason = null, children } = props;
+  const message = useMessage();
   const pressRef = useRef<Press | null>(null);
+  const [heldAt, setHeldAt] = useState<Place | null>(null);
   const onCancelRef = useRef(props.onCancel);
   onCancelRef.current = props.onCancel;
 
   const cancel = () => {
     const press = pressRef.current;
     pressRef.current = null;
+    setHeldAt(null);
     if (press?.isChanged) onCancelRef.current();
   };
   // The drawer can close under the finger.
@@ -80,8 +91,15 @@ const DrawerSlider = (props: DrawerSliderProps) => {
     props.onChange(next);
   };
 
+  const sayReason = (reason: string) =>
+    message(reason, { type: 'info', key: REASON_KEY, isAtTop: true });
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (reason !== null || pressRef.current || event.button !== 0) return;
+    if (pressRef.current || event.button !== 0) return;
+    if (reason !== null) {
+      sayReason(reason);
+      return;
+    }
     const { pointerId, clientX, currentTarget } = event;
     currentTarget.setPointerCapture(pointerId);
     const { left, travel } = measureTravel(currentTarget);
@@ -94,6 +112,7 @@ const DrawerSlider = (props: DrawerSliderProps) => {
       isChanged: false,
     };
     pressRef.current = press;
+    setHeldAt(currentTarget.getBoundingClientRect());
     // Holding the thumb changes nothing yet, also not a value between two steps.
     if (!isOnThumb) ask(press, getValueAt(clientX, currentTarget, scale));
   };
@@ -109,6 +128,7 @@ const DrawerSlider = (props: DrawerSliderProps) => {
     const press = pressRef.current;
     if (!press || event.pointerId !== press.pointerId) return;
     pressRef.current = null;
+    setHeldAt(null);
     if (press.isChanged) props.onCommit();
   };
 
@@ -118,8 +138,12 @@ const DrawerSlider = (props: DrawerSliderProps) => {
 
   const handleKeyDown = (event: KeyboardEvent) => {
     const direction = ARROW_KEYS[event.key];
-    if (!direction || reason !== null || pressRef.current) return;
+    if (!direction || pressRef.current) return;
     event.preventDefault();
+    if (reason !== null) {
+      sayReason(reason);
+      return;
+    }
     const next = toStep(scale, value + direction * scale.step);
     if (next === value) return;
     props.onChange(next);
@@ -148,24 +172,30 @@ const DrawerSlider = (props: DrawerSliderProps) => {
         onLostPointerCapture={handlePointerLost}
         onKeyDown={handleKeyDown}
       >
-        {reason === null ? (
-          <>
-            <span className="drawer-slider__track">
-              <span
-                className="drawer-slider__range"
-                style={{
-                  left: `${100 * Math.min(at, zero)}%`,
-                  width: `${100 * Math.abs(at - zero)}%`,
-                }}
-              />
-            </span>
-            <span
-              className="drawer-slider__thumb"
-              style={{ left: `calc(${at} * (100% - ${THUMB_PX}px))` }}
-            />
-          </>
-        ) : (
-          <span className="drawer-slider__reason">{reason}</span>
+        <span className="drawer-slider__track">
+          <span
+            className="drawer-slider__range"
+            style={{
+              left: `${100 * Math.min(at, zero)}%`,
+              width: `${100 * Math.abs(at - zero)}%`,
+            }}
+          />
+        </span>
+        <span
+          className="drawer-slider__thumb"
+          style={{ left: `calc(${at} * (100% - ${THUMB_PX}px))` }}
+        />
+        {heldAt && (
+          <span
+            className="drawer-slider__tooltip"
+            aria-hidden="true"
+            style={{
+              left: heldAt.left + THUMB_PX / 2 + at * (heldAt.width - THUMB_PX),
+              top: heldAt.top,
+            }}
+          >
+            {format(value)}
+          </span>
         )}
       </div>
       {children}

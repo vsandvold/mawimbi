@@ -1,15 +1,10 @@
 import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react';
-import { getTrackName } from '../classification/trackName';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { getHistoryInView } from '../timeline/zoomSignals';
 import { type Track } from '../tracks/types';
-import BottomSheet from '../../shared/bottomSheet/BottomSheet';
-import {
-  DrawerTitle,
-  HistoryButtons,
-  type HistoryButtonsProps,
-  MIX_NAME,
-} from './DrawerHeader';
+import BottomSheet, {
+  type HistoryControls,
+} from '../../shared/bottomSheet/BottomSheet';
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
 import { type StatusSlot } from './EditStatus';
 import { MovedByHand } from './MovedByHand';
@@ -19,7 +14,8 @@ import { getEvenBeats } from '../selection/parts';
 import { getPartFinder } from '../selection/partFinder';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
 
-type PartBottomSheetProps = HistoryButtonsProps & {
+type PartBottomSheetProps = {
+  history: HistoryControls;
   /** Which one is open, if any. */
   drawer: DrawerName | null;
   onOpenChange: (open: boolean) => void;
@@ -27,6 +23,7 @@ type PartBottomSheetProps = HistoryButtonsProps & {
   onGoTo: (time: number) => void;
   tracks: Track[];
   beats: readonly number[];
+  statusSlot: StatusSlot;
 };
 
 /**
@@ -42,7 +39,8 @@ const PartBottomSheet = ({
   onGoTo,
   tracks,
   beats,
-  ...history
+  statusSlot,
+  history,
 }: PartBottomSheetProps) => {
   const { trackInFocus, isMixInFocus } = useTrackInFocus();
   const { totalTime } = usePlaybackService();
@@ -50,7 +48,6 @@ const PartBottomSheet = ({
   const [isOnBeatWanted, setIsOnBeatWanted] = useState(true);
   // For as long as the project is open, also while the sheet is not.
   const [movedByHand] = useState(() => new MovedByHand());
-  const [statusSlot, setStatusSlot] = useState<StatusSlot>(null);
   const track = tracks.find(({ trackId }) => trackId === trackInFocus);
   const hasBeat = beats.length > 1;
   const mixBeats = useMemo(
@@ -73,21 +70,10 @@ const PartBottomSheet = ({
       isOpen={drawer !== null}
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
-      title={
-        <DrawerTitle
-          panel={drawer === 'effects' ? 'Effects' : 'Edit'}
-          name={isMixInFocus ? MIX_NAME : track && getTrackName(track)}
-        >
-          <span
-            ref={setStatusSlot}
-            className="part-drawer__subtitle edit-status"
-            role="status"
-          />
-        </DrawerTitle>
-      }
+      title={drawer === 'effects' ? 'Effects' : 'Edit'}
       snapPoint={height.usual}
       smallSnapPoint={height.onShortScreen}
-      actions={<HistoryButtons {...history} />}
+      history={history}
     >
       {drawer && track && isMixInFocus && (
         <SelectWhatIsShown key="mix">

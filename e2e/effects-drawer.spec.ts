@@ -146,7 +146,7 @@ test.describe('The whole mix', () => {
     await goToMix(page);
     expect(await readEffect(page, 'Echo')).toBe(echo);
 
-    const history = page.locator('.part-drawer__history');
+    const history = page.locator('.bottom-sheet__history');
     await history.getByTitle('Undo').click();
     await expect.poll(() => readEffect(page, 'Echo')).toBe(0);
     await history.getByTitle('Redo').click();
@@ -178,14 +178,15 @@ test('Edit and Effects are panels of their own, and the picture does not move', 
   });
   const before = await measure();
   const panel = page.locator('.bottom-sheet');
-  await expect(panel).toContainText('Effects · ');
+  const title = panel.getByRole('heading');
+  await expect(title).toHaveText('Effects');
   await expect(panel.getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
   await panel.getByTitle('Close').click();
   await expect(panel).toHaveCount(0);
   expect(await measure()).toEqual(before);
   await page.getByTitle('Edit notes').click();
-  await expect(panel).toContainText('Edit · ');
+  await expect(title).toHaveText('Edit');
   await expect(panel.getByRole('button', { name: 'Effects' })).toHaveCount(0);
   expect(await measure()).toEqual(before);
 });

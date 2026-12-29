@@ -64,7 +64,7 @@ test.describe('Recording', () => {
     await expect(page.locator('.count-in')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTitle('Hide recording')).toBeDisabled();
     await expect(page.getByTitle('Show lyrics')).toBeDisabled();
-    await expect(page.getByTitle('Close')).not.toBeVisible();
+    await expect(page.getByTitle('Close')).toBeDisabled();
 
     await expect(page.locator('.count-in')).not.toBeVisible({
       timeout: 5000,
@@ -73,7 +73,7 @@ test.describe('Recording', () => {
     // Still locked once active recording starts.
     await expect(page.getByTitle('Hide recording')).toBeDisabled();
     await expect(page.getByTitle('Show lyrics')).toBeDisabled();
-    await expect(page.getByTitle('Close')).not.toBeVisible();
+    await expect(page.getByTitle('Close')).toBeDisabled();
 
     await page.getByTitle('Stop').click();
     await expectTracks(page, 2, {
@@ -83,7 +83,7 @@ test.describe('Recording', () => {
     // Idle again: toggles and the drawer's own close control are reachable.
     await expect(page.getByTitle('Hide recording')).toBeEnabled();
     await expect(page.getByTitle('Show lyrics')).toBeEnabled();
-    await expect(page.getByTitle('Close')).toBeVisible();
+    await expect(page.getByTitle('Close')).toBeEnabled();
   });
 
   test('monitoring: toggle + slider present, enabling warns, cancelling recording keeps monitoring inert without erroring', async ({

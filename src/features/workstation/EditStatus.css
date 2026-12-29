@@ -1,0 +1,26 @@
+/* Beside the transport buttons, over the timeline. Touches go through it. */
+.edit-status {
+  flex: 1;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: right;
+  text-shadow: 0 0 6px #000;
+}
+
+.edit-status__name,
+.edit-status__detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-status__name {
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}

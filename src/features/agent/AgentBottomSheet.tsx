@@ -2,15 +2,17 @@ import { X } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { useKeyboardInset } from '../../shared/hooks/useKeyboardInset';
 import { Button } from '../../shared/ui/button';
-import BottomSheet from '../../shared/bottomSheet/BottomSheet';
+import BottomSheet, {
+  type HistoryControls,
+} from '../../shared/bottomSheet/BottomSheet';
 import './AgentBottomSheet.css';
 import AgentAnswer from './AgentAnswer';
 import AgentForm from './AgentForm';
 import { createExamples } from './examples';
 import { useAgentChat, useAgentSelection } from './useAgentChat';
 
-const SNAP_POINT_PX = 216;
-const SMALL_SNAP_POINT_PX = 160;
+const SNAP_POINT_PX = 196;
+const SMALL_SNAP_POINT_PX = 140;
 /** The line with the selection. Undo has to stay in view above it. */
 const SELECTION_PX = 45;
 
@@ -18,11 +20,12 @@ type AgentBottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
+  history: HistoryControls;
 };
 
 /** Shows the latest request only, which leaves most of the picture visible. */
 const AgentBottomSheet = (props: AgentBottomSheetProps) => {
-  const { isOpen, onOpenChange, onHeightChange } = props;
+  const { isOpen, onOpenChange, onHeightChange, history } = props;
   const { isSignedIn } = useAgentChat();
   const { name } = useAgentSelection(isOpen);
   const added = isSignedIn && name !== null ? SELECTION_PX : 0;
@@ -36,40 +39,30 @@ const AgentBottomSheet = (props: AgentBottomSheetProps) => {
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       onHeightChange={handleHeightChange}
-      showClose={false}
+      title="Ask for a change"
+      history={history}
       snapPoint={SNAP_POINT_PX + added}
       smallSnapPoint={SMALL_SNAP_POINT_PX + added}
       bottomInset={keyboardInset}
     >
-      <AgentSheetContent onClose={() => onOpenChange(false)} />
+      <AgentSheetContent />
     </BottomSheet>
   );
 };
 
-const AgentSheetContent = ({ onClose }: { onClose: () => void }) => {
+const AgentSheetContent = () => {
   const chat = useAgentChat();
   const { exchanges, project, isSignedIn, isBusy } = chat;
   const latest = exchanges.at(-1);
 
   return (
     <section className="agent-sheet" aria-label="Ask for a change">
-      <div className="agent-sheet__header">
-        <p className="agent-sheet__request">
-          {latest?.text ??
-            (isSignedIn
-              ? 'Try one of these, or write your own'
-              : 'Ask for a change, in your own words')}
-        </p>
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          className="agent-sheet__close"
-          title="Close"
-          onClick={onClose}
-        >
-          <X size={16} />
-        </Button>
-      </div>
+      <p className="agent-sheet__request">
+        {latest?.text ??
+          (isSignedIn
+            ? 'Try one of these, or write your own'
+            : 'Say it in your own words')}
+      </p>
       <div className="agent-sheet__content">
         {latest && (
           <AgentAnswer
@@ -132,7 +125,7 @@ const AgentSelection = () => {
       <Button
         variant="ghost"
         size="icon-lg"
-        className="agent-sheet__close"
+        className="agent-selection__forget"
         title="Take the selection off"
         onClick={forget}
       >

@@ -466,7 +466,7 @@ for (const [name, answer, sentence] of FAILURES) {
     await expect(sheet(page)).toContainText(sentence);
     await expect(field(page)).toHaveValue('Guitar down');
 
-    await inSheet(page, 'Close').click();
+    await page.getByTitle('Close').click();
     await page.getByTitle('Show mixer').click();
     const fader = page.getByRole('slider').first();
     const before = await fader.getAttribute('aria-valuenow');
@@ -508,7 +508,7 @@ test('says so when the account has no invitation, and the rest works', async ({
   await expect(page.getByText(/has no invitation/)).toBeVisible();
   await expect(page).toHaveURL(PROJECT_URL);
   await expect(inSheet(page, 'Sign in with Google')).toBeVisible();
-  await inSheet(page, 'Close').click();
+  await page.getByTitle('Close').click();
   await page.getByTitle('Play').click();
   await expect(page.getByTitle('Pause')).toBeVisible();
 });
