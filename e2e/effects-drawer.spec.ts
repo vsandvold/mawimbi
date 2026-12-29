@@ -48,7 +48,7 @@ const SMALL_SNAP_VIEWPORT = { width: 800, height: 400 };
 const PHONE_VIEWPORT = { width: 360, height: 640 };
 
 for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT]) {
-  test(`all five rows are inside the drawer at ${viewport.width} × ${viewport.height}`, async ({
+  test(`all rows are inside the drawer at ${viewport.width} × ${viewport.height}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);

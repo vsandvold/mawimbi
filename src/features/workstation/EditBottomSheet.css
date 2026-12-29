@@ -1,136 +1,28 @@
-.edit-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 12px 8px;
-}
-
-.edit-sheet__row {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-}
-
-.edit-sheet__button {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-  height: 44px;
-  padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--foreground);
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-  /* Quick taps must not zoom the page. */
-  touch-action: manipulation;
-}
-
-.edit-sheet__button svg {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-}
-
-/*
- * The width as well: Safari sizes a group of these buttons by their content,
- * not by their flex basis, and Redo then lies on top of Close.
- */
-.edit-sheet__button--icon {
-  flex: 0 0 44px;
-  width: 44px;
-}
-
-.edit-sheet__button--icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.edit-sheet__button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.edit-sheet__button[aria-pressed='true'] {
-  background: var(--foreground);
-  border-color: var(--foreground);
-  color: var(--background);
-}
-
-.edit-sheet__alone {
-  flex: 0 0 52px;
-}
-
-.edit-sheet__path {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-/* As wide as their names, which can have a number */
-.edit-sheet__path .edit-sheet__button {
-  flex: 1 1 auto;
-  min-width: 44px;
-  margin-left: -1px;
-  padding: 0 2px;
-  border-radius: 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.edit-sheet__path .edit-sheet__step--within {
-  color: var(--foreground);
-}
-
-.edit-sheet__path .edit-sheet__button[aria-pressed='true'] {
-  color: var(--background);
-}
-
-.edit-sheet__path .edit-sheet__button:first-child {
-  margin-left: 0;
-  border-radius: 8px 0 0 8px;
-}
-
-.edit-sheet__path .edit-sheet__button:last-child {
-  border-radius: 0 8px 8px 0;
-}
-
-.edit-sheet__selection {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  line-height: 1.3;
-  text-align: center;
-}
-
-.edit-sheet__name,
-.edit-sheet__detail {
-  max-width: 100%;
+/* The track's name, and under it what is selected of it. */
+.edit-status__track,
+.edit-status {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.edit-sheet__name {
-  font-size: 14px;
-  color: var(--foreground);
+.edit-status__track {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.edit-status {
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 
-.edit-sheet__detail {
-  min-height: 1.3em;
-  font-size: 12px;
-  color: var(--muted-foreground);
+.edit-status__detail::before {
+  content: ' · ';
 }
 
 .edit-sheet__history {
@@ -139,47 +31,7 @@
   margin-right: 8px;
 }
 
-.edit-sheet__history .edit-sheet__button {
+.edit-sheet__history .part-drawer__button {
   border: none;
   background: transparent;
-}
-
-/*
- * Side by side where the screen is wide and low, as a phone that is turned.
- * What is selected fills one line, and all that one can do with it the other:
- * up to twelve buttons, which just fit at 44 px each.
- */
-@media (max-height: 424px) {
-  .edit-sheet {
-    flex-flow: row wrap;
-    gap: 8px 2px;
-    padding-inline: 6px;
-  }
-
-  /* The path needs more than its half, because its names have numbers. */
-  .edit-sheet__row:first-child {
-    flex: 1 1 60%;
-  }
-
-  .edit-sheet__row:nth-child(2) {
-    flex: 1 1 37%;
-  }
-
-  .edit-sheet__row:first-child {
-    gap: 4px;
-    padding-right: 6px;
-  }
-
-  .edit-sheet__row:nth-child(n + 3) {
-    display: contents;
-  }
-
-  .edit-sheet__row:nth-child(n + 3) .edit-sheet__button {
-    flex-direction: column;
-    gap: 2px;
-    min-width: 44px;
-    padding: 0;
-    font-size: 10.5px;
-    letter-spacing: -0.02em;
-  }
 }

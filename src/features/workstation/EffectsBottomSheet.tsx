@@ -1,5 +1,5 @@
 import classNames from 'classnames';
-import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '../../shared/ui/button';
 import { Slider } from '../../shared/ui/slider';
@@ -12,8 +12,7 @@ import {
   type EffectId,
 } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS, type EchoSubdivision } from '../tracks/echoSync';
-import { MAX_SEMITONES, MIN_SEMITONES, ORIGINAL_PITCH } from '../tracks/pitch';
-import { type Track, type TrackId } from '../tracks/types';
+import { type Track } from '../tracks/types';
 import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import {
   getInstrumentDisplayName,
@@ -21,7 +20,6 @@ import {
 } from '../classification/instrumentIcons';
 import { useEffectControls } from './useEffectControls';
 import { useMixEffectControls } from './useMixEffectControls';
-import { usePitchControl } from './usePitchControl';
 import {
   type FocusStop,
   getNeighbourStop,
@@ -32,9 +30,8 @@ import { useTrackInFocus } from '../selection/useTrackInFocus';
 import { EFFECT_LABELS, SUBDIVISION_LABELS } from '../tracks/effectLabels';
 import './EffectsBottomSheet.css';
 
-// Five rows, which the drawer clips if they do not fit. Measured in
-// `e2e/effects-drawer.spec.ts`.
-const SMALL_SNAP_POINT_PX = 196;
+// What does not fit is clipped. Measured in `e2e/effects-drawer.spec.ts`.
+const SMALL_SNAP_POINT_PX = 160;
 
 type EffectsBottomSheetProps = {
   isOpen: boolean;
@@ -163,32 +160,29 @@ const StopButtons = ({ tracks }: { tracks: Track[] }) => {
 const MixEffects = () => <EffectSliders {...useMixEffectControls()} />;
 
 const TrackEffects = ({ track }: { track: Track }) => {
-  const { trackId, tempo, echoSync, pitchSemitones = ORIGINAL_PITCH } = track;
+  const { trackId, tempo, echoSync } = track;
   const { setEchoSubdivision, endDrag, ...controls } = useEffectControls(
     trackId,
     tempo,
     echoSync,
   );
   return (
-    <>
-      <EffectSliders
-        {...controls}
-        onDragEnd={endDrag}
-        // Same gate as the BPM badge above — no confident tempo means the
-        // subdivision control is *absent*, not disabled: there is nothing to
-        // sync to, and a dead control would be a mystery rather than an
-        // explanation (spec 007 Goal 5).
-        echoControl={
-          selectConfidentTempo(tempo) && (
-            <EchoSubdivisions
-              selected={echoSync ?? null}
-              onSelect={setEchoSubdivision}
-            />
-          )
-        }
-      />
-      <PitchStepper trackId={trackId} semitones={pitchSemitones} />
-    </>
+    <EffectSliders
+      {...controls}
+      onDragEnd={endDrag}
+      // Same gate as the BPM badge above — no confident tempo means the
+      // subdivision control is *absent*, not disabled: there is nothing to
+      // sync to, and a dead control would be a mystery rather than an
+      // explanation (spec 007 Goal 5).
+      echoControl={
+        selectConfidentTempo(tempo) && (
+          <EchoSubdivisions
+            selected={echoSync ?? null}
+            onSelect={setEchoSubdivision}
+          />
+        )
+      }
+    />
   );
 };
 
@@ -288,61 +282,6 @@ const EffectSliders = ({
     </div>
   );
 };
-
-type PitchStepperProps = {
-  trackId: TrackId;
-  semitones: number;
-};
-
-const PitchStepper = ({ trackId, semitones }: PitchStepperProps) => {
-  const { isRendering, setSemitones } = usePitchControl(trackId);
-  return (
-    <div
-      className="effects-bottom-sheet__pitch"
-      role="group"
-      aria-label="Pitch"
-      aria-busy={isRendering}
-    >
-      <span className="effects-bottom-sheet__effect-label">Pitch</span>
-      <button
-        type="button"
-        className="effects-bottom-sheet__pitch-button"
-        title="Lower pitch"
-        disabled={semitones <= MIN_SEMITONES}
-        onClick={() => setSemitones(semitones - 1)}
-      >
-        <Minus size={16} />
-      </button>
-      <button
-        type="button"
-        className="effects-bottom-sheet__pitch-button effects-bottom-sheet__pitch-value"
-        title="Reset pitch"
-        onClick={() => setSemitones(ORIGINAL_PITCH)}
-      >
-        {formatSemitones(semitones)}
-      </button>
-      <button
-        type="button"
-        className="effects-bottom-sheet__pitch-button"
-        title="Raise pitch"
-        disabled={semitones >= MAX_SEMITONES}
-        onClick={() => setSemitones(semitones + 1)}
-      >
-        <Plus size={16} />
-      </button>
-      {isRendering && (
-        <span className="effects-bottom-sheet__pitch-progress" role="status">
-          Shifting…
-        </span>
-      )}
-    </div>
-  );
-};
-
-function formatSemitones(semitones: number): string {
-  if (semitones === ORIGINAL_PITCH) return '0';
-  return semitones > 0 ? `+${semitones}` : `−${-semitones}`;
-}
 
 type EchoSubdivisionsProps = {
   selected: EchoSubdivision | null;

@@ -14,6 +14,7 @@ import {
 import { type Clip } from './clips';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSync } from './echoSync';
+import { type NoteSound } from './soundNote';
 import { type TrackPersistedControls } from './TrackService';
 import { type Track, type TrackId } from './types';
 
@@ -107,6 +108,9 @@ export function useTrackService() {
       service.setClips(trackId, clips),
     setPitch: (trackId: TrackId, semitones: number) =>
       service.setPitch(trackId, semitones),
+
+    soundNote: (trackId: TrackId, note: NoteSound) =>
+      service.soundNote(trackId, note),
 
     // --- Cleanup ---
 

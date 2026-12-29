@@ -7,15 +7,18 @@ import BottomSheet from '../../shared/bottomSheet/BottomSheet';
 import { IconButton } from './EditButtons';
 import { getInstrumentDisplayName } from '../classification/instrumentIcons';
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
+import { type StatusSlot } from './EditStatus';
+import { MovedByHand } from './MovedByHand';
+import {
+  type DrawerName,
+  PART_DRAWER_HEIGHT_PX,
+  PART_DRAWER_SMALL_HEIGHT_PX,
+} from './PartDrawer';
 import SongControls from './SongControls';
 import { getEvenBeats } from '../selection/parts';
 import { getPartFinder } from '../selection/partFinder';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
 import './EditBottomSheet.css';
-
-/** Five rows of buttons, or two on a short screen. */
-const SNAP_POINT_PX = 264;
-const SMALL_SNAP_POINT_PX = 108;
 
 type EditBottomSheetProps = {
   isOpen: boolean;
@@ -23,7 +26,7 @@ type EditBottomSheetProps = {
   onHeightChange: (height: number) => void;
   /** With `history`, it also shows that many seconds of what was heard. */
   onGoTo: (time: number, history?: number) => void;
-  onShowEffects: () => void;
+  onDrawerChange: (drawer: DrawerName) => void;
   tracks: Track[];
   beats: readonly number[];
   undo: () => void;
@@ -42,7 +45,7 @@ const EditBottomSheet = ({
   onOpenChange,
   onHeightChange,
   onGoTo,
-  onShowEffects,
+  onDrawerChange,
   tracks,
   beats,
   undo,
@@ -54,6 +57,9 @@ const EditBottomSheet = ({
   const { totalTime } = usePlaybackService();
   const [noteSettings, setNoteSettings] = useState(DEFAULT_NOTE_SETTINGS);
   const [isOnBeatWanted, setIsOnBeatWanted] = useState(true);
+  // For as long as the project is open, also while the sheet is not.
+  const [movedByHand] = useState(() => new MovedByHand());
+  const [statusSlot, setStatusSlot] = useState<StatusSlot>(null);
   const track = tracks.find(({ trackId }) => trackId === trackInFocus);
   const hasBeat = beats.length > 1;
   const mixBeats = useMemo(
@@ -64,7 +70,10 @@ const EditBottomSheet = ({
     // Without a beat, nothing can be on it.
     isOnBeat: hasBeat && isOnBeatWanted,
     onOnBeatChange: setIsOnBeatWanted,
+    movedByHand,
     onGoTo,
+    onDrawerChange,
+    statusSlot,
   };
   return (
     <BottomSheet
@@ -72,10 +81,19 @@ const EditBottomSheet = ({
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
       title={
-        isMixInFocus ? 'All tracks' : track ? getTrackName(track) : 'Edit notes'
+        <>
+          <span className="edit-status__track">
+            {isMixInFocus
+              ? 'All tracks'
+              : track
+                ? getTrackName(track)
+                : 'Edit notes'}
+          </span>
+          <span ref={setStatusSlot} className="edit-status" role="status" />
+        </>
       }
-      snapPoint={SNAP_POINT_PX}
-      smallSnapPoint={SMALL_SNAP_POINT_PX}
+      snapPoint={PART_DRAWER_HEIGHT_PX}
+      smallSnapPoint={PART_DRAWER_SMALL_HEIGHT_PX}
       actions={
         <div className="edit-sheet__history">
           <IconButton title="Undo" onClick={undo} disabled={!canUndo}>
@@ -94,6 +112,10 @@ const EditBottomSheet = ({
             tracks={tracks}
             beats={mixBeats}
             hasBeat={hasBeat}
+            isMoreOpen={noteSettings.isMoreOpen}
+            onMoreChange={(isMoreOpen) =>
+              setNoteSettings({ ...noteSettings, isMoreOpen })
+            }
           />
         </SelectWhatIsShown>
       )}
@@ -106,7 +128,6 @@ const EditBottomSheet = ({
             settings={noteSettings}
             onSettingsChange={setNoteSettings}
             track={track}
-            onShowEffects={onShowEffects}
           />
         </SelectWhatIsShown>
       )}

@@ -6,6 +6,7 @@ import {
   uploadAudioFile,
   type WavSegment,
 } from './fixtures';
+import { openSheet, select, slider, status, tap } from './helpers/editSheet';
 import {
   cut,
   getLevelAt,
@@ -171,8 +172,6 @@ test.describe('in a project', () => {
   const MAX_SILENCE_S = 0.05;
   const WINDOW_S = 0.005;
 
-  const pitch = (page: Page) => page.getByRole('group', { name: 'Pitch' });
-
   async function openProject(page: Page, segments: WavSegment[]) {
     await listenToOutput(page);
     await page.goto('/project/test-id');
@@ -181,8 +180,8 @@ test.describe('in a project', () => {
   }
 
   async function openDrawer(page: Page) {
-    await page.getByTitle('Show effects').click();
-    await expect(pitch(page)).toBeVisible();
+    await openSheet(page);
+    await select(page, 'Track');
   }
 
   async function play(page: Page) {
@@ -211,6 +210,21 @@ test.describe('in a project', () => {
     }, semitones);
   }
 
+  /**
+   * From inside the page: on a busy machine, a render is done before the next
+   * tap arrives from out here, and is then rightly heard.
+   */
+  function stepUpQuickly(page: Page, times: number) {
+    return slider(page, 'Pitch').evaluate(async (element, times) => {
+      for (let i = 0; i < times; i++) {
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+    }, times);
+  }
+
   function getLongestSilence({ samples, sampleRate }: Recording): number {
     const size = Math.round(WINDOW_S * sampleRate);
     const levels: number[] = [];
@@ -236,8 +250,8 @@ test.describe('in a project', () => {
     await expectOnly(page, 0, [0, 1]);
 
     const stop = await recordOutput(page);
-    await page.getByTitle('Raise pitch').click();
-    await expect(pitch(page)).toContainText('+1');
+    await tap(page, 'Higher');
+    await expect(slider(page, 'Pitch')).toContainText('+1');
     await expectOnly(page, 1, [0, 1]);
     const recording = await stop();
 
@@ -258,7 +272,7 @@ test.describe('in a project', () => {
     await expectOnly(page, 0, [0, 1, 2, 3]);
 
     const stop = await recordOutput(page);
-    for (let i = 0; i < 3; i++) await page.getByTitle('Raise pitch').click();
+    await stepUpQuickly(page, 3);
     await expectOnly(page, 3, [0, 1, 2, 3]);
     const { samples, sampleRate } = await stop();
 
@@ -287,7 +301,7 @@ test.describe('in a project', () => {
       ]);
     });
     await openDrawer(page);
-    await expect(pitch(page)).toHaveAttribute('aria-busy', 'false');
+    await expect(status(page)).not.toContainText('changing…');
 
     // Starts the context, which is what gives the recorder a clock. After the
     // tone, or its echoes would still be there in the recording.
@@ -347,7 +361,7 @@ test.describe('in a project', () => {
     page.on('console', (message) => messages.push(message.text()));
     await setPitch(page, 5);
     await openDrawer(page);
-    await expect(pitch(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(status(page)).toContainText('changing…');
 
     await page.getByRole('link', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'New project' }).click();

@@ -34,10 +34,11 @@ try {
     mimeType: 'audio/wav',
     buffer: createTone(),
   });
-  await page.getByTitle('Show effects').click();
-  for (let i = 0; i < OCTAVE_TAPS; i++) {
-    await page.getByTitle('Raise pitch').click();
-  }
+  await page.getByTitle('Edit notes').click();
+  await page.getByRole('button', { name: 'Track', exact: true }).click();
+  const pitch = page.getByRole('slider', { name: 'Pitch' });
+  await pitch.focus();
+  for (let i = 0; i < OCTAVE_TAPS; i++) await page.keyboard.press('ArrowRight');
   await page.getByTitle('Play').click();
   await page.waitForFunction(
     ([expectedHz, maxOffHz]) =>

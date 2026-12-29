@@ -29,7 +29,7 @@ export type Gesture = {
   drawer: FocusSheet;
   isRightOfBeam: boolean;
   isLocked: boolean;
-  /** The finger that decides, and where it landed. */
+  /** The finger that decides, and where it landed, or was when it lifted. */
   origin: { pointerId: number; x: number; y: number };
   pointers: readonly number[];
 };
@@ -45,8 +45,8 @@ export type GestureEvent =
       isLocked: boolean;
     }
   | { type: 'move'; pointerId: number; x: number; y: number }
-  /** The finger has rested for as long as a hold takes. */
-  | { type: 'held' }
+  /** The finger has rested for as long as a hold takes, and is here now. */
+  | { type: 'held'; x: number; y: number }
   | { type: 'up'; pointerId: number }
   /** The browser or the system took the pointer away. */
   | { type: 'cancel'; pointerId: number }
@@ -77,7 +77,7 @@ export function nextGesture(gesture: Gesture, event: GestureEvent): Gesture {
     case 'move':
       return move(gesture, event);
     case 'held':
-      return hold(gesture);
+      return hold(gesture, event);
     case 'up':
     case 'cancel':
       return lift(gesture, event.pointerId);
@@ -144,7 +144,10 @@ function move(
   return { ...gesture, intent: isTrackSwipe ? 'track' : 'nothing' };
 }
 
-function hold(gesture: Gesture): Gesture {
+function hold(
+  gesture: Gesture,
+  { x, y }: Extract<GestureEvent, { type: 'held' }>,
+): Gesture {
   const { intent, drawer, isRightOfBeam, isLocked, pointers } = gesture;
   const canLift =
     intent === 'undecided' &&
@@ -152,7 +155,8 @@ function hold(gesture: Gesture): Gesture {
     drawer === 'edit' &&
     !isRightOfBeam &&
     !isLocked;
-  return canLift ? { ...gesture, intent: 'lift' } : gesture;
+  const origin = { ...gesture.origin, x, y };
+  return canLift ? { ...gesture, intent: 'lift', origin } : gesture;
 }
 
 function lift(gesture: Gesture, pointerId: number): Gesture {

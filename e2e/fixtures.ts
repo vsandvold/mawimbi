@@ -66,10 +66,13 @@ export async function dismissFullscreenOverlay(page: Page) {
 
 export const test = base.extend<{ blockModelRequests: void }>({
   // eslint-disable-next-line no-empty-pattern
-  blockModelRequests: [async ({ page }, use) => {
-    await page.route('**/models/**/*.onnx', (route) =>
-      route.fulfill({ status: 200, body: '' }),
-    );
-    await use();
-  }, { auto: true }],
+  blockModelRequests: [
+    async ({ page }, use) => {
+      await page.route('**/models/**/*.onnx', (route) =>
+        route.fulfill({ status: 200, body: '' }),
+      );
+      await use();
+    },
+    { auto: true },
+  ],
 });

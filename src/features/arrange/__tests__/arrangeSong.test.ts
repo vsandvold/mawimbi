@@ -3,7 +3,13 @@ import { type NoteEvent } from '../../notes/events';
 import { checkClips } from '../../project/checkClips';
 import { type Clip, getClipEnd } from '../../tracks/clips';
 import { getTiming, type Part } from '../arrangeParts';
-import { copyTime, moveTime, removeTime, repeatTime } from '../arrangeSong';
+import {
+  changeSongGain,
+  copyTime,
+  moveTime,
+  removeTime,
+  repeatTime,
+} from '../arrangeSong';
 import {
   placeSelection,
   repeatNotes,
@@ -28,6 +34,25 @@ const ON_EACH = (offset = 0): NoteTimes[] =>
     i * BEAT_S + (i > 0 ? offset : 0),
     (i + 1) * BEAT_S + offset,
   ]);
+
+describe('changing the volume of the song', () => {
+  it('changes a part of every track, or all of it', () => {
+    const parts = [makePart(ON_EACH()), makePart(ON_EACH())];
+    const span = { start: 4, end: 8 };
+    const gains = (clips: Clip[] | null) =>
+      clips!.map(({ start, gainDb = 0 }) => [Math.round(start), gainDb]);
+    for (const clips of changeSongGain(parts, span, -3, ON_BEAT)) {
+      expect(gains(clips)).toEqual([
+        [0, 0],
+        [4, -3],
+        [8, 0],
+      ]);
+    }
+    for (const clips of changeSongGain(parts, null, -3, ON_BEAT)) {
+      expect(gains(clips)).toEqual([[0, -3]]);
+    }
+  });
+});
 
 describe('removing time', () => {
   it('closes the gap in every track, each cut at its own note', () => {

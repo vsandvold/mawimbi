@@ -8,6 +8,7 @@ import { type EchoSync } from './echoSync';
 import { getChannelVolumeDb, TRACK_CHANNEL_COUNT } from './channelVolume';
 import { type Clip } from './clips';
 import { type ClipSound } from './playClips';
+import { type NoteSound } from './soundNote';
 import MixBus from './MixBus';
 import SharedSpace, { SpaceSend } from './SharedSpace';
 import TrackPlayer from './TrackPlayer';
@@ -156,6 +157,10 @@ export class AudioChannel {
   /** Exchanges what is played, at the same place in the song. */
   setSound(sound: ClipSound, clips: Clip[]): void {
     this.player.setSound(sound, clips);
+  }
+
+  soundNote(note: NoteSound): void {
+    this.player.soundNote(note);
   }
 
   setEffectAmount(effectId: EffectId, amount: number): void {

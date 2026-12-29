@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { getTiming, type Part, type Span } from '../arrange/arrangeParts';
 import {
   type ArrangedClips,
+  changeSongGain,
   copyTime,
   moveTime,
   removeTime,
@@ -28,6 +29,7 @@ import {
   SET_TRACK_CLIPS,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
+import { type Clip, getClipEnd, getClips } from '../tracks/clips';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
@@ -49,8 +51,17 @@ import {
   type SelectedNotes,
   setSelectedNotes,
 } from '../selection/selectedNotes';
+import { type MovedByHand } from './MovedByHand';
+import {
+  FINE_MOVE_S,
+  getScale,
+  limitTo,
+  type PartValues,
+  toTimeSteps,
+} from './partChanges';
 import { useAudition } from './useAudition';
 import { useIsHeard } from './useIsHeard';
+import { type Outcome, usePartChanges } from './usePartChanges';
 import { FINE_STEP_S } from './useTrackArranging';
 
 const LEAD_IN_BEATS = 2;
@@ -59,6 +70,8 @@ const AFTER_CUT_BEATS = 4;
 const MAX_AUDITION_BEATS = 16;
 const MESSAGE_KEY = 'edit-song';
 const ROUNDING = 1e-6;
+/** What `MovedByHand` knows a section of all tracks by. */
+const MIX = 'mix';
 
 /** Where an edit is heard, and what is selected afterwards. */
 type Cut = { hear: number; show: number };
@@ -69,6 +82,7 @@ type SongEditingOptions = {
   tracks: Track[];
   beats: readonly number[];
   isOnBeat: boolean;
+  movedByHand: MovedByHand;
   /** What is about to be moved or copied, if anything is. */
   placing: SongPlacing | null;
   onPlacingChange: (placing: SongPlacing | null) => void;
@@ -83,6 +97,7 @@ export function useSongEditing({
   tracks,
   beats,
   isOnBeat,
+  movedByHand,
   placing: asked,
   onPlacingChange,
   onGoTo,
@@ -91,7 +106,7 @@ export function useSongEditing({
   const edit = useProjectEdit();
   const message = useMessage();
   const getParts = useParts();
-  const { isAuditioning, audition } = useAudition(onGoTo);
+  const { isAuditioning, audition, cancel } = useAudition(onGoTo);
   const { extent, sectionShift, setExtent, shiftSections } = useExtent();
   const isAll = extent.width === 'all';
   // An edit or an undo takes away what was to be placed.
@@ -144,12 +159,17 @@ export function useSongEditing({
     });
   };
 
+  /** What is changed of the whole mix is heard anyway while it plays. */
+  const isPlayedThrough = () => isAll && playback.isPlaying && !isAuditioning;
+
   // Every edit is heard where it was made, and so is its undo.
   const isHeard = useIsHeard(tracks);
   const cutRef = useRef<Cut | null>(null);
   const knownRef = useRef(tracks);
   const listenRef = useRef(listen);
-  listenRef.current = listen;
+  listenRef.current = (span, rest) => {
+    if (!isPlayedThrough()) listen(span, rest);
+  };
   useEffect(() => {
     if (!isHeard) return;
     const isSame = isSameArrangement(knownRef.current, tracks);
@@ -162,16 +182,16 @@ export function useSongEditing({
     listenRef.current({ start: hear, end }, shown && getRest(shown));
   }, [tracks, isHeard, start, beat, parts, isAll]);
 
-  useSelectedPart(placing ? toPlaced(placing, placeTime) : part);
   const kept = placing ?? part;
   useLayoutEffect(
     () => keepSelection({ kind: 'song', start: kept.start, end: kept.end }),
     [kept.start, kept.end],
   );
 
+  const isLoading = tracks.some(({ duration }) => duration === undefined);
+
   /** `cut` is where one hears best what it did, and then sees it. */
   const apply = (arrange: (parts: Part[]) => ArrangedClips, cut: Cut) => {
-    const isLoading = tracks.some(({ duration }) => duration === undefined);
     if (isLoading) {
       message('The tracks are still loading', {
         type: 'info',
@@ -179,7 +199,10 @@ export function useSongEditing({
       });
       return;
     }
-    const arranged = arrange(getParts(tracks));
+    store(arrange(getParts(tracks)), cut);
+  };
+
+  const store = (arranged: ArrangedClips, cut: Cut) => {
     const commands = tracks.map(({ trackId }, i): EditCommand => [
       SET_TRACK_CLIPS,
       { trackId, clips: arranged[i] },
@@ -266,6 +289,102 @@ export function useSongEditing({
     () => getMixSections(grid, isAll ? SECTION_BEATS : extent.beats),
     [grid, isAll, extent],
   );
+  /** The one that the beam is in, whatever is selected. */
+  const sectionNumber = sections.indexOf(findPartAt(sections, start)!) + 1;
+
+  const values: PartValues = {
+    pitch: 0,
+    length: 100,
+    volume: findFirstPiece(tracks, part)?.gainDb ?? 0,
+    time: toTimeSteps(movedByHand.get(MIX, start), isOnBeat, beat),
+  };
+
+  const planVolume = (value: number): Outcome => {
+    const clips = changeSongGain(
+      getParts(tracks),
+      isAll ? null : part,
+      value - values.volume,
+      timing,
+    );
+    const cut = isAll ? { hear: getRestingTime(), show: start } : at(start);
+    return {
+      value: limitTo(getScale('volume', isOnBeat), value),
+      clips: toPreview(tracks, clips),
+      span: part,
+      store: () => store(clips, cut),
+    };
+  };
+
+  /** All tracks go together, so on the beat that is by whole ones. */
+  const planTime = (value: number): Outcome => {
+    const steps = value - values.time;
+    const isLater = steps > 0;
+    const wanted = isOnBeat
+      ? Math.sign(steps) * Math.ceil(Math.abs(steps) / 2)
+      : (steps * FINE_MOVE_S) / beat;
+    const edge = getBeatPosition(beats, isLater ? end : start);
+    const to = Math.max(0, Math.min(beats.length - 1, edge + wanted));
+    const target = getTimeAt(beats, to);
+    const isMoved = Math.abs(to - edge) > ROUNDING;
+    if (!isMoved) {
+      const store = () =>
+        message(`It is at the ${isLater ? 'end' : 'beginning'} already`, {
+          type: 'info',
+          key: MESSAGE_KEY,
+        });
+      return { value: values.time, clips: new Map(), span: part, store };
+    }
+    const clips = moveTime(getParts(tracks), part, target, timing);
+    const begin = isLater ? target - (end - start) : target;
+    const reached = isOnBeat
+      ? 2 * (to - edge)
+      : ((to - edge) * beat) / FINE_MOVE_S;
+    return {
+      value: values.time + reached,
+      clips: toPreview(tracks, clips),
+      span: toPlaced(part, begin),
+      store: () => {
+        movedByHand.move(MIX, start, begin - start);
+        beginSectionAt(begin);
+        store(clips, at(begin));
+      },
+    };
+  };
+
+  const isEmpty = end <= start;
+  const why = placing
+    ? 'Place it first'
+    : isLoading
+      ? 'Still loading'
+      : isEmpty
+        ? 'Nothing here yet'
+        : null;
+  const changes = usePartChanges({
+    name:
+      placing || isEmpty
+        ? null
+        : isAll
+          ? 'The mix'
+          : `Section ${sectionNumber}`,
+    values,
+    reasons: {
+      pitch: why ?? 'Not for the mix yet',
+      length: why ?? 'Not for the mix yet',
+      volume: why,
+      time: why ?? (isAll ? 'Only for a section' : null),
+    },
+    isOnBeat,
+    plan: (kind) => (kind === 'time' ? planTime : planVolume),
+    onHold: () => {
+      if (isAuditioning) cancel();
+      else if (!isPlayedThrough()) playback.pause();
+    },
+    basis: tracks,
+  });
+
+  useSelectedPart(
+    placing ? toPlaced(placing, placeTime) : (changes.span ?? part),
+  );
 
   const getViews = () =>
     getMixViews(grid, {
@@ -321,8 +440,8 @@ export function useSongEditing({
     placing,
     placeTime,
     isAll,
-    /** Which section the beam is in, whatever is selected. */
-    sectionNumber: sections.indexOf(findPartAt(sections, start)!) + 1,
+    sectionNumber,
+    changes,
     select,
     isRendering: !isHeard,
     step,
@@ -371,6 +490,28 @@ function useSelectedPart({ start, end }: Span): void {
     setSelectedNotes(selected);
   }, [start, end]);
   useLayoutEffect(() => () => setSelectedNotes(null), []);
+}
+
+function findFirstPiece(tracks: Track[], { start, end }: Span) {
+  return tracks
+    .flatMap((track) => getClips(track))
+    .find((clip) => clip.start < end && getClipEnd(clip) > start);
+}
+
+function toPreview(tracks: Track[], arranged: ArrangedClips) {
+  return new Map(
+    tracks.map((track, i): [string, Clip[]] => {
+      const clips = arranged[i] ?? undefined;
+      return [track.trackId, getClips({ ...track, clips })];
+    }),
+  );
+}
+
+/** The other way round from `getBeatPosition`. */
+function getTimeAt(beats: readonly number[], position: number): number {
+  const index = Math.min(Math.floor(position), beats.length - 2);
+  const [from, to] = [beats[index], beats[index + 1]];
+  return from + (position - index) * (to - from);
 }
 
 function toPlaced({ start, end }: Span, at: number): Span {

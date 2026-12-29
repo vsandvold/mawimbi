@@ -10,6 +10,7 @@ import {
   type ClipPlayback,
   type ClipSound,
 } from './playClips';
+import { type NoteSound, soundNote } from './soundNote';
 
 /** What a browser computes at a time. */
 const RENDER_QUANTUM_SAMPLES = 128;
@@ -31,6 +32,7 @@ class TrackPlayer {
   private playedFrom = 0;
   private latestStart = -Infinity;
   private hold: ConstantSourceNode | null = null;
+  private stopNote: (() => void) | null = null;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -44,6 +46,14 @@ class TrackPlayer {
     this.sound = sound;
     this.clips = clips;
     this.update();
+  }
+
+  /** Beside the transport, which should not be running. Replaces the last. */
+  soundNote(note: NoteSound): void {
+    if (!this.sound || this.isResting) return;
+    this.stopNote?.();
+    const { recording } = this.sound;
+    this.stopNote = soundNote(this.context, recording, note, this.output);
   }
 
   /** Plays nothing until `wake`, whatever the transport does. */
@@ -63,6 +73,7 @@ class TrackPlayer {
     this.transport.off('stop', this.stop);
     this.transport.off('pause', this.stop);
     this.stop(this.context.now());
+    this.stopNote?.();
     this.releaseOutput();
     this.output.dispose();
   }

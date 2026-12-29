@@ -10,8 +10,10 @@ const ASSETS = 'dist/assets';
 // chunk. It is in this one now, and both together are as large as before.
 // 24 until the picture could zoom out to the whole song (spec 014), which is
 // about 1 KB of renderer. 26 until the zoom selected (spec 014, step 3): the
-// mix as a stop, coming to rest at a part, and gliding to one.
-const LIMIT_KB = 28;
+// mix as a stop, coming to rest at a part, and gliding to one. 28 until a held
+// finger changed what is selected (spec 014, step 4), and a hint named the next
+// gesture, which is about half a KB.
+const LIMIT_KB = 30;
 
 const files = readdirSync(ASSETS).filter((name) =>
   /^StringTimeline-.*\.(js|css)$/.test(name),

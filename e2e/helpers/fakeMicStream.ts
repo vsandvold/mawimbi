@@ -33,10 +33,7 @@ export async function installFakeMicStream(
     (window as FakeMicWindow).__setFakeMicFrequency = (hz: number) => {
       currentFrequencyHz = hz;
       oscillators.forEach((oscillator) => {
-        oscillator.frequency.setValueAtTime(
-          hz,
-          oscillator.context.currentTime,
-        );
+        oscillator.frequency.setValueAtTime(hz, oscillator.context.currentTime);
       });
     };
 

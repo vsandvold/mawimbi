@@ -28,7 +28,7 @@ type BottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
-  title?: string;
+  title?: ReactNode;
   showClose?: boolean;
   /** Buttons beside the one to close it. */
   actions?: ReactNode;
