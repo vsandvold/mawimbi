@@ -260,6 +260,25 @@ test('a section can begin on another beat, and stays there', async ({
   await expectSpan(page, [2 * SECTION_S + later, 3 * SECTION_S + later]);
 });
 
+test('a section of a track can begin with another phrase, and stays there', async ({
+  page,
+}) => {
+  await openSheet(page);
+  await seekAndDraw(page, SECTION_S + 1);
+  await select(page, 'Section');
+  const before = await readSelection(page);
+  await tap(page, 'Section later');
+  await expectAtEnd(page);
+  const after = await readSelection(page);
+  expect(after.start).toBeCloseTo(before.start + PHRASE_S, 1);
+  expect(after.end).toBeCloseTo(before.end + PHRASE_S, 1);
+  await tap(page, 'Section earlier');
+  await expectAtEnd(page);
+  const again = await readSelection(page);
+  expect(again.start).toBeCloseTo(before.start, 1);
+  expect(again.end).toBeCloseTo(before.end, 1);
+});
+
 type Span = readonly [number, number];
 
 /** The end of what is selected is at the beam. Returns where that is. */

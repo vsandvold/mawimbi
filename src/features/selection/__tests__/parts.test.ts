@@ -12,6 +12,7 @@ import {
   type Extent,
   findNearestPart,
   findPartAt,
+  findSectionShift,
   getEvenBeats,
   getMixSections,
   getMixViews,
@@ -171,6 +172,33 @@ describe('sections of the mix', () => {
       [8, 16],
       [16, 20],
     ]);
+  });
+});
+
+describe('a step of a section', () => {
+  it('goes on by a phrase', () => {
+    const phrases = getPhrases(MELODY, 'note', ON_ONE);
+    const [section] = getSections(phrases, ON_ONE, 16);
+    const shift = findSectionShift(section, phrases, BEATS, 1)!;
+    const moved = getSections(phrases, { beats: BEATS, shift }, 16);
+    expect(moved.map(({ first }) => first)).toContain(1);
+    expect(findSectionShift(section, phrases, BEATS, -1)).toBeNull();
+  });
+
+  it('goes on by a phrase without a beat', () => {
+    const phrases = getPhrases(MELODY, 'note', NO_BEAT);
+    const [section] = getSections(phrases, NO_BEAT, 16);
+    expect([section.first, section.last]).toEqual([0, 3]);
+    const shift = findSectionShift(section, phrases, [], 1)!;
+    const moved = getSections(phrases, { beats: [], shift }, 16);
+    expect([moved[1].first, moved[1].last]).toEqual([1, 4]);
+  });
+
+  it('goes on by a beat where beats are counted', () => {
+    const phrases = getPhrases(HITS, 'hit', ON_ONE);
+    const [section] = getSections(phrases, ON_ONE, 16);
+    expect(findSectionShift(section, phrases, BEATS, 1)).toBe(1);
+    expect(findSectionShift(section, phrases, BEATS, -1)).toBeNull();
   });
 });
 

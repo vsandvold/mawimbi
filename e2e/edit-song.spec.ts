@@ -66,7 +66,7 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
     await page.setViewportSize(screen);
     await openSong(page);
     await openSheet(page);
-    for (const width of ['Note', 'Track'] as const) {
+    for (const width of ['Note', 'Section', 'Track'] as const) {
       await select(page, width);
       await expectReachable(page);
     }
@@ -98,6 +98,32 @@ test.describe('a part of the whole song', () => {
     for (const name of ['Remove', 'Copy to', 'Move to']) {
       await expectUsable(page, name, false);
     }
+  });
+
+  test('begins a beat later or earlier, and nothing else changes', async ({
+    page,
+  }) => {
+    await openSong(page);
+    await openSheet(page);
+    await goToMix(page);
+    await select(page, 'Section');
+    await expectUsable(page, 'Section earlier', false);
+    await tap(page, 'Section later');
+    await expect(status(page)).toContainText('0:00.3 – 0:04.3 · 16 beats');
+    await expectFrame(page, BEAT_S, PART_S + BEAT_S);
+    await tap(page, 'Section earlier');
+    await expect(status(page)).toContainText('0:00.0 – 0:04.0 · 16 beats');
+    await expectFrame(page, 0, PART_S);
+    expect(await isPlaying(page)).toBe(false);
+    expect(await getAllClips(page)).toEqual([undefined, undefined]);
+
+    // Off the beat, it goes by less.
+    await tap(page, 'On beat');
+    for (let i = 0; i < 3; i++) await tap(page, 'Section later');
+    await expectFrame(page, 0.3, PART_S + 0.3);
+
+    await select(page, 'Mix');
+    await expectUsable(page, 'Section later', false);
   });
 
   test('is removed from all tracks, and the song is shorter', async ({

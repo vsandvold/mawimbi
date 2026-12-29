@@ -60,6 +60,7 @@ import {
   chooseExtent,
   type Extent,
   findNearestPart,
+  findSectionShift,
   getPhrases,
   getSections,
   getTrackParts,
@@ -146,7 +147,7 @@ export function useNoteEditing({
   const { events, unit, analysis } = useNoteEvents(track);
   const isRefining = useFinerNotes(trackId, analysis?.melody);
   const clips = useClips(track);
-  const { extent, sectionShift, setExtent } = useExtent();
+  const { extent, sectionShift, setExtent, shiftSections } = useExtent();
   const { width } = extent;
   const [pin, setPin] = useState<Pin | null>(null);
 
@@ -494,6 +495,28 @@ export function useNoteEditing({
     [phrases, grid, width, extent],
   );
 
+  const findShift = (direction: -1 | 1) =>
+    width === 'section' && part && !placing
+      ? findSectionShift(part, phrases, beats, direction)
+      : null;
+
+  /** Lets sections begin elsewhere. The one that was selected stays it. */
+  const shiftSection = (direction: -1 | 1) => {
+    const shift = findShift(direction);
+    if (!part || shift === null) return;
+    const moved = getSections(phrases, { beats, shift }, extent.beats);
+    const first = part.first + direction;
+    const target = part.counted
+      ? findNearestPart(moved, beats[shift], getCountedStart)
+      : moved.find((section) => section.first === first);
+    playback.pause();
+    shiftSections(shift);
+    if (!target) return;
+    const rest = getTrackRest(notes, target, width);
+    pinTo(target.notes, rest);
+    onGoTo(rest);
+  };
+
   const getViews = () =>
     getTrackViews(notes, phrases, current, grid, {
       time: playback.transportTime,
@@ -614,6 +637,10 @@ export function useNoteEditing({
     restore: () => editClips(restoreNotes(clips, spans, recording), getHome),
     split,
     join,
+    canShiftSection: (direction: -1 | 1) => findShift(direction) !== null,
+    shiftSection,
+    /** What a section goes on by. */
+    shiftUnit: part?.counted ? ('beat' as const) : ('phrase' as const),
   };
 }
 
@@ -754,6 +781,10 @@ function findIndexOf(
   note: PlacedNote | null,
 ): number {
   return note ? parts.findIndex(({ notes }) => notes.includes(note)) : NO_NOTE;
+}
+
+function getCountedStart({ start, counted }: TrackPart): number {
+  return counted?.start ?? start;
 }
 
 function findChanged(before: PlacedNote[], after: PlacedNote[]): PlacedNote[] {
