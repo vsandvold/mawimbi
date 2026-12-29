@@ -199,12 +199,27 @@ test('a slider follows the finger, and is one edit', async ({ page }) => {
   await expect(volume).toHaveAttribute('aria-valuenow', '1');
 });
 
+/** The slider is there, but a drag of it only says why. */
+async function expectReason(
+  page: Page,
+  name: string,
+  reason: string,
+): Promise<void> {
+  const found = slider(page, name);
+  await expect(found).toHaveAttribute('aria-disabled', 'true');
+  const box = (await found.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(reason);
+}
+
 test('what cannot be changed says why', async ({ page }) => {
   await holdNote(page);
   await select(page, 'Track');
-  await expect(slider(page, 'Length')).toContainText(
-    'Not for a whole track yet',
-  );
+  await expectReason(page, 'Length', 'Not for a whole track yet');
   await hold(page, async ({ slideTo, lift }) => {
     await slideTo(await away(page, { up: PX_PER_SEMITONE }));
     await expect(lifted(page)).toHaveText('+1 semitone');
@@ -216,8 +231,8 @@ test('what cannot be changed says why', async ({ page }) => {
 
   await goToMix(page);
   await select(page, 'Mix');
-  await expect(slider(page, 'Pitch')).toContainText('Not for the mix yet');
-  await expect(slider(page, 'Time')).toContainText('Only for a section');
+  await expectReason(page, 'Pitch', 'Not for the mix yet');
+  await expectReason(page, 'Time', 'Only for a section');
   await hold(page, async ({ slideTo, lift }) => {
     await slideTo(await away(page, { up: PX_PER_SEMITONE }));
     await expect(lifted(page)).toHaveText('Not for the mix yet');
@@ -310,7 +325,7 @@ async function away(
 
 const lifted = (page: Page) => page.locator('.lifted-part__text');
 const undoButton = (page: Page) =>
-  page.locator('.part-drawer__history').getByTitle('Undo');
+  page.locator('.bottom-sheet__history').getByTitle('Undo');
 
 /** Everything is as it was after one undo. */
 async function expectOneStep(page: Page): Promise<void> {

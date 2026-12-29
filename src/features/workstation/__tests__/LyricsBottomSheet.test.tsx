@@ -72,6 +72,7 @@ vi.mock('../../transcription/useTranscriptionService', () => ({
 }));
 
 const defaultProps = {
+  history: { undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false },
   isOpen: true,
   onOpenChange: vi.fn(),
   onHeightChange: vi.fn(),

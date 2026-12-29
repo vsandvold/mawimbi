@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,14 +54,22 @@ function setUp(...script: (AgentAnswer | Error)[]) {
     </AgentChatContext.Provider>
   );
   render(
-    <AgentBottomSheet isOpen onOpenChange={vi.fn()} onHeightChange={vi.fn()} />,
+    <AgentBottomSheet
+      isOpen
+      onOpenChange={vi.fn()}
+      onHeightChange={vi.fn()}
+      history={{ undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false }}
+    />,
     { wrapper },
   );
   return { history, send };
 }
 
 const field = () => screen.getByRole('textbox', { name: 'Ask for a change' });
-const button = (name: string) => screen.getByRole('button', { name });
+/** Those of the answer. The header has buttons for undo and redo as well. */
+const findButton = (name: string) =>
+  within(screen.getByRole('region')).queryByRole('button', { name });
+const button = (name: string) => findButton(name)!;
 
 async function ask(text: string) {
   await userEvent.type(field(), `${text}{Enter}`);
@@ -150,7 +158,7 @@ describe('AgentBottomSheet', () => {
     act(() => {
       history.edit([['SET_TRACK_VOLUME', { trackId: 'drums', volume: 1 }]]);
     });
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(findButton('Undo')).toBeNull();
 
     act(() => history.undo());
     expect(button('Undo')).toBeInTheDocument();
@@ -162,7 +170,7 @@ describe('AgentBottomSheet', () => {
     await ask('Guitar down');
 
     expect(screen.queryByText(/→/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(findButton('Undo')).toBeNull();
   });
 
   it('says when a new pitch is not heard yet', async () => {

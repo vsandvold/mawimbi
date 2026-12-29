@@ -32,6 +32,7 @@ const defaultProps = {
   onRewind: vi.fn(),
   onToggleRecording: vi.fn(),
   sheetOffset: 0,
+  onStatusSlotChange: vi.fn(),
 };
 
 async function openOverflowMenu() {

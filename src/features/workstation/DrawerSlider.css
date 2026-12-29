@@ -63,15 +63,24 @@
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent);
 }
 
-.drawer-slider__reason {
-  overflow: hidden;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  text-overflow: ellipsis;
+/* On the page and not in the row, because the drawer cuts off what is above it. */
+.drawer-slider__tooltip {
+  position: fixed;
+  z-index: 1;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
   white-space: nowrap;
+  pointer-events: none;
+  /* Above the finger. */
+  transform: translate(-50%, calc(-100% - 10px));
 }
 
-/* Without a slider, the outline shows where one is. */
-.drawer-slider__control[aria-disabled='true']:focus-visible {
-  outline: 2px solid var(--ring);
+.drawer-slider__control[aria-disabled='true'] .drawer-slider__track,
+.drawer-slider__control[aria-disabled='true'] .drawer-slider__thumb {
+  opacity: 0.35;
 }

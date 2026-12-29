@@ -6,6 +6,7 @@ import { type Track, type TrackColor } from '../tracks/types';
 import CountIn from './CountIn';
 import Dropzone from '../../shared/dropzone/Dropzone';
 import { useFileDropzone } from '../../shared/dropzone/useFileDropzone';
+import { type StatusSlot } from './EditStatus';
 import EmptyTimeline from './EmptyTimeline';
 import AgentBottomSheet from '../agent/AgentBottomSheet';
 import { useCancelAgentRequest, useIsAfterSignIn } from '../agent/useAgentChat';
@@ -70,6 +71,7 @@ const Workstation = (props: WorkstationProps) => {
   // Start with the dock's default height as the base drawer height.
   const [drawerHeight, setDrawerHeight] = useState(TOOLBAR_DOCK_HEIGHT);
   const [bottomSheetHeight, setBottomSheetHeight] = useState(0);
+  const [statusSlot, setStatusSlot] = useState<StatusSlot>(null);
   const timelineRef = useRef<StringTimelineHandle>(null);
 
   const {
@@ -89,6 +91,7 @@ const Workstation = (props: WorkstationProps) => {
     saveProjectFile,
     canSaveProjectFile,
   } = props;
+  const history = { undo, redo, canUndo, canRedo };
   const hasTracks = tracks.length > 0;
   const isMixerOpen = activeSheet === 'mixer';
   const isLyricsOpen = activeSheet === 'lyrics';
@@ -297,26 +300,27 @@ const Workstation = (props: WorkstationProps) => {
         onRewind={handleRewind}
         onToggleRecording={toggleRecordingSheet}
         sheetOffset={bottomSheetHeight}
+        onStatusSlotChange={setStatusSlot}
       />
       <MixerBottomSheet
+        history={history}
         isOpen={isMixerOpen}
         onOpenChange={handleMixerOpenChange}
         onHeightChange={handleContentSheetHeightChange}
         tracks={tracks}
       />
       <PartBottomSheet
+        history={history}
         drawer={openDrawer}
         onOpenChange={handlePartOpenChange}
         onHeightChange={handleContentSheetHeightChange}
         onGoTo={handleGoTo}
         tracks={tracks}
         beats={grid}
-        undo={undo}
-        redo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
+        statusSlot={statusSlot}
       />
       <LyricsBottomSheet
+        history={history}
         isOpen={isLyricsOpen}
         onOpenChange={handleLyricsOpenChange}
         onHeightChange={handleContentSheetHeightChange}
@@ -324,11 +328,13 @@ const Workstation = (props: WorkstationProps) => {
         tracks={tracks}
       />
       <AgentBottomSheet
+        history={history}
         isOpen={activeSheet === 'agent'}
         onOpenChange={handleAgentOpenChange}
         onHeightChange={handleContentSheetHeightChange}
       />
       <RecordingBottomSheet
+        history={history}
         isOpen={isRecordingOpen}
         onOpenChange={handleRecordingOpenChange}
         onHeightChange={handleContentSheetHeightChange}

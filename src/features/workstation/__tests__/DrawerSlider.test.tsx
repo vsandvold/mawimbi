@@ -2,6 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DrawerSlider, { type SliderScale } from '../DrawerSlider';
 
+const message = vi.hoisted(() => vi.fn());
+vi.mock('../../../shared/message', () => ({ default: () => message }));
+
 const LEFT = 100;
 /** The middle of the thumb travels 240 px, 10 for each step. */
 const WIDTH = 256;
@@ -100,13 +103,42 @@ describe('DrawerSlider', () => {
     expect(handlers.onCommit).not.toHaveBeenCalled();
   });
 
-  it('says why it cannot be used, and then does nothing', () => {
-    show(0, 'Hits have no pitch');
-    expect(slider()).toHaveTextContent('Hits have no pitch');
-    expect(slider()).toHaveAttribute('aria-disabled', 'true');
-    press(LEFT);
+  it('shows its value above the thumb, but only while it is held', () => {
+    const { container } = show(6);
+    const tooltip = () => container.querySelector('.drawer-slider__tooltip');
+    expect(tooltip()).toBeNull();
+    press(MIDDLE + 6 * PX_PER_STEP);
+    expect(tooltip()).toHaveTextContent('6 st');
+    expect(tooltip()).toHaveStyle({ left: `${MIDDLE + 6 * PX_PER_STEP}px` });
     release();
+    expect(tooltip()).toBeNull();
+    press(MIDDLE + 6 * PX_PER_STEP);
+    fireEvent.pointerCancel(slider(), { pointerId: 1 });
+    expect(tooltip()).toBeNull();
+  });
+
+  it('says why it cannot be used when one drags it, and does nothing', () => {
+    const { container } = show(0, 'Hits have no pitch');
+    expect(slider()).toHaveAttribute('aria-disabled', 'true');
+    expect(slider()).toHaveAttribute('aria-valuetext', 'Hits have no pitch');
+    expect(container).not.toHaveTextContent('Hits have no pitch');
+    press(LEFT);
+    move(LEFT + 2);
+    release();
+    move(LEFT + 50);
+    expect(message).not.toHaveBeenCalled();
+    press(LEFT);
+    move(LEFT + 20);
+    move(LEFT + 40);
+    release();
+    expect(message).toHaveBeenCalledOnce();
     fireEvent.keyDown(slider(), { key: 'ArrowUp' });
+    expect(message).toHaveBeenCalledTimes(2);
+    expect(message).toHaveBeenLastCalledWith(
+      'Hits have no pitch',
+      expect.objectContaining({ type: 'info', isAtTop: true }),
+    );
     expect(handlers.onChange).not.toHaveBeenCalled();
+    expect(container.querySelector('.drawer-slider__tooltip')).toBeNull();
   });
 });

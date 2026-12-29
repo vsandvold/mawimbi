@@ -27,11 +27,11 @@ const PartSliders = ({ changes }: { changes: PartChanges }) => {
           onCommit={changes.commit}
           onCancel={changes.revert}
         >
-          {reasons[kind] === null && (
-            <span className="part-drawer__value">
-              {formatChange(kind, values[kind], isOnBeat)}
-            </span>
-          )}
+          {/* Also when it is empty, so that all sliders are equally long. */}
+          <span className="part-drawer__value">
+            {reasons[kind] === null &&
+              formatChange(kind, values[kind], isOnBeat)}
+          </span>
         </DrawerSlider>
       ))}
     </SliderGrid>

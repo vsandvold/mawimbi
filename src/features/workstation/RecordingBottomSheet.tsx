@@ -2,7 +2,9 @@ import { Headphones, Mic, Square } from 'lucide-react';
 import classNames from 'classnames';
 import { Button } from '../../shared/ui/button';
 import { Slider } from '../../shared/ui/slider';
-import BottomSheet from '../../shared/bottomSheet/BottomSheet';
+import BottomSheet, {
+  type HistoryControls,
+} from '../../shared/bottomSheet/BottomSheet';
 import MicLevelMeter from './MicLevelMeter';
 import './RecordingBottomSheet.css';
 
@@ -10,6 +12,7 @@ type RecordingBottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
+  history: HistoryControls;
   isCountingIn: boolean;
   isRecording: boolean;
   onToggleRecord: () => void;
@@ -23,6 +26,7 @@ const RecordingBottomSheet = ({
   isOpen,
   onOpenChange,
   onHeightChange,
+  history,
   isCountingIn,
   isRecording,
   onToggleRecord,
@@ -49,7 +53,8 @@ const RecordingBottomSheet = ({
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
       title="Recording"
-      showClose={!isActive}
+      history={history}
+      isLocked={isActive}
     >
       <div className="recording-bottom-sheet">
         <MicLevelMeter active={isActive} />

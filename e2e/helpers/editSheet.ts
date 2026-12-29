@@ -125,7 +125,7 @@ export async function expectUsable(
   }).toPass();
 }
 
-/** What the head of the drawer says about the selection. */
+/** What is said about the selection, beside the transport buttons. */
 export function status(page: Page) {
   return page.locator('.edit-status');
 }
@@ -229,7 +229,7 @@ export async function expectReachableNow(page: Page): Promise<void> {
   await waitForSheet(page);
   const screen = page.viewportSize()!;
   const buttons = page.locator(
-    '.part-drawer button, .part-drawer [role=slider], .part-drawer__history button, .track-switcher button',
+    '.part-drawer button, .part-drawer [role=slider], .bottom-sheet__history button, .track-switcher button',
   );
   for (const found of await buttons.all()) {
     const box = (await found.boundingBox())!;

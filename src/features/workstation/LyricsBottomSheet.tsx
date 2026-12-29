@@ -16,7 +16,9 @@ import type { TranscriptionState } from '../transcription/TranscriptionService';
 import type { TrackColor } from '../tracks/types';
 import { Button } from '../../shared/ui/button';
 import { Progress } from '../../shared/ui/progress';
-import BottomSheet from '../../shared/bottomSheet/BottomSheet';
+import BottomSheet, {
+  type HistoryControls,
+} from '../../shared/bottomSheet/BottomSheet';
 import './LyricsBottomSheet.css';
 
 const VOCALS_LABEL = 'vocals';
@@ -25,6 +27,7 @@ type LyricsBottomSheetProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onHeightChange: (height: number) => void;
+  history: HistoryControls;
   onSeekTo: (time: number) => void;
   tracks: Track[];
 };
@@ -33,6 +36,7 @@ const LyricsBottomSheet = ({
   isOpen,
   onOpenChange,
   onHeightChange,
+  history,
   onSeekTo,
   tracks,
 }: LyricsBottomSheetProps) => {
@@ -86,6 +90,7 @@ const LyricsBottomSheet = ({
       onOpenChange={onOpenChange}
       onHeightChange={onHeightChange}
       title="Lyrics"
+      history={history}
     >
       {vocalTracks.length === 0 ? (
         <p className="lyrics-bottom-sheet__empty">No vocal tracks detected</p>

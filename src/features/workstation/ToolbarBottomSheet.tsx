@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '../../shared/ui/dropdown-menu';
 import ControlSvg from '../../icons/control.svg?react';
+import { type StatusSlot } from './EditStatus';
 import FloatingToolbar from './FloatingToolbar';
 import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag';
 import './Toolbar.css';
@@ -62,6 +63,8 @@ type ToolbarBottomSheetProps = {
   onToggleRecording: () => void;
   /** Height of the active bottom sheet (mixer or lyrics) to lift above */
   sheetOffset: number;
+  /** Gets the place where Edit and Effects say what is selected. */
+  onStatusSlotChange: (slot: StatusSlot) => void;
 };
 
 const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
@@ -94,6 +97,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     onRewind,
     onToggleRecording,
     sheetOffset,
+    onStatusSlotChange,
   } = props;
 
   const [contentHeight, setContentHeight] = useState(ONE_ROW_HEIGHT);
@@ -130,13 +134,18 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
         } as React.CSSProperties
       }
     >
-      <FloatingToolbar
-        isEmpty={isEmpty}
-        isRecordingOpen={isRecordingOpen}
-        isRecordingLocked={isRecordingLocked}
-        onRewind={onRewind}
-        onToggleRecording={onToggleRecording}
-      />
+      <div className="toolbar-dock__floating">
+        {(isEditOpen || isEffectsOpen) && (
+          <div ref={onStatusSlotChange} className="edit-status" role="status" />
+        )}
+        <FloatingToolbar
+          isEmpty={isEmpty}
+          isRecordingOpen={isRecordingOpen}
+          isRecordingLocked={isRecordingLocked}
+          onRewind={onRewind}
+          onToggleRecording={onToggleRecording}
+        />
+      </div>
       <div
         className={classNames('toolbar-sheet', {
           'toolbar-sheet--hidden': isContentSheetOpen,

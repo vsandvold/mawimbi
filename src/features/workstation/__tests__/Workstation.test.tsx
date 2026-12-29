@@ -88,7 +88,7 @@ it('renders mixer, edit, lyrics, and recording bottom sheets', () => {
 
   expect(sheets).toHaveLength(4);
   expect(sheets[0]).toHaveTextContent('Mixer');
-  expect(sheets[1]).toHaveTextContent('Edit · The whole mix');
+  expect(sheets[1]).toHaveTextContent('Edit');
   expect(sheets[2]).toHaveTextContent('Lyrics');
   expect(sheets[3]).toHaveTextContent('Recording');
 });

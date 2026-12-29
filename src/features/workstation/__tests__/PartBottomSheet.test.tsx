@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
 import {
@@ -19,12 +19,10 @@ import {
 vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
   default: ({
     title,
-    actions,
     children,
-  }: Record<'title' | 'actions' | 'children', React.ReactNode>) => (
+  }: Record<'title' | 'children', React.ReactNode>) => (
     <div>
       {title}
-      {actions}
       {children}
     </div>
   ),
@@ -38,7 +36,12 @@ vi.mock('../../project/useProjectEdit', () => ({
 const isHeard = vi.hoisted(() => vi.fn(() => true));
 vi.mock('../useIsHeard', () => ({ useIsHeard: isHeard }));
 
+const statusSlot = document.createElement('div');
+statusSlot.setAttribute('role', 'status');
+beforeEach(() => document.body.append(statusSlot));
+
 afterEach(() => {
+  statusSlot.remove();
   setTrackInFocus(null);
   isHeard.mockReturnValue(true);
 });
@@ -49,7 +52,7 @@ it('says in Effects that the sound of a part is being made', () => {
   expect(screen.getByRole('status')).toHaveTextContent('changing…');
 });
 
-const others = {
+const history = {
   undo: vi.fn(),
   redo: vi.fn(),
   canUndo: true,
@@ -63,9 +66,10 @@ function renderDrawer(tracks: Track[], activeTrackId?: TrackId) {
       drawer="effects"
       onGoTo={vi.fn()}
       beats={[]}
+      statusSlot={statusSlot}
       onOpenChange={vi.fn()}
       onHeightChange={vi.fn()}
-      {...others}
+      history={history}
       tracks={tracks}
     />,
   );
@@ -170,7 +174,7 @@ describe('The whole mix', () => {
       mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 4 } }),
     ]);
     goToMix();
-    expect(screen.getByText('Effects · The whole mix')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Whole song');
     expect(screen.queryByTitle(/^Echo delay/)).toBeNull();
   });
 
@@ -191,12 +195,9 @@ describe('The whole mix', () => {
 });
 
 describe('The panel', () => {
-  it('says which one it is, has no way to the other, and undoes', async () => {
+  it('says which one it is, and has no way to the other', () => {
     renderDrawer([mockTrack({ trackId: 'track-1' })]);
-    expect(screen.getByText(/^Effects · /)).toBeInTheDocument();
+    expect(screen.getByText('Effects')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    await userEvent.click(screen.getByTitle('Undo'));
-    expect(others.undo).toHaveBeenCalledOnce();
-    expect(screen.getByTitle('Redo')).toBeDisabled();
   });
 });

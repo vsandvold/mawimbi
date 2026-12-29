@@ -646,7 +646,7 @@ test.describe('by the drawer', () => {
       const darker = clips!.filter((clip) => clip.tone);
       expect(darker).toMatchObject([{ tone, echo }]);
     }
-    const history = page.locator('.part-drawer__history');
+    const history = page.locator('.bottom-sheet__history');
     await history.getByTitle('Undo').click();
     await hearToTheEnd(page);
     for (const { clips } of await getTracks(page)) {

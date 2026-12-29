@@ -1,8 +1,6 @@
 .floating-toolbar {
-  position: absolute;
-  right: 16px;
-  bottom: 100%;
-  margin-bottom: 12px;
+  flex-shrink: 0;
+  pointer-events: auto;
 }
 
 .floating-toolbar__button--play {

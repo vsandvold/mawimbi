@@ -1,7 +1,8 @@
 import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import './EditStatus.css';
 
-/** Set by the drawer. What is selected stands beside the track's name. */
+/** In the timeline, beside the transport buttons. There while a drawer is. */
 export type StatusSlot = HTMLElement | null;
 
 type EditStatusProps = { slot: StatusSlot; name: string; detail: ReactNode };
