@@ -36,7 +36,10 @@ try {
     buffer: createTone(),
   });
   await page.getByTitle('Edit notes').click();
-  await page.getByRole('button', { name: 'Track', exact: true }).click();
+  // It opens with the mix. The track is the next one.
+  await page.getByRole('slider', { name: 'Track' }).press('ArrowUp');
+  const zoomOut = page.getByTitle('Zoom out');
+  while (await zoomOut.isEnabled()) await zoomOut.click();
   const pitch = page.getByRole('slider', { name: 'Pitch' });
   await pitch.focus();
   for (let i = 0; i < OCTAVE_TAPS; i++) await page.keyboard.press('ArrowRight');

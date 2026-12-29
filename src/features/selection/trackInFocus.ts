@@ -1,8 +1,9 @@
 // The one track that is edited: by the effects and the edit sheet, and changed
 // by the swipe at the beam (spec 013, N6). It changes nothing one hears.
 //
-// While editing, the whole mix is one stop more (spec 014, goal 6). The track
-// is kept meanwhile, for whoever needs one.
+// While editing, the whole mix is one stop more (spec 014, goal 6): the first
+// one, and the one that a project opens with. The track is kept meanwhile, for
+// whoever needs one.
 
 import { signal, type ReadonlySignal } from '@preact/signals-react';
 import { type TrackId } from '../tracks/types';
@@ -14,7 +15,7 @@ export const WHOLE_MIX = Symbol('whole mix');
 export type FocusStop = TrackId | typeof WHOLE_MIX;
 
 const _trackInFocus = signal<TrackId | null>(null);
-const _isMixInFocus = signal(false);
+const _isMixInFocus = signal(true);
 
 // Narrow channel for reactive consumers (hooks)
 export const signals = {
@@ -34,6 +35,17 @@ export function isMixInFocus(): boolean {
 export function setTrackInFocus(trackId: TrackId | null): void {
   _trackInFocus.value = trackId;
   _isMixInFocus.value = false;
+}
+
+/** Another one is the track to edit now. Whoever is at the mix stays there. */
+export function replaceTrackInFocus(trackId: TrackId | null): void {
+  _trackInFocus.value = trackId;
+}
+
+/** As when a project opens. */
+export function resetFocus(): void {
+  _trackInFocus.value = null;
+  _isMixInFocus.value = true;
 }
 
 /** The mix only counts where it is one of the stops. */

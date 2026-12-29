@@ -54,8 +54,8 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 export type StringTimelineHandle = {
   syncScrollToTime: (time: number) => void;
-  /** Goes there, and is `history` seconds zoomed out in the end. */
-  glideTo: (time: number, history?: number) => void;
+  /** The sound goes there at once, and the picture follows. */
+  glideTo: (time: number) => void;
 };
 
 type StringTimelineProps = {
@@ -166,7 +166,6 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
       return playback.getHeardTime();
     };
     const { glideTo, getShownTime } = useViewGlide({
-      phantomRef,
       getTime,
       syncScrollToTime,
       isReduced,

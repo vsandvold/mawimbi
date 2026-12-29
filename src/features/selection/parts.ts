@@ -136,28 +136,6 @@ export function getMixSections(
   }));
 }
 
-/**
- * Where sections have to begin, so that this one begins a phrase later or
- * earlier, or a beat if it is counted. `null` at the ends.
- */
-export function findSectionShift(
-  section: TrackPart,
-  phrases: readonly TrackPart[],
-  beats: readonly number[],
-  direction: -1 | 1,
-): number | null {
-  if (section.counted) {
-    const beat = getBeatPosition(beats, section.counted.start) + direction;
-    const isInside = beat > -ROUNDING_S && beat < beats.length - 1;
-    return isInside ? Math.round(beat) : null;
-  }
-  const phrase = phrases[section.first + direction];
-  if (!phrase) return null;
-  return beats.length > 1
-    ? Math.floor(getBeatPosition(beats, phrase.start) + EARLY_SHARE)
-    : phrase.first * BEATS_PER_PHRASE;
-}
-
 /** For a song in which no beat was found. */
 export function getEvenBeats(seconds: number): number[] {
   const count = Math.max(1, Math.ceil(seconds / DEFAULT_BEAT_S));
@@ -254,6 +232,9 @@ export function getMixViews(grid: Grid, surroundings: Surroundings): View[] {
 
 /** The kind of part that `history` seconds show best. */
 export function chooseExtent(views: readonly View[], history: number): Extent {
+  const all = views.find((view) => view.width === 'all');
+  // A phrase that fills a short song would be nearer.
+  if (all && history >= all.seconds) return { width: 'all', beats: all.beats };
   const distance = ({ seconds }: View) => Math.abs(Math.log(seconds / history));
   const { width, beats } = views.reduce((best, view) =>
     distance(view) < distance(best) ? view : best,
@@ -287,7 +268,7 @@ function withAll(
   return [...views, { width: 'all', beats: SECTION_BEATS, seconds: all }];
 }
 
-export function toView({ start, end }: Span): number {
+function toView({ start, end }: Span): number {
   return Math.max(MIN_VIEW_S, VIEW_MARGIN * (end - start));
 }
 

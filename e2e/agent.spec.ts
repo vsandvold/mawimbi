@@ -5,7 +5,7 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, makeWavFixture, test, type WavSegment } from './fixtures';
 import {
-  expectSelected,
+  status,
   goToMix,
   exportSound,
   levelIn,
@@ -354,7 +354,7 @@ test('"repeat this part" is heard, and gone after one tap', async ({
   await goToMix(page);
   await scrubTo(page, PART_S + 0.1);
   await selectPart(page, 'Section');
-  await expectSelected(page, '0:04.0 – 0:08.0');
+  await expect(status(page)).toContainText('0:04.0 – 0:08.0');
   await page.getByRole('button', { name: 'Close' }).click();
 
   // The selection stays when its sheet is gone.

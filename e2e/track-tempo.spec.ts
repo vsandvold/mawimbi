@@ -1,4 +1,5 @@
 import { expect, test, uploadAudioFile, CLICK_120BPM_AUDIO } from './fixtures';
+import { openEffects } from './helpers/editSheet';
 import { expectTracks } from './helpers/stringMode';
 import { CLICK_120BPM } from './fixtures/rhythmGroundTruth.mjs';
 
@@ -51,7 +52,7 @@ test('a click track shows its estimated BPM in the effects drawer', async ({
   await uploadAudioFile(page, CLICK_120BPM_AUDIO);
   await expectTracks(page, 1);
 
-  await page.getByTitle('Show effects').click();
+  await openEffects(page);
 
   // No wait for the drawer's open animation: the badge assertion below
   // polls, so it covers the animation and the analysis alike (CLAUDE.md's

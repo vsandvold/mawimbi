@@ -42,7 +42,6 @@ import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
 import {
   chooseMixExtent,
-  type Extent,
   findNearestPart,
   findPartAt,
   getMixSections,
@@ -50,7 +49,6 @@ import {
   getRest,
   type Grid,
   SECTION_BEATS,
-  toView,
 } from '../selection/parts';
 import { useExtent } from '../selection/useExtent';
 import { usePartFinder } from '../selection/usePartFinder';
@@ -95,8 +93,7 @@ type SongEditingOptions = {
   /** What is about to be moved or copied, if anything is. */
   placing: SongPlacing | null;
   onPlacingChange: (placing: SongPlacing | null) => void;
-  /** With `history`, it also shows that many seconds of what was heard. */
-  onGoTo: (time: number, history?: number) => void;
+  onGoTo: (time: number) => void;
 };
 
 export type SongPlacing = Span & { isCopy: boolean; tracks: Track[] };
@@ -257,42 +254,25 @@ export function useSongEditing({
     apply((parts) => moveTime(parts, placing, placeTime, timing), at(begin));
   };
 
-  /** Where the part begins a step earlier or later, counted in beats. */
-  const findBegin = (direction: -1 | 1): number | null => {
-    const step = isOnBeat ? 1 : FINE_STEP_S / beat;
-    const begin = getBeatPosition(beats, start) + direction * step;
-    const isInside = begin > -ROUNDING && begin < beats.length - 1;
-    return isInside ? Math.max(0, begin) : null;
-  };
-
-  const step = (direction: -1 | 1) => {
+  const stepPlace = (direction: -1 | 1) => {
     playback.pause();
-    if (placing) {
-      const position = getBeatPosition(beats, placeTime) + direction;
-      const target = isOnBeat
-        ? beats[Math.round(position)]
-        : Math.max(0, placeTime + direction * FINE_STEP_S);
-      if (target !== undefined) onGoTo(target);
-      return;
-    }
-    const begin = findBegin(direction);
-    if (begin !== null) moveBegin(begin);
+    const position = getBeatPosition(beats, placeTime) + direction;
+    const target = isOnBeat
+      ? beats[Math.round(position)]
+      : Math.max(0, placeTime + direction * FINE_STEP_S);
+    if (target !== undefined) onGoTo(target);
   };
 
-  /** A swipe moves on by a whole section. This moves where they begin. */
-  const moveBegin = (begin: number) => {
+  /** The same section, now beginning on a beat, stays the selected one. */
+  const alignToBeat = () => {
+    if (isAll || placing || playback.isPlaying) return;
+    const begin = Math.round(getBeatPosition(beats, start));
     shiftSections(begin);
     const moved = getMixSections({ beats, shift: begin }, extent.beats);
     const target = findNearestPart(moved, begin, (part) =>
       getBeatPosition(beats, part.start),
     )!;
     onGoTo(getRest(target));
-  };
-
-  /** The same section, now beginning on a beat, stays the selected one. */
-  const alignToBeat = () => {
-    if (isAll || placing || playback.isPlaying) return;
-    moveBegin(Math.round(getBeatPosition(beats, start)));
   };
 
   const sections = useMemo(
@@ -450,23 +430,6 @@ export function useSongEditing({
       totalTime: playback.totalTime,
     });
 
-  /** A tap on the path: goes to the part of that kind at the beam. */
-  const select = (width: 'all' | 'section') => {
-    playback.pause();
-    if (width === 'all') {
-      setExtent({ width, beats: SECTION_BEATS });
-      onGoTo(playback.transportTime, getViews().at(-1)!.seconds);
-      return;
-    }
-    const next: Extent = isAll ? { width, beats: SECTION_BEATS } : extent;
-    const target = findPartAt(
-      getMixSections(grid, next.beats),
-      playback.transportTime,
-    )!;
-    setExtent(next);
-    onGoTo(getRest(target), toView(target));
-  };
-
   usePartFinder({
     findRest: (time) => {
       if (isAll || placing) return null;
@@ -496,12 +459,9 @@ export function useSongEditing({
     isAll,
     sectionNumber,
     changes,
-    select,
     isRendering: !isHeard,
-    step,
+    stepPlace,
     alignToBeat,
-    canStep: (direction: -1 | 1) =>
-      placing !== null || (!isAll && findBegin(direction) !== null),
     listen: () => {
       const longest = start + MAX_AUDITION_BEATS * beat;
       listen(

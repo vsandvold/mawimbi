@@ -137,7 +137,7 @@ async function open(page: Page, tracks: number): Promise<void> {
 
 /** The second tap repeats the copy that the first one made. */
 async function repeatTwice(page: Page): Promise<void> {
-  const name = page.locator('.edit-status__name');
+  const name = page.locator('.edit-status');
   for (let i = 0; i < 2; i++) {
     const before = await name.innerText();
     await tap(page, 'Repeat');

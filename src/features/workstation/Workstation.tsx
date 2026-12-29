@@ -209,8 +209,8 @@ const Workstation = (props: WorkstationProps) => {
 
   /** After a tap that asked for another place, which the picture glides to. */
   const handleGoTo = useCallback(
-    (time: number, history?: number) => {
-      if (timelineRef.current) timelineRef.current.glideTo(time, history);
+    (time: number) => {
+      if (timelineRef.current) timelineRef.current.glideTo(time);
       else playback.seekTo(time);
     },
     // playback is a stable ref from context
@@ -309,7 +309,6 @@ const Workstation = (props: WorkstationProps) => {
         onOpenChange={handlePartOpenChange}
         onHeightChange={handleContentSheetHeightChange}
         onGoTo={handleGoTo}
-        onDrawerChange={setActiveSheet}
         tracks={tracks}
         beats={grid}
         undo={undo}

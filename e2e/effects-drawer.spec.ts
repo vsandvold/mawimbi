@@ -9,14 +9,20 @@ import {
 } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
+  expectKind,
   expectReachableNow,
   goToMix,
+  openEffects,
   openTrackEffects,
   select,
-  step,
 } from './helpers/editSheet';
 import { dragEffect, effectSlider, readEffect } from './helpers/effectSlider';
-import { expectTracks, readStage, stepTrack } from './helpers/stringMode';
+import {
+  expectTracks,
+  expectTrackInFocus,
+  readStage,
+  stepTrack,
+} from './helpers/stringMode';
 
 const DRAWER_ANIMATION_MS = 350;
 
@@ -34,6 +40,9 @@ async function openEffectsDrawer(page: Page) {
  */
 const SMALL_SNAP_VIEWPORT = { width: 800, height: 400 };
 const PHONE_VIEWPORT = { width: 360, height: 640 };
+
+/** CI draws without a graphics card, and takes twice as long as here. */
+test.describe.configure({ timeout: 60_000 });
 
 for (const viewport of [SMALL_SNAP_VIEWPORT, PHONE_VIEWPORT]) {
   test(`everything is in view and big enough at ${viewport.width} × ${viewport.height}`, async ({
@@ -126,7 +135,7 @@ test.describe('The whole mix', () => {
     await openEffectsDrawer(page);
 
     await swipeTimeline(page, -100);
-    await expect(step(page, 'Mix')).toHaveAttribute('aria-pressed', 'true');
+    await expectKind(page, 'Mix');
     await expectReachableNow(page);
     expect(await readEffect(page, 'Echo')).toBe(0);
     await dragEffect(page, 'Echo', 50);
@@ -146,14 +155,15 @@ test.describe('The whole mix', () => {
     await page.reload();
     await expectTracks(page);
     await dismissFullscreenOverlay(page);
+    // A project opens with it.
     await page.getByTitle('Show effects').click();
-    await goToMix(page);
+    await expectTrackInFocus(page, 'mix');
     await select(page, 'Mix');
     expect(await readEffect(page, 'Echo')).toBe(echo);
   });
 });
 
-test('from Edit to Effects and back, the picture does not move', async ({
+test('Edit and Effects are panels of their own, and the picture does not move', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE_VIEWPORT);
@@ -163,17 +173,36 @@ test('from Edit to Effects and back, the picture does not move', async ({
   await dismissFullscreenOverlay(page);
   await openEffectsDrawer(page);
   const measure = async () => ({
-    drawer: await page.locator('.bottom-sheet').boundingBox(),
     zoom: (await readStage(page)).params.travel,
     time: (await readStage(page)).time,
   });
   const before = await measure();
-  const tabs = page.getByRole('group', { name: 'Drawer' });
+  const panel = page.locator('.bottom-sheet');
+  await expect(panel).toContainText('Effects · ');
+  await expect(panel.getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
-  await tabs.getByRole('button', { name: 'Edit' }).click();
-  await expect(page.locator('.edit-sheet')).toBeVisible();
+  await panel.getByTitle('Close').click();
+  await expect(panel).toHaveCount(0);
   expect(await measure()).toEqual(before);
-  await tabs.getByRole('button', { name: 'Effects' }).click();
-  await expect(page.locator('.effects-drawer')).toBeVisible();
+  await page.getByTitle('Edit notes').click();
+  await expect(panel).toContainText('Edit · ');
+  await expect(panel.getByRole('button', { name: 'Effects' })).toHaveCount(0);
   expect(await measure()).toEqual(before);
+});
+
+test('with a mouse, buttons zoom and so select, also beside a panel', async ({
+  page,
+}) => {
+  await page.goto('/project/test-id');
+  await uploadAudioFile(page, LONG_AUDIO);
+  await expectTracks(page);
+  await dismissFullscreenOverlay(page);
+  await openEffects(page);
+  await page.waitForTimeout(DRAWER_ANIMATION_MS);
+  const before = (await readStage(page)).params.travel;
+  await page.getByTitle('Zoom in').click();
+  await expect
+    .poll(async () => (await readStage(page)).params.travel)
+    .not.toBe(before);
+  await page.getByTitle('Zoom out').click();
 });

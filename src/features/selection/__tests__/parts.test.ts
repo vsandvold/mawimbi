@@ -12,7 +12,6 @@ import {
   type Extent,
   findNearestPart,
   findPartAt,
-  findSectionShift,
   getEvenBeats,
   getMixSections,
   getMixViews,
@@ -175,33 +174,6 @@ describe('sections of the mix', () => {
   });
 });
 
-describe('a step of a section', () => {
-  it('goes on by a phrase', () => {
-    const phrases = getPhrases(MELODY, 'note', ON_ONE);
-    const [section] = getSections(phrases, ON_ONE, 16);
-    const shift = findSectionShift(section, phrases, BEATS, 1)!;
-    const moved = getSections(phrases, { beats: BEATS, shift }, 16);
-    expect(moved.map(({ first }) => first)).toContain(1);
-    expect(findSectionShift(section, phrases, BEATS, -1)).toBeNull();
-  });
-
-  it('goes on by a phrase without a beat', () => {
-    const phrases = getPhrases(MELODY, 'note', NO_BEAT);
-    const [section] = getSections(phrases, NO_BEAT, 16);
-    expect([section.first, section.last]).toEqual([0, 3]);
-    const shift = findSectionShift(section, phrases, [], 1)!;
-    const moved = getSections(phrases, { beats: [], shift }, 16);
-    expect([moved[1].first, moved[1].last]).toEqual([1, 4]);
-  });
-
-  it('goes on by a beat where beats are counted', () => {
-    const phrases = getPhrases(HITS, 'hit', ON_ONE);
-    const [section] = getSections(phrases, ON_ONE, 16);
-    expect(findSectionShift(section, phrases, BEATS, 1)).toBe(1);
-    expect(findSectionShift(section, phrases, BEATS, -1)).toBeNull();
-  });
-});
-
 describe('what the zoom selects', () => {
   const at = { time: 30, totalTime: SECONDS };
   const widthAt = (views: ReturnType<typeof getMixViews>, history: number) => {
@@ -257,6 +229,26 @@ describe('what the zoom selects', () => {
       const beats = getEvenBeats(totalTime);
       const views = getMixViews({ beats, shift: 0 }, { time: 1, totalTime });
       expect(chooseMixExtent(views, totalTime).width).toBe('all');
+    }
+  });
+
+  it('can always become a whole track, also one that is a single phrase', () => {
+    const [phrase] = getPhrases(MELODY, 'note', NO_BEAT);
+    const totalTime = phrase.end + 0.1;
+    const phrases = getPhrases(phrase.notes, 'note', NO_BEAT);
+    const views = getTrackViews(
+      phrase.notes,
+      phrases,
+      phrase.notes[0],
+      NO_BEAT,
+      {
+        time: 1,
+        totalTime,
+      },
+    );
+    // Of a short song, one can see more than there is.
+    for (const history of [totalTime, 5 * totalTime]) {
+      expect(chooseExtent(views, history).width).toBe('all');
     }
   });
 

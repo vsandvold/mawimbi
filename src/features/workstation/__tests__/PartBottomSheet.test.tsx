@@ -50,7 +50,6 @@ it('says in Effects that the sound of a part is being made', () => {
 });
 
 const others = {
-  onDrawerChange: vi.fn(),
   undo: vi.fn(),
   redo: vi.fn(),
   canUndo: true,
@@ -171,7 +170,7 @@ describe('The whole mix', () => {
       mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 4 } }),
     ]);
     goToMix();
-    expect(screen.getByText('The whole mix')).toBeInTheDocument();
+    expect(screen.getByText('Effects · The whole mix')).toBeInTheDocument();
     expect(screen.queryByTitle(/^Echo delay/)).toBeNull();
   });
 
@@ -191,11 +190,11 @@ describe('The whole mix', () => {
   });
 });
 
-describe('What it shares with the Edit drawer', () => {
-  it('goes to Edit, and undoes', async () => {
+describe('The panel', () => {
+  it('says which one it is, has no way to the other, and undoes', async () => {
     renderDrawer([mockTrack({ trackId: 'track-1' })]);
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(others.onDrawerChange).toHaveBeenCalledExactlyOnceWith('edit');
+    expect(screen.getByText(/^Effects · /)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     await userEvent.click(screen.getByTitle('Undo'));
     expect(others.undo).toHaveBeenCalledOnce();
     expect(screen.getByTitle('Redo')).toBeDisabled();

@@ -1,7 +1,7 @@
 // How much is selected while the edit sheet is open: a note, a phrase, a
 // section or everything (spec 014, decision 1). Of what, `trackInFocus` says.
 //
-// Only a pinch, a tap on the path, and going to or from the mix change it. So
+// Only the zoom, and going to or from the mix, change it. So
 // an edit that makes a phrase longer leaves it a phrase.
 
 import { signal, type ReadonlySignal } from '@preact/signals-react';

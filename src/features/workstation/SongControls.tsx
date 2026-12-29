@@ -1,17 +1,14 @@
 import {
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Magnet,
   MoveHorizontal,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { useLayoutEffect, useState } from 'react';
+import { useState } from 'react';
 import { type Track } from '../tracks/types';
 import DrawerActions from './DrawerActions';
-import { ActionButton, IconButton, ToggleButton } from './EditButtons';
-import EditPath from './EditPath';
+import { ActionButton, ToggleButton } from './EditButtons';
 import { MixEffectSliders, PartEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
@@ -19,6 +16,7 @@ import { type MovedByHand } from './MovedByHand';
 import { CHANGING } from './partChanges';
 import PartDrawer, { type DrawerName } from './PartDrawer';
 import PartSliders from './PartSliders';
+import PlaceStepper from './PlaceStepper';
 import PlacingControls from './PlacingControls';
 import { type SongPlacing, useSongEditing } from './useSongEditing';
 
@@ -30,9 +28,8 @@ type SongControlsProps = {
   /** Whether one was found. `beats` are even ones otherwise. */
   hasBeat: boolean;
   movedByHand: MovedByHand;
-  onGoTo: (time: number, history?: number) => void;
+  onGoTo: (time: number) => void;
   drawer: DrawerName;
-  onDrawerChange: (drawer: DrawerName) => void;
   statusSlot: StatusSlot;
   isMoreOpen: boolean;
   onMoreChange: (isOpen: boolean) => void;
@@ -48,7 +45,6 @@ const SongControls = ({
   movedByHand,
   onGoTo,
   drawer,
-  onDrawerChange,
   statusSlot,
   isMoreOpen,
   onMoreChange,
@@ -66,64 +62,23 @@ const SongControls = ({
   });
   const { part, placing, isAll } = editing;
   const isEffects = drawer === 'effects';
-  useLayoutEffect(() => {
-    // What was begun in Edit ends with it.
-    setAsked(null);
-    editing.changes.revert();
-    // Only going from one drawer to the other may trigger this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawer]);
   const isEmpty = part.end <= part.start;
   const common = {
     isOnBeat,
     onOnBeatChange,
     hasBeat,
   };
-  const stepName = isOnBeat ? 'beat' : 'moment';
 
   return (
     <PartDrawer
-      className={isEffects ? 'effects-drawer' : 'edit-sheet'}
       drawer={drawer}
-      onDrawerChange={onDrawerChange}
-      path={
-        <EditPath
-          steps={[
-            { width: 'all', name: 'Mix' },
-            {
-              width: 'section',
-              name: 'Section',
-              number: editing.sectionNumber,
-            },
-          ]}
-          selected={isAll ? 'all' : 'section'}
-          onSelect={(width) =>
-            editing.select(width === 'all' ? 'all' : 'section')
-          }
-          disabled={placing !== null}
-          previous={
-            <IconButton
-              title={`Previous ${stepName}`}
-              onClick={() => editing.step(-1)}
-              disabled={!editing.canStep(-1)}
-            >
-              <ChevronLeft />
-            </IconButton>
-          }
-          next={
-            <IconButton
-              title={`Next ${stepName}`}
-              onClick={() => editing.step(1)}
-              disabled={!editing.canStep(1)}
-            >
-              <ChevronRight />
-            </IconButton>
-          }
-        />
-      }
       actions={
-        !isEffects &&
-        !placing && (
+        isEffects ? undefined : placing ? (
+          <PlaceStepper
+            stepName={isOnBeat ? 'beat' : 'moment'}
+            onStep={editing.stepPlace}
+          />
+        ) : (
           <DrawerActions
             canListen={!isEmpty}
             onListen={editing.listen}
@@ -142,10 +97,14 @@ const SongControls = ({
         name={
           placing
             ? `To ${formatPosition(editing.placeTime)}`
-            : `${formatPosition(part.start)} – ${formatPosition(part.end)}`
+            : isAll
+              ? 'Whole song'
+              : `Section ${editing.sectionNumber}`
         }
         detail={
-          placing ? '' : describeLength(part, isOnBeat, editing.isRendering)
+          placing
+            ? ''
+            : `${formatPosition(part.start)} – ${formatPosition(part.end)} · ${describeLength(part, isOnBeat, editing.isRendering)}`
         }
       />
       {isEffects ? (

@@ -14,6 +14,7 @@ import {
 } from './helpers/measureSound';
 import { seedProject } from './helpers/seedProject';
 import { getOutputLevel, listenToOutput } from './helpers/soundOutput';
+import { openEffects } from './helpers/editSheet';
 import { expectTracks } from './helpers/stringMode';
 import { catchWavDownload, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
@@ -113,7 +114,7 @@ test('each track has the level that it plays at, also while the effects drawer i
   await page.getByTitle('Pause').click();
 
   // Lifts the mute and dims the other tracks for as long as it is open.
-  await page.getByTitle('Show effects').click();
+  await openEffects(page);
   await expect(page.getByRole('slider', { name: 'Echo' })).toBeVisible();
   const opened = await exportFromBridge(page);
 

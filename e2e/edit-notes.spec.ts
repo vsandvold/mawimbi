@@ -17,6 +17,7 @@ import {
   getLargestStep,
   isPlaying,
   levelIn,
+  openEffects,
   openSheet,
   select,
   type Sound,
@@ -68,20 +69,22 @@ const noteStart = (index: number) =>
 const toHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 const db = (ratio: number) => 20 * Math.log10(ratio);
 
+/** CI draws without a graphics card, and takes twice as long as here. */
+test.describe.configure({ timeout: 60_000 });
+
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe('the note at the beam', () => {
-  test('is stepped to, removed, heard, and restored', async ({ page }) => {
+  test('is gone to, removed, heard, and restored', async ({ page }) => {
     await listenToOutput(page);
     await openMelody(page);
     await openSheet(page);
     await expectSelected(page, 'Note 1 of 12');
 
-    await page.getByTitle('Next note').click();
-    await page.getByTitle('Next note').click();
+    await scrubTo(page, noteStart(2) + START_S);
     await expectSelected(page, 'Note 3 of 12');
-    await expect.poll(() => getEngineTime(page)).toBeCloseTo(1.25, 1);
-    const landing = await getEngineTime(page);
+    // Where a note is heard, a bit after it began.
+    const landing = noteStart(2) + 0.25;
 
     await tap(page, 'Remove');
     // Two beats before it, in the mix.
@@ -111,6 +114,7 @@ test.describe('the note at the beam', () => {
     const time = noteStart(5) - 0.05;
     await scrubTo(page, time);
     await expectSelected(page, 'Note 5 of 12');
+    await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
     const { time: shown, params } = await readStage(page);
     expect(shown).toBeCloseTo(time, 2);
 
@@ -140,7 +144,7 @@ test.describe('the note at the beam', () => {
     expect(await getEngineTime(page)).toBe(time);
   });
 
-  test('is one of a phrase, a section and a track, which the strip frames', async ({
+  test('is one of a phrase and a track, which the strip frames', async ({
     page,
   }) => {
     await openMelody(page);
@@ -151,16 +155,8 @@ test.describe('the note at the beam', () => {
     await select(page, 'Phrase');
     await expectSelected(page, 'Phrase 1 of 3');
     await expectFrame(page, 0, 4 * NOTE_S);
-    await page.getByTitle('Next phrase').click();
+    await scrubTo(page, PHRASE_S + START_S);
     await expectFrame(page, PHRASE_S, PHRASE_S + 4 * NOTE_S);
-
-    await page.getByTitle('Previous phrase').click();
-    await select(page, 'Section');
-    await expectSelected(page, 'Phrases 1–3 of 3');
-    await expectFrame(page, 0, 2 * PHRASE_S + 4 * NOTE_S);
-    await page.getByTitle('Next phrase').click();
-    await expectSelected(page, 'Phrases 2–3 of 3');
-    await expectFrame(page, PHRASE_S, 2 * PHRASE_S + 4 * NOTE_S);
 
     await select(page, 'Track');
     await expectSelected(page, 'Whole track');
@@ -171,7 +167,8 @@ test.describe('the note at the beam', () => {
     await expect.poll(() => getClips(page)).toEqual([]);
     await tap(page, 'Restore');
     await expect.poll(() => getClips(page)).toBeUndefined();
-    await tap(page, 'Effects');
+    await page.getByTitle('Close').click();
+    await openEffects(page);
     await expect(page.getByRole('slider', { name: 'Echo' })).toBeVisible();
   });
 
@@ -222,7 +219,7 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
     await page.setViewportSize(screen);
     await openMelody(page);
     await openSheet(page);
-    for (const width of ['Note', 'Phrase', 'Section', 'Track']) {
+    for (const width of ['Note', 'Phrase', 'Track'] as const) {
       await select(page, width);
       await expectReachable(page);
     }

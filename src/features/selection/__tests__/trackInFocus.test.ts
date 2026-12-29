@@ -5,6 +5,8 @@ import {
   getNeighbourStop,
   getStopInFocus,
   getTrackInFocus,
+  replaceTrackInFocus,
+  resetFocus,
   setTrackInFocus,
   isMixInFocus,
   stepFocus,
@@ -14,7 +16,7 @@ import { useKeepTrackInFocus } from '../useTrackInFocus';
 
 const TRACK_IDS = ['old', 'middle', 'new'];
 
-afterEach(() => setTrackInFocus(null));
+afterEach(resetFocus);
 
 describe('stepping', () => {
   it.each([
@@ -58,9 +60,9 @@ describe('the whole mix', () => {
     expect(getStopInFocus(STOPS)).toBe('middle');
   });
 
-  it('is left for a track that is added', () => {
-    setTrackInFocus('old');
-    stepFocus(STOPS, 'previous');
+  it('is left for a track that is chosen, and not for one that is added', () => {
+    replaceTrackInFocus('newest');
+    expect(isMixInFocus()).toBe(true);
     setTrackInFocus('newest');
     expect(isMixInFocus()).toBe(false);
   });
@@ -80,9 +82,16 @@ describe('the track in focus', () => {
     };
   };
 
-  it('is the newest when the project opens', () => {
-    render(...TRACK_IDS);
+  it('is the newest when the project opens, but the mix is selected', () => {
+    const { setTracks, unmount } = render();
+    setTracks('old');
+    setTracks(...TRACK_IDS);
     expect(getTrackInFocus()).toBe('new');
+    expect(isMixInFocus()).toBe(true);
+    // And again when the next project opens.
+    setTrackInFocus('old');
+    unmount();
+    expect(isMixInFocus()).toBe(true);
   });
 
   it('stays when others change, and goes to one that is added', () => {
@@ -92,6 +101,7 @@ describe('the track in focus', () => {
     expect(getTrackInFocus()).toBe('old');
     setTracks(...TRACK_IDS, 'newest');
     expect(getTrackInFocus()).toBe('newest');
+    expect(isMixInFocus()).toBe(false);
   });
 
   it('is another one when it is gone', () => {

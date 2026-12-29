@@ -24,6 +24,8 @@ The gestures belong to the open drawer and end with it. String mode, as it looks
 8. **Effects and edits stay apart:** effects change the result, edits the source. Both apply to what is selected, in a hierarchy from the mix over track, section and phrase to the note.
 9. **The view stays the same when a drawer opens or closes.** "Sudden zooms and pans can be jarring and confusing."
 
+**Changed by the owner on 2026-12-29** (`kb/decisions.md`, "Edit and Effects are two panels, and the mix comes first"): the drawers have no path, no arrows and no switch between them. Where this spec speaks of tapping the path, only the zoom and swipes are left. The mix is what a project opens with.
+
 ### Rules this changes
 
 | Until now | From this spec on |

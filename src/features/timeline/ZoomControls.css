@@ -1,7 +1,8 @@
 .zoom-controls {
   position: absolute;
   right: 16px;
-  top: 8px;
+  /* Above the floating toolbar, which stands on the drawer. */
+  bottom: 72px;
   display: none;
   flex-direction: column;
   gap: 4px;

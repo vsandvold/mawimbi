@@ -25,7 +25,6 @@ import {
   reach,
   select,
   slider,
-  step,
   status,
   stopListening,
   type Sound,
@@ -55,6 +54,9 @@ const ONSET_LEAD_S = 0.013;
 
 const toHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
+/** CI draws without a graphics card, and takes twice as long as here. */
+test.describe.configure({ timeout: 60_000 });
+
 test.use({ viewport: PHONE, hasTouch: true });
 
 for (const screen of [PHONE, { width: 568, height: 320 }]) {
@@ -64,12 +66,12 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
     await page.setViewportSize(screen);
     await openSong(page);
     await openSheet(page);
-    for (const width of ['Note', 'Phrase', 'Section', 'Track']) {
+    for (const width of ['Note', 'Track'] as const) {
       await select(page, width);
       await expectReachable(page);
     }
     await goToMix(page);
-    for (const width of ['Mix', 'Section']) {
+    for (const width of ['Mix', 'Section'] as const) {
       await select(page, width);
       await expectReachable(page);
     }
@@ -79,25 +81,18 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
 }
 
 test.describe('a part of the whole song', () => {
-  test('is a section, or everything, and begins on any beat', async ({
-    page,
-  }) => {
+  test('is a section, or everything', async ({ page }) => {
     await openSong(page);
     await openSheet(page);
     await goToMix(page);
     await select(page, 'Section');
-    await expectSelected(page, '0:00.0 – 0:04.0');
-    await expect(status(page)).toContainText('16 beats');
+    await expectSelected(page, 'Section 1');
+    await expect(status(page)).toContainText('0:00.0 – 0:04.0 · 16 beats');
     await expectFrame(page, 0, PART_S);
-    await page.getByTitle('Next beat').click();
-    await expectSelected(page, '0:00.3 – 0:04.3');
-    await expectFrame(page, BEAT_S, PART_S + BEAT_S);
-    await page.getByTitle('Previous beat').click();
-    await expectSelected(page, '0:00.0 – 0:04.0');
-    await expect(page.getByTitle('Previous beat')).toBeDisabled();
 
     await select(page, 'Mix');
-    await expectSelected(page, '0:00.0 – 0:16.0');
+    await expectSelected(page, 'Whole song');
+    await expect(status(page)).toContainText('0:00.0 – 0:16.0');
     await expectFrame(page, 0, SECONDS);
     // It can neither be taken out of itself nor put elsewhere.
     for (const name of ['Remove', 'Copy to', 'Move to']) {
@@ -132,9 +127,9 @@ test.describe('a part of the whole song', () => {
     await openSong(page);
     await selectPart(page, 0);
     await tap(page, 'Repeat');
-    await expectSelected(page, '0:04.0 – 0:08.0');
+    await expect(status(page)).toContainText('0:04.0 – 0:08.0');
     await tap(page, 'Repeat');
-    await expectSelected(page, '0:08.0 – 0:12.0');
+    await expect(status(page)).toContainText('0:08.0 – 0:12.0');
     await expectOrder(page, [0, 0, 0, 1, 2, 3]);
 
     // The same after a reload.
@@ -149,8 +144,11 @@ test.describe('a part of the whole song', () => {
     await openSong(page);
     await selectPart(page, 0);
     await tap(page, 'Move to');
-    await expect(step(page, 'Section')).toBeDisabled();
     await scrubTo(page, 3 * PART_S + 0.1);
+    await expectSelected(page, 'To 0:12.0');
+    await page.getByTitle('Next beat').click();
+    await expectSelected(page, 'To 0:12.3');
+    await page.getByTitle('Previous beat').click();
     await expectSelected(page, 'To 0:12.0');
     await tap(page, 'Move here');
     await expectOrder(page, [1, 2, 0, 3]);
@@ -164,6 +162,7 @@ test.describe('a part of the whole song', () => {
     await expectOrder(page, [3, 1, 2, 0, 3]);
 
     await openSheet(page);
+    await goToMix(page);
     await select(page, 'Section');
     await tap(page, 'Move to');
     await tap(page, 'Cancel');
@@ -220,7 +219,7 @@ test.describe('a part of the whole song', () => {
     expectSame(before, softer, 2 * PART_S + 0.05, SECONDS);
 
     await tap(page, 'Later');
-    await expectSelected(page, '0:04.3 – 0:08.3');
+    await expect(status(page)).toContainText('0:04.3 – 0:08.3');
     await expect(slider(page, 'Time')).toHaveAttribute(
       'aria-valuetext',
       '+1 beat',
@@ -242,14 +241,15 @@ test.describe('a part of the whole song', () => {
     await goToMix(page);
     await select(page, 'Section');
     await tap(page, 'On beat');
-    for (let i = 0; i < 3; i++) await page.getByTitle('Next moment').click();
-    await expectSelected(page, '0:00.3 – 0:04.3');
+    await tap(page, 'Later');
+    await expect.poll(() => isPlaying(page)).toBe(true);
+    await expect.poll(() => isPlaying(page), { timeout: 15_000 }).toBe(false);
     await expect(status(page)).toContainText('4.0 s');
-    await expectFrame(page, 0.3, 4.3);
+    await expectFrame(page, 0.02, PART_S + 0.02);
     // Back on it, it is a whole number of beats again.
     await tap(page, 'On beat');
     await expect(status(page)).toContainText('16 beats');
-    await expectFrame(page, BEAT_S, PART_S + BEAT_S);
+    await expectFrame(page, 0, PART_S);
   });
 });
 
