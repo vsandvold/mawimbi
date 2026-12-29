@@ -263,16 +263,35 @@ export function useSongEditing({
     if (target !== undefined) onGoTo(target);
   };
 
-  /** The same section, now beginning on a beat, stays the selected one. */
-  const alignToBeat = () => {
-    if (isAll || placing || playback.isPlaying) return;
-    const begin = Math.round(getBeatPosition(beats, start));
+  /** Where the section begins a step earlier or later, counted in beats. */
+  const findBegin = (direction: -1 | 1): number | null => {
+    if (isAll || placing) return null;
+    const step = isOnBeat ? 1 : FINE_STEP_S / beat;
+    const begin = getBeatPosition(beats, start) + direction * step;
+    const isInside = begin > -ROUNDING && begin < beats.length - 1;
+    return isInside ? Math.max(0, begin) : null;
+  };
+
+  const shiftSection = (direction: -1 | 1) => {
+    const begin = findBegin(direction);
+    if (begin === null) return;
+    playback.pause();
+    moveBegin(begin);
+  };
+
+  /** Lets sections begin elsewhere. The one that was selected stays it. */
+  const moveBegin = (begin: number) => {
     shiftSections(begin);
     const moved = getMixSections({ beats, shift: begin }, extent.beats);
     const target = findNearestPart(moved, begin, (part) =>
       getBeatPosition(beats, part.start),
     )!;
     onGoTo(getRest(target));
+  };
+
+  const alignToBeat = () => {
+    if (isAll || placing || playback.isPlaying) return;
+    moveBegin(Math.round(getBeatPosition(beats, start)));
   };
 
   const sections = useMemo(
@@ -462,6 +481,8 @@ export function useSongEditing({
     isRendering: !isHeard,
     stepPlace,
     alignToBeat,
+    canShiftSection: (direction: -1 | 1) => findBegin(direction) !== null,
+    shiftSection,
     listen: () => {
       const longest = start + MAX_AUDITION_BEATS * beat;
       listen(

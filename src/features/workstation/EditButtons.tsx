@@ -19,7 +19,7 @@ export const IconButton = ({ title, children, ...props }: IconButtonProps) => (
   </button>
 );
 
-type ToggleButtonProps = ActionButtonProps & { isOn: boolean; title?: string };
+type ToggleButtonProps = ActionButtonProps & { isOn: boolean };
 
 export const ToggleButton = ({
   label,
@@ -38,7 +38,11 @@ export const ToggleButton = ({
   </button>
 );
 
-type ActionButtonProps = ButtonProps & { label: string; icon?: ReactNode };
+type ActionButtonProps = ButtonProps & {
+  label: string;
+  icon?: ReactNode;
+  title?: string;
+};
 
 export const ActionButton = ({ label, icon, ...props }: ActionButtonProps) => (
   <button type="button" className="part-drawer__button" {...props}>

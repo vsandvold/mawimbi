@@ -8,7 +8,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision (the owner):** The row that chose between the mix or track and a part of it, and the switch between Edit and Effects, are gone. Edit and Effects are two panels, each opened from the toolbar and closed like the mixer and the lyrics. The whole mix is the first stop of the swipe right of the beam, and what a project opens with.
 **What follows from it:** What is selected is chosen only by gestures: the zoom for how much, a swipe sideways for which part, a swipe up or down for whose. For those who cannot swipe, the zoom buttons and the arrow keys on the track icon do the first and the last. The head of the panel says all of it: "Edit · Guitar", and under it "Section 2 · 16 beats".
-**Lost, and the owner was told:** the arrows could make sections begin a beat, or a phrase, earlier or later. Now sections of the mix begin elsewhere only after something was moved, copied or repeated.
+**Moved:** the arrows could make sections begin a beat, or a phrase, earlier or later. The owner agreed to keep this under "More" in Edit: "Section earlier" and "Section later". They change what is selected and nothing one hears, so they are no undo step. In a track they take the place of "Begin here" and "End here", which are only for a whole track.
 **Chosen while building, not confirmed by the owner:**
 
 - **The kind of part stays from one panel to the other** because both open on what the picture shows. They no longer hand anything over (`PartBottomSheet` has a `key`), and what was begun in one ends with it.
