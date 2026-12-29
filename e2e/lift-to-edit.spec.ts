@@ -310,7 +310,7 @@ async function away(
 
 const lifted = (page: Page) => page.locator('.lifted-part__text');
 const undoButton = (page: Page) =>
-  page.locator('.edit-sheet__history').getByTitle('Undo');
+  page.locator('.part-drawer__history').getByTitle('Undo');
 
 /** Everything is as it was after one undo. */
 async function expectOneStep(page: Page): Promise<void> {

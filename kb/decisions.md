@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — The Effects drawer has the form of Edit
+
+**Decision:** Both drawers are a `PartDrawer` with four `DrawerSlider`s and are equally high, with a switch between them (spec 014, decision 5). Undo and Redo are in both.
+**Chosen while building, not confirmed by the owner:**
+- **A drag that is interrupted is taken back,** as in Edit. It used to be saved, because a Radix slider does not say that it was interrupted.
+- **A tap at an end of a slider is a step of 5,** a drag goes by 1.
+- **The note lengths of Echo are beside the switch,** where Edit has its actions, and not on the slider. They exist only for a track with a known tempo.
+- **The arrows go from track to track,** as long as effects are only of a whole track or the mix. In Edit they move along the track. This should become one once parts can have effects (#702).
+- **"The whole mix"** is the name in both.
+**Source:** issue #701.
+
 ## 2026-12-28 — A held finger and a slider make the same change
 
 **Decision:** Pitch, length, volume and time of a part are changed by holding it in the timeline or by a slider in the drawer Edit (spec 014, step 4). Both go through `usePartChanges`: while one drags, only the picture follows, and letting go is one checked edit.

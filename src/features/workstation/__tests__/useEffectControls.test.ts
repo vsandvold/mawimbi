@@ -9,6 +9,7 @@ import {
 } from '../../project/projectPageReducer';
 import type ProjectHistory from '../../project/ProjectHistory';
 import { MIN_TEMPO_CONFIDENCE } from '../../rhythm/tempo';
+import { type EffectId } from '../../tracks/EffectsChain';
 import { type EchoSubdivision } from '../../tracks/echoSync';
 import { ProjectEdit } from '../../project/useProjectEdit';
 import { useEffectControls } from '../useEffectControls';
@@ -25,186 +26,78 @@ afterEach(() => {
 });
 
 describe('useEffectControls', () => {
-  describe('updateAmount', () => {
-    it('writes the effect signal without committing', () => {
-      const edit = vi.fn();
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
+  const edit = vi.fn();
+  const clearPreview = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
+  const setUp = () =>
+    renderHook(() => useEffectControls('track-1'), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(ProjectEdit.Provider, { value: edit }, children),
+    }).result;
+  const heard = (effectId: EffectId) =>
+    trackService.getSignals('track-1')!.effects[effectId].value;
+  const setsTo = (effectId: EffectId, amount: number) => [
+    [SET_TRACK_EFFECT, { trackId: 'track-1', effectId, amount }],
+  ];
 
-      const { result } = renderHook(() => useEffectControls('track-1'), {
-        wrapper,
-      });
-
-      result.current.updateAmount('space', 40);
-
-      expect(trackService.getSignals('track-1')!.effects.space.value).toBe(40);
-      expect(edit).not.toHaveBeenCalled();
-    });
+  it('is heard while it is dragged, and saved once', () => {
+    const result = setUp();
+    result.current.drag('space', 20);
+    result.current.drag('space', 40);
+    expect(heard('space')).toBe(40);
+    expect(edit).not.toHaveBeenCalled();
+    result.current.commit('space');
+    expect(edit).toHaveBeenCalledExactlyOnceWith(setsTo('space', 40));
   });
 
-  describe('commitAmount', () => {
-    it('commits SET_TRACK_EFFECT with the committed amount', () => {
-      const edit = vi.fn();
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
-
-      const { result } = renderHook(() => useEffectControls('track-1'), {
-        wrapper,
-      });
-
-      result.current.commitAmount('echo', 65);
-
-      expect(edit).toHaveBeenCalledWith([
-        [
-          SET_TRACK_EFFECT,
-          { trackId: 'track-1', effectId: 'echo', amount: 65 },
-        ],
-      ]);
-    });
-
-    // Regression for a code-review finding (mawimbi#551): clearing the
-    // preview overlay used to happen only reactively, off the committed
-    // entry's effectsParamsHash changing. A round-trip drag (back to the
-    // amount it started from) commits the *same* hash, so that reactive
-    // path never fires and the last provisional overlay stayed on screen
-    // indefinitely. commitAmount must clear it directly, regardless of
-    // whether the committed amount actually changed anything.
-    it('clears the live preview overlay directly, even when committing back to the original amount', () => {
-      const edit = vi.fn();
-      const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
-
-      const { result } = renderHook(() => useEffectControls('track-1'), {
-        wrapper,
-      });
-
-      result.current.commitAmount('space', 0);
-
-      expect(clearSpy).toHaveBeenCalledWith('track-1');
-      clearSpy.mockRestore();
-    });
+  // The preview used to stay on the screen, because nothing of the track had
+  // changed (mawimbi#551).
+  it('clears the preview, also after a drag that ends where it began', () => {
+    const result = setUp();
+    result.current.drag('space', 40);
+    result.current.drag('space', 0);
+    expect(clearPreview).not.toHaveBeenCalled();
+    result.current.commit('space');
+    expect(clearPreview).toHaveBeenCalledExactlyOnceWith('track-1');
   });
 
-  describe('endDrag', () => {
-    // Regression for a code-review finding (mawimbi#551), confirmed against
-    // a real drag in the browser: Radix's own `onValueCommit` compares the
-    // released value against the value at drag-*start*
-    // (`valuesBeforeSlideStartRef` in `@radix-ui/react-slider`) and simply
-    // never fires when they're equal — a round-trip drag (up and back down
-    // to the original committed amount) never reaches `commitAmount` at
-    // all, so the hash-equality fix there alone can't clear the overlay in
-    // this case. `endDrag` is wired to the wrapper's pointer lifecycle in
-    // EffectsBottomSheet.tsx (onPointerUp/onPointerCancel/
-    // onLostPointerCapture), independent of any slider value event.
-    it('clears the live preview overlay', () => {
-      const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
-      const { result } = renderHook(() => useEffectControls('track-1'));
-
-      result.current.endDrag();
-
-      expect(clearSpy).toHaveBeenCalledWith('track-1');
-      clearSpy.mockRestore();
-    });
+  it('is as before when something comes in between', () => {
+    trackService.getSignals('track-1')!.effects.tone.value = 10;
+    const result = setUp();
+    result.current.drag('tone', 33);
+    result.current.drag('tone', 50);
+    result.current.cancel('tone');
+    expect(heard('tone')).toBe(10);
+    expect(clearPreview).toHaveBeenCalledWith('track-1');
+    result.current.commit('tone');
+    expect(edit).not.toHaveBeenCalled();
   });
 
-  describe('uncommitted-drag safety net', () => {
-    // A drag that never reaches the slider's own release handler (drawer
-    // force-closed mid-drag, e.g. arming for recording per #490) must not
-    // silently lose the live change — see CLAUDE.md's Radix onValueCommit
-    // gotcha.
-    it('commits a live but uncommitted amount on unmount', () => {
-      const edit = vi.fn();
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
+  it('keeps two sliders apart that are dragged at once', () => {
+    const result = setUp();
+    result.current.drag('tone', 33);
+    result.current.drag('echo', 50);
+    result.current.cancel('tone');
+    result.current.commit('echo');
+    expect([heard('tone'), heard('echo')]).toEqual([0, 50]);
+    expect(edit).toHaveBeenCalledExactlyOnceWith(setsTo('echo', 50));
+  });
 
-      const { result, unmount } = renderHook(
-        () => useEffectControls('track-1'),
-        { wrapper },
-      );
-
-      result.current.updateAmount('tone', 33);
-      unmount();
-
-      expect(edit).toHaveBeenCalledWith([
-        [
-          SET_TRACK_EFFECT,
-          { trackId: 'track-1', effectId: 'tone', amount: 33 },
-        ],
-      ]);
-    });
-
-    it('does not commit again on unmount once the amount was already committed', () => {
-      const edit = vi.fn();
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
-
-      const { result, unmount } = renderHook(
-        () => useEffectControls('track-1'),
-        { wrapper },
-      );
-
-      result.current.updateAmount('tone', 33);
-      result.current.commitAmount('tone', 33);
-      edit.mockClear();
-      unmount();
-
-      expect(edit).not.toHaveBeenCalled();
-    });
-
-    it('does not commit on unmount when no amount was ever touched', () => {
-      const edit = vi.fn();
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
-
-      const { unmount } = renderHook(() => useEffectControls('track-1'), {
-        wrapper,
-      });
-
-      unmount();
-
-      expect(edit).not.toHaveBeenCalled();
-    });
-
-    it('clears the live preview overlay when it commits a dirty amount on unmount', () => {
-      const edit = vi.fn();
-      const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
-
-      const { result, unmount } = renderHook(
-        () => useEffectControls('track-1'),
-        { wrapper },
-      );
-
-      result.current.updateAmount('tone', 33);
-      unmount();
-
-      expect(clearSpy).toHaveBeenCalledWith('track-1');
-      clearSpy.mockRestore();
-    });
-
-    it('does not clear the live preview overlay on unmount when nothing was dirty', () => {
-      const edit = vi.fn();
-      const clearSpy = vi.spyOn(previewOverlayRegistry, 'clearTrackPreview');
-      const wrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(ProjectEdit.Provider, { value: edit }, children);
-
-      const { unmount } = renderHook(() => useEffectControls('track-1'), {
-        wrapper,
-      });
-
-      unmount();
-
-      expect(clearSpy).not.toHaveBeenCalled();
-      clearSpy.mockRestore();
-    });
+  it.each([
+    [37, 1, 40],
+    [37, -1, 35],
+    [40, 1, 45],
+    [98, 1, 100],
+    [3, -1, 0],
+  ] as const)('goes from %i by a tap (%i) to %i', (from, direction, to) => {
+    trackService.getSignals('track-1')!.effects.crush.value = from;
+    const result = setUp();
+    result.current.step('crush', direction);
+    expect(heard('crush')).toBe(to);
+    expect(edit).toHaveBeenCalledExactlyOnceWith(setsTo('crush', to));
   });
 });
 
-// Tempo-synced Echo (spec 007 Goal 5, #560). Discrete taps, not a drag —
-// there is no live/commit split and none of the Radix slider lifecycle
-// above applies.
+// Tempo-synced Echo (spec 007 Goal 5, #560). Discrete taps, not a drag.
 describe('useEffectControls echo sync', () => {
   const CONFIDENT_TEMPO = { bpm: 120, confidence: 3.77 };
 
@@ -281,7 +174,7 @@ describe('useEffectControls echo sync', () => {
     const edit = vi.fn();
     const { result } = renderWithEdit(edit, CONFIDENT_TEMPO, 'quarter');
 
-    result.current.updateAmount('echo', 70);
+    result.current.drag('echo', 70);
 
     expect(requestSpy).toHaveBeenLastCalledWith(
       'track-1',

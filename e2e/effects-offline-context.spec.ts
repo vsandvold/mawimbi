@@ -4,6 +4,7 @@ import {
   uploadAudioFile,
   EARLY_BURST_AUDIO_14S,
 } from './fixtures';
+import { effectSlider } from './helpers/effectSlider';
 import type { Page } from '@playwright/test';
 import { waitForRibbons } from './helpers/stringMode';
 import { getEffectsHash, getFirstTrackId } from './helpers/mawimbiBridge';
@@ -87,10 +88,8 @@ test.describe('Effects offline render context isolation', () => {
     await page.locator('.floating-toolbar').getByTitle('Rewind').click();
     await page.getByTitle('Play').click();
 
-    const thumb = page.getByRole('slider', { name: 'Space amount' });
-    const track = thumb.locator('xpath=../../span[@data-slot="slider-track"]');
-    const box = await track.boundingBox();
-    if (!box) throw new Error('Space slider track not found');
+    const box = await effectSlider(page, 'Space').boundingBox();
+    if (!box) throw new Error('Space slider not found');
     const y = box.y + box.height / 2;
 
     // Slow, continuous, human-like drag over several real seconds — long

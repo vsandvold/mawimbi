@@ -170,7 +170,7 @@ test.describe('the note at the beam', () => {
     await tap(page, 'Restore');
     await expect.poll(() => getClips(page)).toBeUndefined();
     await tap(page, 'Effects');
-    await expect(page.getByLabel('Echo amount')).toBeVisible();
+    await expect(page.getByRole('slider', { name: 'Echo' })).toBeVisible();
   });
 
   test('is split and joined in two taps, and that is kept', async ({
@@ -310,6 +310,8 @@ test.describe('what is heard', () => {
     await expect.poll(() => isPlaying(page)).toBe(false);
     // The mix is as it was.
     await page.getByTitle('Close').click();
+    // From the beginning: on a slow machine, the end came before the pad.
+    await scrubTo(page, 0);
     await page.getByTitle('Play', { exact: true }).click();
     await expect
       // The song is over after a few seconds.

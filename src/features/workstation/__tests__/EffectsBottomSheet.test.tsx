@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
@@ -16,8 +16,16 @@ import {
 } from '../../selection/trackInFocus';
 
 vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
-  default: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="bottom-sheet">{children}</div>
+  default: ({
+    title,
+    actions,
+    children,
+  }: Record<'title' | 'actions' | 'children', React.ReactNode>) => (
+    <div>
+      {title}
+      {actions}
+      {children}
+    </div>
   ),
 }));
 
@@ -28,6 +36,14 @@ vi.mock('../../project/useProjectEdit', () => ({
 
 afterEach(() => setTrackInFocus(null));
 
+const others = {
+  onDrawerChange: vi.fn(),
+  undo: vi.fn(),
+  redo: vi.fn(),
+  canUndo: true,
+  canRedo: false,
+};
+
 function renderDrawer(tracks: Track[], activeTrackId?: TrackId) {
   setTrackInFocus(activeTrackId ?? tracks[0].trackId);
   return render(
@@ -35,6 +51,7 @@ function renderDrawer(tracks: Track[], activeTrackId?: TrackId) {
       isOpen
       onOpenChange={vi.fn()}
       onHeightChange={vi.fn()}
+      {...others}
       tracks={tracks}
     />,
   );
@@ -145,58 +162,6 @@ describe('Echo subdivision control', () => {
     expect(pressed[0]).toHaveAttribute('title', 'Echo in dotted eighth notes');
   });
 
-  // A `<button>` is labelable, so a `<label>` wrapping the row resolves its
-  // *control* to the first subdivision button — and clicking anywhere in the
-  // label that isn't interactive content then fires a synthetic click on it.
-  // Radix's slider root is a `<span role="slider">`, which is not
-  // interactive content, so every Echo slider click and drag silently
-  // toggled sync: changing the audible delay, adding an undo entry and
-  // kicking off an offline re-render. Verified in real Chromium
-  // (`label.control` → the quarter button; a click on the slider span
-  // delivered `quarter-click`), where jsdom's `.click()` does not model the
-  // forwarding — hence the structural assertion here and the behavioural one
-  // in `e2e/track-effects.spec.ts`. `/code-review` on PR #582.
-  it('keeps the subdivision buttons out of any label, so a slider click cannot forward to one', () => {
-    renderDrawer([
-      mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 3.77 } }),
-    ]);
-
-    expect(syncGroup()!.closest('label')).toBeNull();
-  });
-
-  // Radix caches the slider's bounding rect at slide start and clears it
-  // only at slide end, so mounting the control mid-drag leaves the rest of
-  // that gesture mapping pointer→value through the stale, wider rect — a
-  // release at the visible right end commits ~66 instead of 100. The
-  // estimate landing while the user is already dragging Echo is an ordinary
-  // first-minute sequence, since analysis takes tens of seconds
-  // (`/code-review` on PR #582).
-  it('does not appear mid-drag when the tempo estimate lands, only once the drag ends', () => {
-    const { rerender } = renderDrawer([mockTrack({ trackId: 'track-1' })]);
-    const sliders = document.querySelector('.effects-bottom-sheet__sliders')!;
-
-    fireEvent.pointerDown(sliders, { button: 0 });
-    rerender(
-      <EffectsBottomSheet
-        isOpen
-        onOpenChange={vi.fn()}
-        onHeightChange={vi.fn()}
-        tracks={[
-          mockTrack({
-            trackId: 'track-1',
-            tempo: { bpm: 120, confidence: 3.77 },
-          }),
-        ]}
-      />,
-    );
-
-    expect(syncGroup()).toBeNull();
-
-    fireEvent.pointerUp(sliders);
-
-    expect(syncGroup()).not.toBeNull();
-  });
-
   it('commits the tapped subdivision', async () => {
     const user = userEvent.setup();
     renderDrawer([
@@ -233,7 +198,7 @@ describe('Echo subdivision control', () => {
 
 describe('The whole mix', () => {
   const goToMix = () => userEvent.click(screen.getByTitle('The whole mix'));
-  const getEcho = () => screen.getByRole('slider', { name: 'Echo amount' });
+  const getEcho = () => screen.getByRole('slider', { name: 'Echo' });
 
   it('is the stop before the first track', async () => {
     renderDrawer([mockTrack({ trackId: 'track-1' })]);
@@ -252,13 +217,24 @@ describe('The whole mix', () => {
     await goToMix();
     act(() => getEcho().focus());
     await userEvent.keyboard('{ArrowRight}');
-    expect(getEcho()).toHaveAttribute('aria-valuenow', '1');
+    expect(getEcho()).toHaveAttribute('aria-valuenow', '5');
     expect(mockEdit).toHaveBeenCalledExactlyOnceWith([
-      [SET_MIX_EFFECT, { effectId: 'echo', amount: 1 }],
+      [SET_MIX_EFFECT, { effectId: 'echo', amount: 5 }],
     ]);
     await userEvent.click(screen.getByTitle('Next track'));
     expect(getEcho()).toHaveAttribute('aria-valuenow', '0');
     // It was saved already.
     expect(mockEdit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('What it shares with the Edit drawer', () => {
+  it('goes to Edit, and undoes', async () => {
+    renderDrawer([mockTrack({ trackId: 'track-1' })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(others.onDrawerChange).toHaveBeenCalledExactlyOnceWith('edit');
+    await userEvent.click(screen.getByTitle('Undo'));
+    expect(others.undo).toHaveBeenCalledOnce();
+    expect(screen.getByTitle('Redo')).toBeDisabled();
   });
 });

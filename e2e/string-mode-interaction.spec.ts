@@ -22,6 +22,7 @@ import {
   tracePlaybackState,
   uploadAudioFile,
 } from './fixtures';
+import { dragEffect, holdEffect } from './helpers/effectSlider';
 import type { Locator, Page } from '@playwright/test';
 import {
   getEffectsHash,
@@ -419,8 +420,7 @@ test.describe('String mode: tracks', () => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await page.getByTitle('Show effects').click();
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    // Behind the drawer only the pointer is kept away; the keyboard is not.
-    await page.getByTitle('Undo').evaluate((el) => (el as HTMLElement).click());
+    await page.locator('.part-drawer__history').getByTitle('Undo').click();
     await expect(page.locator('.string-mode__track')).toHaveCount(1);
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT]);
   });
@@ -642,7 +642,7 @@ test.describe('String mode: effects', () => {
         .poll(light, { timeout: ANALYSIS_TIMEOUT_MS })
         .toBeGreaterThan(dry * 1.5);
 
-    await dragAmount(page, 'Space', [1]);
+    await holdEffect(page, 'Space', [100]);
     await isWet();
     expect(await hash()).toBe(dryHash); // a preview, nothing is committed
     await page.mouse.up();
@@ -652,7 +652,7 @@ test.describe('String mode: effects', () => {
 
     // The next drag previews as well, and less of an effect shows as less.
     const wetHash = await hash();
-    await dragAmount(page, 'Space', [0]);
+    await holdEffect(page, 'Space', [0]);
     await expect
       .poll(light, { timeout: ANALYSIS_TIMEOUT_MS })
       .toBeLessThan(dry * 1.2);
@@ -666,7 +666,7 @@ test.describe('String mode: effects', () => {
   test('a drag there and back leaves no preview behind', async ({ page }) => {
     const { hash, hasPreview } = await openInSilence(page);
     const dryHash = await hash();
-    await dragAmount(page, 'Space', [1, 0]);
+    await holdEffect(page, 'Space', [100, 0]);
     await expect.poll(hasPreview, { timeout: ANALYSIS_TIMEOUT_MS }).toBe(true);
     await page.mouse.up();
     await expect.poll(hasPreview).toBe(false);
@@ -691,12 +691,11 @@ test.describe('String mode: effects', () => {
       );
     const dry = await sharpness();
     await page.getByTitle('Show effects').click();
-    const crush = page.getByRole('slider', { name: 'Crush amount' });
-    await crush.press('End');
+    await dragEffect(page, 'Crush', 100);
     await expect
       .poll(sharpness, { timeout: ANALYSIS_TIMEOUT_MS })
       .toBeGreaterThan(dry * 1.2);
-    await crush.press('Home');
+    await dragEffect(page, 'Crush', 0);
     await expect
       .poll(sharpness, { timeout: ANALYSIS_TIMEOUT_MS })
       .toBeCloseTo(dry, 6);
@@ -774,20 +773,6 @@ async function openInSilence(page: Page) {
         trackId,
       ),
   };
-}
-
-/** Drags from where the thumb is to each share of the way, and holds. */
-async function dragAmount(page: Page, effect: string, stops: number[]) {
-  const thumb = page.getByRole('slider', { name: `${effect} amount` });
-  const track = thumb.locator('xpath=../../span[@data-slot="slider-track"]');
-  const from = (await thumb.boundingBox())!;
-  const { x, width } = (await track.boundingBox())!;
-  const y = from.y + from.height / 2;
-  await page.mouse.move(from.x + from.width / 2, y);
-  await page.mouse.down();
-  for (const stop of stops) {
-    await page.mouse.move(x + width * stop, y, { steps: DRAG_STEPS });
-  }
 }
 
 /** Clicks until the button is disabled, which is where a click does nothing. */

@@ -13,8 +13,7 @@ import { type TrackId } from '../tracks/types';
 
 type PreviewTrigger = {
   requestPreview: (amounts: EffectAmounts, echoSync: EchoSync | null) => void;
-  // Called directly from `commitAmount`/the unmount safety net
-  // (`useEffectControls.ts`) the moment a drag ends — not just reactively
+  // Called directly from `useEffectControls.ts` the moment a drag ends — not just reactively
   // off the committed entry's hash changing. A commit that lands back at
   // the same amount it started from (a round-trip drag) never changes
   // that hash, so relying on it alone left the last provisional overlay

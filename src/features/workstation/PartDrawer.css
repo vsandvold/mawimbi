@@ -8,6 +8,29 @@
   padding: 4px 12px 8px;
 }
 
+/* In the title of the sheet: whose sound it is, and under it a line about it. */
+.part-drawer__title,
+.part-drawer__subtitle {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part-drawer__title {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.part-drawer__subtitle {
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
 .part-drawer__path,
 .part-drawer__actions,
 .part-drawer__tabs {
@@ -98,6 +121,17 @@
 .part-drawer__button--icon svg {
   width: 20px;
   height: 20px;
+}
+
+.part-drawer__history {
+  display: flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.part-drawer__history .part-drawer__button {
+  border: none;
+  background: transparent;
 }
 
 .part-drawer__button:disabled {
