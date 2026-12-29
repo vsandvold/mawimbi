@@ -35,7 +35,6 @@ it('keeps a lasting message until it is closed', () => {
   expect(toast.warning).toHaveBeenCalledWith('not saved', {
     id: 'a',
     duration: Infinity,
-    closeButton: true,
   });
 });
 

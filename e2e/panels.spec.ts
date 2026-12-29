@@ -78,6 +78,32 @@ for (const [width, height] of [
     }).toPass({ timeout: 5_000 });
   });
 
+for (const [side, distance] of [
+  ['left', -150],
+  ['right', 150],
+] as const)
+  test(`a message is at the bottom, and a swipe to the ${side} closes it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto('/project/test-id');
+    await uploadAudioFile(page, LONG_AUDIO);
+    await expectTracks(page);
+    await dismissFullscreenOverlay(page);
+    const message = page.locator('[data-sonner-toast][data-type="success"]');
+    await expect(message).toHaveAttribute('data-y-position', 'bottom');
+    const box = (await message.boundingBox())!;
+    expect(box.y).toBeGreaterThan(320);
+    await expect(message.getByLabel('Close toast')).toBeVisible();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 10 });
+    await page.mouse.up();
+    // Sooner than it would close by itself, for which the mouse is in the way.
+    await expect(message).toHaveCount(0, { timeout: 1_500 });
+  });
+
 type Box = { x: number; y: number; width: number; height: number };
 
 function isOverlapping(a: Box, b: Box): boolean {

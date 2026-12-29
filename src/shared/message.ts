@@ -12,8 +12,8 @@ type MessageOptions = {
 
 // Also set for other messages, as undefined: one that replaces a lasting
 // message would inherit what it does not set.
-const LASTING = { duration: Infinity, closeButton: true };
-const NOT_LASTING = { duration: undefined, closeButton: undefined };
+const LASTING = { duration: Infinity };
+const NOT_LASTING = { duration: undefined };
 
 const useMessage = () => {
   return useCallback(

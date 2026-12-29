@@ -11,6 +11,12 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Low screens:** The song strip ends at the beam where the screen is up to 600 px high, because the buttons need the space right of it.
 **Source:** Owner in the project chat, 2026-12-29.
 
+## 2026-12-29 — All messages are the same
+
+**Decision (the owner):** Every message shows at the bottom, near what one touches, has a close button and can be swiped away to either side. This is set once, in `shared/ui/sonner.tsx`. Covering something there is fine, because a message closes by itself after 4 s.
+**Exceptions:** A warning that must be read stays until it is closed (`isLasting`), and a message about work in progress until the work is done. Sonner gives the latter neither a close button nor a swipe.
+**Source:** Owner in the project chat, 2026-12-29.
+
 ## 2026-12-29 — Interactive elements are native or from a library, not our own
 
 **Decision:** The owner prefers native HTML or third-party components for interactive elements, whenever reasonably practical. All sliders are therefore one component on Radix (`shared/ui/slider.tsx`), a wrapper that lets the base be replaced later: nothing of Radix is in its props or in the code that uses it. The hand-written `DrawerSlider` is only a row with a name.
