@@ -1,6 +1,9 @@
 // Every tunable of String mode, with what it controls perceptually.
 
-import { DEFAULT_PIXELS_PER_SECOND } from '../timeline/zoomSignals';
+import {
+  DEFAULT_PIXELS_PER_SECOND,
+  MAX_PIXELS_PER_SECOND,
+} from '../timeline/zoomSignals';
 import { smoothstep } from './flowLine';
 
 export type FlowParams = {
@@ -158,9 +161,10 @@ export function reducedMotion(params: FlowParams): FlowParams {
 
 /** From here on out, a pixel of the finger is a pixel of the picture. */
 const IN_PROPORTION_PPS = 50;
+/** Halving this often finds a zoom exactly to a pixel. */
+const ZOOM_SEARCH_STEPS = 24;
 /** s of history within which the present gives way to what was before. */
 const PRESENT_FADES = { from: 1.5, to: 4.5 };
-/** Enough to be exact to a pixel. */
 /** The look of a picture that is all about what was heard. */
 const PAST = { damping: 0.2, thickness: 18 };
 
@@ -200,6 +204,45 @@ export function lookBack(
     historyOf(stretched),
   );
   return fadePresent(stretched, lookingBack);
+}
+
+/** The look at a zoom, for a picture of any width. */
+export function getZoomedParams(
+  pixelsPerSecond: number,
+  isReduced: boolean,
+): FlowParams {
+  const zoomed = atZoom(
+    STRING_MODE,
+    pixelsPerSecond / DEFAULT_PIXELS_PER_SECOND,
+  );
+  return isReduced ? reducedMotion(zoomed) : zoomed;
+}
+
+/** Seconds of history in a picture of this width. */
+export function historyAt(
+  pixelsPerSecond: number,
+  width: number,
+  isReduced: boolean,
+): number {
+  const params = getZoomedParams(pixelsPerSecond, isReduced);
+  return historyOf(lookBack(params, pixelsPerSecond, width));
+}
+
+/** The closest zoom at which the picture holds this many seconds of history. */
+export function findZoomFor(
+  seconds: number,
+  width: number,
+  isReduced: boolean,
+): number {
+  let wide = Math.min(IN_PROPORTION_PPS, zoomForHistory(seconds, width));
+  let close = MAX_PIXELS_PER_SECOND;
+  if (historyAt(close, width, isReduced) >= seconds) return close;
+  for (let step = 0; step < ZOOM_SEARCH_STEPS; step++) {
+    const middle = Math.sqrt(wide * close);
+    if (historyAt(middle, width, isReduced) >= seconds) wide = middle;
+    else close = middle;
+  }
+  return wide;
 }
 
 /** The zoom at which `width` pixels hold this many seconds of history. */

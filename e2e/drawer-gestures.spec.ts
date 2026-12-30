@@ -181,9 +181,17 @@ for (const drawer of ['effects', 'edit'] as const) {
   }) => {
     await OPEN[drawer](page);
     const time = await getEngineTime(page);
-    await pinchTimeline(page, 1.5);
-    await expect.poll(() => readZoom(page)).toBeGreaterThan(DEFAULT_ZOOM * 1.3);
-    expect(await getEngineTime(page)).toBeCloseTo(time, 2);
+    // Where the view goes once they let go is in `select-by-zoom.spec.ts`.
+    await touchTimeline(page, async ({ put, slideTo, lift }) => {
+      await put({ x: 0.5, y: 0.4 }, { x: 0.5, y: 0.6 });
+      await slideTo({ x: 0.5, y: 0.35 }, { x: 0.5, y: 0.65 });
+      await expect
+        .poll(() => readZoom(page))
+        .toBeGreaterThan(DEFAULT_ZOOM * 1.3);
+      expect(await getEngineTime(page)).toBeCloseTo(time, 2);
+      await lift();
+    });
+    await passFrames(page, 20);
 
     await touchTap(page, TAP_MS);
     await expect(page.getByTitle('Pause')).toBeVisible();

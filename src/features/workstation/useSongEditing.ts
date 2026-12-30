@@ -41,15 +41,19 @@ import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
 import {
+  chooseExtent,
   chooseMixExtent,
   findNearestPart,
   findPartAt,
   getMixSections,
   getMixViews,
   getRest,
+  getSecondsToShow,
   type Grid,
   SECTION_BEATS,
+  withSettled,
 } from '../selection/parts';
+import { getSettledHistory, isChosenFor } from '../selection/extent';
 import { useExtent } from '../selection/useExtent';
 import { usePartFinder } from '../selection/usePartFinder';
 import {
@@ -143,6 +147,8 @@ export function useSongEditing({
   );
   const part = parts[index];
   const { start, end } = part;
+  const isEmpty = end <= start;
+  const all = { start: 0, end: playback.totalTime };
   // Exact only at rest, or everything would be drawn anew for each frame.
   const placeTime = usePlaybackPosition((time) => {
     if (!placing) return 0;
@@ -337,7 +343,10 @@ export function useSongEditing({
       value - values.volume,
       timing,
     );
-    const cut = isAll ? { hear: getRestingTime(), show: start } : at(start);
+    const time = getRestingTime();
+    // At the end, where the whole mix is in view, there is nothing to hear.
+    const hear = time < all.end ? time : start;
+    const cut = isAll ? { hear, show: start } : at(start);
     return {
       value: limitTo(getScale('volume', isOnBeat), value),
       clips: toPreview(tracks, clips),
@@ -410,8 +419,6 @@ export function useSongEditing({
     space: planEffect('space'),
   };
 
-  const isEmpty = end <= start;
-  const all = { start: 0, end: playback.totalTime };
   usePartPlayback({
     listening,
     // With something to place, the beam says where.
@@ -462,17 +469,35 @@ export function useSongEditing({
   );
 
   const getViews = () =>
-    getMixViews(grid, {
-      time: playback.transportTime,
-      totalTime: playback.totalTime,
-    });
+    withSettled(
+      getMixViews(grid, {
+        time: playback.transportTime,
+        totalTime: playback.totalTime,
+      }),
+      extent,
+      getSettledHistory(),
+    );
 
   usePartFinder({
     findRest: (time) => {
       if (isAll || placing) return null;
       return getRest(findNearestPart(parts, time, ({ end }) => end)!);
     },
-    onZoom: (history) => setExtent(chooseMixExtent(getViews(), history)),
+    findView: () => {
+      if (isEmpty || placing) return null;
+      const shown = isAll ? all : part;
+      return {
+        time: isAll ? all.end : getRest(part),
+        seconds: getSecondsToShow(shown),
+      };
+    },
+    onOpen: (history) => {
+      // From one panel to the other, the same view selects the same.
+      const isOfMix = extent.width === 'section' || isAll;
+      if (isOfMix && isChosenFor(history)) return;
+      setExtent(chooseMixExtent(getViews(), history), history);
+    },
+    onZoom: (history) => setExtent(chooseExtent(getViews(), history), history),
   });
 
   const toggleFade = (kind: FadeKind) =>

@@ -8,7 +8,11 @@ import {
 } from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { getPartFinder } from '../selection/partFinder';
-import { setHistoryInView, setWidestZoom } from '../timeline/zoomSignals';
+import {
+  isZoomedByUser,
+  setHistoryInView,
+  setWidestZoom,
+} from '../timeline/zoomSignals';
 import { useZoom } from '../timeline/useZoom';
 import { FlowStage } from './FlowStage';
 import {
@@ -57,7 +61,7 @@ const StringStage = ({ style, params, ...props }: StringStageProps) => {
     // Another width shows more or less as well, but nobody asked for that.
     const isZoomed = lastZoomRef.current !== pixelsPerSecond;
     lastZoomRef.current = pixelsPerSecond;
-    if (isZoomed) getPartFinder()?.onZoom(history);
+    if (isZoomed && isZoomedByUser()) getPartFinder()?.onZoom(history);
   }, [shownParams, pixelsPerSecond]);
   const { totalTime } = usePlaybackService();
   useEffect(() => {
