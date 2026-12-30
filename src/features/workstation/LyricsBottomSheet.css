@@ -113,6 +113,18 @@
 }
 
 .lyrics-bottom-sheet__word--active {
-  padding: 1px 2px;
-  margin: -1px -2px;
+  /* Takes no room, or the line would break elsewhere from word to word. */
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* The word keeps the colour of its track, on the ground it can be read on. */
+.lyrics-bottom-sheet__word[data-ground='black'] {
+  background-color: hsl(0 0% 8%);
+}
+
+.lyrics-bottom-sheet__word[data-ground='white'] {
+  background-color: white;
 }

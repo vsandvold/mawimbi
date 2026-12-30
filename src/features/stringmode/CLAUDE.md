@@ -13,3 +13,7 @@ Zoomed out, the renderer reads lines whose frames stand for 0.2 s or 1.6 s and k
 ## The reference pictures are of the renderer before it could zoom out
 
 `e2e/__screenshots__/string-mode-zoom.spec.ts/` shows String mode as the owner settled it, at the default zoom and closer. A change that fails there changes that look. Update them only if the owner asked for another look.
+
+## Light is turned into ink at the very end
+
+In the light theme the ground is white, tracks take light away (`ZERO, ONE_MINUS_SRC_COLOR`), and `uPaper` is 1. The shader reads it in one place, after `light` is complete. So a change to the picture has to be made above that, in light, and the light theme follows by itself. Light that turns white becomes deeper ink there, which is how the beam, a brilliant core and the selection show on paper. `themes.spec.ts` compares both pictures pixel by pixel.

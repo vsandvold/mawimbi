@@ -13,7 +13,8 @@ import {
   type TrackStep,
 } from '../selection/trackInFocus';
 import { STRING_MODE } from './flowParams';
-import { type Backdrop, type Rgb } from './flowRenderer';
+import { type Backdrop } from './flowRenderer';
+import { type Rgb } from './stagePalette';
 import { TrackLight } from './TrackLight';
 import { TrackTint } from './TrackTint';
 import { type FlowEngine } from './useFlowEngine';

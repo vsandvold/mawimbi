@@ -166,32 +166,45 @@ it('is not switched on when the track plays normally', () => {
   expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
-it('applies inverted style when channel is muted via signal', () => {
+it('takes white in the dark theme when channel is muted via signal', () => {
   const signals = trackService.getSignals('track-1')!;
   signals.mute.value = true;
 
   const { container } = render(<Channel {...defaultProps} />);
 
   const channel = container.querySelector('.channel');
-  expect(channel).toHaveClass('channel--inverted');
+  expect(channel).toHaveClass('channel--white-on-dark');
 });
 
-it('applies inverted style when externally muted (solo on another channel)', () => {
+it('takes white in the dark theme when externally muted (solo on another channel)', () => {
   const { container } = render(
     <Channel {...{ ...defaultProps, isMuted: true }} />,
   );
 
   const channel = container.querySelector('.channel');
-  expect(channel).toHaveClass('channel--inverted');
+  expect(channel).toHaveClass('channel--white-on-dark');
 });
 
-it('does not apply inverted style when unmuted at full volume', () => {
+it('takes black on a light colour at full volume', () => {
   const { container } = render(
     <Channel {...{ ...defaultProps, isMuted: false }} />,
   );
 
   const channel = container.querySelector('.channel');
-  expect(channel).not.toHaveClass('channel--inverted');
+  expect(channel).not.toHaveClass('channel--white-on-dark');
+});
+
+it('takes white in both themes on a dark colour at full volume', () => {
+  const track = mockTrack({
+    trackId: 'track-1',
+    color: { r: 0, g: 30, b: 255 },
+  });
+  const { container } = render(<Channel {...{ ...defaultProps, track }} />);
+
+  expect(container.querySelector('.channel')).toHaveClass(
+    'channel--white-on-dark',
+    'channel--white-on-light',
+  );
 });
 
 it('applies channel background color from track color', () => {

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { WHOLE_MIX } from '../../selection/trackInFocus';
-import { type Rgb } from '../flowRenderer';
+import { PAPER_STAGE, type Rgb } from '../stagePalette';
 import { FlowScene } from '../FlowScene';
 import { TrackTint } from '../TrackTint';
 
@@ -67,6 +67,20 @@ it('is grey for the whole mix', () => {
   const tint = new TrackTint(scene, () => true);
   tint.update(WHOLE_MIX, 0);
   expect(spread(scene.backdrop!.right)).toBeLessThan(0.001);
+});
+
+it('takes the colours of another theme at once, at rest too', () => {
+  const tint = new TrackTint(scene, () => true);
+  tint.update('red', 0);
+  tint.update('red', 1000);
+  expect(Math.max(...scene.backdrop!.right)).toBeLessThan(0.5);
+  const { contentVersion } = scene;
+  scene.setPalette(PAPER_STAGE);
+  expect(scene.contentVersion).toBeGreaterThan(contentVersion);
+  tint.update('red', 1020);
+  const { left, right } = scene.backdrop!;
+  expect(Math.min(...left)).toBeGreaterThan(0.8);
+  expect(right[0]).toBeGreaterThan(right[1]);
 });
 
 function run(

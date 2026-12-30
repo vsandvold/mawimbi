@@ -106,9 +106,9 @@ it('marks channel as muted via mute signal', () => {
 
   const { container } = render(<Mixer tracks={tracks} />);
 
-  // The muted channel should have the inverted class
+  // The muted channel shows no colour, so it takes white in the dark theme
   const channels = container.querySelectorAll('.channel');
-  const invertedChannels = container.querySelectorAll('.channel--inverted');
+  const whiteChannels = container.querySelectorAll('.channel--white-on-dark');
   expect(channels.length).toBe(2);
-  expect(invertedChannels.length).toBeGreaterThanOrEqual(1);
+  expect(whiteChannels.length).toBeGreaterThanOrEqual(1);
 });

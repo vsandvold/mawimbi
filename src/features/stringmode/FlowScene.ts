@@ -4,6 +4,7 @@ import {
   type FlowLayer,
   type FlowSelection,
 } from './flowRenderer';
+import { DARK_STAGE, type StagePalette } from './stagePalette';
 import { RESTING_LINES, type TrackLines } from './trackLines';
 
 /** How a track is shown. Changes with the mixer, never with playback. */
@@ -37,6 +38,7 @@ export class FlowScene {
   private light: SceneLight | null = null;
   private _selection: FlowSelection | null = null;
   private _backdrop: Backdrop | null = null;
+  private _palette = DARK_STAGE;
 
   setTrack(trackId: TrackId, track: SceneTrack): void {
     this.tracks.set(trackId, track);
@@ -76,7 +78,19 @@ export class FlowScene {
     this.version++;
   }
 
-  /** The tint of the background, or null while it is as dark as ever. */
+  /** The colours of the theme. */
+  get palette(): StagePalette {
+    return this._palette;
+  }
+
+  /** Also for the song strip, so it counts as other content. */
+  setPalette(palette: StagePalette): void {
+    if (palette === this._palette) return;
+    this._palette = palette;
+    this.contentChanged();
+  }
+
+  /** The tint of the background, or null while there is none. */
   get backdrop(): Backdrop | null {
     return this._backdrop;
   }

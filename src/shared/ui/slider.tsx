@@ -184,7 +184,7 @@ function Slider(props: SliderProps) {
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-muted data-[disabled]:opacity-35"
+        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-rail data-[disabled]:opacity-35"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"

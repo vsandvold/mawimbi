@@ -60,7 +60,7 @@
 
 .log-entry-time {
   flex-shrink: 0;
-  color: var(--foreground-faint);
+  color: var(--muted-foreground);
 }
 
 .log-entry-message {
@@ -68,19 +68,19 @@
 }
 
 .log-entry-warn {
-  color: #faad14;
+  color: var(--warning);
 }
 
 .log-entry-warn .log-entry-level {
-  color: #faad14;
+  color: var(--warning);
 }
 
 .log-entry-error {
-  color: #ff4d4f;
+  color: var(--error);
 }
 
 .log-entry-error .log-entry-level {
-  color: #ff4d4f;
+  color: var(--error);
 }
 
 .log-entry-debug {

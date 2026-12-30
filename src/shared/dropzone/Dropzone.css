@@ -4,7 +4,7 @@
 }
 
 .dropzone--active {
-  background: rgba(var(--shade-color), 0.65);
+  background: var(--overlay-bg);
   border: 2px dashed var(--border);
   border-radius: 4px;
 }

@@ -1,18 +1,16 @@
 import { type FocusStop, WHOLE_MIX } from '../selection/trackInFocus';
-import { type Backdrop, DARK, type Rgb } from './flowRenderer';
+import { type Backdrop } from './flowRenderer';
 import { type FlowScene } from './FlowScene';
+import { type Rgb, type StagePalette } from './stagePalette';
 import { oklchToRgb } from './trackLook';
 
 /** From one colour to the next, as long as `TrackLight` takes. */
 const FADE_MS = 240;
-/** OKLCH. The same for each hue, so that no track is tinted more than another. */
-const LEFT = { lightness: 0.2, chroma: 0.04 };
-const RIGHT = { lightness: 0.31, chroma: 0.085 };
 
 /**
  * The background in the colour of the track in focus, while a drawer is open:
  * a little left of the beam, more right of it. The whole mix has no colour, so
- * it is grey. Without a drawer the background is as dark as ever.
+ * it is grey. Without a drawer the background is plain.
  */
 export class TrackTint {
   /** How much of each colour there is, together 0 to 1. */
@@ -21,6 +19,8 @@ export class TrackTint {
   private isAtGoal = true;
   private isFollowing = false;
   private lastAt = 0;
+  /** The colours that the background was made of last. */
+  private tinted: StagePalette | null = null;
 
   constructor(
     private readonly scene: FlowScene,
@@ -46,7 +46,10 @@ export class TrackTint {
     const step = this.isReduced() ? 1 : (now - this.lastAt) / FADE_MS;
     this.lastAt = now;
     if (goal === null) this.letGo();
-    if (this.isFollowing || (this.isAtGoal && goal === this.goal)) return;
+    const hasTheme = this.tinted === this.scene.palette;
+    if (this.isFollowing || (this.isAtGoal && goal === this.goal && hasTheme)) {
+      return;
+    }
     this.goal = goal;
     if (goal !== null && !this.weights.has(goal)) this.weights.set(goal, 0);
     for (const [stop, weight] of this.weights) {
@@ -63,14 +66,22 @@ export class TrackTint {
   }
 
   private apply(): void {
-    const isDark = this.weights.size === 0;
+    const { tint } = this.scene.palette;
+    this.tinted = this.scene.palette;
+    const isPlain = this.weights.size === 0;
     this.scene.setBackdrop(
-      isDark ? null : { left: this.mix(LEFT), right: this.mix(RIGHT) },
+      isPlain
+        ? null
+        : { left: this.mix(tint.left), right: this.mix(tint.right) },
     );
   }
 
-  private mix({ lightness, chroma }: typeof LEFT): Backdrop['left'] {
-    const mixed: Rgb = [...DARK];
+  private mix({
+    lightness,
+    chroma,
+  }: StagePalette['tint']['left']): Backdrop['left'] {
+    const { ground } = this.scene.palette;
+    const mixed: Rgb = [...ground];
     for (const [stop, weight] of this.weights) {
       const hue =
         stop === WHOLE_MIX ? undefined : this.scene.getTrack(stop)?.hue;
@@ -80,7 +91,7 @@ export class TrackTint {
         hue ?? 0,
       );
       colour.forEach((value, i) => {
-        mixed[i] += (value - DARK[i]) * weight;
+        mixed[i] += (value - ground[i]) * weight;
       });
     }
     return mixed;

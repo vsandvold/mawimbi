@@ -23,6 +23,7 @@ import type {
 } from '../transcription/types';
 import type { TranscriptionState } from '../transcription/TranscriptionService';
 import type { TrackColor } from '../tracks/types';
+import { inkOn } from '../../shared/ink';
 import { Button } from '../../shared/ui/button';
 import { Progress } from '../../shared/ui/progress';
 import BottomSheet, {
@@ -411,6 +412,7 @@ const Word = memo(
       <Toolbar.Button
         ref={isActive ? activeRef : undefined}
         className={`lyrics-bottom-sheet__word lyrics-bottom-sheet__word--${state}`}
+        data-ground={isActive ? inkOn(activeColor) : undefined}
         style={isActive ? { color: `rgb(${r},${g},${b})` } : undefined}
         onClick={() => onSeekTo(word.start)}
       >

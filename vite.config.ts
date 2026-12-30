@@ -7,18 +7,25 @@ import svgr from 'vite-plugin-svgr';
 import { agentDevServer } from './server/agentDevServer.ts';
 
 /**
- * The shaders are text to the minifier, so their comments would be downloaded
+ * The shaders are text to the minifier, so their comments and spaces would be downloaded
  * by every user: 2 KB of the 22 KB that the timeline may take.
  */
-function stripShaderComments(): Plugin {
+function shrinkShaders(): Plugin {
   return {
-    name: 'strip-shader-comments',
+    name: 'shrink-shaders',
     apply: 'build',
     enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('/stringmode/flowRenderer.ts')) return;
       const stripped = code.replace(/`#version[^`]*`/g, (shader) =>
-        shader.replace(/\/\/.*/g, '').replace(/\n\s+/g, '\n'),
+        shader
+          .replace(/\/\/.*/g, '')
+          .replace(/\n\s+/g, '\n')
+          // Not around + and -, because `a - -b` would become `a--b`, and not
+          // in lines with #, where a space ends the name of a macro.
+          .replace(/^(?!#).*/gm, (line) =>
+            line.replace(/ *([=*,;(){}<>?:]) */g, '$1'),
+          ),
       );
       return { code: stripped, map: null };
     },
@@ -26,13 +33,7 @@ function stripShaderComments(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [
-    tailwindcss(),
-    react(),
-    svgr(),
-    stripShaderComments(),
-    agentDevServer(),
-  ],
+  plugins: [tailwindcss(), react(), svgr(), shrinkShaders(), agentDevServer()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

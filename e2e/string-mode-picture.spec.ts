@@ -289,7 +289,7 @@ test.describe('String mode picture', () => {
     expect(Buffer.from(after.luminance)).toEqual(Buffer.from(before.luminance));
   });
 
-  test('the stage is dark in both themes, the toolbar is not', async ({
+  test('the stage and the toolbar take the theme that was chosen', async ({
     page,
   }) => {
     const colours = async (theme: 'dark' | 'light') => {
@@ -310,8 +310,8 @@ test.describe('String mode picture', () => {
     await waitForRibbons(page);
     const dark = await colours('dark');
     const light = await colours('light');
-    expect(light.corner).toBe(dark.corner);
-    expect(light.corner).toBeLessThan(20);
+    expect(dark.corner).toBeLessThan(20);
+    expect(light.corner).toBeGreaterThan(240);
     expect(light.toolbar).not.toBe(dark.toolbar);
   });
 

@@ -54,7 +54,7 @@ const ProjectList = ({ projects, onOpen, onDelete }: ProjectListProps) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="relative text-destructive hover:text-destructive"
+                className="relative text-error hover:text-error"
                 onClick={() => setDeleteTarget(project.id)}
                 title="Delete project"
                 aria-label={`Delete ${project.title}`}

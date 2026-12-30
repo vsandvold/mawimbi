@@ -346,7 +346,9 @@ const Workstation = (props: WorkstationProps) => {
         onToggleMonitoring={handleToggleMonitoring}
         onMonitorVolumeChange={recording.setMonitorVolume}
       />
-      {countInBeat !== null && <CountIn beat={countInBeat} />}
+      {countInBeat !== null && (
+        <CountIn beat={countInBeat} covered={bottomSheetHeight} />
+      )}
     </div>
   );
 };

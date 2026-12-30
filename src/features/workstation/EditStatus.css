@@ -2,12 +2,12 @@
 .edit-status {
   flex: 1;
   min-width: 0;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--picture-text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   line-height: 16px;
   text-align: left;
-  text-shadow: 0 0 6px #000;
+  text-shadow: 0 0 6px var(--picture);
 }
 
 /* On a narrow phone, it takes two lines. */
@@ -23,7 +23,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: white;
+  color: var(--picture-strong);
   font-size: 14px;
   font-weight: 500;
   line-height: 18px;

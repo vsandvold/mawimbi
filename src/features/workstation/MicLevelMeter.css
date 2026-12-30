@@ -3,7 +3,7 @@
   max-width: 320px;
   height: 6px;
   border-radius: 3px;
-  background-color: var(--muted);
+  background-color: var(--rail);
   overflow: hidden;
 }
 

@@ -4,6 +4,21 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — In the light theme, the picture is ink on paper
+
+**Decision (the owner):** The timeline is white in the light theme, and both themes stay in sync: one picture, drawn once. This replaces spec 010, decision 8, by which the stage was dark in both.
+**How:** The shader works out light as before. Its last lines turn the strength of that light into an amount of ink in the hue of the track, and white light into deeper ink. Blending multiplies instead of adding (`screen` is the same formula without the light), so the order of tracks still does not matter. The curve (strength to the power 1.6) was chosen by measuring in OKLab: of six, it had the highest correlation between the two pictures (0.985) and nearly the same area. The strongest parts still come out wider, by about a quarter to 40 %, because a saturated ink leaves the ground sooner than light does.
+**Rejected:** Inverting the picture. It is just as much in sync, but the colours turn pale, yellow turns brown and strong sound turns black. A look tuned for paper alone was the prettiest to begin with, but wider and stronger than the dark one, and every later change would have had to be made twice.
+**Source:** Owner in the project thread, 2026-12-30.
+
+## 2026-12-30 — Colours that can be read in both themes
+
+**Decision:** The rules are in CLAUDE.md, "How colour is used". They came out of a review of every page and panel in both themes, for which contrast was measured. Dark stays the default.
+**What was wrong:** In the light theme, the number of the count-in was black on the dark picture, the current word of the lyrics had a contrast of 1.15 to 1.4 in yellow, green and teal, and buttons 1.09 to their panel. In the dark one, the red icon had 1.84. `dark:` classes followed the phone, because Tailwind 4 does so unless told otherwise. The light theme began with a black flash.
+**Ink on a row of the mixer:** The owner wants it to change with the volume, because the colour of the row fades with it, and the other way round in the light theme. Chosen by contrast, it changes at about half volume for teal, green and yellow in the dark theme, as it did before, later for pink, and never for blue. A full reversal in the light theme would put white on yellow, at 1.2. So there it is black, except on a loud blue track.
+**The current word:** The owner wants it in the colour of the track. Compared were a pale fill of that colour (as hard to read as before), an outline around the letters (reads as a cartoon), and a black or white ground, with and without a border. The ground with the border was the only one that stood out in all five colours and both themes.
+**Source:** Owner in the project thread, 2026-12-30; the choices were the agent's ("your best judgement").
+
 ## 2026-12-30 — Our own instrument icons, and Lucide for everything else
 
 **Decision:** The instruments are filled silhouettes that we drew (`src/icons/`), on a grid of 24. Controls are outlines from Lucide. So an instrument never looks like a button, and it can be read at 24 px and on any track colour. The icon of the mixer was the last one from Ant Design, and is Lucide's now.
