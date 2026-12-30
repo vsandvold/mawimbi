@@ -68,8 +68,11 @@ export function usePartPlayback({
   };
 
   const play = () => {
-    if (!span || (isWhole && !isLoopOn)) return false;
-    if (!isLoopOn) {
+    if (!span) return false;
+    // Where all of it is in view, the beam is at its end.
+    const isOver = playback.transportTime >= span.end;
+    if (isWhole && !isLoopOn && !isOver) return false;
+    if (!isLoopOn && !isWhole) {
       playOnce(span.start);
       return true;
     }
@@ -119,16 +122,24 @@ export function usePartPlayback({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => () => playback.setLoop(null), []);
 
-  const latestRef = useRef({ play, onKeep });
-  latestRef.current = { play, onKeep };
+  /**
+   * Between two parts that overlap, the beam could mean the other one. If the
+   * song just plays, the beam decides: what is selected then is ahead of what
+   * is heard, and may not have begun yet.
+   */
+  const handlePause = () => {
+    if (isAuditioning || isLooping) onKeep(playback.transportTime);
+  };
+
+  const latestRef = useRef({ play, handlePause });
+  latestRef.current = { play, handlePause };
   useLayoutEffect(
     () =>
       registerPartPlayer({
         play: () => latestRef.current.play(),
-        // Between two parts that overlap, the beam could mean the other one.
-        onPause: () => latestRef.current.onKeep(playback.transportTime),
+        onPause: () => latestRef.current.handlePause(),
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [],
   );
 }

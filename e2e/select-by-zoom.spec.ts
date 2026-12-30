@@ -30,6 +30,7 @@ import {
   expectTracks,
   passFrames,
   readStage,
+  readZoom,
   seekAndDraw,
   waitForRibbons,
 } from './helpers/stringMode';
@@ -127,23 +128,153 @@ test('name, frame and selected notes agree at every zoom', async ({ page }) => {
   await setZoom(page, 35);
   await expectSelected(page, 'Section 3');
   await expectSpan(page, [16, 24]);
-  // Close up, the mix means all of it.
+  // A closer look does not lead to anything smaller, nor back to all of it.
   await setZoom(page, 200);
+  await expectSelected(page, 'Section 3');
+  // Only a panel that opens on another close view means all of it.
+  await page.getByTitle('Close').click();
+  await openPanelAtMix(page);
+  await expectSelected(page, 'Section 3');
+  await page.getByTitle('Close').click();
+  await setZoom(page, 190);
+  await openPanelAtMix(page);
   await expectKind(page, 'Mix');
   await expectSpan(page, [0, SECONDS]);
 });
 
-test('a pinch goes from a note to a phrase, and letting go moves nothing', async ({
+test('letting go of a pinch brings all of the selected part into view', async ({
   page,
 }) => {
   await seekAndDraw(page, 9 * PHRASE_S + 0.1);
-  const { time } = await readStage(page);
   await openSheet(page);
   await expectKind(page, 'Note');
   await pinchTimeline(page, 0.5);
   await expectSelected(page, 'Phrase 10 of 24');
+  await expectFilled(page);
+  await pinchTimeline(page, 0.3);
+  await expectKind(page, 'Section');
+  await expectFilled(page);
+  await pinchTimeline(page, 0.1);
+  await expectKind(page, 'Track');
+  await expectFilled(page);
+  // A small pinch changes nothing for good.
+  await pinchTimeline(page, 1.1);
+  await expectKind(page, 'Track');
+  await expectFilled(page);
+  // And back in, down to a note, which is then shown whole as well.
+  await pinchTimeline(page, 5);
+  await expectKind(page, 'Section');
+  await expectFilled(page);
+  await pinchTimeline(page, 4);
+  await expectKind(page, 'Phrase');
+  await expectFilled(page);
+  await pinchTimeline(page, 4);
+  await expectKind(page, 'Note');
+  await expectFilled(page);
+  const note = await readSelection(page);
+  await touchTimeline(page, async ({ put, slideTo, lift }) => {
+    await put({ x: 0.2, y: 0.5 });
+    await slideTo({ x: 0.7, y: 0.5 });
+    await page.waitForTimeout(200);
+    await lift();
+  });
+  await expectFilled(page);
+  expect((await readSelection(page)).start).toBeLessThan(note.start);
+});
+
+test('the view moves there smoothly', async ({ page }) => {
+  await seekAndDraw(page, 9 * PHRASE_S + 0.1);
+  await openSheet(page);
+  await page.evaluate(() => {
+    const seen: [number, number][] = [];
+    Object.assign(window, { seen });
+    const watch = () => {
+      const { time, params } = window.__mawimbi!.stringMode!.getState()!;
+      seen.push([time, params.travel]);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await pinchTimeline(page, 0.5);
+  await expectFilled(page);
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: [number, number][] }).seen,
+  );
+  const times = seen.map(([time]) => time);
+  expect(times).toEqual([...times].sort((a, b) => a - b));
+  const between = times.filter(
+    (time) => time > times[0] && time < times.at(-1)!,
+  );
+  expect(between.length).toBeGreaterThan(1);
+});
+
+test('the mix goes from section to all of it, and plays from the start then', async ({
+  page,
+}) => {
+  await seekAndDraw(page, 20);
+  await openPanelAtMix(page);
+  await expectKind(page, 'Mix');
+  await pinchTimeline(page, 0.8);
+  await expectSelected(page, 'Section 3');
+  await expectFilled(page);
+  await pinchTimeline(page, 0.1);
+  await expectKind(page, 'Mix');
+  await expectFilled(page);
+  await page.getByTitle('Play', { exact: true }).click();
+  await expect.poll(() => isPlaying(page)).toBe(true);
+  expect(await getEngineTime(page)).toBeLessThan(SECONDS / 2);
+});
+
+test('all of a track that is in view plays from its start', async ({
+  page,
+}) => {
+  await seekAndDraw(page, 20);
+  await openSheet(page);
+  await pinchTimeline(page, 0.1);
+  await expectFilled(page);
+  await pinchTimeline(page, 0.1);
+  await expectKind(page, 'Track');
+  await expectFilled(page);
+  await page.getByTitle('Play', { exact: true }).click();
+  await expect.poll(() => isPlaying(page)).toBe(true);
+  expect(await getEngineTime(page)).toBeLessThan(SECONDS / 2);
+});
+
+test('while playing, a pinch settles the zoom and not the position', async ({
+  page,
+}) => {
+  await setZoom(page, 60);
+  await seekAndDraw(page, 10);
+  await page.getByTitle('Play', { exact: true }).click();
+  await expect.poll(() => getEngineTime(page)).toBeGreaterThan(10.1);
+  await openSheet(page);
+  const startedAt = Date.now();
+  const time = await getEngineTime(page);
+  await pinchTimeline(page, 0.5);
+  await expect(async () => {
+    const { start, end } = await readSelection(page);
+    expect(
+      Math.abs((await readHistory(page)) / (end - start) - 1.06),
+    ).toBeLessThan(0.01);
+  }).toPass();
+  expect(await isPlaying(page)).toBe(true);
+  const passed = (Date.now() - startedAt) / 1000;
+  expect(Math.abs((await getEngineTime(page)) - time - passed)).toBeLessThan(
+    0.3,
+  );
+});
+
+test('without a panel, a pinch leaves the view as it is let go', async ({
+  page,
+}) => {
+  await seekAndDraw(page, 9 * PHRASE_S + 0.1);
+  const { time } = await readView(page);
+  await pinchTimeline(page, 0.5);
+  expect(await readZoom(page)).toBeCloseTo(100, 0);
+  const { travel } = await readView(page);
   await passFrames(page, 20);
-  expect((await readStage(page)).time).toBeCloseTo(time, 6);
+  expect(await readView(page)).toEqual({ time, travel });
+  expect(await readZoom(page)).toBeCloseTo(100, 0);
 });
 
 for (const kind of ['Phrase', 'Section'] as const) {
@@ -291,6 +422,32 @@ async function expectAtEnd(page: Page): Promise<number> {
     expect(await getEngineTime(page)).toBeCloseTo(time, 3);
   }).toPass();
   return (await readSelection(page)).end;
+}
+
+/** The mix is what a project opens with. */
+async function openPanelAtMix(page: Page): Promise<void> {
+  await page.getByTitle('Edit notes').click();
+  await expect(page.locator('.edit-sheet')).toBeVisible();
+}
+
+/** From its start to its end, the selected part takes the width up to the beam. */
+async function expectFilled(page: Page): Promise<void> {
+  await waitForRest(page);
+  await expect(async () => {
+    const { start, end } = await readSelection(page);
+    const { time } = await readStage(page);
+    expect(Math.abs(end - time)).toBeLessThan(BEFORE_END_S + 0.02);
+    const share = (end - start) / (await readHistory(page));
+    // The next note can be a few ms shorter.
+    expect(share).toBeGreaterThan(0.9);
+    expect(share).toBeLessThan(1);
+    expect(await getEngineTime(page)).toBeCloseTo(time, 3);
+  }).toPass();
+}
+
+/** Seconds from the left end to the beam, which is at three quarters. */
+async function readHistory(page: Page): Promise<number> {
+  return 1.5 * (await readView(page)).travel;
 }
 
 /** Of the selection, and of its frame in the strip, to a pixel. */

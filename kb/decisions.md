@@ -17,6 +17,20 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **Exceptions:** A warning that must be read stays until it is closed (`isLasting`), and a message about work in progress until the work is done. Sonner gives the latter neither a close button nor a swipe.
 **Source:** Owner in the project chat, 2026-12-29.
 
+## 2026-12-29 — A pinch settles on the whole selected part
+
+**Decision (the owner):** With Edit or Effects open, the zoom snaps to show the entire selected part once a pinch ends. Before, it stayed where the fingers left it (spec 014, decision 2). Without a panel, it still does.
+**Chosen while building, not confirmed by the owner:**
+
+- **The part fills the width from the left end to the beam,** with its end at the beam, because nothing is drawn ahead of it. Zoom and position go there together in 0.2 s (`useZoomSettle`).
+- **With everything selected, the beam goes to the end of the song or track,** the only place where all of it shows. Play then starts from the beginning, and an edit is heard from there.
+- **A note rests at its end as well once the zoom has settled on it,** also after a swipe. A hit still rests where it sounds, because one does not see it afterwards.
+- **While playing, only the zoom settles.** The position is that of the music.
+- **A pinch on the mix never means "all of it, close up" any more,** because letting go would zoom out to the whole song. It leads to a section. A panel that opens on a close view of the mix still means all of it, unless a section was selected in that very view, and moves nothing.
+- **Ctrl and wheel, or a trackpad, settle 0.3 s after the last movement.** The zoom buttons do not, nor does a swipe to a longer or shorter part.
+**How:** The kind of part that was settled on keeps the zoom it was given (`settleExtent`), or a long note would become a phrase with the next touch. `settleZoom` is the one way to zoom that selects nothing.
+**Source:** the owner in the project chat; thread "Snap zoom to the selected part".
+
 ## 2026-12-29 — Interactive elements are native or from a library, not our own
 
 **Decision:** The owner prefers native HTML or third-party components for interactive elements, whenever reasonably practical. All sliders are therefore one component on Radix (`shared/ui/slider.tsx`), a wrapper that lets the base be replaced later: nothing of Radix is in its props or in the code that uses it. The hand-written `DrawerSlider` is only a row with a name.

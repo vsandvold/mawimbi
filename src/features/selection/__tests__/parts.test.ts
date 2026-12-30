@@ -9,6 +9,7 @@ import { type EventUnit } from '../../tracks/eventUnit';
 import {
   chooseExtent,
   chooseMixExtent,
+  withSettled,
   type Extent,
   findNearestPart,
   findPartAt,
@@ -278,6 +279,20 @@ describe('what the zoom selects', () => {
     for (const history of [totalTime, 5 * totalTime]) {
       expect(chooseExtent(views, history).width).toBe('all');
     }
+  });
+
+  it('leads from a close view of the mix to a section', () => {
+    const views = getMixViews(ON_ONE, at);
+    expect(chooseExtent(views, 1)).toEqual({ width: 'section', beats: 16 });
+  });
+
+  it('stays what the view was settled on, also a note as long as a view', () => {
+    const phrases = getPhrases(MELODY, 'note', ON_ONE);
+    const views = getTrackViews(MELODY, phrases, MELODY[40], ON_ONE, at);
+    const note: Extent = { width: 'note', beats: 16 };
+    expect(chooseExtent(views, 1.5).width).toBe('phrase');
+    expect(chooseExtent(withSettled(views, note, 1.4), 1.5).width).toBe('note');
+    expect(withSettled(views, note, null)).toBe(views);
   });
 
   it('is the note where there is no history to go by', () => {
