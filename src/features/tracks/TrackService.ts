@@ -28,6 +28,7 @@ import {
 import { type ClipSound } from './playClips';
 import { type NoteSound } from './soundNote';
 import { type EchoSync } from './echoSync';
+import KeptRenders from './KeptRenders';
 import { LoudnessNormalizer } from './LoudnessNormalizer';
 import MixerService, { type AudioChannel } from './MixerService';
 import { ORIGINAL_PITCH } from './pitch';
@@ -111,6 +112,7 @@ class TrackService {
   private effectDisposers = new Map<TrackId, Array<() => void>>();
   private pitches = new Map<TrackId, TrackPitch>();
   private pieces = new Map<TrackId, TrackPieces>();
+  private renders = new Map<TrackId, KeptRenders>();
   private onTrackCreated: TrackCreatedCallback | null = null;
 
   // Counts resets. Decoding takes a while, and what was begun before a reset
@@ -418,20 +420,31 @@ class TrackService {
     clips = getClips({ startTime, duration: audioBuffer.duration }),
   ): void {
     this.mixer.createChannel(id, normalizationGainDb);
-    const pieces = new TrackPieces(audioBuffer, clips, (sound, playedClips) =>
-      this.mixer.retrieveChannel(id)?.setSound(sound, playedClips),
+    const renders = new KeptRenders(id, audioBuffer);
+    const pieces = new TrackPieces(
+      audioBuffer,
+      clips,
+      (sound, playedClips) =>
+        this.mixer.retrieveChannel(id)?.setSound(sound, playedClips),
+      renders,
     );
     const updateSound = () => {
       const { sound } = pitch.state.value;
       if (sound) pieces.setSound(sound);
     };
-    const pitch = new TrackPitch(audioBuffer, pitchSemitones, updateSound);
+    const pitch = new TrackPitch(
+      audioBuffer,
+      pitchSemitones,
+      updateSound,
+      renders,
+    );
     updateSound();
     this.mixer
       .retrieveChannel(id)
       ?.setCurves(this.curves.get(id) ?? NO_CURVE_POINTS);
     this.pitches.set(id, pitch);
     this.pieces.set(id, pieces);
+    this.renders.set(id, renders);
     this.storeVersion.value++;
   }
 
@@ -493,6 +506,8 @@ class TrackService {
     this.pitches.delete(trackId);
     this.pieces.get(trackId)?.cancel();
     this.pieces.delete(trackId);
+    this.renders.get(trackId)?.close();
+    this.renders.delete(trackId);
     this.mixer.deleteChannel(trackId);
     this.storeVersion.value++;
   }
@@ -509,6 +524,8 @@ class TrackService {
     this.pitches.clear();
     for (const pieces of this.pieces.values()) pieces.cancel();
     this.pieces.clear();
+    // What is still being stored may finish: these tracks are not deleted.
+    this.renders.clear();
     this.mixer.deleteAllChannels();
     this.mixer.resetMix();
     this._mixEffects.value = DEFAULT_EFFECT_AMOUNTS;

@@ -21,6 +21,7 @@ import {
   saveTranscription,
   loadTranscription,
   deleteTranscription,
+  loadFindings,
   askToKeepStorage,
   getStorageEstimate,
   isStorageKept,
@@ -97,10 +98,14 @@ describe('ProjectStorageService', () => {
   describe('adding a project with its sound', () => {
     const tracks = ['a', 'b'].map((trackId) => mockTrack({ trackId }));
     const project = createProject({ tracks });
+    const rhythms = { bpm: 120, confidence: 3, ticks: [0.5], onsets: [] };
     // Longer than an unused transaction stays open.
     const loadSlowly = async (trackId: string) => {
       await new Promise((resolve) => setTimeout(resolve, 20));
-      return new TextEncoder().encode(trackId).buffer;
+      return {
+        audio: new TextEncoder().encode(trackId).buffer,
+        findings: { rhythms },
+      };
     };
 
     it('stores all of it, one track after the other', async () => {
@@ -115,6 +120,8 @@ describe('ProjectStorageService', () => {
       for (const { trackId } of tracks) {
         const data = await loadAudioData(trackId);
         expect(new TextDecoder().decode(data!)).toBe(trackId);
+        expect(await loadRhythmData(trackId)).toEqual({ trackId, ...rhythms });
+        expect(await loadFindings(trackId)).toEqual({ rhythms });
       }
     });
 
@@ -127,6 +134,7 @@ describe('ProjectStorageService', () => {
       await expect(adding).rejects.toBe(failure);
       expect(await listProjects()).toEqual([]);
       expect(await loadAudioData('a')).toBeNull();
+      expect(await loadRhythmData('a')).toBeNull();
     });
 
     it('leaves a project alone that has the same id', async () => {

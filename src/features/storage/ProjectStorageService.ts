@@ -5,6 +5,7 @@ import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
 import { type EffectAmounts } from '../tracks/EffectsChain';
 import { type Track } from '../tracks/types';
 import { type TranscriptionSegment } from '../transcription/types';
+import { clearRenders, deleteRenders } from './RenderStorage';
 
 const DB_NAME = 'mawimbi';
 const DB_VERSION = 1;
@@ -108,6 +109,20 @@ interface MawimbiDB extends DBSchema {
   };
 }
 
+type TrackStore = (typeof TRACK_DATA_STORES)[number];
+type FindingStore = Exclude<TrackStore, 'audioData'>;
+
+/**
+ * What was found out about the sound of a track, by the store that has it. It
+ * can be found again, but that takes minutes. So it goes into project files.
+ */
+export type Findings = {
+  [Store in FindingStore]?: Omit<MawimbiDB[Store]['value'], 'trackId'>;
+};
+
+/** What a project that is added brings for each of its tracks. */
+export type TrackToAdd = { audio: ArrayBuffer; findings: Findings };
+
 let dbPromise: Promise<IDBPDatabase<MawimbiDB>> | null = null;
 
 function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
@@ -134,29 +149,59 @@ function getDB(): Promise<IDBPDatabase<MawimbiDB>> {
 
 export async function saveProject(project: StoredProject): Promise<void> {
   const db = await getDB();
-  await db.put('projects', project);
+  await withRoom(() => db.put('projects', project));
 }
 
 /**
- * Adds a project with the sound of its tracks: all of it or, if anything
- * fails, nothing. Holds the sound of one track at a time.
+ * What was rendered goes before anything that the user would miss is left out
+ * for want of storage.
  */
-export async function addProject(
+async function withRoom<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const isFull =
+      (error as DOMException | null)?.name === 'QuotaExceededError';
+    if (!isFull) throw error;
+    const hasMadeRoom = await clearRenders().catch(() => false);
+    if (!hasMadeRoom) throw error;
+    console.warn('[storage] Full, so what was rendered was deleted');
+    return write();
+  }
+}
+
+/**
+ * Adds a project with the sound of its tracks and what is known about it: all
+ * of it or, if anything fails, nothing. Holds the sound of one track at a time.
+ */
+export function addProject(
   project: StoredProject,
-  loadAudio: (trackId: string) => Promise<ArrayBuffer>,
+  loadTrack: (trackId: string) => Promise<TrackToAdd>,
+): Promise<void> {
+  return withRoom(() => writeNewProject(project, loadTrack));
+}
+
+async function writeNewProject(
+  project: StoredProject,
+  loadTrack: (trackId: string) => Promise<TrackToAdd>,
 ): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction(['projects', 'audioData'], 'readwrite');
+  const tx = db.transaction(['projects', ...TRACK_DATA_STORES], 'readwrite');
   const projects = tx.objectStore('projects');
   try {
     await projects.add(project);
     for (const { trackId } of project.tracks) {
-      const loading = settle(loadAudio(trackId));
+      const loading = settle(loadTrack(trackId));
       // The browser ends a transaction that has nothing to do, so it is given
       // something until the sound is there.
       while (!loading.outcome) await projects.getKey(project.id);
-      const data = loading.outcome();
-      await tx.objectStore('audioData').add({ trackId, data });
+      const { audio, findings } = loading.outcome();
+      await tx.objectStore('audioData').add({ trackId, data: audio });
+      for (const [store, found] of Object.entries(findings)) {
+        // Each goes to the store that it is named after.
+        const row = { trackId, ...found } as never;
+        await tx.objectStore(store as FindingStore).add(row);
+      }
     }
   } catch (error) {
     // Fails if the browser has done so itself.
@@ -213,6 +258,7 @@ export async function deleteProject(id: string): Promise<void> {
       }
     }
     await tx.done;
+    await forgetRenders(trackIds);
   }
 }
 
@@ -238,15 +284,25 @@ export async function deleteTrackData(trackId: string): Promise<TrackData> {
     }),
   );
   await tx.done;
+  await forgetRenders([trackId]);
   return deleted;
+}
+
+/** Not worth failing for: they only take room, until it is needed. */
+async function forgetRenders(trackIds: string[]): Promise<void> {
+  await deleteRenders(trackIds).catch((error) =>
+    console.warn('[storage] Could not delete what was rendered', error),
+  );
 }
 
 export async function restoreTrackData(data: TrackData): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction(TRACK_DATA_STORES, 'readwrite');
-  // Each row goes back to the store it was read from.
-  for (const [name, row] of data) tx.objectStore(name).put(row as never);
-  await tx.done;
+  await withRoom(async () => {
+    const tx = db.transaction(TRACK_DATA_STORES, 'readwrite');
+    // Each row goes back to the store it was read from.
+    for (const [name, row] of data) tx.objectStore(name).put(row as never);
+    await tx.done;
+  });
 }
 
 export async function saveAudioData(
@@ -254,7 +310,7 @@ export async function saveAudioData(
   data: ArrayBuffer,
 ): Promise<void> {
   const db = await getDB();
-  await db.put('audioData', { trackId, data });
+  await withRoom(() => db.put('audioData', { trackId, data }));
 }
 
 export async function loadAudioData(
@@ -317,6 +373,24 @@ export async function loadPerceptsData(
   const db = await getDB();
   const entry = await db.get('percepts', trackId);
   return entry ?? null;
+}
+
+export async function loadFindings(trackId: string): Promise<Findings> {
+  const [percepts, melodies, rhythms, transcriptions] = await Promise.all([
+    loadPerceptsData(trackId),
+    loadMelodyData(trackId),
+    loadRhythmData(trackId),
+    loadTranscription(trackId),
+  ]);
+  const stored = { percepts, melodies, rhythms, transcriptions };
+  return Object.fromEntries(
+    Object.entries(stored).flatMap(([store, row]) => {
+      if (!row) return [];
+      const { trackId: id, ...found } = row;
+      void id;
+      return [[store, found]];
+    }),
+  );
 }
 
 export async function saveTranscription(

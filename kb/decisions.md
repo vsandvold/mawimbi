@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — What was worked out is stored with the project, also in its file
+
+**Decision:** A project file holds picture, notes, rhythm and lyrics of each track. The browser also keeps what was rendered at another pitch or length, in a cache that is deleted first when storage is full. Three tracks are decoded at a time on opening.
+**Why:** The owner wants projects to resume quickly. Before, a file held only the sound (spec 012, decision 7), so every opening analysed all tracks again, and lyrics were lost. With four tracks of 30 s, the picture was whole after 24 s, now after 7 s, one of them being rendered at another pitch. The notes took about 40 s more for each track, and are now there at once (desktop, software graphics). Eight tracks of four minutes, two of them shifted, took 9.5 s until all were heard when opened again, now about 4 s.
+**Rendered sound is not in the file:** 40 MB for four minutes of stereo, beside a recording of 4 to 10 MB. It is rendered once after opening and then kept.
+**Stored with 16 bits:** half the room, and what is lost is about 96 dB below the sound.
+**What it costs:** the file of eight long tracks grew from 22.4 to 25.8 MB.
+**Source:** Owner in the project chat, 2026-12-30. Tests: `e2e/quick-resume.spec.ts`.
+
 ## 2026-12-30 — A fade is a curve: of a part before the effects, of a track or the mix after them
 
 **Decision (the owner):** Fades are stored as ramps on a setting (`Curves`, spec 015), not as clips in steps. `partVolume` is for a note, phrase or section, and sits before the effects of its track. `volume` is for a whole track or the mix, and sits after them. A fade inside a part that is moved goes along, a longer one stays and gets shorter or longer with the song.

@@ -14,7 +14,13 @@ vi.mock('idb', async (importOriginal) => {
   };
 });
 
-import { listProjects, resetDB } from '../ProjectStorageService';
+import {
+  listProjects,
+  loadAudioData,
+  resetDB,
+  saveAudioData,
+} from '../ProjectStorageService';
+import { loadRender, resetRenderDB, saveRender } from '../RenderStorage';
 
 beforeEach(() => {
   Object.defineProperty(globalThis, 'indexedDB', {
@@ -22,6 +28,7 @@ beforeEach(() => {
     configurable: true,
   });
   resetDB();
+  resetRenderDB();
   mockOpenDB.mockReset();
 });
 
@@ -35,5 +42,42 @@ describe('ProjectStorageService error recovery', () => {
     // Subsequent calls should retry with real openDB (mockOpenDB returns undefined → falls through)
     const projects = await listProjects();
     expect(projects).toEqual([]);
+  });
+
+  describe('when the storage is full', () => {
+    const full = new DOMException('full', 'QuotaExceededError');
+    const render = {
+      trackId: 'a',
+      kind: 'track',
+      key: '2',
+      sampleRate: 48000,
+      channelCount: 1,
+      peak: 1,
+      samples: new Blob(),
+    } as const;
+
+    /** Fails until what was rendered is gone. */
+    const failWhileFull = () =>
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+        throw full;
+      });
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('gives up what was rendered for what the user added', async () => {
+      await saveRender(render);
+      failWhileFull();
+      await saveAudioData('b', new ArrayBuffer(3));
+      expect((await loadAudioData('b'))?.byteLength).toBe(3);
+      expect(await loadRender('a', 'track', '2')).toBeNull();
+    });
+
+    it('fails when there is nothing to give up', async () => {
+      failWhileFull();
+      await expect(saveAudioData('b', new ArrayBuffer(3))).rejects.toBe(full);
+    });
   });
 });

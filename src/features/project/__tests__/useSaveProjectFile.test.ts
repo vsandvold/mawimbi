@@ -4,7 +4,10 @@ import { mockTrack } from '../../../testUtils';
 import { saveFile } from '../../../shared/saveFile';
 import { writeProjectFile, type WrittenProjectFile } from '../projectFile';
 import { createInitialState } from '../projectPageReducer';
-import { loadAudioData } from '../../storage/ProjectStorageService';
+import {
+  loadAudioData,
+  loadFindings,
+} from '../../storage/ProjectStorageService';
 import { useSaveProjectFile } from '../useSaveProjectFile';
 
 const message = vi.fn();
@@ -19,6 +22,7 @@ vi.mock('../projectFile', async (original) => ({
 }));
 vi.mock('../../storage/ProjectStorageService', () => ({
   loadAudioData: vi.fn(),
+  loadFindings: vi.fn(),
 }));
 vi.mock('../../../shared/saveFile', async (original) => ({
   ...(await original<typeof import('../../../shared/saveFile')>()),
@@ -27,8 +31,13 @@ vi.mock('../../../shared/saveFile', async (original) => ({
 
 const trackService = { retrieveAudioBuffer: vi.fn() };
 const recordingService = { isTransportLocked: vi.fn() };
+const trackAnalysis = { get: vi.fn() };
 vi.mock('../../audio/useAudioService', () => ({
-  useAudioService: () => ({ trackService, recordingService }),
+  useAudioService: () => ({
+    trackService,
+    recordingService,
+    trackAnalysis,
+  }),
 }));
 
 const state = {
@@ -57,7 +66,11 @@ beforeEach(() => {
 it('saves the project under its title', async () => {
   const { result } = mount();
   await act(() => result.current.saveProjectFile());
-  expect(writeProjectFile).toHaveBeenCalledWith(state, expect.any(Function));
+  expect(writeProjectFile).toHaveBeenCalledWith(
+    state,
+    expect.any(Function),
+    expect.any(Function),
+  );
   expect(saveFile).toHaveBeenCalledExactlyOnceWith(file, 'Song.mawimbi');
   expect(message).toHaveBeenLastCalledWith(
     'Saved Song.mawimbi',
@@ -88,6 +101,33 @@ it.each(['is not stored', 'cannot be read'])(
     expect([left, right]).toEqual([0, 32767]);
   },
 );
+
+it('takes what is known now, and from storage what is not in memory', async () => {
+  const stored = {
+    melodies: { notes: [], timeResolution: 1 },
+    rhythms: { bpm: 1, confidence: 1, ticks: [], onsets: [] },
+    transcriptions: { language: 'no', segments: [] },
+  };
+  vi.mocked(loadFindings).mockResolvedValue(stored);
+  const rhythm = { ...stored.rhythms, bpm: 2 };
+  const percepts = { count: 0 };
+  trackAnalysis.get.mockReturnValue({
+    percepts,
+    effectsParamsHash: 'new',
+    rhythm,
+  });
+  const { result } = mount();
+  await act(() => result.current.saveProjectFile());
+  const collect = vi.mocked(writeProjectFile).mock.calls[0][2];
+  expect(await collect('track-0')).toEqual({
+    ...stored,
+    percepts: { features: percepts, effectsParamsHash: 'new' },
+    rhythms: rhythm,
+  });
+
+  vi.mocked(loadFindings).mockRejectedValue(new Error('broken'));
+  expect(await collect('track-0')).toMatchObject({ rhythms: rhythm });
+});
 
 it('has nothing for a track that is neither stored nor in memory', async () => {
   expect(await getWrittenAudio()).toBeNull();

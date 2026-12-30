@@ -5,6 +5,7 @@
 // minutes of stereo take about 70 MB (spec 011, decision 4).
 
 import { batch, signal, type ReadonlySignal } from '@preact/signals-react';
+import type KeptRenders from './KeptRenders';
 import { ORIGINAL_PITCH } from './pitch';
 import renderPitch from './renderPitch';
 import { renderQueue } from './renderQueue';
@@ -40,6 +41,7 @@ class TrackPitch {
     audioBuffer: AudioBuffer,
     semitones: number,
     onSound: (audioBuffer: AudioBuffer) => void,
+    private readonly renders?: KeptRenders,
   ) {
     this.original = { audioBuffer, semitones: ORIGINAL_PITCH };
     this.semitones = semitones;
@@ -84,9 +86,12 @@ class TrackPitch {
     const { semitones, original } = this;
     const isVoid = () => request !== this.requestCount;
     try {
-      const audioBuffer = await renderQueue.run(async () =>
-        isVoid() ? null : renderPitch(original.audioBuffer, semitones),
-      );
+      const kept = await this.renders?.load('track', String(semitones));
+      const audioBuffer =
+        kept ??
+        (await renderQueue.run(async () =>
+          isVoid() ? null : renderPitch(original.audioBuffer, semitones),
+        ));
       if (!audioBuffer || isVoid()) return;
       this.finish({ audioBuffer, semitones }, 'ready');
     } catch (error) {
@@ -104,6 +109,11 @@ class TrackPitch {
       this._state.value = { sound, status };
       if (hasChanged) this.onSound(sound.audioBuffer);
     });
+    const isRendered = sound !== this.original;
+    this.renders?.keep(
+      'track',
+      new Map(isRendered ? [[String(sound.semitones), sound.audioBuffer]] : []),
+    );
   }
 }
 

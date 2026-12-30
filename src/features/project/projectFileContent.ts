@@ -51,6 +51,8 @@ const MAX_COLOR = 255;
 export type FileTrack = Omit<Track, 'trackId'> & {
   /** Where in the file its sound is. */
   audio: string;
+  /** Where in the file is what was found out about it, without the ending. */
+  analysis?: string;
 };
 
 export type FileProject = Omit<ProjectState, 'id' | 'tracks'> & {
@@ -138,6 +140,7 @@ function parseTrack(track: unknown): FileTrack {
       ifGiven(echoSync, (value) =>
         checkOneOf('echoSync', value, ECHO_SUBDIVISIONS),
       ) ??
+      ifGiven(track.analysis, (value) => checkText('analysis', value)) ??
       ifGiven(track.tempo, checkTempo) ??
       ifGiven(track.effects, checkEffects) ??
       ifGiven(track.curves, checkTrackCurves),
@@ -146,6 +149,7 @@ function parseTrack(track: unknown): FileTrack {
   const { color, tempo, effects, boundaries } = known;
   return withoutUndefined({
     audio: known.audio,
+    analysis: known.analysis,
     fileName: known.fileName,
     index: known.index,
     startTime: known.startTime,
