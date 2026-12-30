@@ -18,7 +18,12 @@ import {
   toSongTime,
 } from '../tracks/clips';
 import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
-import { isPieceOf, isSamePlacement, type NoteSpan } from './placedNotes';
+import {
+  createPieceTest,
+  createSpanFinder,
+  isSamePlacement,
+  type NoteSpan,
+} from './placedNotes';
 
 /** The recording, and where it was placed in the song. */
 export type Recording = { duration: number; homeShift: number };
@@ -58,8 +63,9 @@ export function restoreNotes(
     })),
   );
   const replaced = [...spans, ...home];
+  const isReplaced = createPieceTest(replaced);
   const others = cutAtSpans(clips, replaced, newId).filter(
-    (clip) => !isPieceOf(clip, replaced),
+    (clip) => !isReplaced(clip),
   );
   const restored = home.map(({ from, to, shift }) => ({
     id: newId(),
@@ -145,10 +151,23 @@ export function getEffect(
   spans: readonly NoteSpan[],
   effectId: ClipEffectId,
 ): number {
-  const amounts = cutAtSpans(clips, spans, () => '')
-    .filter((clip) => isPieceOf(clip, spans))
-    .map((clip) => clip[effectId] ?? 0);
+  const affected = clips.filter((clip) => clip[effectId]);
+  const amounts = getPieces(affected, spans).map((clip) => clip[effectId] ?? 0);
   return Math.max(0, ...amounts);
+}
+
+/** That of the loudest piece of the spans, or `null` if they have none. */
+export function getGain(
+  clips: readonly Clip[],
+  spans: readonly NoteSpan[],
+): number | null {
+  const gains = getPieces(clips, spans).map(({ gainDb = 0 }) => gainDb);
+  return gains.length === 0 ? null : Math.max(...gains);
+}
+
+/** What the spans have of the clips. */
+function getPieces(clips: readonly Clip[], spans: readonly NoteSpan[]): Clip[] {
+  return cutAtSpans(clips, spans, () => '').filter(createPieceTest(spans));
 }
 
 /**
@@ -168,16 +187,16 @@ export function changeLength(
   newId: NewId = createId,
 ): Clip[] | null {
   const pieces = cutAtSpans(clips, spans, newId, cuts);
-  const changed = pieces.filter((clip) => isPieceOf(clip, spans));
-  const stretches = changed.map(({ stretch = 1 }) => stretch);
+  const changed = new Set(pieces.filter(createPieceTest(spans)));
+  const stretches = [...changed].map(({ stretch = 1 }) => stretch);
   const limited = Math.min(
     MAX_STRETCH / Math.max(...stretches),
     Math.max(MIN_STRETCH / Math.min(...stretches), ratio),
   );
-  const begin = Math.min(...changed.map(({ start }) => start));
+  const begin = Math.min(...[...changed].map(({ start }) => start));
   return tidy(
     pieces.map((clip) =>
-      changed.includes(clip) ? withLength(clip, limited, begin) : clip,
+      changed.has(clip) ? withLength(clip, limited, begin) : clip,
     ),
     recording,
   );
@@ -238,8 +257,9 @@ function changeNotes(
   recording: Recording,
   newId: NewId,
 ): Clip[] | null {
+  const isPiece = createPieceTest(spans);
   const changed = cutAtSpans(clips, spans, newId).flatMap((clip) => {
-    const result = isPieceOf(clip, spans) ? change(clip) : clip;
+    const result = isPiece(clip) ? change(clip) : clip;
     return result ? [result] : [];
   });
   return tidy(changed, recording);
@@ -255,15 +275,13 @@ export function cutAtSpans(
   newId: NewId,
   cuts: readonly number[] = [],
 ): Clip[] {
+  const findSpans = createSpanFinder(spans);
   return clips.flatMap((clip) => {
-    const placement = getPlacement(clip);
-    const edges = spans
-      .filter((span) => isSamePlacement(span, placement))
-      .flatMap(({ from, to }) => [
-        from,
-        ...cuts.filter((cut) => cut > from && cut < to),
-        to,
-      ]);
+    const edges = findSpans(clip).flatMap(({ from, to }) => [
+      from,
+      ...cuts.filter((cut) => cut > from && cut < to),
+      to,
+    ]);
     const pieces = [clip];
     for (const edge of [...new Set(edges)].sort((a, b) => a - b)) {
       pieces.push(...cutAt(pieces.pop()!, edge, newId));

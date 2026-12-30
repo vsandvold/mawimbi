@@ -6,6 +6,7 @@ import {
   changeSongGain,
   copyTime,
   getSongEffect,
+  getSongGain,
   moveTime,
   removeTime,
   repeatTime,
@@ -31,12 +32,7 @@ import {
   SET_TRACK_CLIPS,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
-import {
-  type Clip,
-  type ClipEffectId,
-  getClipEnd,
-  getClips,
-} from '../tracks/clips';
+import { type Clip, type ClipEffectId, getClips } from '../tracks/clips';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
@@ -326,11 +322,17 @@ export function useSongEditing({
     };
   }, [tracksParts, part, beat, isOnBeat]);
 
+  const volume = useMemo(
+    () =>
+      getSongGain(tracksParts, isAll ? null : part, getTiming(beat, isOnBeat)),
+    [tracksParts, isAll, part, beat, isOnBeat],
+  );
+
   const values: PartValues = {
     ...effects,
     pitch: 0,
     length: 100,
-    volume: findFirstPiece(tracks, part)?.gainDb ?? 0,
+    volume,
     time: toTimeSteps(movedByHand.get(MIX, start), isOnBeat, beat),
   };
 
@@ -559,12 +561,6 @@ function useSelectedPart({ start, end }: Span): void {
     setSelectedNotes(selected);
   }, [start, end]);
   useLayoutEffect(() => () => setSelectedNotes(null), []);
-}
-
-function findFirstPiece(tracks: Track[], { start, end }: Span) {
-  return tracks
-    .flatMap((track) => getClips(track))
-    .find((clip) => clip.start < end && getClipEnd(clip) > start);
 }
 
 function toPreview(tracks: Track[], arranged: ArrangedClips) {

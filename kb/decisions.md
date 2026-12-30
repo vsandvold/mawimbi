@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — A fade in steps cuts at half decibels, not at every note
+
+**Decision:** A fade over several clips cuts a track where the level has changed by 0.5 dB, at a note if there is one (`getStepCuts`). The places depend on the span and the notes only, so a fade in and a fade out over the same span share their pieces, and each can be switched off.
+**Why:** It cut every 0.25 s and at every note. "Fade in" on a mix that had any cut made about 1,000 clips of each track of a four-minute song. Copying that reached the limit of 2,000 clips, and Edit took 47 s to open (desktop, CPU slowed six times). Now it is about 55 clips.
+**Known limit:** Where a track already has cuts in the first eighth of the fade, the softest pieces stop at -24 dB, and switching the fade off does not bring back their exact volume. Undo does.
+**Also measured:** With eight tracks and 600 notes each, opening Edit took 4.2 s on an unedited song, most of it for finding the notes of all tracks again. `getEvents` and `getPart` now keep the last result of each recording, and what compares clips with notes goes through `createOverlapFinder`. First opening 1.7 s, later ones 0.7 s. Opening and closing 26 times leaves no nodes or listeners behind.
+**Source:** Owner's report in the project thread, 2026-12-30.
+
 ## 2026-12-30 — In the light theme, the picture is ink on paper
 
 **Decision (the owner):** The timeline is white in the light theme, and both themes stay in sync: one picture, drawn once. This replaces spec 010, decision 8, by which the stage was dark in both.
@@ -302,7 +310,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **A track is cut at its own note nearest to the beat,** if one is within a quarter of a beat, otherwise 10 ms ahead of the beat. Copies are placed by the beat, not by the cut, so players stay as far apart as they were. If a note would then begin before the song does, all tracks begin that much later.
 **Where time is taken out, a held note rings on for at most a beat; after a part that is repeated, copied or moved, for up to four beats. What is left of a note whose beginning was taken out goes too.** Except when it lasts more than four beats longer: a pad is no note that ends, and it would leave a hole. The number is a choice, not measured by ear.
 **Two lists of beats.** The picture lights up only on beats that are heard. Edits and the count-in use a grid that goes on through silence. The grid leaves out a beat when the song ends within 30 ms after the last, because beats are found about 13 ms early and a loop would otherwise get one beat too many.
-**A fade over several clips goes in steps of volume,** because a clip can only fade to silence. The last eighth is one piece that fades by itself.
+**A fade over several clips goes in steps of volume,** because a clip can only fade to silence. The last eighth is one piece that fades by itself. (Where it is cut: see 2026-12-30.)
 **Drums are counted in beats in a section,** not in phrases: a loop is one long phrase.
 **Removed notes are found from their neighbours** (`findGaps.ts`), because a clip that is gone does not say where it was. Where time was taken out, or a copy took the place of a note, nothing is missing.
 **Source:** `specs/013-clips-and-arranging.md`, milestone 7; issue #672.

@@ -10,6 +10,7 @@ import { OVERTONES } from './overtones';
 import { type MelodyNote } from '../transcription/MelodyExtractor';
 import { correctBeginnings, type Boundaries } from '../tracks/boundaries';
 import { numberPhrases } from './phrases';
+import { createOverlapFinder } from '../../shared/findOverlaps';
 
 /** Times are seconds of the recording. */
 export type NoteEvent = {
@@ -73,20 +74,39 @@ const FIND_BEGINNINGS: Record<Material, Beginnings> = {
   hits: ({ onsets }) => attacks(onsets),
 };
 
+/** The notes that events get their pitches and ends from. */
+const HEARD_NOTES: Record<
+  Material,
+  (sound: FoundSound) => readonly MelodyNote[]
+> = {
+  line: lineNotes,
+  bass: ({ notes }) => notes,
+  chords: ({ notes }) => sure(notes, MIN_CHORD_CONFIDENCE),
+  hits: () => [],
+};
+
 export function findEvents(
   sound: FoundSound,
   material: Material,
   boundaries?: Boundaries,
 ): NoteEvent[] {
   const found = FIND_BEGINNINGS[material](sound);
+  const findNotes = createOverlapFinder(
+    HEARD_NOTES[material](sound),
+    ({ startTime, endTime }) => ({ start: startTime, end: endTime }),
+  );
+  const describe = (start: number, next: number) => {
+    const near = findNotes({ start: start - SAME_TIME_S, end: next });
+    return describeEvent(near, material, start, next);
+  };
   const beginnings = correctBeginnings(found, boundaries);
   const events = beginnings.map((start, i) => {
     const next = beginnings[i + 1] ?? Infinity;
-    const event = describeEvent(sound, material, start, next);
+    const event = describe(start, next);
     // What was joined to it sounds on after its own end.
     const last = found.findLast((time) => time > start && time < next);
     if (last === undefined) return event;
-    const { end } = describeEvent(sound, material, last, next);
+    const { end } = describe(last, next);
     return { ...event, end: Math.max(event.end, end) };
   });
   const phrases = numberPhrases(events);
@@ -109,10 +129,18 @@ export function soundsInChords(notes: readonly MelodyNote[]): boolean {
   let all = 0;
   let inChords = 0;
   const heard = sure(notes, MIN_CHORD_CONFIDENCE);
+  // Of the notes in order, only those from `first` on can be struck with it.
+  let first = 0;
   for (const note of heard) {
     const length = note.endTime - note.startTime;
     all += length;
-    if (heard.some((other) => isStruckWith(note, other))) inChords += length;
+    while (note.startTime - heard[first].startTime > TOGETHER_S) first++;
+    for (let i = first; i < heard.length; i++) {
+      if (heard[i].startTime - note.startTime > TOGETHER_S) break;
+      if (!isStruckWith(note, heard[i])) continue;
+      inChords += length;
+      break;
+    }
   }
   return all > 0 && inChords / all >= CHORDS_SHARE;
 }
@@ -127,14 +155,17 @@ function isStruckWith(note: MelodyNote, other: MelodyNote): boolean {
   );
 }
 
-/** Pitches and end of the event that has the time from `start` to `next`. */
+/**
+ * Pitches and end of the event that has the time from `start` to `next`. `near`
+ * are the notes that sound then.
+ */
 function describeEvent(
-  sound: FoundSound,
+  near: readonly MelodyNote[],
   material: Material,
   start: number,
   next: number,
 ): Omit<NoteEvent, 'phrase'> {
-  const own = material === 'hits' ? [] : notesOf(sound, material, start, next);
+  const own = material === 'hits' ? [] : notesOf(near, material, start, next);
   const lastEnd = Math.max(...own.map((note) => note.endTime));
   return {
     start,
@@ -147,29 +178,27 @@ function describeEvent(
 
 /** Those that begin with it. After a split, those that go on. */
 function notesOf(
-  sound: FoundSound,
+  near: readonly MelodyNote[],
   material: Material,
   start: number,
   next: number,
 ): readonly MelodyNote[] {
   if (material === 'chords') {
-    const heard = sure(sound.notes, MIN_CHORD_CONFIDENCE);
-    const begun = heard.filter(
+    const begun = near.filter(
       ({ startTime }) =>
         startTime >= start - SAME_TIME_S && startTime < next - SAME_TIME_S,
     );
     return begun.length > 0
       ? begun
-      : heard.filter((note) => overlap(note, start, next) > 0);
+      : near.filter((note) => overlap(note, start, next) > 0);
   }
   if (material === 'line') {
-    const line = lineNotes(sound);
     const main =
-      line.find(({ startTime }) => isSameTime(startTime, start)) ??
-      mostHeard(line, start, next);
+      near.find(({ startTime }) => isSameTime(startTime, start)) ??
+      mostHeard(near, start, next);
     return main ? [main] : [];
   }
-  const main = mostHeard(sound.notes, start, next);
+  const main = mostHeard(near, start, next);
   return main ? [main] : [];
 }
 

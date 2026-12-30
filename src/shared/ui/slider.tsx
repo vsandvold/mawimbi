@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Slider as SliderPrimitive } from 'radix-ui';
 
 import useMessage from '@/shared/message';
@@ -205,22 +206,25 @@ function Slider(props: SliderProps) {
         tabIndex={0}
         className="block size-5 shrink-0 rounded-full border border-primary bg-(--thumb) shadow-sm ring-ring/50 transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-hidden data-[disabled]:opacity-35 not-data-[disabled]:hover:ring-4"
       />
-      {heldAt && (
+      {heldAt &&
         // On the page and not in the slider, because a panel cuts off what is
-        // above it.
-        <span
-          data-slot="slider-value"
-          aria-hidden="true"
-          className="pointer-events-none fixed z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-md bg-foreground px-2 py-0.5 text-[13px] whitespace-nowrap text-background tabular-nums"
-          style={{
-            left:
-              heldAt.left + THUMB_PX / 2 + share * (heldAt.width - THUMB_PX),
-            top: heldAt.top,
-          }}
-        >
-          {format(value)}
-        </span>
-      )}
+        // above it. Being moved by a transform, it would also be what `fixed`
+        // is measured from.
+        createPortal(
+          <span
+            data-slot="slider-value"
+            aria-hidden="true"
+            className="pointer-events-none fixed z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-md bg-foreground px-2 py-0.5 text-[13px] whitespace-nowrap text-background tabular-nums"
+            style={{
+              left:
+                heldAt.left + THUMB_PX / 2 + share * (heldAt.width - THUMB_PX),
+              top: heldAt.top,
+            }}
+          >
+            {format(value)}
+          </span>,
+          document.body,
+        )}
     </SliderPrimitive.Root>
   );
 }

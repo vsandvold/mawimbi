@@ -7,6 +7,7 @@ import { type Recording } from './operations';
 import {
   getNoteEnd,
   getNoteStart,
+  isSamePlacement,
   type NoteSpan,
   type PlacedNote,
 } from './placedNotes';
@@ -101,7 +102,9 @@ export function getSpans(
     { shift: homeShift, stretch: 1 },
     ...clips.map(getPlacement),
   ];
-  return placements.map((placement) => ({
+  const isFirst = (placement: Placement, i: number) =>
+    placements.findIndex((other) => isSamePlacement(other, placement)) === i;
+  return placements.filter(isFirst).map((placement) => ({
     ...placement,
     from: 0,
     to: duration,

@@ -146,8 +146,8 @@ describe('Slider', () => {
   });
 
   it('shows its value above the thumb, but only while it is held', () => {
-    const { container } = show(6);
-    const tooltip = () => container.querySelector(VALUE);
+    show(6);
+    const tooltip = () => document.querySelector(VALUE);
     expect(tooltip()).toBeNull();
     pressThumb(MIDDLE + 6 * PX_PER_STEP);
     expect(tooltip()).toHaveTextContent('6 st');
@@ -182,6 +182,6 @@ describe('Slider', () => {
       expect.objectContaining({ type: 'info' }),
     );
     expect(handlers.onChange).not.toHaveBeenCalled();
-    expect(container.querySelector(VALUE)).toBeNull();
+    expect(document.querySelector(VALUE)).toBeNull();
   });
 });
