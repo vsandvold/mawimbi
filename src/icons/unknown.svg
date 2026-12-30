@@ -1,6 +1,3 @@
-<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <!-- Musical note (eighth note) as generic/unknown instrument -->
-  <circle cx="384" cy="736" r="128" fill="currentColor"/>
-  <rect x="480" y="192" width="48" height="544" fill="currentColor"/>
-  <path d="M528 192c0 0 192 48 192 192s-192 64-192 64" fill="currentColor"/>
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+  <path d="M9.5 2.8 19.5 1v4.6l-7.5 1.4V18.2a4 3.6 0 1 1-2.5-3.3z"/>
 </svg>

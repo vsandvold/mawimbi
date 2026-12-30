@@ -77,8 +77,3 @@
   gap: var(--gap-wide);
   height: 64px;
 }
-
-/* As big as the icons beside it, which are SVGs of their own size. */
-.toolbar-sheet__mixer-icon {
-  font-size: 20px;
-}

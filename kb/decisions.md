@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — Our own instrument icons, and Lucide for everything else
+
+**Decision:** The instruments are filled silhouettes that we drew (`src/icons/`), on a grid of 24. Controls are outlines from Lucide. So an instrument never looks like a button, and it can be read at 24 px and on any track colour. The icon of the mixer was the last one from Ant Design, and is Lucide's now.
+**Why drawn:** We compared the 300 sets that Iconify collects. Most have no bass, brass or woodwind. Those that do are outlines, or differ from icon to icon. The nearest filled one, Game Icons, requires attribution (CC BY 3.0) and is too detailed for this size. Our own belong to the project.
+**Why Lucide stays:** Phosphor and Tabler have even fewer instruments, and Phosphor's React package has had no release since May 2025. Lucide has all the controls that we use, under the ISC license, and is released often.
+**Guitar and bass are headstocks,** with six and four tuning pegs. As whole instruments they looked the same at this size, and like the violin.
+**The fault before:** The old icons were drawn as outlines, but `.custom-icon > svg` set `fill`, which wins over the attribute in the file. So they were shown as blobs. The rule is gone, and each file says itself what is filled.
+**Source:** Owner's request in the project thread, 2026-12-30; the choice was the agent's.
+
 ## 2026-12-30 — Room around everything, measured on Songsterr
 
 **Decision (the owner):** Sizes and distances follow the Android app of Songsterr, from screenshots: 16 px to the edge of the screen, tiles 48 px high, rows of a list 60 px with 8 px between them, sliders in rows of 44 px (26 before), panels with round corners of 24 px. Not its colours, nor its layout. The distances are in `index.css`.
