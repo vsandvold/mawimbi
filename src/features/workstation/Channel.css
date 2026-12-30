@@ -1,9 +1,10 @@
 /*
  * A row in the colour of its track. It says which colours can be read on that,
  * and the buttons and the slider take theirs from it. They need no rules here.
+ * `--foreground` stays that of the theme, because it fills a button that is on.
  */
 .channel {
-  --foreground: rgba(0, 0, 0, 0.85);
+  --ink: rgba(0, 0, 0, 0.85);
   --primary: rgba(0, 0, 0, 0.75);
   --muted: rgba(0, 0, 0, 0.25);
   --thumb: hsl(0 0% 9%);
@@ -12,7 +13,7 @@
   gap: 4px;
   padding: 8px;
   border-radius: var(--radius);
-  color: var(--foreground);
+  color: var(--ink);
   /* Over the grey of a row, which is all that a silent track shows. */
   background-color: color-mix(in srgb, var(--track) var(--shown), var(--row));
   transition: background-color 0.1s;
@@ -20,12 +21,11 @@
 
 /* There is so little of its colour that the panel shows through. */
 .channel--inverted {
-  --foreground: rgba(0, 0, 0, 0.85);
   --thumb: white;
 }
 
 .dark .channel--inverted {
-  --foreground: rgba(255, 255, 255, 0.85);
+  --ink: rgba(255, 255, 255, 0.85);
   --primary: rgba(255, 255, 255, 0.75);
   --muted: rgba(255, 255, 255, 0.25);
 }

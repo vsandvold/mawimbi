@@ -8,7 +8,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision (the owner):** Sizes and distances follow the Android app of Songsterr, from screenshots: 16 px to the edge of the screen, tiles 48 px high, rows of a list 60 px with 8 px between them, sliders in rows of 44 px (26 before), panels with round corners of 24 px. Not its colours, nor its layout. The distances are in `index.css`.
 **The swipe bar:** `viewport-fit=cover` lets the page reach below Android's swipe bar. The toolbar had a padding for it inside a fixed height, so it never moved. Toolbar and panels are now lifted by `--screen-bottom`, and their colour goes on to the edge. In full screen, the system reports 0, so 24 px are kept there on touch screens.
-**Mute and solo:** The mixer's button is the shared one, as `tinted`: a light shade of what is around it, with a border while it is on. Filled in black, as "on" is elsewhere, it was a hole in the track's colour. The row sets `--foreground`, `--primary`, `--muted` and `--thumb`, and everything in it takes them from there.
+**Mute and solo:** The mixer's button is the shared one, as `tinted`: a light shade of the row, and filled as every other button while it is on. It had only a border at first, because a filling did not fit into rows without any space (the owner, the same day: is the border still needed?). White in the dark theme and black in the light one can be told from "off" on all five colours of tracks, at any volume. The row sets `--ink`, `--primary`, `--muted` and `--thumb`, and what is in it takes its colours from there.
 **The price:** A panel takes 8 px more of the picture, and the space of the swipe bar.
 **Source:** Owner in the project thread, 2026-12-30.
 
@@ -24,7 +24,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 ## 2026-12-30 — One button, one look for "on", one name for each thing
 
 **Decision (the owner):** After a pass through the whole interface, what differed without a reason is made the same. All buttons are `shared/ui/button`, 44 px, at 40 % opacity when disabled, and filled in the colour of the text while they are switched on (`aria-pressed`) or have something open (`aria-expanded`).
-**Exceptions:** The echo button is as low as the row of its slider. The mixer's has a border instead of the filling (see "Room around everything").
+**Exceptions:** The echo button is as low as the row of its slider.
 **Icons:** Headphones are for hearing one track only (solo, Alone), an ear for hearing oneself, a pen for Edit, captions for Lyrics. The note is an unknown instrument and nothing else.
 **Names:** "Whole mix", not "Whole song". "New project" everywhere. A toolbar button has the title of its panel.
 **"Hear it" is removed.** Two play buttons in one panel did nearly the same. "Hear this track alone" took its place in Edit, for a track only, and Play and every edit follow it until it is switched off or Edit is closed.
