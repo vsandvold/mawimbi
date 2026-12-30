@@ -30,18 +30,16 @@
   --muted: rgba(255, 255, 255, 0.25);
 }
 
-/* They have a wide margin of their own. */
 .channel__instrument .custom-icon {
   font-size: 32px;
 }
 
 .channel__instrument-option {
-  gap: 8px;
+  gap: 12px;
 }
 
 .channel__instrument-option .custom-icon {
-  width: 16px;
-  height: 16px;
+  font-size: 24px;
 }
 
 .channel__instrument-option--selected {

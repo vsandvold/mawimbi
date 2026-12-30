@@ -5,6 +5,7 @@ import {
   PenLine,
   Redo,
   SlidersHorizontal,
+  SlidersVertical,
   Undo,
   Upload,
 } from 'lucide-react';
@@ -17,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../shared/ui/dropdown-menu';
-import ControlSvg from '../../icons/control.svg?react';
 import { type StatusSlot } from './EditStatus';
 import FloatingToolbar from './FloatingToolbar';
 import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag';
@@ -186,9 +186,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               onClick={onToggleMixer}
               disabled={isEmpty || isRecordingLocked}
             >
-              <span className="custom-icon toolbar-sheet__mixer-icon">
-                <ControlSvg />
-              </span>
+              <SlidersVertical />
             </Button>
             <Button
               variant="secondary"

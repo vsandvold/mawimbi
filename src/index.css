@@ -175,7 +175,7 @@ body {
   }
 }
 
-/* Custom SVG icon wrapper */
+/* The icons of the instruments. They say themselves what is filled. */
 .custom-icon {
   display: inline-flex;
   align-items: center;
@@ -185,7 +185,6 @@ body {
 .custom-icon > svg {
   width: 1em;
   height: 1em;
-  fill: currentColor;
 }
 
 .floating-button-group {
