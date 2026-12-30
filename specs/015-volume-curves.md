@@ -1,12 +1,20 @@
 # 015 — Volume curves, with fades first
 
-**Status:** Draft
+**Status:** Delivered
 **Date:** 2026-12-30
-**Issues:** (filled by /spec-to-issues)
+**Issues:** none, built in one pull request
 
 ## Summary
 
 A fade becomes what it is: one gradual change of volume, on a track or on the whole mix, instead of a row of pieces with a volume each. It sounds even, it takes the echo and the reverb with it, it can be switched off exactly, and it adds no clips, however long it is. The buttons Fade in and Fade out stay where they are. What they store is a curve that belongs to a setting, so that echo, tone or panning can change over time later without another format.
+
+## What was built differently
+
+- **Two curves for a track.** The owner decided on 2026-12-30 that the fade of a note, phrase or section comes _before_ the effects of its track, like the attack and release of a note, and that of a whole track after them. So `Curves` is `{ volume?, partVolume? }`, and the mix has only the first. After the effects, a fade of one phrase would also have pulled down the echoes of the phrase before it, and its own echo would have come back at full level afterwards. This replaces goal 2 for parts of a track, and decision 2.
+- **A cut does not divide a ramp** (decision 3). A fade that is longer than the part that is removed or repeated gets shorter or longer with the song, and still goes from one end to the other. Divided at a cut, a fade-out that lost its middle would jump, and the button could no longer take it away.
+- **A new fade takes the place of one of its kind** that is silent at the same moment, or a second, longer fade-out would change nothing one can hear.
+- **After the end of the sound, the level stays where a fade left it,** or the echoes of a song that has faded out would come back.
+- **`LevelPlayback` schedules** live and in the export. `LevelCurve` puts it on the transport.
 
 ## Grounding
 
@@ -87,22 +95,24 @@ A fade becomes what it is: one gradual change of volume, on a track or on the wh
 
 ## The question for the owner
 
+**Answered on 2026-12-30: "Yes, fades move with their part".**
+
 **What should happen to a fade when the part that it is on is moved?** Live moves it along, Logic leaves it for its track curves. I recommend that a fade goes along if it lies inside of what is moved, and stays if it is longer. Whoever fades a phrase in and moves that phrase means the phrase, and whoever fades the whole song out does not want one moved phrase to change that.
 
 ## Verification design
 
-| Goal | Verification | Level | Artifact |
-| --- | --- | --- | --- |
-| 1, 6 | Noise on two tracks with echo and Space on the mix, faded out over 4 s: the level falls in a straight line (±0.5 dB, down to -30 dB), live and exported alike, and is below -60 dB after the end | e2e | `e2e/fades.spec.ts` with `measureSound.ts` |
-| 2 | The same on one track, with the other unchanged. With Space on a clip, the share of the reverb falls too | e2e | same file |
-| 3, 4 | After fade in, fade out, and each again, the project equals the one before. The clips are the same objects throughout | unit | `arrange/__tests__/curves.test.ts` |
-| 5 | Scheduled from random positions, `LevelCurve` gives the level that a direct calculation does. Playing from the middle of a fade: no step larger than in the exported file | unit, e2e | `tracks/__tests__/LevelCurve.test.ts`, `e2e/fades.spec.ts` |
-| 7 | The ribbon at three times within a fade is thinner than before it, for a track and for the mix | e2e | `pictureAt`, same file |
-| 8 | On 1,000 random songs and each operation on time, every moment of the recording that is still heard has its level as before, or that of the part it was moved with | unit | `arrange/__tests__/curves.test.ts` |
-| 9 | Scripted models reach 100 % and 0 %. Once with Claude before merging (about $0.10 for the requests on fades only) | evaluation | `npm run eval:agent` |
-| 10 | Undo, redo, reload and project file give the same export. A file of version 4 with a fade in steps opens and exports the same samples as before | unit, e2e | `projectFile.test.ts`, `e2e/fades.spec.ts` |
-| 11 | 100 ramps in each track and in the mix, on the edited song | budget | `growth.test.ts`, `e2e/edit-budget.spec.ts`, `e2e/string-mode-budget.spec.ts` |
-| 1, 8 | Does it sound even, and does it move as one expects? | human QA | issue |
+| Goal | Verification                                                                                                                                                                                                 | Level      | Artifact                                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------------------------- |
+| 1, 6 | Tones on two tracks with echo, and once with Space, on the mix, faded out over 4 s: the level falls in a straight line (±0.5 dB, down to -30 dB), live and exported alike, and is below -60 dB after the end | e2e        | `e2e/fades.spec.ts` with `measureSound.ts`                                    |
+| 2    | The same on one track, with the other unchanged. With Space on a clip, the share of the reverb falls too                                                                                                     | e2e        | same file                                                                     |
+| 3, 4 | After fade in, fade out, and each again, the project equals the one before. The clips are the same objects throughout                                                                                        | unit       | `arrange/__tests__/curves.test.ts`                                            |
+| 5    | Scheduled from random positions, `LevelCurve` gives the level that a direct calculation does. Playing from the middle of a fade: no step larger than in the exported file                                    | unit, e2e  | `tracks/__tests__/curves.test.ts`, `e2e/fades.spec.ts`                        |
+| 7    | The ribbon at three times within a fade is thinner than before it, for a track and for the mix                                                                                                               | e2e        | `pictureAt`, same file                                                        |
+| 8    | Each operation on time moves, copies, shortens or keeps the fades as described                                                                                                                               | unit       | `arrange/__tests__/curves.test.ts`                                            |
+| 9    | Scripted models reach 100 % and 0 %. Once with Claude before merging (about $0.10 for the requests on fades only). Result: 9 of 9 runs of A10, A11 and F1, for $0.18                                         | evaluation | `npm run eval:agent`                                                          |
+| 10   | Undo, redo, reload and project file give the same export. Files of versions 1 to 4 open and sound as before (none of them has a fade in steps, whose clips are played as any others)                         | unit, e2e  | `projectFile.test.ts`, `e2e/fades.spec.ts`, `e2e/project-file.spec.ts`        |
+| 11   | 100 ramps in each track and in the mix, on the edited song                                                                                                                                                   | budget     | `growth.test.ts`, `e2e/edit-budget.spec.ts`, `e2e/string-mode-budget.spec.ts` |
+| 1, 8 | Does it sound even, and does it move as one expects?                                                                                                                                                         | human QA   | issue                                                                         |
 
 New verification infrastructure: a way to read the level of a sound over time, as a list of dB values (`measureSound.ts` measures one stretch at a time). It is part of milestone 1.
 

@@ -5,6 +5,7 @@ import { useAudioService } from '../audio/useAudioService';
 import { type ProjectState } from '../project/projectPageReducer';
 import { getChannelVolumeDb } from '../tracks/channelVolume';
 import { getClips } from '../tracks/clips';
+import { getMixCurvePoints, getTrackCurvePoints } from '../arrange/curves';
 import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { resolveEchoSync } from '../tracks/echoSync';
 import type TrackService from '../tracks/TrackService';
@@ -45,7 +46,7 @@ export const useExportMix = (getState: () => ProjectState) => {
     setIsExporting(true);
     message('Exporting the mix', { type: 'loading', key: MESSAGE_KEY });
     try {
-      const { title, tracks, mixEffects } = await waitForSound(
+      const { title, tracks, mixEffects, mixCurves } = await waitForSound(
         getState,
         trackService,
       );
@@ -62,6 +63,7 @@ export const useExportMix = (getState: () => ProjectState) => {
       const mix = await renderMix(
         mixTracks,
         mixEffects ?? DEFAULT_EFFECT_AMOUNTS,
+        getMixCurvePoints(mixCurves, tracks),
         sampleRate,
       );
       if (isClosedRef.current) return;
@@ -116,6 +118,7 @@ function toMixTracks(tracks: Track[], trackService: TrackService): MixTrack[] {
         track.volume ?? DEFAULT_VOLUME,
         trackService.retrieveNormalizationGainDb(track.trackId),
       ),
+      curves: getTrackCurvePoints(track),
       effects: track.effects ?? DEFAULT_EFFECT_AMOUNTS,
       echoSync: resolveEchoSync(track.echoSync, track.tempo),
     };

@@ -4,11 +4,12 @@ import {
   EFFECT_ORDER,
   type EffectAmounts,
 } from '../tracks/EffectsChain';
+import { type Curves } from '../tracks/curves';
 import { type Clip } from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { DEFAULT_VOLUME, type Track, type TrackId } from '../tracks/types';
 
-type SettingValue = string | number | boolean | null | readonly Clip[];
+type SettingValue = string | number | boolean | null | readonly Clip[] | Curves;
 
 /** One setting, before and after. Without a `trackId`, it is the project's. */
 export type ProjectChange = {
@@ -67,9 +68,15 @@ function getProjectSettings({
   title,
   tracks,
   mixEffects = DEFAULT_EFFECT_AMOUNTS,
+  mixCurves,
 }: ProjectState): Settings {
   const order = tracks.map((track) => track.trackId).join();
-  return { title, order, ...getEffectSettings(mixEffects) };
+  return {
+    title,
+    order,
+    ...getEffectSettings(mixEffects),
+    curves: mixCurves ?? null,
+  };
 }
 
 function getTrackSettings(track: Track): Settings {
@@ -81,6 +88,7 @@ function getTrackSettings(track: Track): Settings {
     echoSync: track.echoSync ?? null,
     semitones: track.pitchSemitones ?? ORIGINAL_PITCH,
     clips: track.clips ?? null,
+    curves: track.curves ?? null,
   };
 }
 

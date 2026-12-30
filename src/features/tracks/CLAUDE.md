@@ -66,6 +66,14 @@ Parts with their own pitch, length, Crush or Tone are on top of that: `TrackPiec
 
 The reverb of a clip leaves the track before its effects, so it does not pass the track's channel. `PartSends` therefore has a second one, and whatever changes volume, mute, solo or gain has to change both: in `AudioChannel` live, and in `renderMix`. `playClips` asks `PartSends` for its nodes when it starts a clip, so `prepare(clips)` has to be called before new clips play, or they sound without their effects.
 
+## What a fade has to reach
+
+A track has two curves (spec 015). `volume` comes after the effects: on the channel, and on the second fader of `PartSends`. `partVolume` comes before them: on the dry sound, on the echo of the parts, and on what they send to Space. A new way for sound to leave a track has to pass both, or it goes on at full level in a fade. The mix has one, last in `MixBus`. Live, `LevelCurve` moves these levels, and `renderMix` schedules the same with `LevelPlayback`. Nothing else may write to them: volume, mute and solo have nodes of their own.
+
+## Chromium forgets a change of level that ended while its node was idle
+
+A node without sound is not worked out. A ramp that begins and ends in that time is dropped, and the level stays where it was before, so a track that came back after a pause was at the wrong level. `LevelPlayback` therefore always has one event in the future. For the same reason it does not trust an event at the very beginning, and sets the value as well.
+
 ## A tone in a reverb is as loud as chance has it
 
 The reverb is made from noise, new in each audio context. Two exports of one tone with Space differed by 6 dB at the same moment. Measure Space with noise (`kind: 'burst'`), where they agree within 0.3 dB, and do not compare such exports sample by sample.

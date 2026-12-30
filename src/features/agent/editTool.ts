@@ -1,8 +1,10 @@
 import type ProjectHistory from '../project/ProjectHistory';
 import {
   RENAME_PROJECT,
+  SET_MIX_CURVES,
   SET_MIX_EFFECT,
   SET_TRACK_CLIPS,
+  SET_TRACK_CURVES,
   SET_TRACK_ECHO_SYNC,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
@@ -52,7 +54,7 @@ export function runEditTool(
   if (!Array.isArray(edits)) return refuse('"edits" must be a list');
 
   const before = project.getState();
-  const draft = new SongDraft(before.tracks, knowledge);
+  const draft = new SongDraft(before.tracks, knowledge, before.mixCurves);
   const arranged = new Set<TrackId>();
   const steps: { index: number; command: EditCommand }[] = [];
   for (const [index, edit] of edits.entries()) {
@@ -116,10 +118,14 @@ function toCommands(
   }
   const trackIds = applyArrangingEdit(draft, edit, trackNames);
   if (typeof trackIds === 'string') return trackIds;
-  return trackIds.map((trackId) => {
-    const clips = draft.getTrack(trackId).clips ?? null;
-    return [SET_TRACK_CLIPS, { trackId, clips }];
+  const ofTracks = trackIds.flatMap((trackId): EditCommand[] => {
+    const { clips = null, curves = null } = draft.getTrack(trackId);
+    return [
+      [SET_TRACK_CLIPS, { trackId, clips }],
+      [SET_TRACK_CURVES, { trackId, curves }],
+    ];
   });
+  return [...ofTracks, [SET_MIX_CURVES, { curves: draft.mixCurves }]];
 }
 
 /**

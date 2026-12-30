@@ -1,3 +1,4 @@
+import { type Curves } from '../tracks/curves';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { type MelodyData } from '../transcription/MelodyExtractor';
 import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
@@ -32,6 +33,7 @@ export type StoredProject = {
   title: string;
   tracks: Track[];
   mixEffects?: EffectAmounts;
+  mixCurves?: Curves;
   nextColorId: number;
   nextIndex: number;
   createdAt: number;

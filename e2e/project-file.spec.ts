@@ -600,6 +600,45 @@ test('a file with crush and tone on parts opens and sounds as it did', async ({
   expect(levelAt(mix, 3000, 0.4)).toBeLessThan(ABSENT / 4);
 });
 
+/** As above: files with fades as curves have version 5. */
+test('a file of version 5 opens and sounds as it did', async ({ page }) => {
+  await openProjectFile(page, path.join(FIXTURES_DIR, 'project-v5.mawimbi'));
+  await expectTracks(page, 2);
+
+  const { settings, tracks } = await getProject(page);
+  expect(settings).toMatchObject({
+    title: 'Version 5',
+    mixEffects: { echo: 40 },
+    mixCurves: { volume: [{ start: 3, end: 4, from: 1, to: 0 }] },
+  });
+  expect(tracks).toMatchObject([
+    {
+      fileName: 'guitar.wav',
+      curves: { volume: [{ start: 0, end: 2, from: 0, to: 1 }] },
+    },
+    {
+      fileName: 'vocals.wav',
+      curves: { partVolume: [{ start: 1, end: 2, from: 1, to: 0.25 }] },
+    },
+  ]);
+
+  const mix = await exportMix(page);
+  const recorded: [name: string, hz: number, from: number, level: number][] = [
+    ['guitar, getting louder', GUITAR_HZ, 0.4, 0.0555],
+    ['louder still', GUITAR_HZ, 0.9, 0.1169],
+    ['guitar at full level', GUITAR_HZ, 2.4, 0.2456],
+    ['the mix, getting softer', GUITAR_HZ, 3.4, 0.1226],
+    ['softer still', GUITAR_HZ, 3.75, 0.0368],
+    ['vocals', VOCALS_HZ, 0.4, 0.3449],
+    ['the end of the phrase', VOCALS_HZ, 1.75, 0.2185],
+    ['echoes of the phrase', VOCALS_HZ, 2.05, 0.108],
+  ];
+  for (const [name, hz, from, level] of recorded) {
+    const dbOff = 20 * Math.log10(levelAt(mix, hz, from) / level);
+    expect(Math.abs(dbOff), name).toBeLessThan(MAX_DB_OFF);
+  }
+});
+
 async function deleteFromList(page: Page, project: Locator) {
   await project.getByTitle('Delete project').click();
   const dialog = page.getByRole('alertdialog');

@@ -3,6 +3,7 @@ import { type Boundaries } from './boundaries';
 import { type EventUnit } from './eventUnit';
 import { type TrackTempo } from '../rhythm/tempo';
 import { type Clip } from './clips';
+import { type Curves } from './curves';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSubdivision } from './echoSync';
 
@@ -36,6 +37,8 @@ export type Track = {
   // whole recording at `startTime`; read it with `getClips`. An empty list is
   // a silent track.
   clips?: Clip[];
+  // How its settings change over the song, on top of them. Absent without any.
+  curves?: Curves;
   effects?: EffectAmounts;
   // Committed Echo subdivision (spec 007 Goal 5, #560). The *subdivision* is
   // what persists, not a delay time: the seconds are derived from whatever

@@ -1,3 +1,4 @@
+import { type Curves } from '../../tracks/curves';
 import { Blob as NodeBlob } from 'node:buffer';
 import {
   BlobReader,
@@ -30,6 +31,10 @@ const FULL_TRACK: Required<Track> = {
   tempo: { bpm: 121.5, confidence: 2.5 },
   startTime: 1.25,
   duration: 60,
+  curves: {
+    volume: [{ id: 'a', start: 0, end: 2, from: 0, to: 1 }],
+    partVolume: [{ id: 'b', start: 3, end: 4, from: 0.75, to: 0.25 }],
+  },
   clips: [
     { id: 'verse', start: 1.25, offset: 0, length: 20 },
     {
@@ -71,6 +76,7 @@ const PROJECT: Required<ProjectState> = {
   nextIndex: 5,
   tracks: [FULL_TRACK, PLAIN_TRACK],
   mixEffects: { crush: 5, tone: 0, echo: 12.5, space: 40 },
+  mixCurves: { volume: [{ id: 'end', start: 9, end: 12, from: 1, to: 0 }] },
 };
 
 const loadAudio = async (trackId: string) =>
@@ -136,8 +142,13 @@ it('brings back every setting and the uploaded files, with new ids', async () =>
 });
 
 it('needs a Mawimbi that is as new as what it uses, and not newer', async () => {
-  const versionOf = async (tracks: Track[], mixEffects?: EffectAmounts) => {
-    const files = await unzip(await save({ ...PROJECT, tracks, mixEffects }));
+  const versionOf = async (
+    tracks: Track[],
+    mixEffects?: EffectAmounts,
+    mixCurves?: Curves,
+  ) => {
+    const project = { ...PROJECT, tracks, mixEffects, mixCurves };
+    const files = await unzip(await save(project));
     const content = new TextDecoder().decode(files.get('project.json'));
     return JSON.parse(content).version;
   };
@@ -145,17 +156,23 @@ it('needs a Mawimbi that is as new as what it uses, and not newer', async () => 
   const versionWith = (change: Partial<Clip>) =>
     versionOf([
       PLAIN_TRACK,
-      { ...FULL_TRACK, clips: [{ ...uncut, ...change }] },
+      { ...FULL_TRACK, curves: undefined, clips: [{ ...uncut, ...change }] },
     ]);
   expect(await versionOf([PLAIN_TRACK], PROJECT.mixEffects)).toBe(4);
-  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(4);
+  expect(await versionOf([FULL_TRACK, PLAIN_TRACK])).toBe(5);
+  expect(await versionOf([PLAIN_TRACK], undefined, PROJECT.mixCurves)).toBe(5);
+  expect(await versionOf([{ ...FULL_TRACK, curves: undefined }])).toBe(4);
   expect(await versionWith({ echo: 0, space: 1 })).toBe(4);
   expect(await versionWith({ tone: 1 })).toBe(4);
   expect(await versionWith({ semitones: -1 })).toBe(3);
   expect(await versionWith({ stretch: 0.5 })).toBe(3);
   expect(await versionWith({ gainDb: -3 })).toBe(2);
-  expect(await versionOf([{ ...FULL_TRACK, clips: [] }])).toBe(2);
-  expect(await versionOf([{ ...FULL_TRACK, clips: undefined }])).toBe(1);
+  expect(
+    await versionOf([{ ...FULL_TRACK, curves: undefined, clips: [] }]),
+  ).toBe(2);
+  expect(
+    await versionOf([{ ...FULL_TRACK, curves: undefined, clips: undefined }]),
+  ).toBe(1);
 });
 
 it('gives other ids each time that it is opened', async () => {
@@ -261,7 +278,7 @@ it.each<[string, () => Promise<Blob>, string]>([
     // Not even the title has to be where it is today.
     () =>
       saveChanged((content) => {
-        content.version = 5;
+        content.version = 6;
         delete content.title;
       }),
     'This file was made with a newer version of Mawimbi.',

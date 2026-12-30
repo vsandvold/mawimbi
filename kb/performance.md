@@ -18,7 +18,7 @@ How established audio programs (DAWs) stay fast, what of it Mawimbi does, and wh
 | --- | --- | --- |
 | Pieces that point into a recording that never changes | DAWs in general. VS Code stores text the same way [1] | Yes: clips |
 | Finding a piece without going through all of them | VS Code: a balanced tree [1]. Ardour: keeps where it last looked in an envelope [2] | Yes: sort once, then search (`shared/findOverlaps.ts`). A tree is not needed for 2,000 clips |
-| The intention is stored, not its result | Envelopes with few points. Ardour thins out recorded ones [2], Live has Simplify Envelope [3] | Not yet: a fade is stored as steps of volume in clips. A curve is planned (spec 015) |
+| The intention is stored, not its result | Envelopes with few points. Ardour thins out recorded ones [2], Live has Simplify Envelope [3] | Yes for fades: ramps on a setting (`tracks/curves.ts`, spec 015). Volume, pitch and length of a part are still clips |
 | Many changes, one message | Ardour holds back its notifications until a group of changes is done [4] | Yes: the commands of one edit are applied together |
 | Only what changed is worked out again | General practice | Partly: sound that stays the same plays on untouched (`ClipPlayback.exchange`). What is redone all the same is below |
 | Only the newest value counts during a drag | General practice | Partly: the picture skips outdated values (`FlowLineClient`), the edit is worked out at every step |
@@ -69,6 +69,7 @@ Measured on 2026-12-30 in a production build, CPU slowed six times, eight tracks
 - Two kinds that work together: automation sets the value, the envelope of a clip changes it relatively [16]. So the volume of a clip can stay, with a curve on top.
 - DAWs differ on whether automation follows a clip that is moved. In Live it does, unless one locks the envelopes [3]. In Logic, that of a track stays and that of a region moves along [17].
 - The curve of the whole mix belongs on the bus where all tracks meet, after the effects. Otherwise echo and reverb ring on after a fade.
+- **Built for fades** (spec 015): `Curves` holds ramps, by the setting that they change. Another setting that changes over time is another key, with a level of its own in the sound. The traps are in `src/features/tracks/CLAUDE.md`.
 
 ## Sources
 

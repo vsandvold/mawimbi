@@ -15,6 +15,12 @@ import {
 import { type ClipSends } from './playClips';
 import type SharedSpace from './SharedSpace';
 
+/** What the reverb of the clips goes through, from first to last. */
+export type SpaceWay = {
+  first: Tone.Gain;
+  last: Tone.ToneAudioNode;
+};
+
 /**
  * The same for all clips, because they share the echo. The amount of each only
  * says how loud its echoes are, not how many there are.
@@ -23,6 +29,8 @@ export const PART_ECHO_FEEDBACK = 0.45;
 const ONLY_ECHO = 1;
 
 class PartSends implements ClipSends {
+  /** What clips play into. A fade of a part turns it down, not the echo. */
+  private readonly echoInput: Tone.Gain;
   private echoNode: Tone.FeedbackDelay | null = null;
   private isSpaceUsed = false;
   private clips: readonly Clip[] = [];
@@ -30,21 +38,28 @@ class PartSends implements ClipSends {
   private isResting = false;
 
   /**
-   * `spaceFader` has the volume, mute and solo of the track, so that these
-   * count for the reverb of its clips, as for that of the track.
+   * `spaceWay` has the volume, mute and solo of the track and its fades, so
+   * that these count for the reverb of its clips, as for that of the track.
    */
   constructor(
     private readonly output: Tone.ToneAudioNode,
-    private readonly spaceFader: Tone.ToneAudioNode,
+    private readonly spaceWay: SpaceWay,
     private readonly sharedSpace: SharedSpace,
-  ) {}
+  ) {
+    this.echoInput = new Tone.Gain({ context: output.context });
+  }
+
+  /** Which have to follow the fades of parts, as the track itself. */
+  get inputs(): Tone.Gain[] {
+    return [this.echoInput, this.spaceWay.first];
+  }
 
   get echo(): Tone.ToneAudioNode | null {
-    return this.echoNode;
+    return this.echoNode && this.echoInput;
   }
 
   get space(): Tone.ToneAudioNode | null {
-    return this.isSpaceUsed ? this.spaceFader : null;
+    return this.isSpaceUsed ? this.spaceWay.first : null;
   }
 
   /** To be called before these clips play. Makes only what they need. */
@@ -75,7 +90,9 @@ class PartSends implements ClipSends {
 
   dispose(): void {
     this.rest();
-    this.spaceFader.dispose();
+    this.echoInput.dispose();
+    this.spaceWay.first.dispose();
+    this.spaceWay.last.dispose();
   }
 
   private update(): void {
@@ -84,20 +101,21 @@ class PartSends implements ClipSends {
 
     if (isUsed('echo')) {
       this.echoNode ??= this.createEcho();
-    } else {
-      this.echoNode?.dispose();
+    } else if (this.echoNode) {
+      this.echoInput.disconnect();
+      this.echoNode.dispose();
       this.echoNode = null;
     }
 
     const isSpaceUsed = isUsed('space');
     if (isSpaceUsed === this.isSpaceUsed) return;
     this.isSpaceUsed = isSpaceUsed;
-    if (isSpaceUsed) this.spaceFader.connect(this.sharedSpace.input);
-    else this.spaceFader.disconnect();
+    if (isSpaceUsed) this.spaceWay.last.connect(this.sharedSpace.input);
+    else this.spaceWay.last.disconnect();
   }
 
   private createEcho(): Tone.FeedbackDelay {
-    return new Tone.FeedbackDelay({
+    const echo = new Tone.FeedbackDelay({
       delayTime: selectEchoDelaySeconds(this.echoSync),
       // Fixed for good, and more is cut off silently, see `EffectsChain`.
       maxDelay: ECHO_MAX_DELAY_SECONDS,
@@ -106,6 +124,8 @@ class PartSends implements ClipSends {
       // Never the global one, see `EffectsChain.ensureNode`.
       context: this.output.context,
     }).connect(this.output);
+    this.echoInput.connect(echo);
+    return echo;
   }
 }
 

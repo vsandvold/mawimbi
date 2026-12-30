@@ -26,6 +26,7 @@ import {
   type PlacedNote,
   placeNotes,
 } from '../arrange/placedNotes';
+import { clearCurves, placeCurves, stretchCurves } from '../arrange/curves';
 import { getBeatLength, getMoveOnBeat } from '../arrange/songBeats';
 import {
   type Boundaries,
@@ -39,7 +40,9 @@ import { usePlaybackPosition } from '../playback/usePlaybackPosition';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import {
   SET_TRACK_BOUNDARIES,
+  type EditCommand,
   SET_TRACK_CLIPS,
+  SET_TRACK_CURVES,
   SET_TRACK_PITCH,
 } from '../project/projectPageReducer';
 import useProjectEdit from '../project/useProjectEdit';
@@ -94,7 +97,7 @@ import {
   useListening,
   usePartPlayback,
 } from './usePartPlayback';
-import { useTrackArranging } from './useTrackArranging';
+import { type TrackEdit, useTrackArranging } from './useTrackArranging';
 
 const UNIT_LABELS: Record<EventUnit, string> = {
   note: 'Note',
@@ -158,6 +161,7 @@ export function useNoteEditing({
   const { events, unit, analysis } = useNoteEvents(track);
   const isRefining = useFinerNotes(trackId, analysis?.melody);
   const clips = useClips(track);
+  const curves = track.curves ?? null;
   const { extent, sectionShift, setExtent, shiftSections } = useExtent();
   const { width } = extent;
   const [pin, setPin] = useState<Pin | null>(null);
@@ -281,7 +285,7 @@ export function useNoteEditing({
   const isHeard = useIsHeard(heardTracks);
 
   // Every edit is heard, and so is its undo, once its sound is there.
-  const knownRef = useRef({ clips, notes, semitones });
+  const knownRef = useRef({ clips, curves, notes, semitones });
   const listenRef = useRef(listen);
   listenRef.current = (note) => {
     if (!isPlayedThrough()) listen(note);
@@ -289,21 +293,38 @@ export function useNoteEditing({
   useEffect(() => {
     if (!isHeard) return;
     const before = knownRef.current;
-    knownRef.current = { clips, notes, semitones };
-    if (before.clips === clips && before.semitones === semitones) return;
+    knownRef.current = { clips, curves, notes, semitones };
+    const isSame =
+      before.clips === clips &&
+      before.curves === curves &&
+      before.semitones === semitones;
+    if (isSame) return;
     const changed = findChanged(before.notes, notes);
     const isCurrent = changed.some(({ index }) => index === current?.index);
     const note = isCurrent ? current : (changed[0] ?? current);
     listenRef.current(note);
-  }, [clips, notes, current, semitones, isHeard]);
+  }, [clips, curves, notes, current, semitones, isHeard]);
 
   /** `toStart` is where a note then begins. All of them stay selected. */
   const editClips = (
     next: Clip[] | null,
+    toStart?: (note: PlacedNote) => number,
+    nextCurves = curves,
+  ) => store({ clips: next, curves: nextCurves }, toStart);
+
+  const store = (
+    next: TrackEdit,
     toStart: (note: PlacedNote) => number = getNoteStart,
     edited: readonly PlacedNote[] = selected,
   ) => {
-    const result = edit([[SET_TRACK_CLIPS, { trackId, clips: next }]]);
+    const commands: EditCommand[] = [];
+    if (next.clips !== undefined) {
+      commands.push([SET_TRACK_CLIPS, { trackId, clips: next.clips }]);
+    }
+    if (next.curves !== undefined) {
+      commands.push([SET_TRACK_CURVES, { trackId, curves: next.curves }]);
+    }
+    const result = edit(commands);
     if (!result.ok) {
       message(result.reason, { type: 'error', key: MESSAGE_KEY });
     } else if (result.changed && edited.length > 0) {
@@ -329,6 +350,7 @@ export function useNoteEditing({
       : getSelectionSpan(selected);
   const arranging = useTrackArranging({
     part: { clips, notes, recording },
+    curves,
     selection: { notes: selected, spans },
     span,
     width,
@@ -336,7 +358,7 @@ export function useNoteEditing({
     beats,
     isOnBeat,
     onEdit: (next, shift, { notes: edited }) =>
-      editClips(next, (note) => getNoteStart(note) + shift, edited),
+      store(next, (note) => getNoteStart(note) + shift, edited),
     onSeekTo: onGoTo,
   });
   const { placing } = arranging;
@@ -443,7 +465,11 @@ export function useNoteEditing({
       clips: toPreview(next),
       span: { ...span, end: span.start + (span.end - span.start) * ratio },
       store: () =>
-        editClips(next, (note) => begin + (getNoteStart(note) - begin) * ratio),
+        editClips(
+          next,
+          (note) => begin + (getNoteStart(note) - begin) * ratio,
+          stretchCurves(curves, span, ratio),
+        ),
     };
   };
 
@@ -462,7 +488,12 @@ export function useNoteEditing({
         });
         return;
       }
-      editClips(next, (note) => getNoteStart(note) + moved);
+      const place = { shift: moved, isCopy: false, isAdded: true };
+      editClips(
+        next,
+        (note) => getNoteStart(note) + moved,
+        placeCurves(curves, span, place),
+      );
       const parts = selected.length > 0 ? selected : [undefined];
       for (const note of parts) {
         const start = note ? getNoteStart(note) : begin;
@@ -701,7 +732,12 @@ export function useNoteEditing({
     /** Of a part that is counted in beats, or null. */
     beatCount: part?.counted?.count ?? null,
     arranging,
-    remove: () => editClips(removeNotes(clips, spans, recording), getHome),
+    remove: () =>
+      editClips(
+        removeNotes(clips, spans, recording),
+        getHome,
+        clearCurves(curves, span),
+      ),
     restore: () => editClips(restoreNotes(clips, spans, recording), getHome),
     split,
     join,

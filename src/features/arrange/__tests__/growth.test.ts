@@ -31,7 +31,14 @@ import {
   trimEnd,
   trimStart,
 } from '../arrangeTrack';
-import { fadeParts, isFaded, unfadeParts } from '../fades';
+import {
+  addFade,
+  getTrackFadeSpan,
+  moveTimeOfCurves,
+  removeTimeOfCurves,
+  repeatTimeOfCurves,
+} from '../curves';
+import { getCurvePoints, type Ramp } from '../../tracks/curves';
 import { getSpans } from '../noteSelection';
 import {
   changeEffect,
@@ -68,6 +75,7 @@ type Song = Part & {
   all: Span;
   middle: Span;
   beats: number[];
+  ramps: Ramp[];
   features: PerceptualFeatures;
 };
 
@@ -85,9 +93,15 @@ const OPERATIONS: Record<string, (song: Song) => unknown> = {
   changeSongEffect: (song) =>
     changeSongEffect([song], song.all, 'echo', 5, TIMING),
   getSongEffect: (song) => getSongEffect([song], song.all, 'echo', TIMING),
-  fadeParts: (song) => fadeParts([song], song.all, 'in', TIMING),
-  unfadeParts: (song) => unfadeParts([song], song.all, 'in', TIMING),
-  isFaded: (song) => isFaded([song], song.all, 'in', TIMING),
+  getTrackFadeSpan: (song) => getTrackFadeSpan(song, song.all, TIMING),
+  getCurvePoints: ({ ramps, seconds }) => getCurvePoints(ramps, seconds),
+  addFade: ({ ramps, all }) => addFade({ volume: ramps }, 'volume', all, 'in'),
+  removeTimeOfCurves: ({ ramps, middle }) =>
+    removeTimeOfCurves({ volume: ramps }, middle),
+  repeatTimeOfCurves: ({ ramps, middle }) =>
+    repeatTimeOfCurves({ volume: ramps }, middle, 1),
+  moveTimeOfCurves: ({ ramps, middle }) =>
+    moveTimeOfCurves({ volume: ramps }, middle, 0),
   removeNotes: ({ clips, notes, recording }) =>
     removeNotes(clips, notes, recording),
   restoreNotes: ({ clips, notes, recording }) =>
@@ -202,6 +216,14 @@ function makeSong(count: number, getMove: (i: number) => number): Song {
     all: { start: 0, end: seconds },
     middle: { start: seconds / 4, end: seconds / 2 },
     beats: Array.from({ length: count / 2 }, (_, i) => 2 * i * NOTE_S),
+    // No more than there may be.
+    ramps: Array.from({ length: count / 8 }, (_, i) => ({
+      id: `${i}`,
+      start: i * 8 * NOTE_S,
+      end: (i * 8 + 5) * NOTE_S,
+      from: 0,
+      to: 1,
+    })),
     features: makeFeatures(Math.round(seconds / HOP_S)),
   };
 }

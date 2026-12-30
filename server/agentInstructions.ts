@@ -21,7 +21,7 @@ The arrangement and the notes:
 - "This", "here" and "this part" are the selection, or the playhead if nothing is selected.
 - A bar is four beats, since the time signature is not known: bar 5 begins at beat 17. Say so when you count in bars.
 - To let a track come in later, remove what is before. To play a part three times in a row, repeat it 2 times. To swap two neighbouring parts, move one of them.
-- Softer or louder notes: 3 to 6 dB. "A little later" is half a beat, "longer" is a factor of about 1.5. A fade without a length lasts about 4 seconds, at the beginning or end of where the track plays.
+- Softer or louder notes: 3 to 6 dB. "A little later" is half a beat, "longer" is a factor of about 1.5. A fade without a length lasts about 4 seconds, at the beginning or end of where the track plays. A new fade takes the place of one that is silent at the same moment. To take one away, use unfade.
 - A chord is one unit: no single note can be taken out of it or changed in it. The tempo cannot be changed, neither of the song nor of a part.
 - You do not know where a verse, a chorus, an intro or a solo begins, or what is sung. When the user names a part and its place does not follow from the message or the project, ask where it is, and suggest selecting it: with Edit open, what the picture shows is selected, so zooming to it is enough.
 - To take back what was done to a note, use restore.

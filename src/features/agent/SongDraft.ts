@@ -14,6 +14,7 @@ import { type EventUnit } from '../tracks/eventUnit';
 import { getEvents, getEventUnit } from '../notes/getEvents';
 import { getSongEnd, getSongGrid } from '../arrange/getSongGrid';
 import { type Clip, getClipEnd } from '../tracks/clips';
+import { type Curves } from '../tracks/curves';
 import { type Track, type TrackId } from '../tracks/types';
 import { type SongKnowledge } from './SongKnowledge';
 
@@ -29,7 +30,13 @@ class SongDraft {
   constructor(
     private currentTracks: Track[],
     private readonly knowledge: SongKnowledge,
+    private currentMixCurves: Curves | null = null,
   ) {}
+
+  /** The fades of the whole mix. */
+  get mixCurves(): Curves | null {
+    return this.currentMixCurves;
+  }
 
   get tracks(): readonly Track[] {
     return this.currentTracks;
@@ -109,6 +116,29 @@ class SongDraft {
     );
     this.parts.delete(trackId);
     this.grid = null;
+  }
+
+  changeCurves(
+    trackId: TrackId,
+    change: (curves: Curves | null) => Curves | null,
+  ): void {
+    this.currentTracks = this.currentTracks.map((track) =>
+      track.trackId === trackId
+        ? { ...track, curves: change(track.curves ?? null) ?? undefined }
+        : track,
+    );
+  }
+
+  changeMixCurves(change: (curves: Curves | null) => Curves | null): void {
+    this.currentMixCurves = change(this.currentMixCurves);
+  }
+
+  /** Of all tracks and of the mix: for an edit of the time of the song. */
+  changeAllCurves(change: (curves: Curves | null) => Curves | null): void {
+    for (const { trackId } of this.currentTracks) {
+      this.changeCurves(trackId, change);
+    }
+    this.changeMixCurves(change);
   }
 
   private findNotes(

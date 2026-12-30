@@ -14,6 +14,7 @@ import {
   useAutoSave,
   useStoredTrackData,
   useFullscreen,
+  useCurvesSync,
   useMixEffectsSync,
   useLoadProject,
   usePitchMessages,
@@ -33,6 +34,7 @@ import LeaveRecordingDialog from './LeaveRecordingDialog';
 import ProjectLoading from '../project/ProjectLoading';
 import StorageUnavailable from '../project/StorageUnavailable';
 import { ProjectDispatch } from '../project/useProjectDispatch';
+import { MixCurves } from '../project/useMixCurves';
 import { ProjectEdit } from '../project/useProjectEdit';
 import useProjectHistory from '../project/useProjectHistory';
 import { useSaveProjectFile } from '../project/useSaveProjectFile';
@@ -73,6 +75,7 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
   useTrackSideEffects(state.tracks);
   useTrackControlsSync(state.tracks);
   useMixEffectsSync(state.mixEffects);
+  useCurvesSync(state.tracks, state.mixCurves);
   usePitchMessages(state.tracks);
   useStoredTrackData(state.tracks);
   useProjectTeardown();
@@ -111,23 +114,25 @@ const ProjectPageContent = ({ initialState }: ProjectPageContentProps) => {
           <Fullscreen handle={fullScreenHandle}>
             <PageLayout>
               <PageContent>
-                <Workstation
-                  recordingColor={recordingColor}
-                  tracks={state.tracks}
-                  uploadFile={uploadFile}
-                  isFullscreen={fullScreenHandle.active}
-                  toggleFullscreen={toggleFullscreen}
-                  isLogOverlayOpen={isLogOverlayOpen}
-                  toggleLogOverlay={toggleLogOverlay}
-                  undo={history.undo}
-                  redo={history.redo}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  exportMix={exportMix}
-                  canExport={canExport}
-                  saveProjectFile={saveProjectFile}
-                  canSaveProjectFile={canSaveProjectFile}
-                />
+                <MixCurves.Provider value={state.mixCurves}>
+                  <Workstation
+                    recordingColor={recordingColor}
+                    tracks={state.tracks}
+                    uploadFile={uploadFile}
+                    isFullscreen={fullScreenHandle.active}
+                    toggleFullscreen={toggleFullscreen}
+                    isLogOverlayOpen={isLogOverlayOpen}
+                    toggleLogOverlay={toggleLogOverlay}
+                    undo={history.undo}
+                    redo={history.redo}
+                    canUndo={canUndo}
+                    canRedo={canRedo}
+                    exportMix={exportMix}
+                    canExport={canExport}
+                    saveProjectFile={saveProjectFile}
+                    canSaveProjectFile={canSaveProjectFile}
+                  />
+                </MixCurves.Provider>
               </PageContent>
             </PageLayout>
             <FloatingBackButton />

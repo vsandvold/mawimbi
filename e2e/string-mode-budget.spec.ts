@@ -44,7 +44,7 @@ const ZOOMS = [
   { name: 'close up', pixelsPerSecond: DEFAULT_ZOOM },
   { name: 'zoomed out', pixelsPerSecond: 4 },
 ];
-const LONG_ENOUGH = { audioSeconds: 80, analysedSeconds: 80 };
+const LONG_ENOUGH = { audioSeconds: 80, analysedSeconds: 80, fades: 100 };
 
 test.describe('String mode: performance budget', () => {
   test.beforeEach(async ({ page }) => {

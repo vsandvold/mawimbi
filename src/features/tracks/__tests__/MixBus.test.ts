@@ -12,7 +12,7 @@ const instances = (type: unknown) =>
 
 /** The first ones that a mixer makes. */
 const getBus = () => {
-  const [input, output, dry, wet] = instances(Tone.Gain);
+  const [input, output, , dry, wet] = instances(Tone.Gain);
   return { input, output, dry, wet };
 };
 
@@ -29,8 +29,8 @@ describe('MixBus', () => {
       const made = instances(Tone.Gain).length;
       mixer.createChannel(id);
       mixer.retrieveChannel(id)!.setEffectAmount('space', 50);
-      // The first is what the player goes into, the second the dry sound.
-      const dry = instances(Tone.Gain)[made + 1];
+      // After those for the fades, and what the player goes into.
+      const dry = instances(Tone.Gain)[made + 6];
       expect(dry.connect).toHaveBeenCalledExactlyOnceWith(input);
     }
 
@@ -88,7 +88,7 @@ describe('MixBus', () => {
   it('forgets its echoes with a reset, and works again afterwards', () => {
     const { input, output } = getBus();
     mixer.setMixEffects(amounts({ echo: 20 }));
-    mixer.resetMixEffects();
+    mixer.resetMix();
     expect(instances(Tone.FeedbackDelay)[0].dispose).toHaveBeenCalled();
     expect(input.chain).toHaveBeenLastCalledWith(output);
 

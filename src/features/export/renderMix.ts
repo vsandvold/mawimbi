@@ -2,6 +2,8 @@ import * as Tone from 'tone';
 import { TRACK_CHANNEL_COUNT } from '../tracks/channelVolume';
 import { type Clip, getClipEnd } from '../tracks/clips';
 import { EDGE_FADE_SECONDS } from '../tracks/clipSegments';
+import { type CurvePoint, type TrackCurvePoints } from '../tracks/curves';
+import LevelPlayback from '../tracks/LevelPlayback';
 import { type EffectAmounts, MIN_EFFECT_AMOUNT } from '../tracks/EffectsChain';
 import { type EchoSync } from '../tracks/echoSync';
 import { buildEffectsChain } from '../tracks/renderTrackOffline';
@@ -23,8 +25,15 @@ export type MixTrack = {
   /** At least one. */
   clips: Clip[];
   volumeDb: number;
+  /** Its fades. */
+  curves: TrackCurvePoints;
   effects: EffectAmounts;
   echoSync: EchoSync | null;
+};
+
+/** What is told little by little of what is to come. */
+type Scheduled = Pick<ClipPlayback, 'schedule'> & {
+  readonly isScheduled: boolean;
 };
 
 export type Mix = {
@@ -39,6 +48,7 @@ export type Mix = {
 export default async function renderMix(
   tracks: MixTrack[],
   mixEffects: EffectAmounts,
+  mixCurve: readonly CurvePoint[],
   sampleRate: number,
 ): Promise<Mix> {
   const endSeconds = Math.max(...tracks.map(getEndSeconds));
@@ -59,13 +69,15 @@ export default async function renderMix(
     sampleRate,
   );
   const context = new Tone.OfflineContext(nativeContext);
-  const mixInput = await addMixEffects(mixEffects, context);
+  const mixLevel = new Tone.Gain({ context }).connect(context.destination);
+  const mixInput = await addMixEffects(mixEffects, mixLevel);
   const space = new SharedSpace(mixInput);
   const playbacks = await Promise.all(
     tracks.map((track) => addTrack(track, context, mixInput, space)),
   );
   await space.ready;
-  scheduleWhileRendering(playbacks, nativeContext);
+  const mixFades = addCurve(mixCurve, [mixLevel]);
+  scheduleWhileRendering([...playbacks.flat(), ...mixFades], nativeContext);
   // Not asynchronous: that waits for a timer once per second of sound, and a
   // browser lets the timers of a page in the background wait for a second.
   const rendered = (await context.render(false)).get()!;
@@ -120,10 +132,10 @@ function getHeardEnd(clip: Clip, { recording }: ClipSound): number {
  * with 1,000 of them took 20 times as long.
  */
 function scheduleWhileRendering(
-  playbacks: ClipPlayback[],
+  playbacks: Scheduled[],
   context: OfflineAudioContext,
 ): void {
-  const waiting = playbacks.filter(({ isScheduled }) => !isScheduled);
+  const waiting = playbacks.filter((playback) => !playback.isScheduled);
   if (waiting.length === 0) return;
   // Firefox cannot suspend: slower there, but the same.
   if (typeof context.suspend !== 'function') {
@@ -146,23 +158,24 @@ function scheduleWhileRendering(
 /** What `MixBus` does live. Resolves to where the tracks play into. */
 async function addMixEffects(
   effects: EffectAmounts,
-  context: Tone.OfflineContext,
+  destination: Tone.ToneAudioNode,
 ): Promise<Tone.ToneAudioNode> {
+  const context = destination.context as Tone.OfflineContext;
   const input = new Tone.Gain({ context });
   const output = new Tone.Gain({ context });
   input.chain(...(await buildInserts(effects, context, null)), output);
-  const space = new SharedSpace(context.destination);
-  new SpaceSend(output, space, context.destination, effects.space);
+  const space = new SharedSpace(destination);
+  new SpaceSend(output, space, destination, effects.space);
   await space.ready;
   return input;
 }
 
 async function addTrack(
-  { sound, clips, volumeDb, effects, echoSync }: MixTrack,
+  { sound, clips, volumeDb, curves, effects, echoSync }: MixTrack,
   context: Tone.OfflineContext,
   mixInput: Tone.ToneAudioNode,
   space: SharedSpace,
-): Promise<ClipPlayback> {
+): Promise<Scheduled[]> {
   const output = new Tone.Gain({ context });
   // What a Tone.Channel consists of, but for solo. Tone keeps every context
   // that a solo was made in, and with it the memory of each export.
@@ -174,12 +187,32 @@ async function addTrack(
     });
   const channel = makeFader();
   const nodes = await buildInserts(effects, context, echoSync);
-  output.chain(...nodes, channel);
-  new SpaceSend(channel, space, mixInput, effects.space);
-  const partSends = new PartSends(output, makeFader(), space);
+  const partGain = new Tone.Gain({ context }).connect(output);
+  const level = new Tone.Gain({ context });
+  output.chain(...nodes, channel, level);
+  new SpaceSend(level, space, mixInput, effects.space);
+  const spaceWay = {
+    first: new Tone.Gain({ context }),
+    last: new Tone.Gain({ context }),
+  };
+  spaceWay.first.chain(makeFader(), spaceWay.last);
+  const partSends = new PartSends(output, spaceWay, space);
   partSends.setEchoSync(echoSync);
   partSends.prepare(clips);
-  return playClips(context, sound, clips, output, 0, 0, partSends);
+  return [
+    playClips(context, sound, clips, partGain, 0, 0, partSends),
+    ...addCurve(curves.volume, [level, spaceWay.last]),
+    ...addCurve(curves.partVolume, [partGain, ...partSends.inputs]),
+  ];
+}
+
+function addCurve(
+  points: readonly CurvePoint[],
+  gains: Tone.Gain[],
+): Scheduled[] {
+  if (points.length === 0) return [];
+  const params = gains.map(({ input }) => input.gain);
+  return [new LevelPlayback(params, points, 0, 0)];
 }
 
 /** All but Space, which is a send. */

@@ -6,6 +6,8 @@ import { findMostHeard } from '../arrange/arrangeTimes';
 import { isPercussionLabel } from '../classification/instrumentLabels';
 import { type PreviewWindowRequest } from '../analysis/effectsPreview';
 import { type Clip } from '../tracks/clips';
+import { type CurvePoint } from '../tracks/curves';
+import { getTrackCurvePoints } from '../arrange/curves';
 import { resolveEchoSync } from '../tracks/echoSync';
 import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
@@ -24,6 +26,8 @@ type StringTrackProps = {
   lane: number;
   laneCount: number;
   opacity: number;
+  /** The fades of the whole mix. */
+  mixCurve: readonly CurvePoint[];
   engine: FlowEngine;
 };
 
@@ -36,6 +40,7 @@ const StringTrack = ({
   lane,
   laneCount,
   opacity,
+  mixCurve,
   engine,
 }: StringTrackProps) => {
   const { trackId, color, effects, instrument } = track;
@@ -82,11 +87,28 @@ const StringTrack = ({
     () => transposeNotes(originalNotes, semitones),
     [originalNotes, semitones],
   );
+  const { startTime, duration, clips: ownClips, curves: ownCurves } = track;
+  const curves = useMemo(() => {
+    const own = getTrackCurvePoints({
+      startTime,
+      duration,
+      clips: ownClips,
+      curves: ownCurves,
+    });
+    return [own.volume, own.partVolume, mixCurve];
+  }, [startTime, duration, ownClips, ownCurves, mixCurve]);
   const percussive = instrument ? isPercussionLabel(instrument) : undefined;
   useEffect(() => {
     if (!features) return;
-    lines.setSound(trackId, { features, notes, clips, percussive, preview });
-  }, [lines, trackId, features, notes, clips, percussive, preview]);
+    lines.setSound(trackId, {
+      features,
+      notes,
+      clips,
+      curves,
+      percussive,
+      preview,
+    });
+  }, [lines, trackId, features, notes, clips, curves, percussive, preview]);
 
   useEffect(() => {
     windows.set(trackId, createWindowReporter(clips, reportVisibleWindow));

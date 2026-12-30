@@ -16,7 +16,7 @@ const isOneOf = (id: TestRequest['id'], ...ids: TestRequest['id'][]) =>
   ids.includes(id);
 
 describe('the test requests', () => {
-  it('are the 82 of the specs, 27 of them held out', () => {
+  it('are the 83 of the specs, 27 of them held out', () => {
     // A1 took the place of 38.
     const first = Array.from({ length: 40 }, (_, i) => i + 1);
     const added = Array.from({ length: 26 }, (_, i) => `A${i + 1}`);
@@ -24,6 +24,7 @@ describe('the test requests', () => {
       ...first.filter((id) => id !== 38),
       ...added,
       ...Array.from({ length: 17 }, (_, i) => `E${i + 1}`),
+      'F1',
     ]);
     const heldOut = REQUESTS.filter(({ isHeldOut }) => isHeldOut);
     expect(heldOut.map(({ id }) => id)).toEqual([
@@ -41,11 +42,11 @@ describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
   it('passes every run of a model that is always right', async () => {
     const results = await runEvaluation(RIGHT_MODEL, REQUESTS, 2);
 
-    expect(results).toHaveLength(164);
+    expect(results).toHaveLength(166);
     expect(results.flatMap(({ problems }) => problems)).toEqual([]);
     expect(getPassRate(results)).toBe(1);
     expect(formatReport('right', results)).toContain(
-      '- All: 100 % (164 of 164',
+      '- All: 100 % (166 of 166',
     );
   });
 
@@ -168,7 +169,7 @@ describe('the evaluation', { timeout: ALL_REQUESTS_MS }, () => {
     const results = await runEvaluation(model, REQUESTS, 1);
 
     expect(getPassRate(results)).toBe(0);
-    expect(results).toHaveLength(82);
+    expect(results).toHaveLength(83);
     expect(results[10].problems).toEqual(['ended as notSent: Error: offline']);
   });
 });

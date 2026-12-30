@@ -391,10 +391,10 @@ describe('macro mapping', () => {
 });
 
 describe('per-track isolation', () => {
-  /** What its player goes into, and two for its share of the reverb. */
-  const GAINS_PER_TRACK = 3;
+  /** What its effects come after, five for its fades and two for the reverb. */
+  const GAINS_PER_TRACK = 8;
   /** Made first (`MixBus`). */
-  const GAINS_OF_THE_MIX = 4;
+  const GAINS_OF_THE_MIX = 5;
   const OTHER_PLAYER = GAINS_OF_THE_MIX + GAINS_PER_TRACK;
   /** Each track has one, and one more for the reverb of its parts. */
   const OTHER_CHANNEL = 2;

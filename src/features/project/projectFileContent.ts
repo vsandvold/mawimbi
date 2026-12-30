@@ -22,6 +22,7 @@ import {
   type EffectAmounts,
 } from '../tracks/EffectsChain';
 import { type Clip, hasEffect, isRendered } from '../tracks/clips';
+import { type Curves } from '../tracks/curves';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { type Track } from '../tracks/types';
 import { checkClips } from './checkClips';
@@ -35,13 +36,15 @@ import {
   checkUnit,
   isObject,
 } from './checkEdit';
+import { checkMixCurves, checkTrackCurves } from './checkCurves';
 import { COLOR_PALETTE, type ProjectState } from './projectPageReducer';
 
 const FORMAT = 'mawimbi-project';
 const VERSION_WITHOUT_CLIPS = 1;
 const VERSION_WITHOUT_NOTE_SOUNDS = 2;
 const VERSION_WITHOUT_WIDER_EFFECTS = 3;
-const VERSION = 4;
+const VERSION_WITHOUT_CURVES = 4;
+const VERSION = 5;
 const MAX_COLOR = 255;
 
 /** The ids are left out, because opening gives new ones. */
@@ -63,9 +66,11 @@ export function formatContent(project: FileProject): string {
 }
 
 /** The oldest that plays it right. */
-function getVersion({ tracks, mixEffects }: FileProject): number {
+function getVersion(project: FileProject): number {
+  const { tracks, mixEffects, mixCurves } = project;
+  if (mixCurves || tracks.some((track) => track.curves)) return VERSION;
   const clips = tracks.flatMap((track) => track.clips ?? []);
-  if (mixEffects || clips.some(hasEffect)) return VERSION;
+  if (mixEffects || clips.some(hasEffect)) return VERSION_WITHOUT_CURVES;
   if (clips.some(isRendered)) return VERSION_WITHOUT_WIDER_EFFECTS;
   return tracks.some((track) => track.clips !== undefined)
     ? VERSION_WITHOUT_NOTE_SOUNDS
@@ -78,8 +83,8 @@ export function parseContent(text: string): FileProject {
   if (!isObject(content) || content.format !== FORMAT) {
     throw new ProjectFileError('This is not a Mawimbi project file.');
   }
-  const { version, title, nextColorId, nextIndex, tracks, mixEffects } =
-    content;
+  const { version, title, nextColorId, nextIndex, tracks } = content;
+  const { mixEffects, mixCurves } = content;
   refuse(version === 0 ? 'version is wrong' : checkCount('version', version));
   if ((version as number) > VERSION) {
     throw new ProjectFileError(
@@ -90,7 +95,8 @@ export function parseContent(text: string): FileProject {
     checkTitle(title) ??
       checkCount('nextColorId', nextColorId) ??
       checkCount('nextIndex', nextIndex) ??
-      ifGiven(mixEffects, checkEffects),
+      ifGiven(mixEffects, checkEffects) ??
+      ifGiven(mixCurves, checkMixCurves),
   );
   if (!Array.isArray(tracks)) throw damaged('tracks must be a list');
   return withoutUndefined({
@@ -103,6 +109,8 @@ export function parseContent(text: string): FileProject {
       mixEffects === undefined
         ? undefined
         : pickEffects(mixEffects as EffectAmounts),
+    // Refused above if they held anything unknown.
+    mixCurves: mixCurves as Curves | undefined,
   });
 }
 
@@ -131,7 +139,8 @@ function parseTrack(track: unknown): FileTrack {
         checkOneOf('echoSync', value, ECHO_SUBDIVISIONS),
       ) ??
       ifGiven(track.tempo, checkTempo) ??
-      ifGiven(track.effects, checkEffects),
+      ifGiven(track.effects, checkEffects) ??
+      ifGiven(track.curves, checkTrackCurves),
   );
   const known = track as FileTrack;
   const { color, tempo, effects, boundaries } = known;
@@ -156,6 +165,7 @@ function parseTrack(track: unknown): FileTrack {
     echoSync: known.echoSync,
     tempo: tempo && { bpm: tempo.bpm, confidence: tempo.confidence },
     effects: effects && pickEffects(effects),
+    curves: known.curves,
   });
 }
 

@@ -133,6 +133,14 @@ const ARRANGING_EDITS = [
     what: { $ref: '#/$defs/what' },
     direction: { type: 'string', enum: ['in', 'out'] },
   }),
+  {
+    ...defineVariant('unfade', {
+      track: { $ref: '#/$defs/trackOrSong' },
+      what: { $ref: '#/$defs/what' },
+    }),
+    description:
+      'Takes away the fades there, as listed in the project. With "song", those of the whole mix',
+  },
 ];
 
 /**

@@ -23,11 +23,16 @@ import type TrackNames from './TrackNames';
  * cannot leave their place.
  */
 export function describeProject(
-  { title, tracks, mixEffects = DEFAULT_EFFECT_AMOUNTS }: ProjectState,
+  {
+    title,
+    tracks,
+    mixEffects = DEFAULT_EFFECT_AMOUNTS,
+    mixCurves,
+  }: ProjectState,
   trackNames: TrackNames,
   knowledge: SongKnowledge,
 ): string {
-  const draft = new SongDraft(tracks, knowledge);
+  const draft = new SongDraft(tracks, knowledge, mixCurves);
   const notes = describeNotes(draft, knowledge);
   const topToBottom = tracks.toReversed().map((track) => {
     const { trackId } = track;

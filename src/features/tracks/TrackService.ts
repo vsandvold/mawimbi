@@ -20,6 +20,11 @@ import {
   type EffectId,
 } from './EffectsChain';
 import { getClipEnd, getClips, type Clip } from './clips';
+import {
+  type CurvePoint,
+  NO_CURVE_POINTS,
+  type TrackCurvePoints,
+} from './curves';
 import { type ClipSound } from './playClips';
 import { type NoteSound } from './soundNote';
 import { type EchoSync } from './echoSync';
@@ -81,6 +86,8 @@ class TrackService {
 
   // --- Private signals (only the service writes these) ---
 
+  /** Also of tracks whose sound is still to be loaded. */
+  private readonly curves = new Map<TrackId, TrackCurvePoints>();
   private readonly _mutedTracks: ReadonlySignal<TrackId[]>;
   private readonly _mixEffects = signal<EffectAmounts>(DEFAULT_EFFECT_AMOUNTS);
 
@@ -162,6 +169,10 @@ class TrackService {
   setMixEffects(amounts: EffectAmounts): void {
     this._mixEffects.value = amounts;
     this.mixer.setMixEffects(amounts);
+  }
+
+  setMixCurve(points: readonly CurvePoint[]): void {
+    this.mixer.setMixCurve(points);
   }
 
   // --- One track alone ---
@@ -416,6 +427,9 @@ class TrackService {
     };
     const pitch = new TrackPitch(audioBuffer, pitchSemitones, updateSound);
     updateSound();
+    this.mixer
+      .retrieveChannel(id)
+      ?.setCurves(this.curves.get(id) ?? NO_CURVE_POINTS);
     this.pitches.set(id, pitch);
     this.pieces.set(id, pieces);
     this.storeVersion.value++;
@@ -429,7 +443,14 @@ class TrackService {
 
   /** A note of the track at once, through its effects. */
   soundNote(trackId: TrackId, note: NoteSound): void {
-    this.mixer.retrieveChannel(trackId)?.soundNote(note);
+    this.mixer.soundNote(trackId, note);
+  }
+
+  // --- Fades ---
+
+  setCurves(trackId: TrackId, points: TrackCurvePoints): void {
+    this.curves.set(trackId, points);
+    this.mixer.retrieveChannel(trackId)?.setCurves(points);
   }
 
   // --- Pitch ---
@@ -489,8 +510,9 @@ class TrackService {
     for (const pieces of this.pieces.values()) pieces.cancel();
     this.pieces.clear();
     this.mixer.deleteAllChannels();
-    this.mixer.resetMixEffects();
+    this.mixer.resetMix();
     this._mixEffects.value = DEFAULT_EFFECT_AMOUNTS;
+    this.curves.clear();
     this.audioSourceRepository.clear();
     this.storeVersion.value++;
   }

@@ -1,7 +1,7 @@
 /**
  * How long the app's own code keeps the page busy when a song that was edited
  * a lot is edited again: eight tracks of four minutes, each with 1200 notes and
- * cut into 1000 clips. PR #733 fixed panels that took seconds on such a song,
+ * cut into 1000 clips. Each and the mix have 100 fades as well. PR #733 fixed panels that took seconds on such a song,
  * which no test with a few clips could show (kb/decisions.md, 2026-12-30).
  *
  * Only the app's own functions for editing are counted. React's development
@@ -29,6 +29,7 @@ const SONG = {
   audioSeconds: 240,
   analysedSeconds: 240,
   edited: { notes: 1200, clips: 1000 },
+  fades: 100,
 };
 /** What works out an edit and shows it in a panel. */
 const EDITING =

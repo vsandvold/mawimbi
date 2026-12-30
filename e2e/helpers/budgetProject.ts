@@ -19,6 +19,8 @@ type Load = {
   analysedSeconds: number;
   /** How much was edited, in each track. */
   edited?: { notes: number; clips: number };
+  /** Of each track, and of the mix (spec 015). */
+  fades?: number;
 };
 
 /** Leaves the page on the home page, with the project in the list. */
@@ -60,6 +62,7 @@ async function writeProject(options: {
   tracks: number;
   tracksWithChords: number;
   edited?: { notes: number; clips: number };
+  fades?: number;
 }): Promise<void> {
   // The app's own modules, from the dev server. Hidden from the test runner,
   // which would try to resolve them itself.
@@ -90,6 +93,7 @@ async function writeProject(options: {
     // One of INSTRUMENT_LABELS, or every track would be classified again.
     instrument: 'guitar' as const,
     ...(edited && { clips: clipsOf(edited.clips) }),
+    ...(options.fades && { curves: { volume: fadesOf(options.fades) } }),
   }));
 
   for (const { trackId, index } of tracks) {
@@ -131,6 +135,7 @@ async function writeProject(options: {
     id,
     title: 'Budget',
     tracks,
+    ...(options.fades && { mixCurves: { volume: fadesOf(options.fades) } }),
     nextColorId: options.tracks,
     nextIndex: options.tracks,
     createdAt: 0,
@@ -176,6 +181,18 @@ async function writeProject(options: {
       offset: i * length,
       length,
       gainDb: -1 - (i % 9),
+    }));
+  }
+
+  /** In and out by turns, one after the other. */
+  function fadesOf(count: number) {
+    const length = analysedSeconds / count;
+    return Array.from({ length: count }, (_, i) => ({
+      id: `${i}`,
+      start: i * length,
+      end: (i + 1) * length,
+      from: i % 2,
+      to: 1 - (i % 2),
     }));
   }
 

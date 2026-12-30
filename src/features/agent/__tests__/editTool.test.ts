@@ -444,10 +444,15 @@ describe('edits of notes and of the arrangement', () => {
       what: seconds(175, 180),
       direction: 'out',
     });
-    for (const trackId of ['drums', 'guitar']) {
-      const { clips } = getTrack(project.getState(), trackId);
-      expect(clips!.at(-1)!.fadeOut).toBeCloseTo(5, 1);
-    }
+    const { mixCurves, tracks } = project.getState();
+    expect(mixCurves!.volume).toMatchObject([{ end: 180, from: 1, to: 0 }]);
+    expect(mixCurves!.volume![0].start).toBeCloseTo(175, 1);
+    expect(tracks.every(({ clips }) => clips === undefined)).toBe(true);
+
+    const what = seconds(170, 180);
+    expect(run({ type: 'unfade', track: 'song', what }).isError).toBe(false);
+    expect(project.getState().mixCurves).toBeUndefined();
+    expect(run({ type: 'unfade', track: 'song', what }).isError).toBe(true);
   });
 
   it('builds each edit on the one before it', () => {
@@ -582,6 +587,7 @@ describe('EDIT_TOOL_DEFINITION', () => {
         amount: 30,
       },
       { type: 'fade', track: 'song', what: FIRST_BAR, direction: 'in' },
+      { type: 'unfade', track: 'song', what: FIRST_BAR },
     ];
     const offered = edits.items.anyOf.map(({ properties }) => [
       properties.type.const,
@@ -591,6 +597,11 @@ describe('EDIT_TOOL_DEFINITION', () => {
     expect(offered).toEqual(
       examples.map((edit) => [edit.type, Object.keys(edit)]),
     );
-    for (const edit of examples) expect(setUp().run(edit).isError).toBe(false);
+    for (const edit of examples) {
+      const { run } = setUp();
+      // There has to be a fade that can be taken away.
+      if (edit.type === 'unfade') run(examples.at(-2)!);
+      expect(run(edit).isError).toBe(false);
+    }
   });
 });

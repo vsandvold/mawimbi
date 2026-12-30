@@ -74,6 +74,7 @@ it('renders the audible tracks as they are set, and saves the file', async () =>
       }),
     ],
     DEFAULT_EFFECT_AMOUNTS,
+    [],
     44100,
   );
   expect(saveFile).toHaveBeenCalledExactlyOnceWith(
@@ -136,6 +137,7 @@ it('takes the clips of a track, and leaves out one that has none left', async ()
   expect(renderMix).toHaveBeenCalledExactlyOnceWith(
     [expect.objectContaining({ clips: [clip] })],
     DEFAULT_EFFECT_AMOUNTS,
+    [],
     44100,
   );
 });
@@ -148,6 +150,7 @@ it('takes the effects of the whole mix', async () => {
   expect(renderMix).toHaveBeenCalledExactlyOnceWith(
     expect.anything(),
     mixEffects,
+    [],
     44100,
   );
 });

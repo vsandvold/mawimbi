@@ -38,7 +38,7 @@ export type OpenedProjectFile = {
 };
 
 export async function writeProjectFile(
-  { title, nextColorId, nextIndex, tracks, mixEffects }: ProjectState,
+  { title, nextColorId, nextIndex, tracks, ...mix }: ProjectState,
   loadAudio: (trackId: TrackId) => Promise<ArrayBuffer | null>,
 ): Promise<WrittenProjectFile> {
   const zip = await loadZip();
@@ -64,7 +64,8 @@ export async function writeProjectFile(
     nextColorId,
     nextIndex,
     tracks: fileTracks,
-    mixEffects,
+    mixEffects: mix.mixEffects,
+    mixCurves: mix.mixCurves,
   });
   // A copy that cannot be opened is worse than none.
   parseContent(content);

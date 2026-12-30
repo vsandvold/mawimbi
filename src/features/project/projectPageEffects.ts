@@ -1,3 +1,6 @@
+import { type Curves, getCurvePoints } from '../tracks/curves';
+import { getSongEnd } from '../arrange/getSongGrid';
+import { getTrackCurvePoints } from '../arrange/curves';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAudioService } from '../audio/useAudioService';
 import { useTrackService } from '../tracks/useTrackService';
@@ -253,6 +256,32 @@ export const useMixEffectsSync = (
   }, [mixEffects]); // eslint-disable-line react-hooks/exhaustive-deps
 };
 
+/** Likewise for the fades. How they end depends on where the sound does. */
+export const useCurvesSync = (tracks: Track[], mixCurves?: Curves) => {
+  const trackHook = useTrackService();
+  const lastRef = useRef(new Map<TrackId, Track>());
+  useEffect(() => {
+    const last = lastRef.current;
+    for (const track of tracks) {
+      const before = last.get(track.trackId);
+      const isSame =
+        before?.curves === track.curves &&
+        before?.clips === track.clips &&
+        before?.duration === track.duration;
+      if (before && isSame) continue;
+      trackHook.setCurves(track.trackId, getTrackCurvePoints(track));
+    }
+    lastRef.current = new Map(tracks.map((track) => [track.trackId, track]));
+    // Hook callbacks reference stable service singletons
+  }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const songEnd = getSongEnd(tracks);
+  useEffect(() => {
+    trackHook.setMixCurve(getCurvePoints(mixCurves?.volume ?? [], songEnd));
+    // Hook callbacks reference stable service singletons
+  }, [mixCurves, songEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
 const PITCH_LOADING_KEY = 'pitch-loading';
 
 // Says when a track that was loaded shifted, or parts of it that were changed, are
@@ -318,6 +347,7 @@ function toStoredProject(state: ProjectState): StoredProject {
     title: state.title,
     tracks: state.tracks,
     mixEffects: state.mixEffects,
+    mixCurves: state.mixCurves,
     nextColorId: state.nextColorId,
     nextIndex: state.nextIndex,
     createdAt: now,
@@ -331,6 +361,7 @@ function fromStoredProject(stored: StoredProject): ProjectState {
     title: stored.title,
     tracks: stored.tracks,
     mixEffects: stored.mixEffects,
+    mixCurves: stored.mixCurves,
     nextColorId: stored.nextColorId,
     nextIndex: stored.nextIndex,
   };
