@@ -193,6 +193,8 @@ for (const drawer of ['effects', 'edit'] as const) {
     });
     await passFrames(page, 20);
 
+    // On a slow machine, the song would be over before the second tap.
+    await page.getByTitle('Loop').click();
     await touchTap(page, TAP_MS);
     await expect(page.getByTitle('Pause')).toBeVisible();
     await touchTap(page, TAP_MS);
