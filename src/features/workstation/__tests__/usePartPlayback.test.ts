@@ -14,6 +14,7 @@ import {
 const { playbackService: playback } = AudioService.getInstance();
 const PART = { start: 4, end: 8 };
 const REST = 7.96;
+const onKeep = vi.fn();
 
 type Props = { span: typeof PART | null; isWhole: boolean };
 
@@ -27,7 +28,7 @@ function renderPart(initialProps: Props = { span: PART, isWhole: false }) {
         span,
         isWhole,
         rest: REST,
-        onKeep: vi.fn(),
+        onKeep,
         onGoTo,
       });
       return usePlayToggle();
@@ -89,6 +90,23 @@ describe('Play with a part selected', () => {
     rerender({ span: null, isWhole: false });
     act(() => result.current());
     expect(playback.getEngineTime()).toBe(6);
+  });
+
+  it('is still the selected one after a pause', () => {
+    const { result } = renderPart();
+    act(() => result.current());
+    advanceTo(6.5);
+    act(() => result.current());
+    expect(onKeep).toHaveBeenLastCalledWith(6.5);
+  });
+
+  // The selection follows the transport, which is ahead of what is heard.
+  it('leaves it to the beam what a pause of the song selects', () => {
+    playback.play();
+    const { result } = renderPart();
+    act(() => result.current());
+    expect(playback.isPlaying).toBe(false);
+    expect(onKeep).not.toHaveBeenCalled();
   });
 
   it('plays on when the drawer closes', () => {
