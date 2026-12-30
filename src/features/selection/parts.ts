@@ -179,6 +179,11 @@ export function getRest({ start, end }: Span): number {
   return Math.max(start, end - BEFORE_END_S);
 }
 
+/** What the picture has to hold to show all of a part. */
+export function getSecondsToShow({ start, end }: Span): number {
+  return VIEW_MARGIN * (end - start);
+}
+
 export function getTrackRest(
   notes: readonly PlacedNote[],
   part: TrackPart,
@@ -264,7 +269,28 @@ export function chooseExtent(views: readonly View[], history: number): Extent {
   return { width, beats };
 }
 
-/** A moment of the mix is no part of its own. */
+/**
+ * The view of what is selected is the one that was settled on, if any. A long
+ * note, or a track that is short for its song, would otherwise turn into
+ * something else with the next touch.
+ */
+export function withSettled(
+  views: readonly View[],
+  { width, beats }: Extent,
+  history: number | null,
+): readonly View[] {
+  if (history === null) return views;
+  return views.map((view) =>
+    view.width === width && view.beats === beats
+      ? { ...view, seconds: history }
+      : view,
+  );
+}
+
+/**
+ * When a panel opens on a close view of the mix, all of it is meant. Zooming
+ * from there leads to a section, so that the view has something to settle on.
+ */
 export function chooseMixExtent(
   views: readonly View[],
   history: number,
@@ -290,8 +316,8 @@ function withAll(
   return [...views, { width: 'all', beats: SECTION_BEATS, seconds: all }];
 }
 
-function toView({ start, end }: Span): number {
-  return Math.max(MIN_VIEW_S, VIEW_MARGIN * (end - start));
+function toView(part: Span): number {
+  return Math.max(MIN_VIEW_S, getSecondsToShow(part));
 }
 
 /** Longer than a section, nobody hears it as one phrase. */

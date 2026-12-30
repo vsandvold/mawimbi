@@ -3,7 +3,7 @@ import { usePlaybackService } from '../playback/usePlaybackService';
 import { smoothstep } from './flowLine';
 
 /** Long enough to follow, short enough not to wait for. */
-const GLIDE_MS = 200;
+export const GLIDE_MS = 200;
 /** Less is no jump back. */
 const MIN_JUMP_S = 0.1;
 /** Finite, because `smoothstep` takes an infinite time for none at all. */
@@ -17,7 +17,7 @@ type ViewGlideOptions = {
 };
 
 /**
- * Takes the view to another time after a tap that asked for it. It
+ * Takes the view to another time after a tap or a pinch that asked for it. It
  * glides there, because a sudden jump is confusing (spec 014, decision 9). The
  * sound and the selection are there at once. Only the picture follows.
  */

@@ -62,6 +62,8 @@ import {
   findNearestPart,
   findSectionShift,
   getPhrases,
+  getRest,
+  getSecondsToShow,
   getSections,
   getTrackParts,
   getTrackRest,
@@ -70,8 +72,10 @@ import {
   SECTION_BEATS,
   toPart,
   type TrackPart,
+  withSettled,
 } from '../selection/parts';
 import { setSelectedNotes } from '../selection/selectedNotes';
+import { getSettledHistory } from '../selection/extent';
 import { useExtent } from '../selection/useExtent';
 import { usePartFinder } from '../selection/usePartFinder';
 import { type MovedByHand } from './MovedByHand';
@@ -217,6 +221,15 @@ export function useNoteEditing({
     });
   };
 
+  /**
+   * Once the zoom shows notes whole, they rest at their end, as other parts do.
+   * A hit is only seen while it sounds.
+   */
+  const isNoteShownWhole = () =>
+    width === 'note' && unit !== 'hit' && getSettledHistory() !== null;
+  const getPartRest = (part: TrackPart) =>
+    isNoteShownWhole() ? getRest(part) : getTrackRest(notes, part, width);
+
   /** While a part is played, the beam moves, but it comes back to here. */
   const landingRef = useRef(0);
   const getRestingTime = () =>
@@ -230,7 +243,7 @@ export function useNoteEditing({
     const time = getRestingTime();
     const atBeam = findNoteAt(notes, time);
     const isShown = width !== 'note' && atBeam && part.includes(atBeam);
-    return isShown ? time : getTrackRest(notes, toPart(part), width);
+    return isShown ? time : getPartRest(toPart(part));
   };
 
   const listen = (note: PlacedNote | null) => {
@@ -246,7 +259,8 @@ export function useNoteEditing({
     const landing = isPart ? getLandingOn(heard) : time;
     const span = isPart
       ? getSelectionSpan(heard)
-      : { start: time, end: Infinity };
+      : // At the end, where all of it is in view, there is nothing to hear.
+        { start: time < whole.end ? time : whole.start, end: Infinity };
     const beat = getBeatLength(beats, span.start);
     landingRef.current = landing;
     if (isPart) pinTo(heard, landing);
@@ -505,7 +519,7 @@ export function useNoteEditing({
     isWhole: width === 'all',
     rest:
       width !== 'all' && selected.length > 0
-        ? getTrackRest(notes, toPart(selected), width)
+        ? getPartRest(toPart(selected))
         : span.end,
     onKeep: (time) => {
       landingRef.current = time;
@@ -554,24 +568,42 @@ export function useNoteEditing({
     onGoTo(rest);
   };
 
-  const getViews = () =>
-    getTrackViews(notes, phrases, current, grid, {
+  const selectShown = (history: number) => {
+    const views = getTrackViews(notes, phrases, current, grid, {
       time: playback.transportTime,
       totalTime: playback.totalTime,
     });
+    const settled = withSettled(views, extent, getSettledHistory());
+    setExtent(chooseExtent(settled, history), history);
+  };
 
   usePartFinder({
     findRest: (time) => {
       if (width === 'all' || placing) return null;
       const target = findNearestPart(parts, time, (part) =>
-        width === 'note' ? part.start : part.end,
+        width === 'note' && !isNoteShownWhole() ? part.start : part.end,
       );
       if (!target) return null;
-      const rest = getTrackRest(notes, target, width);
+      const rest = getPartRest(target);
       pinTo(target.notes, rest);
       return rest;
     },
-    onZoom: (history) => setExtent(chooseExtent(getViews(), history)),
+    findView: () => {
+      // While notes are being found, all of the track is only a stand-in.
+      if (!isEditable || isSearching || placing) return null;
+      if (width === 'all') {
+        return { time: whole.end, seconds: getSecondsToShow(whole) };
+      }
+      const shown = toPart(selected);
+      const time =
+        width === 'note' && unit !== 'hit'
+          ? getRest(shown)
+          : getTrackRest(notes, shown, width);
+      if (!playback.isPlaying) pinTo(selected, time);
+      return { time, seconds: getSecondsToShow(shown) };
+    },
+    onOpen: selectShown,
+    onZoom: selectShown,
   });
 
   const beginnings = (events ?? []).map(({ start }) => start);

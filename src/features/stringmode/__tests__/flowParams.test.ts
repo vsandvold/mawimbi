@@ -5,6 +5,8 @@ import {
 } from '../../timeline/zoomSignals';
 import {
   atZoom,
+  findZoomFor,
+  historyAt,
   historyOf,
   lookBack,
   reducedMotion,
@@ -82,5 +84,22 @@ describe('lookBack', () => {
     expect(historyOf(still(200))).toBe(0);
     expect(historyOf(still(199))).toBeLessThan(0.01);
     expect(historyOf(still(10))).toBeCloseTo(historyOf(shown(10)));
+  });
+});
+
+describe('findZoomFor', () => {
+  it.each([
+    [PHONE, false],
+    [DESKTOP, false],
+    [PHONE, true],
+  ])('finds what shows a part in %i px (reduced: %s)', (width, isReduced) => {
+    for (const seconds of [0.5, 0.75, 1.6, 8, 60, 600]) {
+      const zoom = findZoomFor(seconds, width, isReduced);
+      expect(historyAt(zoom, width, isReduced)).toBeCloseTo(seconds, 2);
+    }
+  });
+
+  it('ends at the closest zoom for what is shorter than any view', () => {
+    expect(findZoomFor(0.1, PHONE, false)).toBe(MAX_PIXELS_PER_SECOND);
   });
 });

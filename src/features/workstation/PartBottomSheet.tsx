@@ -107,7 +107,7 @@ const PartBottomSheet = ({
 /** Once, before anything of it is seen. The view stays as it is. */
 const SelectWhatIsShown = ({ children }: { children: ReactNode }) => {
   // Those inside are there by now, and answer.
-  useLayoutEffect(() => getPartFinder()?.onZoom(getHistoryInView()), []);
+  useLayoutEffect(() => getPartFinder()?.onOpen(getHistoryInView()), []);
   return children;
 };
 

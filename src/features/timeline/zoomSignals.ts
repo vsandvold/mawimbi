@@ -10,6 +10,7 @@ const ZOOM_STEP_FACTOR = 1.5;
 const _pixelsPerSecond = signal(DEFAULT_PIXELS_PER_SECOND);
 const _widestZoom = signal(MIN_PIXELS_PER_SECOND);
 const _history = signal(0);
+let isUsersZoom = true;
 
 // Narrow channel for reactive consumers (hooks)
 export const signals = {
@@ -36,7 +37,19 @@ export function zoomOut(): void {
 }
 
 export function setZoom(value: number): void {
+  isUsersZoom = true;
   _pixelsPerSecond.value = clampZoom(value);
+}
+
+/** Brings the zoom to what is selected already, so nothing may select by it. */
+export function settleZoom(value: number): void {
+  isUsersZoom = false;
+  _pixelsPerSecond.value = clampZoom(value);
+}
+
+/** Whether the zoom is where the user has put it, or was settled since. */
+export function isZoomedByUser(): boolean {
+  return isUsersZoom;
 }
 
 /** Only the view knows, because it depends on its width. */
@@ -53,10 +66,11 @@ export function setWidestZoom(pixelsPerSecond: number): void {
 }
 
 export function resetZoom(): void {
+  isUsersZoom = true;
   _pixelsPerSecond.value = DEFAULT_PIXELS_PER_SECOND;
   _widestZoom.value = MIN_PIXELS_PER_SECOND;
 }
 
-function clampZoom(value: number): number {
+export function clampZoom(value: number): number {
   return Math.min(Math.max(value, _widestZoom.value), MAX_PIXELS_PER_SECOND);
 }

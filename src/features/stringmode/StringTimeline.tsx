@@ -33,8 +33,7 @@ import {
   TIER_OPACITY,
 } from '../timeline/timelineTrackTier';
 import { useTrackInFocus } from '../selection/useTrackInFocus';
-import { DEFAULT_PIXELS_PER_SECOND } from '../timeline/zoomSignals';
-import { atZoom, reducedMotion, STRING_MODE } from './flowParams';
+import { getZoomedParams } from './flowParams';
 import { createHorizontalScroller } from './horizontalScroller';
 import GestureHint from './GestureHint';
 import LiftedPart, { type LiftedPartHandle } from './LiftedPart';
@@ -48,6 +47,7 @@ import { useFlowEngine } from './useFlowEngine';
 import { useSelectionLight } from './useSelectionLight';
 import { useTrackSwitch } from './useTrackSwitch';
 import { useViewGlide } from './useViewGlide';
+import { useZoomSettle } from './useZoomSettle';
 import './StringMode.css';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -91,11 +91,10 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const engine = useFlowEngine();
     useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
     // One object until one of them changes: the stage compares by reference.
-    const params = useMemo(() => {
-      const zoom = pixelsPerSecond / DEFAULT_PIXELS_PER_SECOND;
-      const zoomed = atZoom(STRING_MODE, zoom);
-      return isReduced ? reducedMotion(zoomed) : zoomed;
-    }, [pixelsPerSecond, isReduced]);
+    const params = useMemo(
+      () => getZoomedParams(pixelsPerSecond, isReduced),
+      [pixelsPerSecond, isReduced],
+    );
 
     const rootRef = useRef<HTMLDivElement>(null);
     const phantomRef = useRef<HTMLDivElement>(null);
@@ -113,7 +112,10 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
           liftedPartRef.current?.drag(kind, amount, at),
         onLetGo: (isReleased) => liftedPartRef.current?.letGo(isReleased),
       });
-    const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef);
+    const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef, {
+      onZoomEnd: () => zoomSettle.settle(),
+      onTouch: () => zoomSettle.finish(),
+    });
     useSelectionLight(engine);
     const {
       isUserScrubbing,
@@ -168,6 +170,12 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const { glideTo, getShownTime } = useViewGlide({
       getTime,
       syncScrollToTime,
+      isReduced,
+    });
+    const zoomSettle = useZoomSettle({
+      phantomRef,
+      isUserScrubbing,
+      glideTo,
       isReduced,
     });
     useImperativeHandle(ref, () => ({ syncScrollToTime, glideTo }));

@@ -68,8 +68,11 @@ export function usePartPlayback({
   };
 
   const play = () => {
-    if (!span || (isWhole && !isLoopOn)) return false;
-    if (!isLoopOn) {
+    if (!span) return false;
+    // Where all of it is in view, the beam is at its end.
+    const isOver = playback.transportTime >= span.end;
+    if (isWhole && !isLoopOn && !isOver) return false;
+    if (!isLoopOn && !isWhole) {
       playOnce(span.start);
       return true;
     }

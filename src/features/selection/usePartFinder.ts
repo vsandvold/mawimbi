@@ -9,6 +9,8 @@ export function usePartFinder(finder: PartFinder): void {
     () =>
       registerPartFinder({
         findRest: (time) => latestRef.current.findRest(time),
+        findView: () => latestRef.current.findView(),
+        onOpen: (history) => latestRef.current.onOpen(history),
         onZoom: (history) => latestRef.current.onZoom(history),
       }),
     [],
