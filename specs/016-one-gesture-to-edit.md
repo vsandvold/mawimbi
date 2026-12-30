@@ -23,21 +23,22 @@ This replaces decision 6 of spec 014 (up and down is pitch, sideways time, a pin
 
 ## The buttons
 
-| Button | Drag | What it does |
+| Button | Up or right | What it does |
 | --- | --- | --- |
-| Pitch | up, down | a semitone per 13 px, as today |
-| Move | sideways | half a beat per 24 px, or 20 ms off the beat, as today |
-| Stretch | sideways, right is longer | 50 to 200 %, in steps of 5 % |
-| Volume | up, down | 1 dB per step, -24 to +9 dB |
-| Fade in | right is longer | from none to all of the part, from its beginning |
-| Fade out | left is longer | from none to all of the part, from its end |
-| Clone | sideways | leaves the part where it is, and puts a copy in the same track where the finger lets go, in the steps of Move. The copy is then selected |
-| Delete | none, a tap | today's Remove, and Restore on a part that is removed |
+| Pitch | higher | a semitone per 13 px, as today |
+| Move | later | half a beat per 24 px, or 20 ms off the beat, as today |
+| Stretch | longer | 50 to 200 %, in steps of 5 % |
+| Volume | louder | 1 dB per step, -24 to +9 dB |
+| Fade in | longer | from none to all of the part, from its beginning |
+| Fade out | longer | from none to all of the part, from its end |
+| Clone | later | leaves the part where it is, and puts a copy in the same track where the finger lets go, in the steps of Move. The copy is then selected |
+| Delete | (a tap) | today's Remove, and Restore on a part that is removed |
 
+- **Up and right are the same, and so are down and left, for every button** (the owner, 2026-12-30: "I think we can allow drag up and right as the same, and down and left, for all actions"). They are the slider's right and left. The direction in which a drag begins, along or across, counts until the finger is lifted, so a slanted drag never works against itself. The pace is the same both ways.
 - One mode is always chosen, and shown as pressed. It stays when another part or track is selected, and as long as the project is open. It begins with Volume, the only one that also works on the whole mix.
 - The panel has two rows of five: the seven modes, Delete, Alone and More. More keeps the rest (Repeat, Split, Join, On beat, Copy to, Move to, Begin here, End here, sections). Fades move out of it.
 - A mode that the part does not have (the pitch of a drum hit, the length of the mix) says why, above the finger.
-- Movement across the direction of a mode is ignored. A second finger on a held part does nothing.
+- A second finger on a held part does nothing.
 - A clone reaches at least the length of the part either way, so that a copy can go right after it. Copy to, under More, goes farther. A clone takes the place of what is there, as Copy to does; a single note joins it. For a section of the mix, all tracks get the copy and time is put in for it.
 - A copy to a new track is another feature, and not part of this.
 - Fades get any length, instead of only all of the part. They are the ramps of spec 015.
@@ -50,7 +51,7 @@ This replaces decision 6 of spec 014 (up and down is pitch, sideways time, a pin
 
 ## Design
 
-> **Decision:** The gesture machine loses `pitch`, `time` and `length`, and gets one `change`. The timeline reports how far the finger went both ways. The edit sheet, which knows the mode, picks the direction and turns it into steps.
+> **Decision:** The gesture machine loses `pitch`, `time` and `length`, and gets one `change`. The timeline reports how far the finger went, up or right if positive. The edit sheet, which knows the mode, turns it into steps.
 > **Rationale:** The timeline need not know about modes, so there is no second place that could disagree with the panel.
 > **Dissent:** _Product_: today two things can be changed without looking at the panel, and that was "genious" to the owner. Now it takes a tap in between. The owner asked for it, and what a drag does is no longer decided by a slip in the first 9 px.
 
@@ -71,4 +72,4 @@ The part effects stay as they are. The agent and the project file do not change.
 | Without a finger | Everything by buttons and arrow keys | `e2e/edit-notes.spec.ts`, `e2e/edit-song.spec.ts` |
 | Speed | No limit is raised | `e2e/edit-budget.spec.ts` |
 | Looks | Contrast in both themes, 44 px for a finger, at 360 x 640 and held sideways | `e2e/themes.spec.ts`, screenshots |
-| Feel | On a phone: are the directions what one expects, and is stretching right at this pace | human QA |
+| Feel | On a phone: is a longer fade-out to the right what one expects, and is stretching right at this pace | human QA |
