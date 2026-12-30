@@ -1,15 +1,15 @@
 import {
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useEffect,
-  useMemo,
-  useRef,
+  useLayoutEffect,
   useState,
 } from 'react';
+import { Drawer } from '@base-ui/react/drawer';
 import { Redo, Undo, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import './BottomSheet.css';
-import { useBottomSheetDrag } from './useBottomSheetDrag';
 
 // Handle and title row
 const HEADER_HEIGHT = 56;
@@ -22,6 +22,11 @@ const SMALL_SCREEN_BREAKPOINT = 481;
 
 // Near-top snap point (fraction of viewport)
 const TOP_SNAP_RATIO = 0.85;
+
+/** Only the header, the usual height, and most of the screen. */
+type Snap = 0 | 1 | 2;
+const DEFAULT_SNAP: Snap = 1;
+type SnapPoints = [number, number, number];
 
 /** Those of the toolbar are behind the sheet. */
 export type HistoryControls = {
@@ -49,8 +54,11 @@ type BottomSheetProps = {
  * and nothing more, and all have the same heights. What a panel needs has to fit
  * into the smallest of them, or it has to scroll.
  */
-const BottomSheet = ({
-  isOpen,
+const BottomSheet = ({ isOpen, ...props }: BottomSheetProps) =>
+  isOpen ? <OpenSheet {...props} /> : null;
+
+/** Dragging, snapping and Escape come from the library. */
+const OpenSheet = ({
   onOpenChange,
   onHeightChange,
   title,
@@ -58,123 +66,168 @@ const BottomSheet = ({
   isLocked = false,
   bottomInset = 0,
   children,
-}: BottomSheetProps) => {
-  const [defaultSnap, setDefaultSnap] = useState(getDefaultSnap);
-  const [sheetHeight, setSheetHeight] = useState(0);
-  const isDraggingRef = useRef(false);
+}: Omit<BottomSheetProps, 'isOpen'>) => {
+  const snapPoints = useSnapPoints();
+  const [snap, setSnap] = useState<Snap>(DEFAULT_SNAP);
+  const [opener] = useState(findKeyboardOpener);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const measureRef = useVisibleHeight(snapPoints[DEFAULT_SNAP], onHeightChange);
 
-  useEffect(() => {
-    const handleResize = () => setDefaultSnap(getDefaultSnap());
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const handleSnapPointChange = (point: Drawer.Root.SnapPoint | null) => {
+    const index = snapPoints.findIndex((height) => height === point);
+    if (index >= 0) setSnap(index as Snap);
+  };
 
-  const topSnap = Math.round(window.innerHeight * TOP_SNAP_RATIO);
-  const snapPoints = useMemo(
-    () => [0, defaultSnap, topSnap],
-    [defaultSnap, topSnap],
-  );
-  const totalHeight = sheetHeight + HEADER_HEIGHT;
-
-  const handleHeightChange = useCallback(
-    (height: number) => {
-      setSheetHeight(height);
-      // Beyond its usual height, the sheet overlays the timeline.
-      const clamped = Math.min(height, defaultSnap);
-      onHeightChange(clamped + HEADER_HEIGHT);
-    },
-    [onHeightChange, defaultSnap],
-  );
-
-  const handleClose = useCallback(() => {
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  const { handlePointerDown, handlePointerMove, handlePointerUp, setHeight } =
-    useBottomSheetDrag({
-      snapPoints,
-      isDraggingRef,
-      onHeightChange: handleHeightChange,
-    });
-
-  // Animate open/close
-  useEffect(() => {
-    if (isOpen) {
-      setSheetHeight(defaultSnap);
-      setHeight(defaultSnap);
-      onHeightChange(defaultSnap + HEADER_HEIGHT);
-    } else {
-      setSheetHeight(0);
-      setHeight(0);
-      onHeightChange(0);
-    }
-  }, [isOpen, defaultSnap, setHeight, onHeightChange]);
-
-  if (!isOpen) return null;
+  const handleOpenChange = (
+    open: boolean,
+    details: Drawer.Root.ChangeEventDetails,
+  ) => {
+    // An Escape that closes a menu, or lets go of a track, is meant for it.
+    const isForContent =
+      details.reason === 'escape-key' && details.event.defaultPrevented;
+    if (isForContent) details.allowPropagation();
+    if (isLocked || isForContent) details.cancel();
+    else onOpenChange(open);
+  };
 
   return (
-    <div
-      className="bottom-sheet"
-      style={{
-        height: totalHeight,
-        bottom: bottomInset,
-        transition: isDraggingRef.current ? 'none' : undefined,
-      }}
-    >
-      <div
-        className="bottom-sheet__header"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+    // In here instead of at the end of the page, where it would cover messages.
+    <div ref={setContainer}>
+      <Drawer.Root
+        open
+        onOpenChange={handleOpenChange}
+        modal={false}
+        disablePointerDismissal
+        snapPoints={snapPoints}
+        snapPoint={snapPoints[snap]}
+        onSnapPointChange={handleSnapPointChange}
       >
-        <div className="bottom-sheet__handle-bar" />
-        <div className="bottom-sheet__title-row">
-          <h2 className="bottom-sheet__title">{title}</h2>
-          <div className="bottom-sheet__history">
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Undo"
-              onClick={history.undo}
-              disabled={isLocked || !history.canUndo}
-            >
-              <Undo />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Redo"
-              onClick={history.redo}
-              disabled={isLocked || !history.canRedo}
-            >
-              <Redo />
-            </Button>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Close"
-            onClick={handleClose}
-            disabled={isLocked}
+        <Drawer.Portal container={container}>
+          <Drawer.Viewport
+            className="bottom-sheet-viewport"
+            style={{ bottom: bottomInset }}
           >
-            <X />
-          </Button>
-        </div>
-      </div>
-      <div className="bottom-sheet__content" style={{ height: sheetHeight }}>
-        {children}
-      </div>
+            <Drawer.Popup
+              className="bottom-sheet-popup"
+              style={getPosition(snapPoints, snap)}
+              initialFocus={opener !== null}
+              finalFocus={() => opener ?? false}
+            >
+              <div ref={measureRef} className="bottom-sheet">
+                <div className="bottom-sheet__header">
+                  <div className="bottom-sheet__handle-bar" />
+                  <div className="bottom-sheet__title-row">
+                    <Drawer.Title className="bottom-sheet__title">
+                      {title}
+                    </Drawer.Title>
+                    <div className="bottom-sheet__history">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Undo"
+                        onClick={history.undo}
+                        disabled={isLocked || !history.canUndo}
+                      >
+                        <Undo />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Redo"
+                        onClick={history.redo}
+                        disabled={isLocked || !history.canRedo}
+                      >
+                        <Redo />
+                      </Button>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Close"
+                      onClick={() => onOpenChange(false)}
+                      disabled={isLocked}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                </div>
+                {/* What is in here is scrolled and dragged itself. */}
+                <div
+                  className="bottom-sheet__content"
+                  data-base-ui-swipe-ignore=""
+                >
+                  {children}
+                </div>
+              </div>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
     </div>
   );
 };
 
-function getDefaultSnap(): number {
-  if (window.innerHeight < SMALL_SCREEN_BREAKPOINT) {
-    return SNAP_POINT_SMALL_PX;
-  }
-  return SNAP_POINT_PX;
+/**
+ * How much of it is below the screen. The library says so as well, but only
+ * after it has measured the panel, which is then drawn too high at first.
+ */
+function getPosition(snapPoints: SnapPoints, snap: Snap): CSSProperties {
+  const height = snapPoints.at(-1)!;
+  const hidden = height - snapPoints[snap];
+  return { height, '--snap-offset': `${hidden}px` } as CSSProperties;
+}
+
+/**
+ * What opened the panel, if that was a key. Only then does the focus move: after
+ * a tap, a text field in the panel would bring up the keyboard.
+ */
+function findKeyboardOpener(): HTMLElement | null {
+  const focused = document.activeElement;
+  const isByKey = focused?.matches('button:focus-visible') ?? false;
+  return isByKey ? (focused as HTMLElement) : null;
+}
+
+/** Reports how much of the screen it takes, also while it is dragged. */
+function useVisibleHeight(
+  usualHeight: number,
+  onHeightChange: (height: number) => void,
+) {
+  useLayoutEffect(() => {
+    onHeightChange(usualHeight);
+  }, [usualHeight, onHeightChange]);
+  useEffect(() => () => onHeightChange(0), [onHeightChange]);
+
+  return useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return;
+      const observer = new ResizeObserver(() => {
+        // Beyond its usual height, the sheet overlays the timeline.
+        onHeightChange(Math.min(element.offsetHeight, usualHeight));
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [usualHeight, onHeightChange],
+  );
+}
+
+function useSnapPoints(): SnapPoints {
+  const [snapPoints, setSnapPoints] = useState(getSnapPoints);
+  useEffect(() => {
+    const handleResize = () => setSnapPoints(getSnapPoints());
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+  return snapPoints;
+}
+
+function getSnapPoints(): SnapPoints {
+  const usual =
+    window.innerHeight < SMALL_SCREEN_BREAKPOINT
+      ? SNAP_POINT_SMALL_PX
+      : SNAP_POINT_PX;
+  const highest = Math.round(window.innerHeight * TOP_SNAP_RATIO);
+  return [HEADER_HEIGHT, usual + HEADER_HEIGHT, highest + HEADER_HEIGHT];
 }
 
 export default BottomSheet;

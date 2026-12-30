@@ -4,6 +4,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — Panels are on Base UI's drawer (a trial)
+
+**Decision:** `shared/bottomSheet/` was the last panel code of our own. Dragging, snapping, the quick swipe that closes, Escape and focus now come from `Drawer` in `@base-ui/react`. The owner approved a trial, so whether it stays is for them to judge on a phone.
+**Why not the others:** Radix has no drawer. Vaul, the best known one, has had no release since December 2024.
+**What stays ours:** Heights and header. The library moves the panel, and we make only the part in view the panel's height, so that its content can be scrolled to the end. The same height is told to the timeline.
+**Set on purpose:** Not modal, because the timeline is used beside it. Only the header drags it, because sliders and tracks in it are dragged themselves. The focus moves into it only if a key opened it.
+**Not moved:** The toolbar, which is pulled up to a second row, still uses `useBottomSheetDrag`.
+**Source:** Owner in the project chat, 2026-12-30.
+
 ## 2026-12-30 — One button, one look for "on", one name for each thing
 
 **Decision (the owner):** After a pass through the whole interface, what differed without a reason is made the same. All buttons are `shared/ui/button`, 44 px, at 40 % opacity when disabled, and filled in the colour of the text while they are switched on (`aria-pressed`) or have something open (`aria-expanded`).

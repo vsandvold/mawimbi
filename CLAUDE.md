@@ -63,7 +63,7 @@ Session defaults: **ground nontrivial work with `/kb read` before planning, and 
 - **React 19** with TypeScript 6, built with **Vite 8** (path alias `@` → `src/`)
 - **Tone.js 15** for audio engine (playback, transport, channels)
 - **@preact/signals-react** for service-layer state
-- **Tailwind CSS 4** + **shadcn/ui** components (Radix primitives) in `src/shared/ui/`; dark theme default via `ThemeProvider` (`shared/hooks/useTheme.tsx`); toasts via **sonner** (wrapped by `shared/message.ts`)
+- **Tailwind CSS 4** + **shadcn/ui** components (Radix primitives) in `src/shared/ui/`, panels on the drawer of **Base UI** (`shared/bottomSheet/`); dark theme default via `ThemeProvider` (`shared/hooks/useTheme.tsx`); toasts via **sonner** (wrapped by `shared/message.ts`)
 - **React Router 7** (library mode)
 - **@dnd-kit** for drag-and-drop track reordering in the Mixer
 - **ML**: `onnxruntime-web` + `essentia.js` (instrument classification), `@spotify/basic-pitch` (melody transcription), `@huggingface/transformers` Whisper (`onnx-community/whisper-base_timestamped`, lyrics transcription) — inference in Web Workers

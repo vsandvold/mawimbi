@@ -37,7 +37,7 @@ async function openMixer(page: Page) {
   await expect(page.locator('.channel').first()).toBeVisible();
   // The sheet slides in; the fader has to stand still to be dragged.
   await page
-    .locator('.bottom-sheet')
+    .locator('.bottom-sheet-popup')
     .evaluate((sheet) =>
       Promise.all(sheet.getAnimations().map((a) => a.finished)),
     );
