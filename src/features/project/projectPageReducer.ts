@@ -74,6 +74,13 @@ type SetInstrumentPayload = {
   instrument: InstrumentLabel;
 };
 
+// The user's own choice, which can be undone. `SET_INSTRUMENT` is what the
+// classification found. `null` is a track without one.
+type ChooseInstrumentPayload = {
+  trackId: TrackId;
+  instrument: InstrumentLabel | null;
+};
+
 // Background-computed like SET_INSTRUMENT, not user-authored: the rhythm
 // worker produces it and `useTempoSync` forwards it. Deliberately absent
 // from `reverseProjectAction` — undoing a user's own gesture must never step
@@ -161,6 +168,7 @@ type RenameProjectPayload = {
 // What a user or the agent can ask for. Plain data that goes through
 // `ProjectHistory.edit`, which checks it (spec 011, decision 1).
 export type EditCommand =
+  | [typeof CHOOSE_INSTRUMENT, ChooseInstrumentPayload]
   | [typeof DELETE_TRACK, DeleteTrackPayload]
   | [typeof MOVE_TRACK, MoveTrackPayload]
   | [typeof SET_TRACK_ORDER, SetTrackOrderPayload]
@@ -200,6 +208,7 @@ export const DELETE_TRACK = 'DELETE_TRACK';
 export const MOVE_TRACK = 'MOVE_TRACK';
 export const SET_TRACK_ORDER = 'SET_TRACK_ORDER';
 export const SET_INSTRUMENT = 'SET_INSTRUMENT';
+export const CHOOSE_INSTRUMENT = 'CHOOSE_INSTRUMENT';
 export const SET_TRACK_TEMPO = 'SET_TRACK_TEMPO';
 export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
 export const SET_TRACK_DURATION = 'SET_TRACK_DURATION';
@@ -240,6 +249,7 @@ export function projectReducer(
     case SET_TRACK_ORDER:
       return { ...state, tracks: orderTracks(state.tracks, action[1]) };
     case SET_INSTRUMENT:
+    case CHOOSE_INSTRUMENT:
       return setInstrument(state, action[1]);
     case SET_TRACK_TEMPO:
       return setTrackTempo(state, action[1]);
@@ -287,6 +297,15 @@ export function reverseProjectAction(
       );
       if (position === -1) return null;
       return [RESTORE_TRACK, { track: state.tracks[position], position }];
+    }
+    case CHOOSE_INSTRUMENT: {
+      const { trackId } = action[1];
+      const track = state.tracks.find((t) => t.trackId === trackId);
+      if (!track) return null;
+      return [
+        CHOOSE_INSTRUMENT,
+        { trackId, instrument: track.instrument ?? null },
+      ];
     }
     case MOVE_TRACK:
       return [
@@ -432,12 +451,14 @@ function createTrack(
 
 function setInstrument(
   state: ProjectState,
-  { trackId, instrument }: SetInstrumentPayload,
+  { trackId, instrument }: SetInstrumentPayload | ChooseInstrumentPayload,
 ): ProjectState {
   return {
     ...state,
     tracks: state.tracks.map((track) =>
-      track.trackId === trackId ? { ...track, instrument } : track,
+      track.trackId === trackId
+        ? { ...track, instrument: instrument ?? undefined }
+        : track,
     ),
   };
 }

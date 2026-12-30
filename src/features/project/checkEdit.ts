@@ -1,11 +1,13 @@
 import { type Boundaries } from '../tracks/boundaries';
 import { EVENT_UNITS } from '../tracks/eventUnit';
+import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import { selectConfidentTempo } from '../rhythm/tempo';
 import { checkClips } from './checkClips';
 import { EFFECT_ORDER } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
 import {
+  CHOOSE_INSTRUMENT,
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
@@ -89,6 +91,13 @@ export function checkEdit(
       return (
         checkTrack(state, command[1].trackId) ??
         checkBoundaries(command[1].boundaries)
+      );
+    case CHOOSE_INSTRUMENT:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        (command[1].instrument === null
+          ? null
+          : checkOneOf('instrument', command[1].instrument, INSTRUMENT_LABELS))
       );
     case DELETE_TRACK:
       return checkTrack(state, command[1].trackId);

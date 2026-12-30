@@ -6,6 +6,7 @@ import { checkEdit } from '../checkEdit';
 import ProjectHistory from '../ProjectHistory';
 import {
   ADD_TRACK,
+  CHOOSE_INSTRUMENT,
   COLOR_PALETTE,
   DELETE_TRACK,
   MOVE_TRACK,
@@ -92,6 +93,8 @@ const accepted: EditCommand[] = [
   [SET_TRACK_ECHO_SYNC, { trackId, subdivision: null }],
   // Turning it off needs no tempo.
   [SET_TRACK_ECHO_SYNC, { trackId: 'b', subdivision: null }],
+  [CHOOSE_INSTRUMENT, { trackId, instrument: 'drums' }],
+  [CHOOSE_INSTRUMENT, { trackId, instrument: null }],
   [SET_TRACK_UNIT, { trackId, unit: 'chord' }],
   [SET_TRACK_UNIT, { trackId, unit: null }],
   [SET_TRACK_BOUNDARIES, { trackId, boundaries: NO_CORRECTIONS }],
@@ -189,7 +192,10 @@ const refused: unknown[] = [
   [RENAME_PROJECT, { title: ' ' }],
   [RENAME_PROJECT, { title: 'x'.repeat(101) }],
   [RENAME_PROJECT, {}],
+  [CHOOSE_INSTRUMENT, { trackId, instrument: 'kazoo' }],
+  [CHOOSE_INSTRUMENT, { trackId }],
   // Unknown tracks
+  [CHOOSE_INSTRUMENT, { trackId: 'c', instrument: 'drums' }],
   [SET_TRACK_VOLUME, { trackId: 'c', volume: 50 }],
   [SET_TRACK_EFFECT, { trackId: 'c', effectId, amount: 50 }],
   [SET_TRACK_ECHO_SYNC, { trackId: 'c', subdivision: null }],

@@ -8,12 +8,6 @@ import { resetAllSignals } from '../../tracks/__tests__/testUtils';
 import { mockTrack } from '../../../testUtils';
 import Channel from '../Channel';
 
-const mockProjectDispatch = vi.fn();
-
-vi.mock('../../project/useProjectDispatch', () => ({
-  default: () => mockProjectDispatch,
-}));
-
 const mockProjectEdit = vi.fn();
 
 vi.mock('../../project/useProjectEdit', () => ({
@@ -63,10 +57,10 @@ it('renders mute/solo button with On title by default', () => {
   expect(getByTitle('On')).toBeInTheDocument();
 });
 
-it('renders move button', () => {
+it('renders a move button that does not look disabled', () => {
   const { getByTitle } = render(<Channel {...defaultProps} />);
 
-  expect(getByTitle('Move')).toBeInTheDocument();
+  expect(getByTitle('Move')).toBeEnabled();
 });
 
 it('cycles from on to solo on first click', () => {
@@ -345,7 +339,7 @@ it('sets title attribute with download progress', () => {
   expect(instrumentDiv).toHaveAttribute('title', 'Downloading model: 72%');
 });
 
-it('dispatches SET_INSTRUMENT when selecting an instrument from dropdown', async () => {
+it('makes choosing an instrument an edit, which can be undone', async () => {
   const user = userEvent.setup();
   mockGetClassification.mockReturnValue({ label: 'guitar', score: 0.85 });
   mockGetClassificationState.mockReturnValue('done');
@@ -359,8 +353,7 @@ it('dispatches SET_INSTRUMENT when selecting an instrument from dropdown', async
   const drumItem = await screen.findByText('Drums');
   await user.click(drumItem);
 
-  expect(mockProjectDispatch).toHaveBeenCalledWith([
-    'SET_INSTRUMENT',
-    { trackId: 'track-1', instrument: 'drums' },
+  expect(mockProjectEdit).toHaveBeenCalledWith([
+    ['CHOOSE_INSTRUMENT', { trackId: 'track-1', instrument: 'drums' }],
   ]);
 });

@@ -22,8 +22,8 @@ import {
 import { resolveInstrument } from '../classification/resolveInstrument';
 import { getTrackName } from '../classification/trackName';
 import { type Track } from '../tracks/types';
-import { SET_INSTRUMENT } from '../project/projectPageReducer';
-import useProjectDispatch from '../project/useProjectDispatch';
+import { CHOOSE_INSTRUMENT } from '../project/projectPageReducer';
+import useProjectEdit from '../project/useProjectEdit';
 import './Channel.css';
 import {
   getInstrumentDisplayName,
@@ -53,7 +53,7 @@ const Channel = ({
   dragHandleProps = {},
 }: ChannelProps) => {
   const { trackId, color } = track;
-  const dispatch = useProjectDispatch();
+  const edit = useProjectEdit();
 
   const {
     volume,
@@ -77,7 +77,7 @@ const Channel = ({
   const isClassifying = classificationState === 'classifying';
 
   const handleSelectInstrument = (label: InstrumentLabel) => {
-    dispatch([SET_INSTRUMENT, { trackId, instrument: label }]);
+    edit([[CHOOSE_INSTRUMENT, { trackId, instrument: label }]]);
   };
 
   const handleFocusPointerDown = (event: React.PointerEvent) => {
@@ -181,18 +181,15 @@ const Channel = ({
           onCancel={updateVolume}
         />
       </div>
-      <div className="channel__move" {...dragHandleProps}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="channel-button"
-          style={{ pointerEvents: 'none' }}
-          title="Move"
-          disabled
-        >
-          <GripVertical />
-        </Button>
-      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="channel-button channel__move"
+        title="Move"
+        {...dragHandleProps}
+      >
+        <GripVertical />
+      </Button>
     </div>
   );
 };
