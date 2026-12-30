@@ -277,7 +277,7 @@ test('the next project does not get the effects of the mix', async ({
     mixEffects: { ...dry, tone: 80 },
   });
   const openFromHome = async (title: string) => {
-    await page.getByText(title, { exact: true }).click();
+    await page.getByRole('button', { name: `Open ${title}` }).click();
     await expectTracks(page, 1);
     await page.getByTitle('Play').click();
   };
@@ -620,7 +620,7 @@ test.describe('by the drawer', () => {
 
     // What is selected stays, from one panel to the other.
     await page.getByTitle('Close').click();
-    await page.getByTitle('Show effects').click();
+    await page.getByTitle('Effects').click();
     await expectTrackInFocus(page, 'mix');
     await expectSelected(page, 'Section 2');
     for (const screen of [{ width: 568, height: 320 }, PHONE]) {

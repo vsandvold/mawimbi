@@ -52,37 +52,3 @@
   font-size: 15px;
   color: var(--foreground);
 }
-
-.settings__theme-options {
-  display: flex;
-  gap: 0;
-  background-color: var(--secondary);
-  border-radius: 8px;
-  padding: 2px;
-}
-
-.settings__theme-option {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--muted-foreground);
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.settings__theme-option:hover {
-  color: var(--foreground);
-}
-
-.settings__theme-option--active {
-  background-color: var(--accent);
-  color: var(--foreground);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}

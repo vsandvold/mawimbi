@@ -76,7 +76,6 @@ import { FINE_STEP_S } from './useTrackArranging';
 const LEAD_IN_BEATS = 2;
 /** Enough to hear how it goes on after a cut. */
 const AFTER_CUT_BEATS = 4;
-const MAX_AUDITION_BEATS = 16;
 const MESSAGE_KEY = 'edit-song';
 const ROUNDING = 1e-6;
 /** What `MovedByHand` knows a section of all tracks by. */
@@ -168,7 +167,6 @@ export function useSongEditing({
     const landing = rest ?? getRestingTime();
     restRef.current = landing;
     audition({
-      aloneTrackId: null,
       from: Math.max(0, span.start - LEAD_IN_BEATS * beat),
       to: span.end,
       landing,
@@ -526,13 +524,6 @@ export function useSongEditing({
     alignToBeat,
     canShiftSection: (direction: -1 | 1) => findBegin(direction) !== null,
     shiftSection,
-    listen: () => {
-      const longest = start + MAX_AUDITION_BEATS * beat;
-      listen(
-        { start, end: Math.min(end, longest) },
-        isAll ? null : getRest(part),
-      );
-    },
     remove,
     repeat: () => {
       if (!isAll) beginSectionAt(end);

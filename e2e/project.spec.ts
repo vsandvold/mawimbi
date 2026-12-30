@@ -14,7 +14,7 @@ test.describe('Project page', () => {
 
   test('back button navigates to the home page', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Create Project' }).click();
+    await page.getByText('New project').click();
     await expect(page).toHaveURL(
       /\/project\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
     );
@@ -33,13 +33,13 @@ test.describe('Project page', () => {
       page.getByText('Drop files here, or use the upload button below'),
     ).toBeVisible();
     await expect(page.getByTitle('Play')).toBeDisabled();
-    await expect(page.getByTitle('Show mixer')).toBeDisabled();
-    await expect(page.getByTitle('Show recording')).toBeEnabled();
+    await expect(page.getByTitle('Mixer')).toBeDisabled();
+    await expect(page.getByTitle('Recording')).toBeEnabled();
   });
 
   test('overflow menu shows fullscreen option', async ({ page }) => {
     await page.goto('/project/test-id');
     await page.locator('.overflow-button').click();
-    await expect(page.getByText('Enter Full Screen')).toBeVisible();
+    await expect(page.getByText('Enter full screen')).toBeVisible();
   });
 });

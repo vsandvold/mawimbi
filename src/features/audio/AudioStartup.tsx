@@ -13,7 +13,7 @@ const AudioStartup = () => {
     AudioService.startAudio()
       .then(() => console.log('audio is ready'))
       .catch(() => {
-        message('failed to start audio', {
+        message('Could not start the sound', {
           type: 'error',
           key: 'audio-startup',
         });

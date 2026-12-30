@@ -1,15 +1,15 @@
 import { LoaderCircle } from 'lucide-react';
-import './PageNotice.css';
+import PageNotice from '../../shared/layout/PageNotice';
 
 type ProjectLoadingProps = {
   trackCount: number;
 };
 
 const ProjectLoading = ({ trackCount }: ProjectLoadingProps) => (
-  <div className="page-notice page-notice--late" role="status">
+  <PageNotice role="status" isLate>
     <LoaderCircle className="animate-spin" aria-hidden />
     Loading {trackCount} {trackCount === 1 ? 'track' : 'tracks'}
-  </div>
+  </PageNotice>
 );
 
 export default ProjectLoading;

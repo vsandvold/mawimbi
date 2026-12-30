@@ -1,29 +1,27 @@
 import { expect, test } from './fixtures';
 
 test.describe('Home page', () => {
-  test('displays title and Create Project button, navigates to project', async ({
+  test('displays title and New project button, navigates to project', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Mawimbi' })).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Create Project' }),
-    ).toBeVisible();
+    await expect(page.getByText('New project')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Create Project' }).click();
+    await page.getByText('New project').click();
     await expect(page).toHaveURL(
       /\/project\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
     );
   });
 
   for (const theme of ['Light', 'Dark'])
-    test(`Create Project can be read in the ${theme.toLowerCase()} theme`, async ({
+    test(`New project can be read in the ${theme.toLowerCase()} theme`, async ({
       page,
     }) => {
       await page.goto('/settings');
-      await page.getByRole('button', { name: theme }).click();
+      await page.getByRole('radio', { name: theme }).click();
       await page.goto('/');
-      const button = page.getByRole('button', { name: 'Create Project' });
+      const button = page.getByText('New project');
       // The text beside it has the same card behind it, and is meant to be read.
       const plain = page.getByRole('button', { name: 'Open project file' });
       const readColor = (element: Element) => getComputedStyle(element).color;

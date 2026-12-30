@@ -177,7 +177,7 @@ The council was held inline with the lenses architect, adversary, simplicity, pr
 > **Decision:** Edit and Effects have the same three rows: where one is, what can be done, and four sliders. One tap goes from one to the other, and the selection stays.
 
 1. **Where:** ‹, the path (track, section, phrase, note), ›. Each step of the path can be tapped, which glides there in 0.2 s.
-2. **What:** Edit or Effects, and in Edit also Hear it, Remove (or Restore), Repeat and "…".
+2. **What:** Edit or Effects, and in Edit also Alone (until 2026-12-30 Hear it), Remove (or Restore), Repeat and "…".
 3. **Sliders in Edit:** Pitch (±12 semitones), Length (50 to 200 %), Volume (−24 to +9 dB), Time (±4 beats). **In Effects:** Crush, Tone, Echo, Space. Echo keeps its choice of note lengths. The pitch of a whole track moves from the effects sheet to Edit, because it changes the source.
 
 - **"…" holds what is used less:** Split, Join, Fade in, Fade out, Copy to, Move to, Begin here, End here, On the beat, Alone. Copy to and Move to work as today: go there, then confirm.

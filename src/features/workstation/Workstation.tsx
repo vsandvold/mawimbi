@@ -272,8 +272,6 @@ const Workstation = (props: WorkstationProps) => {
         </div>
       </div>
       <ToolbarBottomSheet
-        isMixerOpen={isMixerOpen}
-        isLyricsOpen={isLyricsOpen}
         isEffectsOpen={isEffectsOpen}
         isEditOpen={isEditOpen}
         isRecordingOpen={isRecordingOpen}

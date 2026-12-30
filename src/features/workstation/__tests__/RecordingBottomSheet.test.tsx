@@ -116,24 +116,24 @@ it('renders the mic level meter', () => {
   expect(getByTestId('mic-level-meter')).toBeInTheDocument();
 });
 
-it('shows "Enable monitoring" when monitoring is off', () => {
+it('shows that monitoring is off', () => {
   const { getByTitle } = render(<RecordingBottomSheet {...defaultProps} />);
 
-  expect(getByTitle('Enable monitoring')).toBeInTheDocument();
+  expect(getByTitle('Hear yourself')).toHaveAttribute('aria-pressed', 'false');
 });
 
-it('shows "Disable monitoring" when monitoring is on', () => {
+it('shows that monitoring is on', () => {
   const { getByTitle } = render(
     <RecordingBottomSheet {...defaultProps} isMonitoring={true} />,
   );
 
-  expect(getByTitle('Disable monitoring')).toBeInTheDocument();
+  expect(getByTitle('Hear yourself')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('calls onToggleMonitoring when the monitor toggle is clicked', () => {
   const { getByTitle } = render(<RecordingBottomSheet {...defaultProps} />);
 
-  fireEvent.click(getByTitle('Enable monitoring'));
+  fireEvent.click(getByTitle('Hear yourself'));
 
   expect(mockOnToggleMonitoring).toHaveBeenCalledOnce();
 });

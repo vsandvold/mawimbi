@@ -83,7 +83,7 @@ test('a phrase repeats in time, without a gap @webkit', async ({ page }) => {
     loop.evaluate((element) => getComputedStyle(element).backgroundColor);
   const off = await getBackground();
   await loop.click();
-  expect(await getBackground()).not.toBe(off);
+  await expect.poll(getBackground).not.toBe(off);
   await page.getByTitle('Play', { exact: true }).click();
   const take = await recordOutput(page);
   await page.waitForTimeout(3.4 * PHRASE_S * 1000);

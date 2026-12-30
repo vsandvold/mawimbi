@@ -139,31 +139,31 @@ it('shows Solo title when soloed', () => {
   expect(getByTitle('Solo')).toBeInTheDocument();
 });
 
-it('applies active style when muted', () => {
+it('is switched on when muted', () => {
   const signals = trackService.getSignals('track-1')!;
   signals.mute.value = true;
 
   const { getByTitle } = render(<Channel {...defaultProps} />);
 
   const button = getByTitle('Muted').closest('button');
-  expect(button).toHaveClass('channel-button--active');
+  expect(button).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('applies active style when soloed', () => {
+it('is switched on when soloed', () => {
   const signals = trackService.getSignals('track-1')!;
   signals.solo.value = true;
 
   const { getByTitle } = render(<Channel {...defaultProps} />);
 
   const button = getByTitle('Solo').closest('button');
-  expect(button).toHaveClass('channel-button--active');
+  expect(button).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('does not apply active style when on', () => {
+it('is not switched on when the track plays normally', () => {
   const { getByTitle } = render(<Channel {...defaultProps} />);
 
   const button = getByTitle('On').closest('button');
-  expect(button).not.toHaveClass('channel-button--active');
+  expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
 it('applies inverted style when channel is muted via signal', () => {

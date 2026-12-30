@@ -45,7 +45,7 @@ test.describe('dark theme properties', () => {
     await page.goto('/project/test-id');
 
     // Toolbar buttons use custom white color, not default link blue
-    const button = page.locator('.toolbar-sheet .button').first();
+    const button = page.locator('.toolbar-sheet button').first();
     await expect(button).toBeVisible();
     const buttonColor = await button.evaluate(
       (el) => window.getComputedStyle(el).color,
@@ -53,7 +53,7 @@ test.describe('dark theme properties', () => {
     expect(buttonColor).not.toBe('rgb(22, 104, 220)');
 
     // Floating back button is visible
-    const backButton = page.locator('.floating-back-button');
+    const backButton = page.locator('.back-button');
     await expect(backButton).toBeVisible();
 
     // Channel items are vertically centered
@@ -61,7 +61,7 @@ test.describe('dark theme properties', () => {
     await fileInput.setInputFiles(SHORT_AUDIO);
     await expectTracks(page, 1);
 
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toHaveCount(1);
 
     const channel = page.locator('.channel').first();

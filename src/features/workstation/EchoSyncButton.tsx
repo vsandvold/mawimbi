@@ -1,4 +1,4 @@
-import classNames from 'classnames';
+import { Button } from '../../shared/ui/button';
 import { selectConfidentTempo } from '../rhythm/tempo';
 import {
   ECHO_DELAY_SECONDS,
@@ -30,15 +30,16 @@ const EchoSyncButton = ({ track }: { track: Track }) => {
   const next = CHOICES[(CHOICES.indexOf(chosen) + 1) % CHOICES.length];
   const { glyph, name } = describe(chosen);
   return (
-    <button
-      type="button"
-      className={classNames('echo-sync', { 'echo-sync--on': chosen !== null })}
+    <Button
+      variant="outline"
+      className="echo-sync"
+      aria-pressed={chosen !== null}
       aria-label={`Echo delay: ${name}`}
       title={`Echo delay: ${name}`}
       onClick={() => setEchoSubdivision(next)}
     >
       {glyph}
-    </button>
+    </Button>
   );
 };
 

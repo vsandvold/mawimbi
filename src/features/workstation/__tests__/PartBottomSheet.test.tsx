@@ -174,7 +174,7 @@ describe('The whole mix', () => {
       mockTrack({ trackId: 'track-1', tempo: { bpm: 120, confidence: 4 } }),
     ]);
     goToMix();
-    expect(screen.getByRole('status')).toHaveTextContent('Whole song');
+    expect(screen.getByRole('status')).toHaveTextContent('Whole mix');
     expect(screen.queryByTitle(/^Echo delay/)).toBeNull();
   });
 

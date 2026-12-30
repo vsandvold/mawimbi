@@ -365,7 +365,7 @@ test.describe('in a project', () => {
     await expect(status(page)).toContainText('changing…');
 
     await page.getByRole('link', { name: 'Back' }).click();
-    await page.getByRole('button', { name: 'New project' }).click();
+    await page.getByTitle('New project').click();
     await uploadAudioFile(
       page,
       makeWavFixture([{ kind: 'tone', seconds: 30, frequencyHz: 1000 }]),

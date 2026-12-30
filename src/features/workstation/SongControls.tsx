@@ -81,8 +81,6 @@ const SongControls = ({
           />
         ) : (
           <DrawerActions
-            canListen={!isEmpty}
-            onListen={editing.listen}
             canRemove={!isEmpty && !isAll}
             onRemove={editing.remove}
             canRepeat={!isEmpty}
@@ -99,7 +97,7 @@ const SongControls = ({
           placing
             ? `To ${formatPosition(editing.placeTime)}`
             : isAll
-              ? 'Whole song'
+              ? 'Whole mix'
               : `Section ${editing.sectionNumber}`
         }
         detail={

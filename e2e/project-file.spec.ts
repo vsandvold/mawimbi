@@ -141,7 +141,7 @@ test('a project sounds the same in a browser that has never seen it', async ({
   await ensureAudioContextRunning(page);
   await recordAudio(page, { expectedTrackCount: 6 });
   await expect(page.getByText('Recording stopped')).toBeVisible();
-  await page.getByTitle('Hide recording').click();
+  await page.getByTitle('Recording').click();
   const before = await getProject(page);
 
   const original = await exportMix(page);
@@ -601,7 +601,7 @@ test('a file with crush and tone on parts opens and sounds as it did', async ({
 });
 
 async function deleteFromList(page: Page, project: Locator) {
-  await project.getByLabel('Delete project').click();
+  await project.getByTitle('Delete project').click();
   const dialog = page.getByRole('alertdialog');
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   // It fades out, and would catch the next click.

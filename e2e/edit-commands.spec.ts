@@ -33,7 +33,7 @@ async function uploadQuietTone(page: Page) {
 }
 
 async function openMixer(page: Page) {
-  await page.getByTitle('Show mixer').click();
+  await page.getByTitle('Mixer').click();
   await expect(page.locator('.channel').first()).toBeVisible();
   // The sheet slides in; the fader has to stand still to be dragged.
   await page

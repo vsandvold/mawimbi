@@ -52,7 +52,7 @@ export const useExportMix = (getState: () => ProjectState) => {
       const mixTracks = toMixTracks(tracks, trackService);
       if (isClosedRef.current) return;
       if (mixTracks.length === 0) {
-        message('There is nothing to export.', {
+        message('There is nothing to export', {
           type: 'info',
           key: MESSAGE_KEY,
         });
@@ -76,7 +76,7 @@ export const useExportMix = (getState: () => ProjectState) => {
     } catch (error) {
       console.warn('[export] Could not export the mix', error);
       if (isClosedRef.current) return;
-      message('Could not export the mix.', { type: 'error', key: MESSAGE_KEY });
+      message('Could not export the mix', { type: 'error', key: MESSAGE_KEY });
     } finally {
       isBusyRef.current = false;
       setIsExporting(false);

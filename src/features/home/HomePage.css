@@ -116,7 +116,15 @@
   justify-content: space-between;
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
-  cursor: pointer;
+  position: relative;
+}
+
+/* The whole row belongs to the button, so that it is one control, for a finger
+   as for the keyboard. */
+.home__project-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .home__project-meta {

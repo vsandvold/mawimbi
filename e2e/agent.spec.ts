@@ -467,7 +467,7 @@ for (const [name, answer, sentence] of FAILURES) {
     await expect(field(page)).toHaveValue('Guitar down');
 
     await page.getByTitle('Close').click();
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     const fader = page.getByRole('slider').first();
     const before = await fader.getAttribute('aria-valuenow');
     await fader.press('ArrowLeft');
@@ -589,7 +589,7 @@ test('nothing changes after the project is left during a request', async ({
   await openProject(page);
   const finish = await askWithoutAnswer(page);
 
-  await page.locator('.floating-back-button').click();
+  await page.locator('.back-button').click();
   await expect(page).toHaveURL('/');
   await finish();
   await page.goto(PROJECT_URL);
@@ -603,14 +603,13 @@ test('nothing changes after recording is armed during a request', async ({
   await openProject(page);
   const finish = await askWithoutAnswer(page);
 
-  await page.getByTitle('Show recording').click();
+  await page.getByTitle('Recording').click();
   await page.getByTitle('Record', { exact: true }).click();
   await finish();
   await page.getByTitle('Stop').click({ timeout: COUNT_IN_TIMEOUT_MS });
   // The take is a track of its own.
   await expectTracks(page, 3);
-  const hideRecording = page.getByTitle('Hide recording');
-  if (await hideRecording.isVisible()) await hideRecording.click();
+  await page.locator('.bottom-sheet').getByTitle('Close').click();
   await openSheet(page);
 
   await expect(sheet(page)).toContainText('Stopped.');

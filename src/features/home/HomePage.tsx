@@ -109,11 +109,11 @@ const HomePage = () => {
               <div className="home__header-actions">
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   onClick={handleCreate}
-                  aria-label="New project"
+                  title="New project"
                 >
-                  <Plus size={20} />
+                  <Plus />
                 </Button>
                 {/* No `accept`: iOS greys out endings it does not know. */}
                 <input
@@ -124,12 +124,12 @@ const HomePage = () => {
                 />
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   onClick={chooseFile}
                   disabled={isOpening}
-                  aria-label="Open project file"
+                  title="Open project file"
                 >
-                  <FileInput size={18} />
+                  <FileInput />
                 </Button>
                 <SettingsButton />
               </div>

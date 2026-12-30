@@ -2,7 +2,6 @@ import {
   ArrowLeftToLine,
   ArrowRightToLine,
   Copy,
-  Headphones,
   Magnet,
   Merge,
   MoveHorizontal,
@@ -29,6 +28,7 @@ import PartSliders from './PartSliders';
 import PlaceStepper from './PlaceStepper';
 import PlacingControls from './PlacingControls';
 import SectionShift from './SectionShift';
+import { useAlone } from './useAlone';
 import { useNoteEditing } from './useNoteEditing';
 
 /** Two or three names say what a chord is. More do not fit. */
@@ -79,12 +79,13 @@ const NoteControls = ({
     track,
     beats,
     isOnBeat,
-    isAlone,
     movedByHand,
     isHoldable: drawer === 'edit',
     onGoTo,
   });
   const { isRemoved, isEditable, arranging } = editing;
+  // Only Edit has the button, so only there can one see why the rest is silent.
+  useAlone(track.trackId, isAlone && drawer === 'edit');
   const { width } = editing.extent;
   const { placing } = arranging;
   const isEffects = drawer === 'effects';
@@ -101,8 +102,8 @@ const NoteControls = ({
           />
         ) : (
           <DrawerActions
-            canListen={isEditable}
-            onListen={editing.listen}
+            isAlone={isAlone}
+            onAloneChange={(isAlone) => onChange({ isAlone })}
             isRemoved={isRemoved}
             canRemove={isEditable}
             onRemove={editing.remove}
@@ -153,8 +154,6 @@ const NoteControls = ({
       ) : isMoreOpen ? (
         <MoreActions
           editing={editing}
-          isAlone={isAlone}
-          onAloneChange={(isAlone) => onChange({ isAlone })}
           isOnBeat={isOnBeat}
           onOnBeatChange={onOnBeatChange}
           hasBeat={hasBeat}
@@ -179,8 +178,6 @@ type Editing = ReturnType<typeof useNoteEditing>;
 
 type MoreActionsProps = {
   editing: Editing;
-  isAlone: boolean;
-  onAloneChange: (isAlone: boolean) => void;
   isOnBeat: boolean;
   onOnBeatChange: (isOnBeat: boolean) => void;
   hasBeat: boolean;
@@ -189,8 +186,6 @@ type MoreActionsProps = {
 /** In the same places, but where a whole track begins and ends, a section does. */
 const MoreActions = ({
   editing,
-  isAlone,
-  onAloneChange,
   isOnBeat,
   onOnBeatChange,
   hasBeat,
@@ -268,13 +263,6 @@ const MoreActions = ({
           />
         </>
       )}
-      <ToggleButton
-        label="Alone"
-        title="Hear this track alone"
-        icon={<Headphones />}
-        isOn={isAlone}
-        onClick={() => onAloneChange(!isAlone)}
-      />
     </div>
   );
 };

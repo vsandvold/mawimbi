@@ -19,7 +19,6 @@ import {
   select,
   expectKind,
   readSelection,
-  stopListening,
   tap,
   waitForRest,
 } from './helpers/editSheet';
@@ -78,7 +77,7 @@ test('opening, changing and closing the drawer moves neither time nor zoom', asy
     for (const change of [
       () => openSheet(page),
       () => page.getByTitle('Close').click(),
-      () => page.getByTitle('Show effects').click(),
+      () => page.getByTitle('Effects').click(),
       () => page.getByTitle('Close').click(),
     ]) {
       await change();
@@ -345,14 +344,7 @@ test('a phrase that becomes longer moves neither the view nor the selection', as
 
   await tap(page, 'Longer');
   await expect.poll(() => isPlaying(page)).toBe(true);
-  await stopListening(page);
-  await seekAndDraw(page, before.time);
-  await expectSelected(page, 'Phrase 5 of 24');
-  expect((await readView(page)).travel).toBe(before.travel);
-
   // Heard to its end, it goes back to where it was.
-  await page.getByTitle('Hear it').click();
-  await expect.poll(() => isPlaying(page)).toBe(true);
   await expect.poll(() => isPlaying(page), { timeout: 15_000 }).toBe(false);
   await waitForRest(page);
   const after = await readView(page);
@@ -426,7 +418,7 @@ async function expectAtEnd(page: Page): Promise<number> {
 
 /** The mix is what a project opens with. */
 async function openPanelAtMix(page: Page): Promise<void> {
-  await page.getByTitle('Edit notes').click();
+  await page.getByTitle('Edit', { exact: true }).click();
   await expect(page.locator('.edit-sheet')).toBeVisible();
 }
 

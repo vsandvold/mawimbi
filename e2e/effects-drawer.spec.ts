@@ -159,7 +159,7 @@ test.describe('The whole mix', () => {
     await expectTracks(page);
     await dismissFullscreenOverlay(page);
     // A project opens with it.
-    await page.getByTitle('Show effects').click();
+    await page.getByTitle('Effects').click();
     await expectTrackInFocus(page, 'mix');
     await select(page, 'Mix');
     expect(await readEffect(page, 'Echo')).toBe(echo);
@@ -188,7 +188,7 @@ test('Edit and Effects are panels of their own, and the picture does not move', 
   await panel.getByTitle('Close').click();
   await expect(panel).toHaveCount(0);
   expect(await measure()).toEqual(before);
-  await page.getByTitle('Edit notes').click();
+  await page.getByTitle('Edit').click();
   await expect(title).toHaveText('Edit');
   await expect(panel.getByRole('button', { name: 'Effects' })).toHaveCount(0);
   expect(await measure()).toEqual(before);

@@ -111,24 +111,9 @@
 }
 
 .track-switcher__button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   width: 56px;
-  height: 48px;
-  border: none;
-  background: none;
-  color: inherit;
-  opacity: 0.8;
   pointer-events: auto;
   touch-action: none;
-  cursor: pointer;
-}
-
-.track-switcher__button:disabled {
-  opacity: 0.25;
-  cursor: default;
 }
 
 .track-switcher__icon {
@@ -152,7 +137,6 @@
 
   .track-switcher__button {
     width: 44px;
-    height: 44px;
   }
 
   .track-switcher__icon {

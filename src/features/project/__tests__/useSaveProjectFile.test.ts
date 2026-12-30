@@ -124,7 +124,7 @@ it('reports a failure, and can be used again', async () => {
   await act(() => result.current.saveProjectFile());
   expect(saveFile).not.toHaveBeenCalled();
   expect(message).toHaveBeenLastCalledWith(
-    'Could not save the project file.',
+    'Could not save the project file',
     expect.objectContaining({ type: 'error' }),
   );
   await act(() => result.current.saveProjectFile());

@@ -1,11 +1,9 @@
 .zoom-controls {
   position: absolute;
-  right: 16px;
-  /* Above the floating toolbar, which stands on the drawer. */
-  bottom: 72px;
+  left: 16px;
+  /* Clear of the track buttons at the right, and above what Edit and Effects say. */
+  bottom: 60px;
   display: none;
-  flex-direction: column;
-  gap: 4px;
   z-index: 2;
 }
 
@@ -13,9 +11,4 @@
   .zoom-controls {
     display: flex;
   }
-}
-
-.zoom-controls__button {
-  width: 32px;
-  height: 32px;
 }

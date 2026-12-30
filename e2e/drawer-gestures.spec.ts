@@ -29,7 +29,7 @@ import {
 import { openEffects, openSheet } from './helpers/editSheet';
 
 const PROJECT = { id: 'drawer-gestures', title: 'Drawer gestures' };
-const DRAWERS = { effects: 'Show effects', edit: 'Edit notes' };
+const DRAWERS = { effects: 'Effects', edit: 'Edit' };
 /** At the newest track. */
 const OPEN = { effects: openEffects, edit: openSheet };
 const FULL_LIGHT = 0.9;

@@ -21,14 +21,14 @@ export type Sound = { samples: Float32Array; sampleRate: number };
 
 /** At a track. A project opens with the mix, and then it is the newest one. */
 export async function openSheet(page: Page): Promise<void> {
-  await page.getByTitle('Edit notes').click();
+  await page.getByTitle('Edit').click();
   await expect(page.locator('.edit-sheet')).toBeVisible();
   await leaveMix(page);
 }
 
 /** The same for the panel Effects. It opens on the part in view. */
 export async function openEffects(page: Page): Promise<void> {
-  await page.getByTitle('Show effects').click();
+  await page.getByTitle('Effects').click();
   await expect(page.locator('.effects-drawer')).toBeVisible();
   await leaveMix(page);
 }
@@ -72,7 +72,6 @@ const MORE = [
   'End here',
   'Section earlier',
   'Section later',
-  'Alone',
 ];
 
 /** A button by its name, or a small change by a slider. One edit for each. */
@@ -148,7 +147,7 @@ const NAMES: Record<Kind, RegExp> = {
   Phrase: /^Phrase \d/,
   Section: /^Section \d/,
   Track: /^Whole track$/,
-  Mix: /^Whole song$/,
+  Mix: /^Whole mix$/,
 };
 /** A part rests with its end at the beam. As in `getRest`. */
 const BEFORE_END_S = 0.04;

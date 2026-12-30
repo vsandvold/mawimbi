@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '../ui/button';
 import useLogService from './useLogService';
 import type { LogLevel } from './LogService';
 import './LogOverlay.css';
@@ -36,10 +38,14 @@ const LogOverlay = (props: LogOverlayProps) => {
   return (
     <div className="log-overlay">
       <div className="log-overlay-header">
-        <span>Logs ({entries.length})</span>
+        <h2 className="log-overlay-title">Logs</h2>
         <div className="log-overlay-actions">
-          <button onClick={clear}>Clear</button>
-          <button onClick={onClose}>Close</button>
+          <Button variant="outline" onClick={clear}>
+            Clear
+          </Button>
+          <Button variant="ghost" size="icon" title="Close" onClick={onClose}>
+            <X />
+          </Button>
         </div>
       </div>
       {status}

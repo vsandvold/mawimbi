@@ -10,12 +10,12 @@ import { expectTracks } from './helpers/stringMode';
 const HEADER_PX = 56;
 /** The button in the toolbar, and the name of the panel. */
 const PANELS = [
-  ['Show mixer', 'Mixer'],
-  ['Show lyrics', 'Lyrics'],
-  ['Edit notes', 'Edit'],
-  ['Show effects', 'Effects'],
+  ['Mixer', 'Mixer'],
+  ['Lyrics', 'Lyrics'],
+  ['Edit', 'Edit'],
+  ['Effects', 'Effects'],
   ['Ask for a change', 'Ask for a change'],
-  ['Show recording', 'Recording'],
+  ['Recording', 'Recording'],
 ];
 
 for (const { size, content } of [
@@ -59,7 +59,7 @@ for (const [width, height] of [
     await uploadAudioFile(page, LONG_AUDIO);
     await expectTracks(page);
     await dismissFullscreenOverlay(page);
-    await page.getByTitle('Show effects').click();
+    await page.getByTitle('Effects').click();
     const parts = ['Track above', 'Track below'].map((title) =>
       page.getByTitle(title),
     );

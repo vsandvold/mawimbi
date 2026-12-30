@@ -1,7 +1,7 @@
 .channel {
   display: flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: 0 8px;
   transition: background-color 0.1s;
 }
 
@@ -10,11 +10,11 @@
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  width: 40px;
+  width: 44px;
   font-size: 16px;
   color: rgba(0, 0, 0, 0.65);
   background-color: rgba(0, 0, 0, 0.35);
-  margin: -4px 8px -4px -8px;
+  margin: 0 8px 0 -8px;
   border: none;
   padding: 0;
   cursor: pointer;
@@ -62,85 +62,25 @@
   touch-action: none;
 }
 
-/* Channel button */
-.channel-button,
-.channel-button:hover,
-.channel-button:disabled {
-  color: rgba(0, 0, 0, 0.65);
-  border-radius: 6px;
-  transition: initial;
+/* In the colour that can be read on the track's own. */
+.channel-button {
+  --ink: rgba(0, 0, 0, 0.8);
+  --paper: white;
+  color: var(--ink);
 }
 
-.channel-button:focus {
-  color: rgba(0, 0, 0, 1);
+.channel--inverted .channel-button {
+  --ink: rgba(255, 255, 255, 0.85);
+  --paper: black;
 }
 
-.channel-button:active {
-  color: rgba(0, 0, 0, 1);
-  border: 1px solid #000000;
+.channel-button:hover {
+  background-color: rgba(128, 128, 128, 0.25);
 }
 
-.channel-button--active,
-.channel-button--active:focus {
-  color: rgba(0, 0, 0, 0.65);
-  border: 1px solid rgba(0, 0, 0, 0.65);
-}
-
-.channel-button--active:active {
-  color: rgba(0, 0, 0, 1);
-  border: 1px solid rgba(0, 0, 0, 1);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  /* Style button hover on desktop devices only. */
-  .channel-button:hover,
-  .channel-button:hover:focus {
-    color: rgba(0, 0, 0, 1);
-  }
-
-  .channel-button--active:hover,
-  .channel-button--active:hover:focus {
-    border: 1px solid rgba(0, 0, 0, 1);
-  }
-}
-
-.channel--inverted .channel-button,
-.channel--inverted .channel-button:hover,
-.channel--inverted .channel-button:disabled {
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.channel--inverted .channel-button:focus {
-  color: rgba(255, 255, 255, 1);
-}
-
-.channel--inverted .channel-button:active {
-  color: rgba(255, 255, 255, 1);
-  border: 1px solid rgba(255, 255, 255, 1);
-}
-
-.channel--inverted .channel-button--active,
-.channel--inverted .channel-button--active:focus {
-  color: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-}
-
-.channel--inverted .channel-button--active:active {
-  color: rgba(255, 255, 255, 1);
-  border: 1px solid rgba(255, 255, 255, 1);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  /* Style button hover on desktop devices only. */
-  .channel--inverted .channel-button:hover,
-  .channel--inverted .channel-button:hover:focus {
-    color: rgba(255, 255, 255, 1);
-  }
-
-  .channel--inverted .channel-button--active:hover,
-  .channel--inverted .channel-button--active:hover:focus {
-    border: 1px solid rgba(255, 255, 255, 1);
-  }
+.channel-button[aria-pressed='true'] {
+  background-color: var(--ink);
+  color: var(--paper);
 }
 
 /* Channel slider */

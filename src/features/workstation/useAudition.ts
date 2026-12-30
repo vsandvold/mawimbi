@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlaybackService } from '../playback/usePlaybackService';
-import { type TrackId } from '../tracks/types';
-import { useTrackService } from '../tracks/useTrackService';
 
 /** Fine enough to stop between two notes. */
 const CHECK_MS = 20;
 
 type Audition = {
-  /** The only track to be heard, or `null` for the mix. */
-  aloneTrackId: TrackId | null;
   /** `null` to go on from where it is. */
   from: number | null;
   to: number;
@@ -24,7 +20,6 @@ type Audition = {
  */
 export function useAudition(onSeekTo: (time: number) => void) {
   const playback = usePlaybackService();
-  const { setAlone } = useTrackService();
   const [isAuditioning, setIsAuditioning] = useState(false);
   const stopRef = useRef<((landing: 'return' | 'stay') => void) | null>(null);
   const onCloseRef = useRef<'return' | 'stay'>('return');
@@ -32,10 +27,9 @@ export function useAudition(onSeekTo: (time: number) => void) {
   onSeekToRef.current = onSeekTo;
 
   const audition = useCallback(
-    ({ aloneTrackId, from, to, landing, onClose = 'return' }: Audition) => {
+    ({ from, to, landing, onClose = 'return' }: Audition) => {
       stopRef.current?.('stay');
       onCloseRef.current = onClose;
-      setAlone(aloneTrackId);
       if (from !== null) {
         playback.pause();
         onSeekToRef.current(from);
@@ -58,7 +52,6 @@ export function useAudition(onSeekTo: (time: number) => void) {
           playback.pause();
           onSeekToRef.current(landing);
         }
-        setAlone(null);
       };
       stopRef.current = stop;
       setIsAuditioning(true);

@@ -42,12 +42,12 @@ async function openProject(page: Page) {
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByTitle('New project').click();
   await ensureAudioContextRunning(page);
 }
 
 async function startCountIn(page: Page) {
-  await page.getByTitle('Show recording').click();
+  await page.getByTitle('Recording').click();
   await page.getByTitle('Record', { exact: true }).click();
   await expect(page.locator('.count-in')).toBeVisible({
     timeout: COUNT_IN_TIMEOUT_MS,
@@ -111,7 +111,7 @@ test.describe('Leaving a project while recording', () => {
     await expect.poll(() => countLiveMicrophones(page)).toBe(0);
 
     // The next project starts clean, and can record.
-    await page.getByRole('button', { name: 'New project' }).click();
+    await page.getByTitle('New project').click();
     await startTake(page);
     await page.getByTitle('Stop').click();
     await expectTracks(page, 1);
@@ -129,7 +129,7 @@ test.describe('Leaving a project while recording', () => {
 
   test('the warning shows in full screen', async ({ page }) => {
     await page.getByRole('button', { name: 'More' }).click();
-    await page.getByText('Enter Full Screen').click();
+    await page.getByText('Enter full screen').click();
     await expect
       .poll(() => page.evaluate(() => Boolean(document.fullscreenElement)))
       .toBe(true);

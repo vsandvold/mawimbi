@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  Fragment,
+  memo,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { Toolbar } from 'radix-ui';
 import { arrangeLyrics } from '../arrange/arrangeTimes';
 import { useClassificationService } from '../classification/useClassificationService';
 import { resolveInstrument } from '../classification/resolveInstrument';
@@ -190,7 +199,7 @@ const TrackAction = ({ state, onClick }: TrackActionProps) => {
 
   if (state === 'error') {
     return (
-      <Button variant="outline" size="sm" onClick={onClick}>
+      <Button variant="outline" onClick={onClick}>
         Retry
       </Button>
     );
@@ -202,7 +211,7 @@ const TrackAction = ({ state, onClick }: TrackActionProps) => {
 
   // idle
   return (
-    <Button variant="outline" size="sm" onClick={onClick}>
+    <Button variant="outline" onClick={onClick}>
       Transcribe
     </Button>
   );
@@ -268,7 +277,11 @@ const TrackContent = ({
       );
     }
     return (
-      <div className="lyrics-bottom-sheet__segments">
+      // One stop for Tab. The arrow keys go from word to word.
+      <Toolbar.Root
+        className="lyrics-bottom-sheet__segments"
+        aria-label="Words"
+      >
         {lines.map((segment, index) => (
           <SegmentPhrases
             key={index}
@@ -278,7 +291,7 @@ const TrackContent = ({
             onSeekTo={onSeekTo}
           />
         ))}
-      </div>
+      </Toolbar.Root>
     );
   }
 
@@ -317,14 +330,14 @@ function groupWordsIntoPhrases(
   return phrases;
 }
 
-function wordClassName(word: TranscriptionWord, transportTime: number): string {
-  const base = 'lyrics-bottom-sheet__word';
-  const isActive = transportTime >= word.start && transportTime < word.end;
-  const isPlayed = transportTime > word.start;
+type WordState = 'ahead' | 'active' | 'played';
 
-  if (isActive) return `${base} ${base}--active`;
-  if (isPlayed) return `${base} ${base}--played`;
-  return base;
+function getWordState(
+  { start, end }: TranscriptionWord,
+  transportTime: number,
+): WordState {
+  if (transportTime >= start && transportTime < end) return 'active';
+  return transportTime > start ? 'played' : 'ahead';
 }
 
 type SegmentPhrasesProps = {
@@ -340,7 +353,7 @@ const SegmentPhrases = ({
   trackColor,
   onSeekTo,
 }: SegmentPhrasesProps) => {
-  const activeWordRef = useRef<HTMLSpanElement>(null);
+  const activeWordRef = useRef<HTMLButtonElement>(null);
 
   // Auto-scroll to keep the active word centered in the bottom sheet
   useEffect(() => {
@@ -363,32 +376,48 @@ const SegmentPhrases = ({
     <div className="lyrics-bottom-sheet__segment">
       {phrases.map((phrase, phraseIndex) => (
         <p key={phraseIndex} className="lyrics-bottom-sheet__phrase">
-          {phrase.map((word, wordIndex) => {
-            const isActive =
-              transportTime >= word.start && transportTime < word.end;
-            const style = isActive
-              ? {
-                  color: `rgb(${trackColor.r},${trackColor.g},${trackColor.b})`,
-                }
-              : undefined;
-            return (
-              <span
-                key={wordIndex}
-                ref={isActive ? activeWordRef : undefined}
-                role="button"
-                className={wordClassName(word, transportTime)}
-                style={style}
-                onClick={() => onSeekTo(word.start)}
-              >
-                {wordIndex > 0 ? ' ' : ''}
-                {word.text}
-              </span>
-            );
-          })}
+          {phrase.map((word, wordIndex) => (
+            <Fragment key={wordIndex}>
+              {wordIndex > 0 && ' '}
+              <Word
+                word={word}
+                state={getWordState(word, transportTime)}
+                activeRef={activeWordRef}
+                activeColor={trackColor}
+                onSeekTo={onSeekTo}
+              />
+            </Fragment>
+          ))}
         </p>
       ))}
     </div>
   );
 };
+
+type WordProps = {
+  word: TranscriptionWord;
+  state: WordState;
+  activeRef: RefObject<HTMLButtonElement | null>;
+  activeColor: TrackColor;
+  onSeekTo: (time: number) => void;
+};
+
+/** Memoized, because a song has hundreds, and time goes on all the time. */
+const Word = memo(
+  ({ word, state, activeRef, activeColor, onSeekTo }: WordProps) => {
+    const isActive = state === 'active';
+    const { r, g, b } = activeColor;
+    return (
+      <Toolbar.Button
+        ref={isActive ? activeRef : undefined}
+        className={`lyrics-bottom-sheet__word lyrics-bottom-sheet__word--${state}`}
+        style={isActive ? { color: `rgb(${r},${g},${b})` } : undefined}
+        onClick={() => onSeekTo(word.start)}
+      >
+        {word.text.trim()}
+      </Toolbar.Button>
+    );
+  },
+);
 
 export default LyricsBottomSheet;

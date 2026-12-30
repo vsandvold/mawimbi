@@ -42,7 +42,7 @@ test.describe('String mode is the view', () => {
       await page.goto('/');
       await expect(page.getByText('1 track')).toBeVisible({ timeout: 1000 });
     }).toPass();
-    await page.getByText('1 track').click();
+    await page.getByTitle('Open project', { exact: true }).click();
     await waitForRibbons(page);
   });
 
@@ -61,7 +61,7 @@ test.describe('String mode is the view', () => {
     await waitForRibbons(page);
     await dismissFullscreenOverlay(page);
 
-    await page.getByLabel('More').click();
+    await page.getByTitle('More').click();
     await expect(page.getByRole('menuitem').first()).toBeVisible();
     const items = await page.getByRole('menuitem').allTextContents();
     expect(items).not.toContainEqual(expect.stringMatching(VIEW_NAMES));

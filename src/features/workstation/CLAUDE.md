@@ -53,4 +53,4 @@ An empty `auto` track has zero width but the `gap` _before_ it still applies, so
 
 ## `pointer-events: none` hides from pointers only
 
-A control behind an "hidden" overlay class that only sets `pointer-events: none` (e.g. the toolbar's `toolbar-sheet--hidden` while a content sheet is open) is still focusable and keyboard-activatable — Enter/Space on the focused button fires its `onClick`. Don't treat "behind an open sheet" as unreachable; state that must survive such activation needs its own guard (the stale-edit-focus bug fixed in the #488 tuning session). In e2e, `locator.evaluate((el) => el.click())` models this keyboard path through a pointer-blocked element.
+A class that only sets `pointer-events: none` leaves a control focusable, and Enter fires its `onClick` (the stale-edit-focus bug of #488). The toolbar behind an open panel is therefore `inert` as well. Do the same for anything else that is covered.

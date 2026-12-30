@@ -3,12 +3,14 @@ import {
   DndContext,
   DragEndEvent,
   DragOverEvent,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import {
   SortableContext,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
@@ -28,6 +30,17 @@ import useProjectEdit from '../project/useProjectEdit';
 import Channel from './Channel';
 import './Mixer.css';
 
+/** Without the space bar, which plays and pauses everywhere. */
+const DRAG_KEYS = {
+  start: ['Enter'],
+  cancel: ['Escape'],
+  end: ['Enter', 'Tab'],
+};
+const DRAG_INSTRUCTIONS = {
+  draggable:
+    'Press Enter to pick up the track, the arrow keys to move it, Enter again to drop it, and Escape to cancel.',
+};
+
 type MixerProps = {
   tracks: Track[];
 };
@@ -35,7 +48,13 @@ type MixerProps = {
 const Mixer = ({ tracks }: MixerProps) => {
   const { mutedTracks } = useTrackService();
   const edit = useProjectEdit();
-  const sensors = useSensors(useSensor(PointerSensor));
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: DRAG_KEYS,
+    }),
+  );
   const [openDropdownId, setOpenDropdownId] = useState<TrackId | null>(null);
 
   const reversedTracks = tracks.slice().reverse();
@@ -102,6 +121,7 @@ const Mixer = ({ tracks }: MixerProps) => {
   return (
     <DndContext
       sensors={sensors}
+      accessibility={{ screenReaderInstructions: DRAG_INSTRUCTIONS }}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={clearDragTarget}

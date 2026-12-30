@@ -44,7 +44,7 @@ import {
   expectTrackInFocus,
 } from './helpers/stringMode';
 
-const PROJECT = { id: 'edit-notes', title: 'Edit notes' };
+const PROJECT = { id: 'edit-notes', title: 'Edit' };
 const PHONE = { width: 360, height: 640 };
 const PAD = 'track-0';
 const MELODY = 'track-1';
@@ -294,14 +294,14 @@ test.describe('what is heard', () => {
     await expectSelected(page, 'Note 4 of 12');
   });
 
-  test('alone, the edit is played without the other tracks', async ({
+  test('alone, Play is about the selected track only', async ({
     page,
   }) => {
     await listenToOutput(page);
     await openMelody(page);
     await selectNote(page, 8);
-    await tap(page, 'Alone');
-    await page.getByTitle('Hear it').click();
+    await page.getByTitle('Hear this track alone').click();
+    await page.getByTitle('Play', { exact: true }).click();
     await expect
       // The note is there for half a second only.
       .poll(() => getOutputLevel(page, toHz(MIDIS[8])), { intervals: [50] })

@@ -34,7 +34,7 @@ const AgentForm = (props: AgentFormProps) => {
       />
       <Button
         type="submit"
-        size="icon-lg"
+        size="icon"
         className="agent-form__send"
         aria-label="Send"
         disabled={value.trim() === '' || isDisabled}

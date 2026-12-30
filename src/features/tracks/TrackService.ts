@@ -166,7 +166,7 @@ class TrackService {
 
   // --- One track alone ---
 
-  // For listening to an edit. Only this track is heard, also if it is muted,
+  // For editing it. Only this track is heard, also if it is muted,
   // until `null` brings back the mix. What the user has set in the mixer is
   // not touched.
   setAlone(trackId: TrackId | null): void {

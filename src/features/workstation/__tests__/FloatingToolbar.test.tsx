@@ -29,15 +29,15 @@ it('renders rewind, play, and record buttons', () => {
 
   expect(getByTitle('Rewind')).toBeInTheDocument();
   expect(getByTitle('Play')).toBeInTheDocument();
-  expect(getByTitle('Show recording')).toBeInTheDocument();
+  expect(getByTitle('Recording')).toBeInTheDocument();
 });
 
-it('shows "Hide recording" when the drawer is open', () => {
+it('shows Recording as switched on while its drawer is open', () => {
   const { getByTitle } = render(
     <FloatingToolbar {...defaultProps} isRecordingOpen={true} />,
   );
 
-  expect(getByTitle('Hide recording')).toBeInTheDocument();
+  expect(getByTitle('Recording')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('renders pause icon when playing', () => {
@@ -83,7 +83,7 @@ it('disables the recording drawer toggle while counting in or recording — canc
     />,
   );
 
-  expect(getByTitle('Hide recording')).toBeDisabled();
+  expect(getByTitle('Recording')).toBeDisabled();
 });
 
 it('keeps the recording drawer toggle enabled when idle, even with empty tracks', () => {
@@ -93,7 +93,7 @@ it('keeps the recording drawer toggle enabled when idle, even with empty tracks'
 
   expect(getByTitle('Play')).toBeDisabled();
   expect(getByTitle('Rewind')).toBeDisabled();
-  expect(getByTitle('Show recording')).not.toBeDisabled();
+  expect(getByTitle('Recording')).not.toBeDisabled();
 });
 
 it('calls onRewind when rewind button is clicked', () => {

@@ -1,52 +1,37 @@
 import { type ReactNode } from 'react';
+import { Button } from '../../shared/ui/button';
 
 type ButtonProps = {
   onClick: () => void;
   disabled?: boolean;
 };
 
-type IconButtonProps = ButtonProps & { title: string; children: ReactNode };
+type IconButtonProps = ButtonProps & {
+  title: string;
+  'aria-pressed'?: boolean;
+  children: ReactNode;
+};
 
-export const IconButton = ({ title, children, ...props }: IconButtonProps) => (
-  <button
-    type="button"
-    className="part-drawer__button part-drawer__button--icon"
-    title={title}
-    aria-label={title}
-    {...props}
-  >
-    {children}
-  </button>
-);
-
-type ToggleButtonProps = ActionButtonProps & { isOn: boolean };
-
-export const ToggleButton = ({
-  label,
-  icon,
-  isOn,
-  ...props
-}: ToggleButtonProps) => (
-  <button
-    type="button"
-    className="part-drawer__button"
-    aria-pressed={isOn}
-    {...props}
-  >
-    {icon}
-    {label}
-  </button>
+export const IconButton = (props: IconButtonProps) => (
+  <Button variant="outline" size="icon" aria-label={props.title} {...props} />
 );
 
 type ActionButtonProps = ButtonProps & {
   label: string;
   icon?: ReactNode;
   title?: string;
+  'aria-pressed'?: boolean;
 };
 
 export const ActionButton = ({ label, icon, ...props }: ActionButtonProps) => (
-  <button type="button" className="part-drawer__button" {...props}>
+  <Button variant="outline" size="tile" {...props}>
     {icon}
     {label}
-  </button>
+  </Button>
+);
+
+type ToggleButtonProps = ActionButtonProps & { isOn: boolean };
+
+export const ToggleButton = ({ isOn, ...props }: ToggleButtonProps) => (
+  <ActionButton aria-pressed={isOn} {...props} />
 );

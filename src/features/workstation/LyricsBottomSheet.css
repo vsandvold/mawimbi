@@ -94,9 +94,14 @@
 }
 
 .lyrics-bottom-sheet__word {
+  display: inline;
   transition: color 0.15s ease;
   cursor: pointer;
   border-radius: 2px;
+}
+
+.lyrics-bottom-sheet__word:focus-visible {
+  outline: 2px solid var(--ring);
 }
 
 .lyrics-bottom-sheet__word:hover {

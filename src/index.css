@@ -95,6 +95,13 @@
   --overlay-solid: hsl(0 0% 0%);
 }
 
+@layer base {
+  /* Tailwind's own default is the colour of the text. */
+  * {
+    border-color: var(--border);
+  }
+}
+
 body {
   /* 100vh is the *large* viewport on mobile (address bar hidden), so the
      layout would overflow the actual screen whenever the browser UI is
@@ -145,47 +152,6 @@ body {
   }
 }
 
-.button,
-.button:hover {
-  color: var(--foreground-muted);
-  background-color: transparent;
-  border: none;
-  border-radius: 6px;
-  transition: initial;
-}
-
-.button:focus {
-  color: var(--foreground-muted);
-  background-color: transparent;
-  border: 1px solid var(--foreground-muted);
-}
-
-.button:active {
-  color: var(--foreground);
-  border: 1px solid var(--foreground);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  /* Style button hover on desktop devices only. */
-  .button:hover {
-    color: var(--foreground);
-  }
-
-  .button:hover:focus {
-    color: var(--foreground);
-    border: 1px solid var(--foreground);
-  }
-}
-
-.button[disabled],
-.button[disabled]:hover,
-.button[disabled]:focus,
-.button[disabled]:active,
-.button--active[disabled] {
-  color: var(--foreground-faint);
-  border: none;
-}
-
 /* Custom SVG icon wrapper */
 .custom-icon {
   display: inline-flex;
@@ -199,36 +165,17 @@ body {
   fill: currentColor;
 }
 
-/* Floating button: shared surface + border for single round buttons and pill groups */
-.floating-button {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 50%;
-}
-
 .floating-button-group {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  padding: 0 4px;
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
 }
 
-/* Remove focus/active borders from buttons inside floating containers */
-.floating-button .button:focus,
-.floating-button .button:active,
-.floating-button-group .button:focus,
-.floating-button-group .button:active {
-  border: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .floating-button .button:hover:focus,
-  .floating-button-group .button:hover:focus {
-    border: none;
-  }
+.floating-button-group [data-slot='button'] {
+  border-radius: 999px;
 }
 
 @media (max-width: 768px) {

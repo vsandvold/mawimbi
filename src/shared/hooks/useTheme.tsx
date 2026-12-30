@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { useMediaQuery } from './useMediaQuery';
 
-type Theme = 'light' | 'dark' | 'system';
+export type Theme = 'light' | 'dark' | 'system';
 
 type ThemeContextValue = {
   theme: Theme;

@@ -24,10 +24,6 @@
   max-width: 240px;
 }
 
-.recording-bottom-sheet__monitor-toggle--active {
-  color: var(--primary);
-}
-
 .recording-bottom-sheet__monitor-slider {
   flex: 1;
 }

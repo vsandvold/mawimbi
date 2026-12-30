@@ -91,7 +91,7 @@ function createProjectState(
 ): ProjectState {
   return {
     id: 'test-id',
-    title: 'New Project',
+    title: 'New project',
     tracks: [],
     nextColorId: 0,
     nextIndex: 0,
@@ -144,7 +144,7 @@ describe('useLoadProject', () => {
     });
 
     expect(result.current.project!.id).toBe('new-id');
-    expect(result.current.project!.title).toBe('New Project');
+    expect(result.current.project!.title).toBe('New project');
     expect(result.current.project!.tracks).toEqual([]);
   });
 
@@ -158,7 +158,7 @@ describe('useLoadProject', () => {
     const stored = await loadProject('new-id');
     expect(stored).not.toBeNull();
     expect(stored!.id).toBe('new-id');
-    expect(stored!.title).toBe('New Project');
+    expect(stored!.title).toBe('New project');
   });
 
   it('reports that the storage cannot be read', async () => {
@@ -296,7 +296,7 @@ describe('useAutoSave, when the project cannot be stored', () => {
     // In place of the warning, which would no longer be true.
     expect(mockMessage).toHaveBeenCalledTimes(2);
     expect(mockMessage).toHaveBeenLastCalledWith(
-      'Your changes are saved again.',
+      'Your changes are saved again',
       { type: 'success', key: options.key },
     );
 
@@ -385,7 +385,7 @@ describe('useRestoreAudio', () => {
     });
     expect(mockRestoreTrack).toHaveBeenCalledTimes(1);
     expect(mockMessage).toHaveBeenCalledWith(
-      'The sound of drums.wav could not be read.',
+      'The sound of drums.wav could not be read',
       { type: 'error', key: 'restore-track-1' },
     );
   });
@@ -476,7 +476,7 @@ describe('useRestoreAudio', () => {
 
     await waitFor(() => expect(result.current).toBe(false));
     expect(mockMessage).toHaveBeenCalledExactlyOnceWith(
-      'This browser cannot play rare.opus.',
+      'This browser cannot play rare.opus',
       expect.objectContaining({ type: 'error' }),
     );
     expect(mockRestoreTrack).toHaveBeenCalledTimes(2);

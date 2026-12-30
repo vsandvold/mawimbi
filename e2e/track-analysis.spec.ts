@@ -67,7 +67,7 @@ test.describe('Track analysis', () => {
   }) => {
     const trackId = await uploadAndStore(page);
     const before = await readAnalysis(page, trackId);
-    await page.locator('.floating-back-button').click();
+    await page.locator('.back-button').click();
     await expect.poll(() => readAnalysis(page, trackId)).toBeNull();
 
     await page.locator('.home__project-item').first().click();

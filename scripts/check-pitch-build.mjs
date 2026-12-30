@@ -35,7 +35,7 @@ try {
     mimeType: 'audio/wav',
     buffer: createTone(),
   });
-  await page.getByTitle('Edit notes').click();
+  await page.getByTitle('Edit').click();
   // It opens with the mix. The track is the next one.
   await page.getByTitle('Track below').click();
   const zoomOut = page.getByTitle('Zoom out');

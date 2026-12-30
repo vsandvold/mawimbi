@@ -624,7 +624,7 @@ test.describe('String mode: layout', () => {
     await openWith(page, LONG_AUDIO_10S);
     await scrubTo(page, 3);
     await page.getByRole('button', { name: 'More' }).click();
-    await page.getByText('Enter Full Screen').click();
+    await page.getByText('Enter full screen').click();
     await expect
       .poll(() => page.evaluate(() => Boolean(document.fullscreenElement)))
       .toBe(true);
@@ -843,7 +843,7 @@ async function withFinger(
 }
 
 async function openMixer(page: Page): Promise<void> {
-  await page.getByTitle('Show mixer').click();
+  await page.getByTitle('Mixer').click();
   const channel = page.locator('.mixer__channel').first();
   await expect(async () => {
     const before = await channel.boundingBox();

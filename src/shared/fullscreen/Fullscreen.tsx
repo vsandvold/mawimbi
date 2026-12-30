@@ -48,11 +48,7 @@ const Fullscreen = (props: FullscreenProps) => {
               <Maximize className="fullscreen-icon" />
             </span>
             <h4 className="text-xl font-semibold">Tap to enter full screen</h4>
-            <Button
-              variant="ghost"
-              className="button"
-              onClick={dismissFullscreen}
-            >
+            <Button variant="ghost" onClick={dismissFullscreen}>
               Dismiss
             </Button>
           </div>

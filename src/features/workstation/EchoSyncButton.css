@@ -1,22 +1,15 @@
-/* As wide for each value, so that the slider beside it keeps its length. */
+/*
+ * As wide for each value, so that the slider beside it keeps its length, and as
+ * low as the row of that slider.
+ */
 .echo-sync {
-  flex: 0 0 52px;
+  width: 52px;
   height: 24px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted-foreground);
+  padding: 0;
   font-size: 12px;
   line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  /* Quick taps must not zoom the page. */
-  touch-action: manipulation;
 }
 
-.echo-sync--on {
-  background: var(--muted);
-  border-color: var(--muted-foreground);
-  color: var(--foreground);
+.echo-sync[aria-pressed='true'] {
   font-size: 16px;
 }
