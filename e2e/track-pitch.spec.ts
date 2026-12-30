@@ -359,8 +359,9 @@ test.describe('in a project', () => {
     await openProject(page, LONG_TONE);
     const messages: string[] = [];
     page.on('console', (message) => messages.push(message.text()));
-    await setPitch(page, 5);
+    // Opened first: on a slow machine, that takes longer than the render.
     await openDrawer(page);
+    await setPitch(page, 5);
     await expect(status(page)).toContainText('changing…');
 
     await page.getByRole('link', { name: 'Back' }).click();
