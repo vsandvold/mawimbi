@@ -5,6 +5,7 @@ import {
   test,
   uploadAudioFile,
 } from './fixtures';
+import { type Page } from '@playwright/test';
 import { expectTracks } from './helpers/stringMode';
 
 const HEADER_PX = 56;
@@ -45,6 +46,103 @@ for (const { size, content } of [
       await expect(panel).toHaveCount(0);
     }
   });
+
+test.describe('one panel', () => {
+  const HEIGHT = 780;
+  const USUAL = HEADER_PX + 280;
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await page.goto('/project/test-id');
+    await uploadAudioFile(page, LONG_AUDIO);
+    await expectTracks(page);
+    await dismissFullscreenOverlay(page);
+    await page.getByTitle('Mixer').click();
+    await expectPanelHeight(page, USUAL);
+  });
+
+  test('its header can be dragged up, and down to the header alone', async ({
+    page,
+  }) => {
+    const highest = HEADER_PX + Math.round(0.85 * HEIGHT);
+    await dragHeader(page, -250);
+    await expectPanelHeight(page, highest);
+    await dragHeader(page, highest - USUAL);
+    await expectPanelHeight(page, USUAL);
+    await dragHeader(page, USUAL - HEADER_PX);
+    await expectPanelHeight(page, HEADER_PX);
+  });
+
+  test('it comes in from below, and never higher than it rests', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Escape');
+    const tops = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('[title=Mixer]')!.click();
+      const found: number[] = [];
+      const start = performance.now();
+      while (performance.now() - start < 1_000) {
+        await new Promise(requestAnimationFrame);
+        const sheet = document.querySelector('.bottom-sheet');
+        if (sheet) found.push(sheet.getBoundingClientRect().top);
+      }
+      return found;
+    });
+    const rest = HEIGHT - USUAL;
+    expect(tops[0]).toBeGreaterThan(rest + 50);
+    expect(tops.at(-1)).toBe(rest);
+    expect(Math.min(...tops)).toBe(rest);
+  });
+
+  test('a quick swipe down closes it', async ({ page }) => {
+    // Again if the machine was too slow for it to be quick.
+    await expect(async () => {
+      await swipeHeaderDown(page);
+      await expect(page.locator('.bottom-sheet')).toHaveCount(0, {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 15_000 });
+  });
+
+  test('Escape closes it, but first the menu in it', async ({ page }) => {
+    const panel = page.locator('.bottom-sheet');
+    await panel.locator('.channel__instrument').click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('Escape lets go of a track before it closes the panel', async ({
+    page,
+  }) => {
+    const panel = page.locator('.bottom-sheet');
+    const handle = panel.getByTitle('Move');
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await expect(handle).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(handle).not.toHaveAttribute('aria-pressed', 'true');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('opened with the keyboard, it has the focus, and gives it back', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Escape');
+    const button = page.getByTitle('Mixer');
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator('.bottom-sheet');
+    await expect(panel.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+  });
+});
 
 for (const [width, height] of [
   [740, 360],
@@ -103,6 +201,44 @@ for (const [side, distance] of [
     // Sooner than it would close by itself, for which the mouse is in the way.
     await expect(message).toHaveCount(0, { timeout: 1_500 });
   });
+
+const getGrip = async (page: Page) => {
+  const box = (await page.locator('.bottom-sheet__header').boundingBox())!;
+  return { x: box.x + 100, y: box.y + 4 };
+};
+
+/** Slowly, and at rest in the end, or it is a swipe. */
+async function dragHeader(page: Page, distance: number): Promise<void> {
+  const { x, y } = await getGrip(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + distance, { steps: 20 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+
+/** With a finger, which the browser follows wherever it goes. */
+async function swipeHeaderDown(page: Page): Promise<void> {
+  const { x, y } = await getGrip(page);
+  const client = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: number) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at === undefined ? [] : [{ x, y: y + at }],
+    });
+  await send('touchStart', 0);
+  for (const distance of [20, 60, 120, 180]) await send('touchMove', distance);
+  await send('touchEnd');
+  await client.detach();
+}
+
+/** At rest, and all of it in view. */
+async function expectPanelHeight(page: Page, height: number): Promise<void> {
+  const { height: screen } = page.viewportSize()!;
+  await expect
+    .poll(() => page.locator('.bottom-sheet').boundingBox())
+    .toMatchObject({ y: screen - height, height });
+}
 
 type Box = { x: number; y: number; width: number; height: number };
 

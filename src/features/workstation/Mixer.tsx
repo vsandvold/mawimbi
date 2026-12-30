@@ -194,7 +194,15 @@ const SortableChannelItem = ({
   );
 
   return (
-    <div className="mixer__channel" ref={setNodeRef} style={style}>
+    <div
+      className="mixer__channel"
+      ref={setNodeRef}
+      style={style}
+      onKeyDown={(event) => {
+        // Lets go of the track, and must not close the panel as well.
+        if (isDragging && event.key === 'Escape') event.preventDefault();
+      }}
+    >
       <Channel
         isMuted={isMuted}
         isInstrumentDropdownOpen={isInstrumentDropdownOpen}
