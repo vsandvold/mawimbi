@@ -214,7 +214,11 @@ async function expectReason(
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 30, y, { steps: 4 });
   await page.mouse.up();
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(reason);
+  const message = page.locator('[data-sonner-toast]');
+  await expect(message).toHaveText(reason);
+  // It lies on the lowest slider, until it closes by itself.
+  await message.getByLabel('Close toast').click();
+  await expect(message).toHaveCount(0);
 }
 
 test('what cannot be changed says why', async ({ page }) => {

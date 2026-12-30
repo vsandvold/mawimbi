@@ -26,14 +26,14 @@ export function ChoiceGroup<T extends string>({
   return (
     <RadioGroup.Root
       aria-label={label}
-      className="flex gap-1.5"
+      className="flex gap-2"
       value={value}
       onValueChange={(chosen) => onChange(chosen as T)}
     >
       {choices.map((choice) => (
         <RadioGroup.Item key={choice.value} value={choice.value} asChild>
           <Button
-            variant="outline"
+            variant="secondary"
             size="icon"
             title={choice.label}
             aria-label={choice.label}

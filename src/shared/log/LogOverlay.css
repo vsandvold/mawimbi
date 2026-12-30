@@ -8,7 +8,8 @@
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border-radius: 12px 12px 0 0;
+  padding-bottom: var(--screen-bottom);
+  border-radius: 24px 24px 0 0;
   font-size: 14px;
 }
 
@@ -16,7 +17,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 8px 6px 20px;
+  padding: 12px 4px 12px var(--margin);
   color: var(--foreground);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -46,7 +47,7 @@
 .log-entry {
   display: flex;
   gap: 6px;
-  padding: 1px 8px;
+  padding: 2px var(--margin);
   color: var(--foreground);
   word-break: break-all;
 }
@@ -87,7 +88,7 @@
 }
 
 .log-overlay-status {
-  padding: 8px 20px;
+  padding: 8px var(--margin);
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }

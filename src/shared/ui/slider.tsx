@@ -10,7 +10,7 @@ import { Slider as SliderPrimitive } from 'radix-ui';
 import useMessage from '@/shared/message';
 import { cn } from '@/shared/utils';
 
-const THUMB_PX = 16;
+const THUMB_PX = 20;
 /** One message, however many sliders are tried. */
 const REASON_KEY = 'slider-reason';
 /** A finger that only rests on a slider moves less. */
@@ -203,7 +203,7 @@ function Slider(props: SliderProps) {
         aria-disabled={isOff}
         // Also when it is disabled, so that one gets to know why.
         tabIndex={0}
-        className="block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-hidden data-[disabled]:opacity-35 not-data-[disabled]:hover:ring-4"
+        className="block size-5 shrink-0 rounded-full border border-primary bg-(--thumb) shadow-sm ring-ring/50 transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-hidden data-[disabled]:opacity-35 not-data-[disabled]:hover:ring-4"
       />
       {heldAt && (
         // On the page and not in the slider, because a panel cuts off what is

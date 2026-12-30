@@ -58,8 +58,8 @@ const DrawerActions = ({
       <Repeat />
     </IconButton>
     <Button
-      variant="outline"
-      size="icon"
+      variant="secondary"
+      size="bar"
       title="More"
       aria-label="More"
       aria-expanded={isMoreOpen}

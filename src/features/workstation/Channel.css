@@ -1,32 +1,38 @@
+/*
+ * A row in the colour of its track. It says which colours can be read on that,
+ * and the buttons and the slider take theirs from it. They need no rules here.
+ * `--foreground` stays that of the theme, because it fills a button that is on.
+ */
 .channel {
+  --ink: rgba(0, 0, 0, 0.85);
+  --primary: rgba(0, 0, 0, 0.75);
+  --muted: rgba(0, 0, 0, 0.25);
+  --thumb: hsl(0 0% 9%);
   display: flex;
   align-items: center;
-  padding: 0 8px;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  /* Over the grey of a row, which is all that a silent track shows. */
+  background-color: color-mix(in srgb, var(--track) var(--shown), var(--row));
   transition: background-color 0.1s;
 }
 
-.channel__instrument {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  width: 44px;
-  font-size: 16px;
-  color: rgba(0, 0, 0, 0.65);
-  background-color: rgba(0, 0, 0, 0.35);
-  margin: 0 8px 0 -8px;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  outline: none;
+/* There is so little of its colour that the panel shows through. */
+.channel--inverted {
+  --thumb: white;
 }
 
-.channel__instrument:disabled {
-  cursor: default;
+.dark .channel--inverted {
+  --ink: rgba(255, 255, 255, 0.85);
+  --primary: rgba(255, 255, 255, 0.75);
+  --muted: rgba(255, 255, 255, 0.25);
 }
 
-.channel--inverted .channel__instrument {
-  color: rgba(255, 255, 255, 0.65);
+/* They have a wide margin of their own. */
+.channel__instrument .custom-icon {
+  font-size: 32px;
 }
 
 .channel__instrument-option {
@@ -47,14 +53,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.channel__mute-solo {
-  flex: 0;
-  margin-right: 8px;
-}
-
 .channel__volume {
   flex: 1;
-  margin-right: 8px;
+  min-width: 0;
+  margin: 0 4px 0 12px;
+}
+
+/* As high as the row, for the finger. */
+.channel__slider {
+  height: 44px;
 }
 
 .channel__move {
@@ -62,60 +69,9 @@
   touch-action: none;
 }
 
-/* In the colour that can be read on the track's own. */
-.channel-button {
-  --ink: rgba(0, 0, 0, 0.8);
-  --paper: white;
-  color: var(--ink);
-}
-
-.channel--inverted .channel-button {
-  --ink: rgba(255, 255, 255, 0.85);
-  --paper: black;
-}
-
-.channel-button:hover {
-  background-color: rgba(128, 128, 128, 0.25);
-}
-
-.channel-button[aria-pressed='true'] {
-  background-color: var(--ink);
-  color: var(--paper);
-}
-
-/* Channel slider */
-.channel-slider [data-slot='slider-thumb'] {
-  background-color: rgba(0, 0, 0, 0.9);
-  border-color: rgba(0, 0, 0, 0.9);
-}
-
-.channel-slider [data-slot='slider-thumb']:focus-visible {
-  background-color: rgba(0, 0, 0, 1);
-  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.12);
-}
-
-.channel-slider [data-slot='slider-track'] {
-  background-color: rgba(0, 0, 0, 0.35);
-}
-
-.channel-slider [data-slot='slider-range'] {
-  background-color: rgba(0, 0, 0, 0.65);
-}
-
-.channel--inverted .channel-slider [data-slot='slider-thumb'] {
-  background-color: rgba(255, 255, 255, 0.9);
-  border-color: rgba(255, 255, 255, 0.9);
-}
-
-.channel--inverted .channel-slider [data-slot='slider-thumb']:focus-visible {
-  background-color: rgba(255, 255, 255, 1);
-  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.12);
-}
-
-.channel--inverted .channel-slider [data-slot='slider-track'] {
-  background-color: rgba(255, 255, 255, 0.35);
-}
-
-.channel--inverted .channel-slider [data-slot='slider-range'] {
-  background-color: rgba(255, 255, 255, 0.65);
+/* A phone that is turned: wide and low. */
+@media (max-height: 480px) {
+  .channel {
+    padding-block: 4px;
+  }
 }

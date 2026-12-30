@@ -8,7 +8,7 @@ import {
 import { type Page } from '@playwright/test';
 import { expectTracks } from './helpers/stringMode';
 
-const HEADER_PX = 56;
+const HEADER_PX = 64;
 /** The button in the toolbar, and the name of the panel. */
 const PANELS = [
   ['Mixer', 'Mixer'],
@@ -19,9 +19,9 @@ const PANELS = [
   ['Recording', 'Recording'],
 ];
 
-for (const { size, content } of [
-  { size: { width: 360, height: 640 }, content: 280 },
-  { size: { width: 740, height: 360 }, content: 160 },
+for (const { size, height } of [
+  { size: { width: 360, height: 640 }, height: HEADER_PX + 280 },
+  { size: { width: 740, height: 360 }, height: 56 + 160 },
 ])
   test(`all panels have the same header and height at ${size.width} × ${size.height}`, async ({
     page,
@@ -41,7 +41,7 @@ for (const { size, content } of [
       await expect(header.getByRole('button')).toHaveCount(3);
       await expect
         .poll(async () => (await panel.boundingBox())!.height)
-        .toBe(HEADER_PX + content);
+        .toBe(height);
       await header.getByTitle('Close').click();
       await expect(panel).toHaveCount(0);
     }
@@ -143,6 +143,64 @@ test.describe('one panel', () => {
     await expect(button).toBeFocused();
   });
 });
+
+/** Android's swipe bar. A finger that begins there belongs to the system. */
+const SWIPE_BAR_PX = 24;
+
+for (const size of [
+  { width: 360, height: 640 },
+  { width: 740, height: 360 },
+])
+  test(`nothing to touch is under the swipe bar at ${size.width} × ${size.height}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(size);
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { bottom: SWIPE_BAR_PX, bottomMax: SWIPE_BAR_PX },
+    });
+    await page.goto('/project/test-id');
+    await uploadAudioFile(page, LONG_AUDIO);
+    await expectTracks(page);
+    await dismissFullscreenOverlay(page);
+    const limit = size.height - SWIPE_BAR_PX;
+    const getBottom = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      return box.y + box.height;
+    };
+    for (const button of await page
+      .locator('.toolbar-sheet__row:first-child button')
+      .all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(limit);
+    }
+    for (const [button] of PANELS) {
+      await page.getByTitle(button).click();
+      // What does not fit is scrolled, and is cut off above the bar.
+      await expect.poll(() => getBottom('.bottom-sheet')).toBe(limit);
+      // Below it, the panel goes on.
+      const isFilled = await page.evaluate(
+        ([x, y]) =>
+          document.elementFromPoint(x, y)?.closest('.bottom-sheet-popup') !==
+          null,
+        [size.width / 2, size.height - 2],
+      );
+      expect(isFilled).toBe(true);
+      await page.locator('.bottom-sheet').getByTitle('Close').click();
+      await expect(page.locator('.bottom-sheet')).toHaveCount(0);
+    }
+    // Also a panel that is dragged down to its header.
+    await page.getByTitle('Mixer').click();
+    await expect.poll(() => getBottom('.bottom-sheet')).toBe(limit);
+    const { height } = (await page.locator('.bottom-sheet').boundingBox())!;
+    const header = (await page.locator('.bottom-sheet__header').boundingBox())!;
+    await dragHeader(page, height - header.height);
+    await expect
+      .poll(async () => (await page.locator('.bottom-sheet').boundingBox())!)
+      .toMatchObject({ height: header.height });
+    await expect.poll(() => getBottom('.bottom-sheet')).toBe(limit);
+  });
 
 for (const [width, height] of [
   [740, 360],

@@ -2,19 +2,31 @@
    the floating toolbar. Shifts up via `bottom` when a content sheet opens. */
 .toolbar-dock {
   position: fixed;
-  bottom: var(--offset, 0px);
+  bottom: calc(var(--offset, 0px) + var(--screen-bottom));
   left: 0;
   right: 0;
   z-index: 2;
   transition: bottom 0.25s ease-out;
 }
 
+/* Its colour goes on below the system's swipe bar. It stays there when a panel
+   lifts the dock, or it would show in the round corners of the panel. */
+.toolbar-dock::after {
+  content: '';
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--screen-bottom);
+  background-color: var(--surface);
+}
+
 /* On top of the dock, over the timeline. Touches beside the buttons go through. */
 .toolbar-dock__floating {
   position: absolute;
-  right: 16px;
+  right: var(--margin);
   bottom: 100%;
-  left: 16px;
+  left: var(--margin);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -27,7 +39,7 @@
    (the dock provides that). */
 .toolbar-sheet {
   background-color: var(--surface);
-  border-radius: 12px 12px 0 0;
+  border-radius: 24px 24px 0 0;
   overflow: hidden;
   transition: height 0.25s ease-out;
 }
@@ -40,7 +52,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: 20px;
+  height: 24px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -52,21 +64,18 @@
 
 .toolbar-sheet__content {
   overflow: hidden;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Extra spacing in fullscreen to clear the native device drawer handle */
-.fullscreen-enabled .toolbar-sheet__content {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-}
-
+/* As high as a button and the space below it, which is what a snap point is. */
 .toolbar-sheet__row {
-  display: flex;
-  align-items: center;
+  --column: min(96px, (100vw - 2 * var(--margin) - 4 * var(--gap-wide)) / 5);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--column);
+  align-items: start;
   justify-content: center;
-  gap: 4px;
-  height: 48px;
-  padding: 0 12px;
+  gap: var(--gap-wide);
+  height: 64px;
 }
 
 /* As big as the icons beside it, which are SVGs of their own size. */

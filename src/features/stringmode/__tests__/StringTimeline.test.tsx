@@ -54,7 +54,7 @@ it('says why there is no picture', () => {
 
 it('ends where the drawer begins', () => {
   const { phantom } = mount({ drawerHeight: 280 });
-  expect(phantom.style.bottom).toBe('280px');
+  expect(phantom.style.bottom).toBe('calc(280px + var(--screen-bottom))');
 });
 
 describe('the position', () => {

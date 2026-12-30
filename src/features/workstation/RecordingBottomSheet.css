@@ -3,11 +3,18 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  padding: 8px 16px 20px;
+  padding: 12px var(--margin) var(--margin);
 }
 
 .recording-bottom-sheet__record {
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
+}
+
+.recording-bottom-sheet__record svg {
+  width: 26px;
+  height: 26px;
 }
 
 .recording-bottom-sheet__status {
@@ -21,9 +28,27 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 240px;
+  max-width: 320px;
 }
 
 .recording-bottom-sheet__monitor-slider {
   flex: 1;
+  height: 44px;
+}
+
+/* A phone that is turned: side by side, because there is no height. */
+@media (max-height: 480px) {
+  .recording-bottom-sheet {
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 12px 24px;
+  }
+
+  .recording-bottom-sheet .mic-level-meter {
+    max-width: none;
+  }
+
+  .recording-bottom-sheet__monitoring {
+    flex: 0 1 280px;
+  }
 }

@@ -16,7 +16,7 @@ const StorageUsage = ({ usage, quota }: StorageUsageProps) => {
       <span className="text-muted-foreground">
         Using {formatBytes(usage)} of {formatBytes(quota)}
       </span>
-      <Progress value={Number(percent.toFixed(1))} className="h-1.5" />
+      <Progress value={Number(percent.toFixed(1))} className="mt-2 h-1.5" />
     </>
   );
 };

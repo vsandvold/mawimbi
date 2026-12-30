@@ -27,6 +27,8 @@ test.describe('String mode zoom', () => {
   test('from the default zoom inwards, the picture is what it was', async ({
     page,
   }) => {
+    // The toolbar was 20 px lower then, and the stage has to be as high.
+    await page.setViewportSize({ width: 390, height: 864 });
     await seedSong(page, 'band', band());
     await page.goto('/project/band');
     await waitForRibbons(page, 3);

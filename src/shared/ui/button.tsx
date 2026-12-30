@@ -22,12 +22,16 @@ const buttonVariants = cva(
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'hover:bg-accent dark:hover:bg-accent/50',
+        /** On a colour that is not ours. It is made from that of the text. */
+        tinted: 'bg-current/10 hover:bg-current/20',
       },
       size: {
         default: 'h-11 px-4',
         icon: 'size-11',
+        /** In a row of equal ones, which says how wide it is. */
+        bar: 'h-12 min-w-0 px-0',
         /** An icon above a short label, in a grid. */
-        tile: 'h-[50px] min-w-0 flex-col gap-[3px] px-0 text-[11.5px] leading-[1.1] whitespace-normal [&_svg]:size-4',
+        tile: 'h-14 min-w-0 flex-col gap-1 px-1 text-[11.5px] leading-[1.1] whitespace-normal [&_svg]:size-4',
       },
     },
     defaultVariants: {

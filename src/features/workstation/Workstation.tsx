@@ -35,8 +35,10 @@ const StringTimeline = lazy(() => import('../stringmode/StringTimeline'));
 type ActiveSheet =
   'mixer' | 'lyrics' | 'effects' | 'edit' | 'recording' | 'agent' | null;
 
-// Toolbar dock default height: compact header (20px) + one row (48px)
-const TOOLBAR_DOCK_HEIGHT = 68;
+// Toolbar dock default height: compact header (24px) + one row (64px)
+const TOOLBAR_DOCK_HEIGHT = 88;
+// The transport buttons and the space around them, above an open sheet
+const TRANSPORT_HEIGHT = 72;
 
 type WorkstationProps = {
   recordingColor: TrackColor;
@@ -166,9 +168,9 @@ const Workstation = (props: WorkstationProps) => {
   };
 
   const handleContentSheetHeightChange = useCallback((height: number) => {
-    // The content sheet (mixer/lyrics) stacks above the toolbar dock.
-    // Total overlap = dock height + content sheet height.
-    setDrawerHeight(TOOLBAR_DOCK_HEIGHT + height);
+    setDrawerHeight(
+      height > 0 ? TRANSPORT_HEIGHT + height : TOOLBAR_DOCK_HEIGHT,
+    );
     setBottomSheetHeight(height);
   }, []);
 

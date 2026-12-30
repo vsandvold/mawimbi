@@ -1,36 +1,38 @@
+/* The rows for the sliders are as high as a finger needs, and leave no gap. */
 .part-drawer {
+  --slider-row: 44px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 4px 12px 8px;
+  gap: 12px;
+  padding: 4px var(--margin) var(--margin);
 }
 
 .part-drawer__actions {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(44px, 96px);
+  gap: var(--gap);
 }
 
-.part-drawer__sliders,
 .part-drawer__more,
 .part-drawer__placing {
   display: grid;
-  gap: 6px;
-  height: 106px;
+  gap: var(--gap);
 }
 
 /*
- * No gap between the rows: each slider can be touched in all of its row. The
- * numbers in Edit have a column, so that all four sliders are equally long.
+ * The numbers in Edit have a column, so that all four sliders are equally long.
  */
 .part-drawer__sliders {
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 0 20px;
+  display: grid;
+  grid-auto-rows: var(--slider-row);
+  gap: 0 32px;
 }
 
 .part-drawer__value {
-  width: 64px;
+  width: 60px;
   color: var(--foreground);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -42,13 +44,12 @@
 
 .part-drawer__placing {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: 50px 50px;
 }
 
 .part-drawer__placing-hint {
   grid-column: 1 / -1;
   margin: 0;
-  align-self: center;
+  padding: 12px 0;
   text-align: center;
   font-size: 14px;
   color: var(--muted-foreground);
@@ -57,13 +58,9 @@
 /* A phone that is turned: wide and low. */
 @media (max-height: 480px) {
   .part-drawer {
-    padding-inline: 6px;
-  }
-
-  .part-drawer__sliders,
-  .part-drawer__more,
-  .part-drawer__placing {
-    height: 50px;
+    --slider-row: 40px;
+    gap: var(--gap);
+    padding-bottom: var(--gap);
   }
 
   .part-drawer__sliders {
@@ -72,7 +69,7 @@
 
   .part-drawer__more {
     grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 2px;
+    gap: 4px;
   }
 
   .part-drawer__more [data-slot='button'] {
@@ -83,11 +80,12 @@
 
   .part-drawer__placing {
     grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr));
-    grid-template-rows: 50px;
   }
 
   .part-drawer__placing-hint {
     grid-column: auto;
+    align-self: center;
+    padding: 0;
     font-size: 12px;
   }
 }

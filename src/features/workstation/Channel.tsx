@@ -1,3 +1,4 @@
+import { type CSSProperties } from 'react';
 import {
   GripVertical,
   Headphones,
@@ -91,16 +92,18 @@ const Channel = ({
   const { r, g, b } = color;
   const channelOpacity = isMuted ? 0 : convertToOpacity(volume);
   const isInverted = channelOpacity < 0.5 || mute;
-  const channelColor = `rgba(${r},${g},${b}, ${channelOpacity})`;
 
   return (
     <div
       className={classNames('channel', {
         'channel--inverted': isInverted,
       })}
-      style={{
-        backgroundColor: channelColor,
-      }}
+      style={
+        {
+          '--track': `rgb(${r}, ${g}, ${b})`,
+          '--shown': `${PERCENT_DIVISOR * channelOpacity}%`,
+        } as CSSProperties
+      }
     >
       <DropdownMenu
         modal={false}
@@ -108,7 +111,9 @@ const Channel = ({
         onOpenChange={onInstrumentDropdownOpenChange}
       >
         <DropdownMenuTrigger asChild disabled={isClassifying}>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             className="channel__instrument"
             title={
               isDownloading
@@ -129,7 +134,7 @@ const Channel = ({
             ) : (
               instrument !== undefined && getInstrumentIcon(instrument)
             )}
-          </button>
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start">
           {SELECTABLE_INSTRUMENTS.map((label) => (
@@ -146,18 +151,15 @@ const Channel = ({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="channel__mute-solo">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="channel-button"
-          aria-pressed={mute || solo}
-          title={getChannelStateTitle(mute, solo)}
-          onClick={cycleState}
-        >
-          {getChannelStateIcon(mute, solo)}
-        </Button>
-      </div>
+      <Button
+        variant="tinted"
+        size="icon"
+        aria-pressed={mute || solo}
+        title={getChannelStateTitle(mute, solo)}
+        onClick={cycleState}
+      >
+        {getChannelStateIcon(mute, solo)}
+      </Button>
       {/* Focus follows the pointer lifecycle, not slider value events —
           why: see useChannelControls. The terminal events bubble here from
           the slider; lostpointercapture covers interruptions
@@ -170,7 +172,7 @@ const Channel = ({
         onLostPointerCapture={endFocus}
       >
         <Slider
-          className="channel-slider"
+          className="channel__slider"
           label={`Volume of ${getTrackName(track)}`}
           value={volume}
           scale={VOLUME_SCALE}
@@ -183,7 +185,7 @@ const Channel = ({
       <Button
         variant="ghost"
         size="icon"
-        className="channel-button channel__move"
+        className="channel__move"
         title="Move"
         {...dragHandleProps}
       >

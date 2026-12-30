@@ -2,6 +2,8 @@
 .bottom-sheet-viewport {
   position: fixed;
   inset: 0;
+  /* Moved up as a whole, so that the smallest height is clear of it too. */
+  bottom: max(var(--screen-bottom), var(--keyboard, 0px));
   z-index: 3;
   display: flex;
   align-items: flex-end;
@@ -11,10 +13,11 @@
 /* As high as the sheet can get. What is not shown is below the screen. */
 .bottom-sheet-popup {
   --hidden: calc(var(--snap-offset) + var(--drawer-swipe-movement-y, 0px));
+  position: relative;
   flex: 1;
   min-width: 0;
   background-color: var(--surface);
-  border-radius: 12px 12px 0 0;
+  border-radius: 24px 24px 0 0;
   outline: none;
   pointer-events: auto;
   transform: translateY(var(--hidden));
@@ -25,10 +28,21 @@
   transition: none;
 }
 
+/* Its colour goes on to the edge of the screen. */
+.bottom-sheet-popup::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--screen-bottom);
+  background-color: inherit;
+}
+
 /* It is open from the start, so the library has no moment before for it. */
 @starting-style {
   .bottom-sheet-popup {
-    transform: translateY(100%);
+    transform: translateY(calc(100% + var(--screen-bottom)));
   }
 }
 
@@ -45,7 +59,7 @@
   flex-direction: column;
   align-items: center;
   flex-shrink: 0;
-  height: 56px;
+  height: 64px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -58,7 +72,7 @@
 .bottom-sheet__handle-bar {
   width: 48px;
   height: 4px;
-  margin-top: 8px;
+  margin: 8px 0 4px;
   border-radius: 2px;
   background-color: var(--foreground-faint);
 }
@@ -67,7 +81,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 0 8px 0 20px;
+  /* The icons end at the margin, and not the buttons around them. */
+  padding: 0 4px 0 var(--margin);
 }
 
 .bottom-sheet__title {
@@ -91,10 +106,15 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Extra spacing in fullscreen to clear the native device drawer handle */
-.fullscreen-enabled .bottom-sheet__content {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+/* As in `getSnapPoints`. */
+@media (max-height: 480px) {
+  .bottom-sheet__header {
+    height: 56px;
+  }
+
+  .bottom-sheet__handle-bar {
+    margin-bottom: 0;
+  }
 }

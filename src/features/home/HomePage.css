@@ -45,7 +45,7 @@
 }
 
 .home__header {
-  padding: 48px 24px 32px;
+  padding: 48px var(--margin) 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -62,7 +62,7 @@
 .home__header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .home__header-actions [data-slot='button'] {
@@ -94,14 +94,14 @@
   display: flex;
   flex-direction: column;
   background-color: var(--card);
-  border-radius: 16px 16px 0 0;
+  border-radius: 24px 24px 0 0;
 }
 
 .home__project-list {
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 8px var(--margin) 0;
 }
 
 .home__project-items {
@@ -114,7 +114,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0;
+  gap: 12px;
+  padding: 20px 0;
   border-bottom: 1px solid var(--border);
   position: relative;
 }
@@ -136,7 +137,7 @@
 
 .home__project-title {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--foreground);
 }
 
@@ -150,14 +151,16 @@
 .home__project-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  /* The last icon ends at the margin, and not the button around it. */
+  margin-right: -12px;
 }
 
 .home__storage {
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 24px var(--margin) calc(24px + var(--screen-bottom));
 }
 
 .home__storage-safety {

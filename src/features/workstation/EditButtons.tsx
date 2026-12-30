@@ -13,7 +13,7 @@ type IconButtonProps = ButtonProps & {
 };
 
 export const IconButton = (props: IconButtonProps) => (
-  <Button variant="outline" size="icon" aria-label={props.title} {...props} />
+  <Button variant="secondary" size="bar" aria-label={props.title} {...props} />
 );
 
 type ActionButtonProps = ButtonProps & {
@@ -24,7 +24,7 @@ type ActionButtonProps = ButtonProps & {
 };
 
 export const ActionButton = ({ label, icon, ...props }: ActionButtonProps) => (
-  <Button variant="outline" size="tile" {...props}>
+  <Button variant="secondary" size="tile" {...props}>
     {icon}
     {label}
   </Button>

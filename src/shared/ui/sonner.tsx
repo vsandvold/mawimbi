@@ -22,6 +22,11 @@ const TOAST_OPTIONS: ToasterProps['toastOptions'] = {
   className: 'select-none',
 };
 
+/** Clear of the system's swipe bar. */
+const BOTTOM: ToasterProps['offset'] = {
+  bottom: 'calc(var(--margin) + var(--screen-bottom))',
+};
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const host = useFullscreenHost();
 
@@ -30,6 +35,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme="system"
       className="toaster group"
       closeButton
+      offset={BOTTOM}
+      mobileOffset={BOTTOM}
       toastOptions={TOAST_OPTIONS}
       swipeDirections={SWIPE_DIRECTIONS}
       icons={{
