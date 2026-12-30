@@ -41,15 +41,12 @@ it('returns fallback icon for unknown label', () => {
   expect(container.querySelector('.custom-icon')).toBeInTheDocument();
 });
 
-it('returns different icons for different labels', () => {
-  const vocalsIcon = getInstrumentIcon('vocals');
-  const drumsIcon = getInstrumentIcon('drums');
+it('gives each instrument a picture of its own', () => {
+  const pictures = ALL_LABELS.map((label) => {
+    const { container } = render(<>{getInstrumentIcon(label)}</>);
+    return container.querySelector('svg')?.innerHTML;
+  });
 
-  const { container: vocalsContainer } = render(<>{vocalsIcon}</>);
-  const { container: drumsContainer } = render(<>{drumsIcon}</>);
-
-  const vocalsSvg = vocalsContainer.querySelector('svg')?.innerHTML;
-  const drumsSvg = drumsContainer.querySelector('svg')?.innerHTML;
-
-  expect(vocalsSvg).not.toBe(drumsSvg);
+  expect(pictures).not.toContain(undefined);
+  expect(new Set(pictures).size).toBe(ALL_LABELS.length);
 });

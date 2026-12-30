@@ -1,15 +1,3 @@
-<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <!-- Piano keys -->
-  <rect x="128" y="256" width="768" height="512" rx="32" fill="none" stroke="currentColor" stroke-width="64"/>
-  <!-- White key separators -->
-  <rect x="256" y="256" width="8" height="512" fill="currentColor"/>
-  <rect x="384" y="256" width="8" height="512" fill="currentColor"/>
-  <rect x="512" y="256" width="8" height="512" fill="currentColor"/>
-  <rect x="640" y="256" width="8" height="512" fill="currentColor"/>
-  <rect x="768" y="256" width="8" height="512" fill="currentColor"/>
-  <!-- Black keys -->
-  <rect x="216" y="256" width="72" height="288" rx="4" fill="currentColor"/>
-  <rect x="352" y="256" width="72" height="288" rx="4" fill="currentColor"/>
-  <rect x="608" y="256" width="72" height="288" rx="4" fill="currentColor"/>
-  <rect x="736" y="256" width="72" height="288" rx="4" fill="currentColor"/>
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+  <path d="M3 4.5h2.6v9.3h1.9V19.5H3a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 3 4.5zM9.3 4.5h5.4v9.3h1.2v5.7H8.7v-5.7h.6zM18.4 4.5H21A1.5 1.5 0 0 1 22.5 6v12a1.5 1.5 0 0 1-1.5 1.5h-3.9v-5.7h1.3z"/>
 </svg>
