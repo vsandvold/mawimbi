@@ -161,6 +161,15 @@ How colour is used, so that both themes can be read (the owner asked for these r
 - **`dark:` in Tailwind means the theme of the app** (`@custom-variant` in `index.css`), not that of the phone. Prefer a variable.
 - **The theme is set before the first paint,** in `index.html`, by the same rule as in `useTheme.tsx`. Change both.
 
+What keeps editing fast (2026-12-30, after panels that took seconds). Read `kb/performance.md` before you work on speed, or write a loop over the clips, notes or tracks of a song:
+
+- **Every action has a budget on a song that was edited a lot:** 50 ms for a step of a drag, 200 ms for a tap, with the CPU slowed six times. Most miss it today. Until they do not, no change may make them slower. `e2e/edit-budget.spec.ts` holds the limits: lower them, never raise them.
+- **No loop over all notes inside a loop over all clips.** Sort once, then search (`shared/findOverlaps.ts`). A new function in `arrange/` that takes clips or notes gets a line in its `growth.test.ts`.
+- **Store the intention, not its result.** An edit that makes more clips than the user would count needs another form.
+- **What is worked out from a recording is kept with it, in one place** (as `getEvents` does), not worked out in each hook.
+- **An edit redoes only what it changed.**
+- **A limit on a number of things is measured for everything that reads them,** not only for the sound.
+
 How state is kept:
 
 - **Signal ownership.** Every signal has exactly one owning service or module. Only the owner writes to it. Signals are private (one exception: `TrackService.getSignals()` hands out the writable per-track signals, which `useChannelControls` and `useEffectControls` write for live feedback, and `useTrackControlsSync` after undo/redo); consumers use one of two channels:
@@ -297,7 +306,7 @@ Vitest + React Testing Library, jsdom environment. `setupTests.ts` globally prov
 
 Tests read service state through plain getters (`service.playbackState`, `getFocusedTracks()`, `getPixelsPerSecond()`), not through `.signals.*.value`.
 
-**On-device debugging:** for ML/audio behavior that only reproduces on the deployed site or a phone (no devtools), use the in-app LogOverlay (`shared/log/`) — it intercepts `console.*` (including worker logs forwarded via a `log` message type) and displays them in an overlay opened from the project header's overflow menu (#278, #279).
+**On-device debugging:** for ML/audio behavior that only reproduces on the deployed site or a phone (no devtools), use the in-app LogOverlay (`shared/log/`) — it intercepts `console.*` (including worker logs forwarded via a `log` message type) and displays them in an overlay opened from the project header's overflow menu (#278, #279). Taps and drags that took too long are listed there by name (`slowResponses.ts`).
 
 jsdom can't verify real CSS: no paint/stacking order, no pseudo-element computed styles (`getComputedStyle(el, '::before')` returns nothing meaningful), no actual layout. A unit test asserting on inline `style.*` objects only proves a value was computed, not that it renders correctly. Visual/stacking/pseudo-element behavior needs a Playwright e2e assertion instead — e.g. `page.evaluate(() => getComputedStyle(el, '::before').zIndex)`.
 

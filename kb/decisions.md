@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — What an edit costs is tested, on a song that was edited a lot
+
+**Decision:** The functions of `arrange/` have a growth test: four times as many clips and notes may take at most eight times as long. `e2e/edit-budget.spec.ts` opens the panels and moves the sliders on eight tracks with 1,000 clips and 1,200 notes each, and has a limit for each action. Slow taps and drags are logged for the log overlay. The rules are in CLAUDE.md, the background in `kb/performance.md`.
+**Why:** PR #733 fixed panels that took seconds, and no test had more than a few clips. 25 of the 72 cases of the growth test failed on the code of that day. Most went through `getCut`, which searched all notes for the same cut again for each clip, at every step of the slider Time.
+**Checked:** The old and the new functions gave the same on 2,500 random songs. One step of Time went from 5.0 to 1.2 s in the new test (desktop, CPU slowed six times).
+**Not reached:** The goals are 50 ms for a step and 200 ms for a tap. The limits only keep it from getting worse.
+**Source:** Owner in the project thread, 2026-12-30.
+
 ## 2026-12-30 — A fade in steps cuts at half decibels, not at every note
 
 **Decision:** A fade over several clips cuts a track where the level has changed by 0.5 dB, at a note if there is one (`getStepCuts`). The places depend on the span and the notes only, so a fade in and a fade out over the same span share their pieces, and each can be switched off.

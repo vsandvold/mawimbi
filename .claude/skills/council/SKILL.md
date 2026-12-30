@@ -23,7 +23,7 @@ Pick **3–5 lenses** that genuinely conflict for this question:
 | **Simplicity** | What is the smallest thing that works? Which parts of the proposal are speculative? (CLAUDE.md: "Do the simplest thing that works.") |
 | **Product** | Does this serve the creative amateur (`kb/product.md`)? Mobile-first? Does it protect the visual identity? |
 | **Verification** | How will an agent *prove* this works autonomously (`kb/verification.md`)? If a claim can't be falsified by a test, the design must change until it can. Always include this lens. |
-| **Performance** | Audio-thread budget, canvas memory, layout thrash — only when the question touches the rAF/audio path. |
+| **Performance** | How many clips, notes and tracks can there be, and how often does this run (`kb/performance.md`)? Audio thread, canvas memory, layout thrash. Include it when the question touches sound or drawing, loops over clips, notes or tracks, or multiplies them. |
 
 **Default to the inline council**: write each lens's position yourself, honestly, before synthesizing. **Escalate to parallel subagents** when the question is architecturally significant *and* the inline pass leaves lenses in genuine unresolved conflict (or you notice yourself steering every lens toward one answer). For the escalated form, spawn one subagent per lens **in a single message** (verify every agent actually returned output — this environment's disk reclaimer can silently kill background agents). Each prompt gets: the framed question, constraints, repo pointers, its lens, and the required return shape:
 
