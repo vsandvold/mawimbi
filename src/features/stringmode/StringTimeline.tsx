@@ -18,10 +18,7 @@ import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
-import {
-  getDrawerBottomStyle,
-  getZoomControlsStyle,
-} from '../timeline/drawerStyles';
+import { getDrawerBottomStyle } from '../timeline/drawerStyles';
 import PhantomScroller from '../timeline/PhantomScroller';
 import { usePhantomHandlers } from '../timeline/usePhantomHandlers';
 import { useTimelineScroll } from '../timeline/useTimelineScroll';
@@ -292,7 +289,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
             style={getDrawerBottomStyle(usualPanelHeight)}
           />
         )}
-        <ZoomControls style={getZoomControlsStyle(drawerHeight)} />
+        <ZoomControls drawerHeight={drawerHeight} />
       </div>
     );
   },

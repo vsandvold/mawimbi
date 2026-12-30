@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 it('renders zoom in and zoom out buttons', () => {
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   expect(getByTitle('Zoom in')).toBeInTheDocument();
   expect(getByTitle('Zoom out')).toBeInTheDocument();
@@ -29,7 +29,7 @@ it('renders zoom in and zoom out buttons', () => {
 
 it('increases zoom when zoom in is clicked', () => {
   const before = getPixelsPerSecond();
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   fireEvent.click(getByTitle('Zoom in'));
 
@@ -38,7 +38,7 @@ it('increases zoom when zoom in is clicked', () => {
 
 it('decreases zoom when zoom out is clicked', () => {
   const before = getPixelsPerSecond();
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   fireEvent.click(getByTitle('Zoom out'));
 
@@ -47,14 +47,14 @@ it('decreases zoom when zoom out is clicked', () => {
 
 it('disables zoom in at maximum zoom', () => {
   setZoom(MAX_PIXELS_PER_SECOND);
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   expect(getByTitle('Zoom in')).toBeDisabled();
 });
 
 it('disables zoom out at minimum zoom', () => {
   setZoom(MIN_PIXELS_PER_SECOND);
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   expect(getByTitle('Zoom out')).toBeDisabled();
 });
@@ -62,7 +62,7 @@ it('disables zoom out at minimum zoom', () => {
 it('zooms out until the whole song shows', () => {
   setWidestZoom(1);
   setZoom(MIN_PIXELS_PER_SECOND);
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   while (!getByTitle('Zoom out').hasAttribute('disabled')) {
     fireEvent.click(getByTitle('Zoom out'));
@@ -72,7 +72,7 @@ it('zooms out until the whole song shows', () => {
 
 it('disables both zoom buttons during recording', () => {
   recordingService.arm();
-  const { getByTitle } = render(<ZoomControls />);
+  const { getByTitle } = render(<ZoomControls drawerHeight={0} />);
 
   expect(getByTitle('Zoom in')).toBeDisabled();
   expect(getByTitle('Zoom out')).toBeDisabled();

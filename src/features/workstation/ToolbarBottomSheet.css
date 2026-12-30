@@ -1,15 +1,11 @@
 /* Dock: fixed container at bottom holding both the toolbar sheet and
-   the floating toolbar. Goes up with a panel, by a transform, as the panel does. */
+   the floating toolbar. Anchored to the bottom, above a panel. `panelMotion` shows it on its way. */
 .toolbar-dock {
   position: fixed;
-  bottom: var(--screen-bottom);
+  bottom: calc(var(--lift-by, 0px) + var(--screen-bottom));
   left: 0;
   right: 0;
   z-index: 2;
-  transform: translateY(
-    calc(-1 * (var(--lift-by, 0px) + var(--panel-drag, 0px)))
-  );
-  transition: transform 0.25s ease-out;
 }
 
 /* Its colour goes on below the system's swipe bar, and further, so that there is

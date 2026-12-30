@@ -18,7 +18,7 @@ import {
 } from '../../shared/ui/dropdown-menu';
 import { type StatusSlot } from './EditStatus';
 import FloatingToolbar from './FloatingToolbar';
-import { usePanelDrag } from '../../shared/bottomSheet/panelMotion';
+import { useMoveWithPanel } from '../../shared/bottomSheet/panelMotion';
 import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag';
 import './ToolbarBottomSheet.css';
 
@@ -107,7 +107,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
   // The top of the dock goes to the top of the panel, which covers the rest.
   const lift = isContentSheetOpen ? sheetOffset - height : 0;
   const dockRef = useRef<HTMLDivElement>(null);
-  usePanelDrag(dockRef);
+  useMoveWithPanel(dockRef, lift);
 
   return (
     <div

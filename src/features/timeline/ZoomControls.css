@@ -4,7 +4,7 @@
   position: absolute;
   left: var(--margin);
   /* Clear of the track buttons at the right, and above what Edit and Effects say. */
-  bottom: 72px;
+  margin-bottom: 72px;
   display: none;
   z-index: 2;
 }

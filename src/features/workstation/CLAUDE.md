@@ -24,11 +24,11 @@ A part rests with its end at the beam, but 0.04 s before it (`getRest`), because
 
 The panel becomes what `fixed` is measured from. The label above a slider's thumb was drawn 570 px too low, out of sight, once the panels moved to Base UI (#729). Whatever has to be placed on the screen from inside a panel goes to `document.body` by a portal. jsdom does not show it, so check the place in an e2e test.
 
-The dock with the toolbar moves by a transform as well, so the same holds there.
+The dock with the toolbar has a transform while it moves, so the same holds there.
 
 ## What moves with a panel hears of a drag through `panelMotion`
 
-`onHeightChange` tells only where a panel rests. While a finger drags it, `shared/bottomSheet/panelMotion.ts` tells the elements directly, once per frame and without a render. Something new that stands on the panel uses `usePanelDrag`, and what reaches down to it `useStretchWithPanel`. With `onHeightChange` alone it would stay behind until the finger lets go.
+`onHeightChange` tells only where a panel rests. While a finger drags it, `shared/bottomSheet/panelMotion.ts` tells the elements directly, once per frame and without a render. Something new that stands on the panel is anchored to the bottom and uses `useMoveWithPanel`, and what reaches down to it `useStretchWithPanel`. With `onHeightChange` alone it would stay behind until the finger lets go.
 
 ## CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 
