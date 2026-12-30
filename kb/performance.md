@@ -18,7 +18,7 @@ How established audio programs (DAWs) stay fast, what of it Mawimbi does, and wh
 | --- | --- | --- |
 | Pieces that point into a recording that never changes | DAWs in general. VS Code stores text the same way [1] | Yes: clips |
 | Finding a piece without going through all of them | VS Code: a balanced tree [1]. Ardour: keeps where it last looked in an envelope [2] | Yes: sort once, then search (`shared/findOverlaps.ts`). A tree is not needed for 2,000 clips |
-| The intention is stored, not its result | Envelopes with few points. Ardour thins out recorded ones [2], Live has Simplify Envelope [3] | Not yet: a fade is stored as steps of volume in clips. A curve is planned |
+| The intention is stored, not its result | Envelopes with few points. Ardour thins out recorded ones [2], Live has Simplify Envelope [3] | Not yet: a fade is stored as steps of volume in clips. A curve is planned (spec 015) |
 | Many changes, one message | Ardour holds back its notifications until a group of changes is done [4] | Yes: the commands of one edit are applied together |
 | Only what changed is worked out again | General practice | Partly: sound that stays the same plays on untouched (`ClipPlayback.exchange`). What is redone all the same is below |
 | Only the newest value counts during a drag | General practice | Partly: the picture skips outdated values (`FlowLineClient`), the edit is worked out at every step |
