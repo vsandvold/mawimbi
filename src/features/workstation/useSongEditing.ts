@@ -328,6 +328,12 @@ export function useSongEditing({
     [tracksParts, isAll, part, beat, isOnBeat],
   );
 
+  const faded = useMemo(() => {
+    const isFadedTo = (kind: FadeKind) =>
+      isFaded(tracksParts, part, kind, getTiming(beat, isOnBeat));
+    return { isIn: isFadedTo('in'), isOut: isFadedTo('out') };
+  }, [tracksParts, part, beat, isOnBeat]);
+
   const values: PartValues = {
     ...effects,
     pitch: 0,
@@ -535,8 +541,8 @@ export function useSongEditing({
       onPlacingChange({ start, end, isCopy, tracks }),
     cancelPlacing: () => onPlacingChange(null),
     place,
-    isFadedIn: isFaded(tracksParts, part, 'in', timing),
-    isFadedOut: isFaded(tracksParts, part, 'out', timing),
+    isFadedIn: faded.isIn,
+    isFadedOut: faded.isOut,
     toggleFade,
   };
 }

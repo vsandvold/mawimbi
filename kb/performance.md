@@ -20,8 +20,23 @@ How established audio programs (DAWs) stay fast, what of it Mawimbi does, and wh
 | Finding a piece without going through all of them | VS Code: a balanced tree [1]. Ardour: keeps where it last looked in an envelope [2] | Yes: sort once, then search (`shared/findOverlaps.ts`). A tree is not needed for 2,000 clips |
 | The intention is stored, not its result | Envelopes with few points. Ardour thins out recorded ones [2], Live has Simplify Envelope [3] | Not yet: a fade is stored as steps of volume in clips. A curve is planned |
 | Many changes, one message | Ardour holds back its notifications until a group of changes is done [4] | Yes: the commands of one edit are applied together |
-| Only what changed is worked out again | General practice | Partly: sound that stays the same plays on untouched (`ClipPlayback.exchange`). Not known for notes and panels |
+| Only what changed is worked out again | General practice | Partly: sound that stays the same plays on untouched (`ClipPlayback.exchange`). What is redone all the same is below |
 | Only the newest value counts during a drag | General practice | Partly: the picture skips outdated values (`FlowLineClient`), the edit is worked out at every step |
+
+### What one edit works out again
+
+Measured on 2026-12-30 in a production build, CPU slowed six times, eight tracks of four minutes with 600 notes each. One cut or 55 clips a track made no difference.
+
+| Action | Longest wait | What takes the time |
+| --- | --- | --- |
+| Open Edit on the mix | 0.9 s | Finding and placing the notes of all tracks, 0.4 s. The rest is React |
+| One step of Volume on the mix, by key | 0.2 to 0.4 s | Rendering the panel, several times for each step. Placing all notes again, 0.1 s, although only a volume changed. Whether the part fades, 0.1 s |
+| Letting go | under 0.1 s | |
+
+- **Fixed at once:** the notes are found shortly after a project opens (`usePreparedParts`), and the fade is asked for once for each change.
+- **Left:** a new volume places all notes again, because `getPart` goes by the list of clips. React renders the panel more than once for each step.
+- **Harmless:** the song strip paints all tracks again, 0.2 to 0.3 s in all, but 4 ms in each frame.
+- **With 1,000 clips a track,** starting playback takes 0.5 s, because each clip in the next four seconds gets its own nodes.
 
 ## Sound
 

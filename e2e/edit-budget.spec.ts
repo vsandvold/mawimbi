@@ -43,7 +43,7 @@ const SETTLE_MS = 1000;
  * for a tap, so lower these when something gets faster, and never raise them.
  */
 const LIMITS = {
-  'open Effects': 3500,
+  'open Effects': 1200,
   'open Edit': 600,
   'Volume, one step': 3500,
   'Time, one step': 3000,
