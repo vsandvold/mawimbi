@@ -124,10 +124,13 @@ test('undoing and redoing an upload keeps its colour and instrument', async ({
   const colour = await channel.evaluate((el) => el.style.backgroundColor);
   await page.getByTitle('Close').click();
 
+  // The instrument first, then the upload.
+  await page.getByTitle('Undo').click();
   await page.getByTitle('Undo').click();
   await expect(page.locator('.string-mode__track')).toHaveCount(0);
   await page.getByTitle('Redo').click();
   await expectTracks(page, 1);
+  await page.getByTitle('Redo').click();
 
   await openMixer(page);
   await expect(channel.getByTitle('Drums')).toBeVisible();
