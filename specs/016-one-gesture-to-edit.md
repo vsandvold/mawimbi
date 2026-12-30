@@ -40,6 +40,8 @@ This replaces decision 6 of spec 014 (up and down is pitch, sideways time, a pin
 
 ## The question for the owner
 
+**Answered on 2026-12-30: "One slider, for the chosen button".**
+
 **Do the four sliders stay?** Proposed: one slider below the buttons, for the chosen mode, with its value. It is the same movement in finer steps, and the only way for a keyboard or a screen reader (spec 014, goal 9). Four sliders would say everything twice.
 
 ## Design
