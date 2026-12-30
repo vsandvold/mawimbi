@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
+import { useStretchWithPanel } from '../../shared/bottomSheet/panelMotion';
 import { AXIS_HIGH_MIDI, AXIS_LOW_MIDI } from './flowLine';
 import { STRING_MODE } from './flowParams';
 import { type FlowEngine } from './useFlowEngine';
@@ -11,6 +12,7 @@ export type SilentNote = { midi: number | null };
 type RemovedNoteProps = {
   engine: FlowEngine;
   getSilentNote: () => SilentNote | null;
+  drawerHeight: number;
   style?: CSSProperties;
 };
 
@@ -18,7 +20,14 @@ type RemovedNoteProps = {
  * An outline at the beam in place of a removed note, which has no light of its
  * own to show that it is selected.
  */
-const RemovedNote = ({ engine, getSilentNote, style }: RemovedNoteProps) => {
+const RemovedNote = ({
+  engine,
+  getSilentNote,
+  drawerHeight,
+  style,
+}: RemovedNoteProps) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useStretchWithPanel(ref, drawerHeight);
   const outlineRef = useRef<HTMLDivElement>(null);
   const getSilentNoteRef = useRef(getSilentNote);
   getSilentNoteRef.current = getSilentNote;
@@ -40,7 +49,7 @@ const RemovedNote = ({ engine, getSilentNote, style }: RemovedNoteProps) => {
   }, [engine]);
 
   return (
-    <div className="removed-note" style={style} aria-hidden="true">
+    <div ref={ref} className="removed-note" style={style} aria-hidden="true">
       <div
         ref={outlineRef}
         className="removed-note__outline"

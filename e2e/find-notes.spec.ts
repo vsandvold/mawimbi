@@ -15,6 +15,7 @@ import {
   openProjectFile,
   saveProjectFile,
 } from './helpers/projectFile';
+import { redo, undo } from './helpers/history';
 
 const TIMEOUT_MS = 120_000;
 const MELODY = [60, 64, 62, 67];
@@ -50,9 +51,9 @@ test('corrections survive undo, redo, reload and the project file', async ({
   }, boundaries);
   await expect.poll(() => getStarts(page)).toEqual(corrected);
 
-  await page.getByTitle('Undo').click();
+  await undo(page);
   await expect.poll(() => getStarts(page)).toEqual(found.map((e) => e.start));
-  await page.getByTitle('Redo').click();
+  await redo(page);
   await expect.poll(() => getStarts(page)).toEqual(corrected);
 
   await expect.poll(() => getStoredBoundaries(page)).toEqual(boundaries);

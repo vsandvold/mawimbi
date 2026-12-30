@@ -547,7 +547,7 @@ test.describe('changing tracks right of the beam', () => {
 
     // Not far enough, and slow: the light goes along, and comes back.
     let opacities: number[] = [];
-    await swipeTimeline(page, -0.2 * height, {
+    await swipeTimeline(page, 0.2 * height, {
       beforeRelease: async () => {
         await page.waitForTimeout(400);
         opacities = await readOpacities(page);
@@ -559,26 +559,26 @@ test.describe('changing tracks right of the beam', () => {
     await expectTrackInFocus(page, MELODY);
     await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
 
-    await swipeTimeline(page, -0.4 * height, {
+    await swipeTimeline(page, 0.4 * height, {
       beforeRelease: () => page.waitForTimeout(400),
     });
     await expectTrackInFocus(page, PAD);
     await expect.poll(() => readOpacities(page)).toEqual([0.9, 0.9]);
-    await swipeTimeline(page, 0.4 * height);
+    await swipeTimeline(page, -0.4 * height);
     await expectTrackInFocus(page, MELODY);
 
-    await swipeTimeline(page, -0.4 * height, { side: 'left' });
+    await swipeTimeline(page, 0.4 * height, { side: 'left' });
     await expectTrackInFocus(page, MELODY);
 
-    await stepTrack(page, 'up');
-    await expectTrackInFocus(page, PAD);
+    // The mix, and then the tracks as in the mixer: the newest first.
     await stepTrack(page, 'up');
     await expectTrackInFocus(page, 'mix');
     await expect(page.getByTitle('Track above')).toBeDisabled();
     await stepTrack(page, 'down');
-    await expectTrackInFocus(page, PAD);
-    await stepTrack(page, 'down');
     await expectTrackInFocus(page, MELODY);
+    await stepTrack(page, 'down');
+    await expectTrackInFocus(page, PAD);
+    await expect(page.getByTitle('Track below')).toBeDisabled();
     expect(await getEngineTime(page)).toBe(time);
     expect(await isPlaying(page)).toBe(false);
   });

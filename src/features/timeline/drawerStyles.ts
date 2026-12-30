@@ -20,7 +20,7 @@ export function getDrawerBottomStyle(
 export function getZoomControlsStyle(drawerHeight: number): CSSProperties {
   return {
     ...baseTransformStyle,
-    transform: `translateY(calc(-1 * ${fromBottom(drawerHeight)}))`,
+    transform: `translateY(calc(-1 * (${fromBottom(drawerHeight)} + var(--panel-drag, 0px))))`,
   };
 }
 

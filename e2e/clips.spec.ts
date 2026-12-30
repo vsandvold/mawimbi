@@ -28,6 +28,7 @@ import {
 } from './helpers/stringMode';
 import { catchWavDownload, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
+import { redo, undo } from './helpers/history';
 
 /** Pieces of a recording, played and exported (spec 013, milestone 3). */
 
@@ -438,7 +439,7 @@ test.describe('in a project', () => {
       expect((await strikeAt(time)).light).toBeLessThan(second.light / 2);
     }
 
-    await page.getByTitle('Undo').click();
+    await undo(page);
     await expect.poll(readFrames).toBe(uncut);
     expect((await strikeAt(3)).height).toBeCloseTo(second.height, 0);
   });
@@ -582,7 +583,7 @@ test.describe('in a project', () => {
     );
     expect(ms).toBeLessThan(100);
 
-    await page.getByTitle('Undo').click();
+    await undo(page);
     await expect.poll(() => getOutputLevel(page, 500)).toBeGreaterThan(0.05);
   });
 
@@ -596,12 +597,12 @@ test.describe('in a project', () => {
     const second = await exportMix(page);
     expect(second.channels[0].length).toBeGreaterThan(first.channels[0].length);
 
-    await page.getByTitle('Undo').click();
+    await undo(page);
     expect(await exportMix(page)).toEqual(first);
-    await page.getByTitle('Undo').click();
+    await undo(page);
     expect(await exportMix(page)).toEqual(original);
-    await page.getByTitle('Redo').click();
-    await page.getByTitle('Redo').click();
+    await redo(page);
+    await redo(page);
     expect(await exportMix(page)).toEqual(second);
 
     await page.reload();

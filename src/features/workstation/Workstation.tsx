@@ -255,6 +255,7 @@ const Workstation = (props: WorkstationProps) => {
                 ref={timelineRef}
                 beats={beats}
                 drawerHeight={drawerHeight}
+                panelHeight={bottomSheetHeight}
                 onStopRecording={handleStopRecording}
                 pixelsPerSecond={pixelsPerSecond}
                 recordingColor={recordingColor}
@@ -291,10 +292,6 @@ const Workstation = (props: WorkstationProps) => {
         toggleFullscreen={toggleFullscreen}
         isLogOverlayOpen={isLogOverlayOpen}
         toggleLogOverlay={toggleLogOverlay}
-        undo={undo}
-        redo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
         exportMix={exportMix}
         canExport={canExport}
         saveProjectFile={saveProjectFile}

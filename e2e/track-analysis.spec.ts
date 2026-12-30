@@ -11,6 +11,7 @@ import {
   waitForBackgroundAnalysis,
 } from './helpers/mawimbiBridge';
 import { waitForRibbons } from './helpers/stringMode';
+import { redo, undo } from './helpers/history';
 
 const PROJECT = '/project/analysis-test';
 const STORES = [
@@ -79,12 +80,12 @@ test.describe('Track analysis', () => {
     page,
   }) => {
     const trackId = await uploadAndStore(page);
-    await page.getByTitle('Undo').click();
+    await undo(page);
     await expect.poll(() => readAnalysis(page, trackId)).toBeNull();
     await expect.poll(() => storesWith(page, trackId, 'percepts')).toBe(false);
 
     // Redone, the track is whole again, its sound included.
-    await page.getByTitle('Redo').click();
+    await redo(page);
     await expect.poll(() => storesWith(page, trackId, 'audioData')).toBe(true);
     await expect.poll(() => storesWith(page, trackId, 'projects')).toBe(true);
     await page.reload();

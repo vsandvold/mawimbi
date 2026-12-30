@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '../../shared/ui/button';
-import { type CSSProperties } from 'react';
+import { type CSSProperties, useRef } from 'react';
+import { usePanelDrag } from '../../shared/bottomSheet/panelMotion';
 import { useRecordingService } from '../recording/useRecordingService';
 import { useZoom } from './useZoom';
 import './ZoomControls.css';
@@ -13,8 +14,11 @@ const ZoomControls = ({ style }: ZoomControlsProps) => {
   const { isRecording } = useRecordingService();
   const { isMaxZoom, isMinZoom, zoomIn, zoomOut } = useZoom();
 
+  const ref = useRef<HTMLDivElement>(null);
+  usePanelDrag(ref);
+
   return (
-    <div className="zoom-controls" style={style}>
+    <div ref={ref} className="zoom-controls" style={style}>
       <Button
         variant="ghost"
         size="icon"

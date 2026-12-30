@@ -49,6 +49,7 @@ import {
   waitForRibbons,
   stepTrack,
 } from './helpers/stringMode';
+import { undo } from './helpers/history';
 
 const TAP_MS = 60;
 const SWIPE_PX = 200;
@@ -356,11 +357,11 @@ test.describe('String mode: tracks', () => {
   }) => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await openEffects(page);
-    // The newest track is in focus, so there is no next one yet.
+    // The newest track is in focus, which is the upper one.
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
-    await swipeTimeline(page, -TRACK_SWIPE_PX);
-    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
     await swipeTimeline(page, TRACK_SWIPE_PX);
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+    await swipeTimeline(page, -TRACK_SWIPE_PX);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
     await expect(playButton(page)).toBeVisible();
 
@@ -374,12 +375,14 @@ test.describe('String mode: tracks', () => {
     await openWith(page, LONG_AUDIO, SHORT_AUDIO);
     await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await stepTrack(page, 'down');
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
     await expect(page.getByTitle('Track below')).toBeDisabled();
     await swipeTimeline(page, TRACK_SWIPE_PX); // nor does a swipe go further
-    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
+    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
 
     await stepTrack(page, 'up');
-    await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
+    await expect.poll(() => opacities(page)).toEqual([DIMMED, FULL_LIGHT]);
     // The whole mix is above the first track.
     await stepTrack(page, 'up');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, FULL_LIGHT]);
@@ -417,7 +420,7 @@ test.describe('String mode: tracks', () => {
     await page.getByTitle('Close').click();
     await openEffects(page);
     await expect.poll(() => opacities(page)).toEqual([0, FULL_LIGHT]);
-    await stepTrack(page, 'up');
+    await stepTrack(page, 'down');
     await expect.poll(() => opacities(page)).toEqual([FULL_LIGHT, DIMMED]);
   });
 
@@ -552,7 +555,7 @@ test.describe('String mode: tracks', () => {
     const tracks = page.locator('.string-mode__track');
     expect(await readTracks(page)).toHaveLength(2);
 
-    await page.getByTitle('Undo').click();
+    await undo(page);
     await expect(tracks).toHaveCount(1);
     await expect.poll(async () => (await readTracks(page)).length).toBe(1);
 

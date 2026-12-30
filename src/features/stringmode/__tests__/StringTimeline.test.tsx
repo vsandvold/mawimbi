@@ -235,8 +235,8 @@ describe('a pinch (G5)', () => {
 
 describe('a swipe across time, with a drawer open', () => {
   it.each([
-    ['up', 'newer', 'track-1', -60, 'track-2'],
-    ['down', 'older', 'track-2', 60, 'track-1'],
+    ['up', 'older', 'track-2', -60, 'track-1'],
+    ['down', 'newer', 'track-1', 60, 'track-2'],
   ])('%s goes to the %s track', (_, __, from, distance, to) => {
     setTrackInFocus(from);
     const { phantom } = mount({ playing: true, sheet: 'effects' });
@@ -281,7 +281,7 @@ describe('a swipe across time, with a drawer open', () => {
   });
 
   it('survives the touch of a second finger', () => {
-    setTrackInFocus('track-1');
+    setTrackInFocus('track-2');
     const { phantom } = mount({ sheet: 'effects' });
     fireEvent.pointerDown(phantom, {
       clientX: 450,
@@ -292,7 +292,7 @@ describe('a swipe across time, with a drawer open', () => {
     fireEvent.pointerDown(phantom, { clientX: 9, clientY: 9, pointerId: 2 });
     fireEvent.pointerMove(phantom, { clientX: 450, clientY: 30, pointerId: 1 });
     fireEvent.pointerUp(phantom, { pointerId: 1 });
-    expect(getTrackInFocus()).toBe('track-2');
+    expect(getTrackInFocus()).toBe('track-1');
   });
 
   it('that goes nowhere is a tap', () => {
@@ -307,19 +307,19 @@ describe('a swipe across time, with a drawer open', () => {
 
 describe('right of the beam, with a drawer open', () => {
   it('shows which track is in focus, or the whole mix', () => {
-    setTrackInFocus('track-1');
+    setTrackInFocus('track-2');
     mount({ sheet: 'edit' });
-    expect(screen.getByRole('img', { name: 'track-1' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'track-2' })).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('Track above'));
     expect(screen.getByRole('img', { name: 'Whole mix' })).toBeInTheDocument();
     expect(screen.getByTitle('Track above')).toBeDisabled();
   });
 
   it('the buttons change the track, and stop at the last', () => {
-    setTrackInFocus('track-1');
+    setTrackInFocus('track-2');
     mount({ sheet: 'effects' });
     fireEvent.click(screen.getByTitle('Track below'));
-    expect(getTrackInFocus()).toBe('track-2');
+    expect(getTrackInFocus()).toBe('track-1');
     expect(screen.getByTitle('Track below')).toBeDisabled();
   });
 
@@ -328,12 +328,13 @@ describe('right of the beam, with a drawer open', () => {
     mount({ sheet: 'effects' });
     expect(screen.getByTitle('Track above')).toBeDisabled();
     fireEvent.click(screen.getByTitle('Track below'));
-    expect(getTrackInFocus()).toBe('track-1');
+    // The newest is the first, as in the mixer.
+    expect(getTrackInFocus()).toBe('track-2');
     expect(isMixInFocus()).toBe(false);
   });
 
   it('a swipe that begins on a button changes the track once', () => {
-    setTrackInFocus('track-1');
+    setTrackInFocus('track-2');
     mount({ sheet: 'effects' });
     const button = screen.getByTitle('Track below');
     drag(button, { from: [450, 60], to: [452, 160] });
@@ -472,6 +473,7 @@ function mount({
       beats={NO_BEATS}
       drawerHeight={drawerHeight}
       onStopRecording={onStopRecording}
+      panelHeight={0}
       pixelsPerSecond={PIXELS_PER_SECOND}
       recordingColor={tracks[0].color}
       sheet={openSheet}

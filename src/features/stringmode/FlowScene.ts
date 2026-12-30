@@ -1,9 +1,5 @@
 import { type TrackId } from '../tracks/types';
-import {
-  type Backdrop,
-  type FlowLayer,
-  type FlowSelection,
-} from './flowRenderer';
+import { type FlowLayer, type FlowSelection } from './flowRenderer';
 import { DARK_STAGE, type StagePalette } from './stagePalette';
 import { RESTING_LINES, type TrackLines } from './trackLines';
 
@@ -37,7 +33,7 @@ export class FlowScene {
   private cache: { version: number; layers: FlowLayer[] } | null = null;
   private light: SceneLight | null = null;
   private _selection: FlowSelection | null = null;
-  private _backdrop: Backdrop | null = null;
+  private _isOverTint = false;
   private _palette = DARK_STAGE;
 
   setTrack(trackId: TrackId, track: SceneTrack): void {
@@ -90,14 +86,14 @@ export class FlowScene {
     this.contentChanged();
   }
 
-  /** The tint of the background, or null while there is none. */
-  get backdrop(): Backdrop | null {
-    return this._backdrop;
+  /** Whether the background is that of the page (`TrackTint`), and not drawn. */
+  get isOverTint(): boolean {
+    return this._isOverTint;
   }
 
-  setBackdrop(backdrop: Backdrop | null): void {
-    if (backdrop === this._backdrop) return;
-    this._backdrop = backdrop;
+  setOverTint(isOverTint: boolean): void {
+    if (isOverTint === this._isOverTint) return;
+    this._isOverTint = isOverTint;
     this.version++;
   }
 
