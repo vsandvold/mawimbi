@@ -94,6 +94,7 @@
 /* The space right of the beam, down to the drawer. Over the scroller, which
    would take the taps on the buttons. */
 .track-switcher {
+  --accent: rgba(255, 255, 255, 0.15);
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -101,7 +102,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
   color: rgba(255, 255, 255, 0.8);
   /* Touches are for the timeline behind it */
   pointer-events: none;

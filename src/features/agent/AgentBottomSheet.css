@@ -10,13 +10,13 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 16px;
+  gap: 8px;
+  padding: 8px var(--margin);
 }
 
 .agent-sheet__request {
   flex-shrink: 0;
-  padding: 0 16px;
+  padding: 0 var(--margin);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -38,7 +38,7 @@
 .agent-sheet__examples {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--gap);
 }
 
 .agent-sheet__example {
@@ -53,7 +53,7 @@
 }
 
 .agent-selection {
-  height: 45px;
+  height: 49px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -73,7 +73,8 @@
 
 .agent-sheet__sign-in {
   flex-shrink: 0;
-  margin: 8px 12px 12px;
+  height: 48px;
+  margin: 8px var(--margin) var(--margin);
 }
 
 .agent-answer {
@@ -100,9 +101,9 @@
   /* Undo stays in view when a long list of changes does not. */
   align-items: flex-start;
   gap: 8px;
-  padding: 2px 4px 2px 12px;
+  padding: 4px 4px 4px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .agent-changes__list {
@@ -147,8 +148,8 @@
 .agent-form {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px 12px;
+  gap: 12px;
+  padding: 8px var(--margin) var(--margin);
 }
 
 .agent-form__field {

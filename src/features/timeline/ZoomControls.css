@@ -1,8 +1,11 @@
+/* On the stage, which is dark in both themes. */
 .zoom-controls {
+  --accent: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.8);
   position: absolute;
-  left: 16px;
+  left: var(--margin);
   /* Clear of the track buttons at the right, and above what Edit and Effects say. */
-  bottom: 60px;
+  bottom: 72px;
   display: none;
   z-index: 2;
 }

@@ -6,7 +6,7 @@
 
 .settings__header {
   border-bottom: 1px solid var(--border);
-  padding: 48px 24px 32px;
+  padding: 48px var(--margin) 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -15,7 +15,7 @@
 .settings__header-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .settings__title {
@@ -36,19 +36,20 @@
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 var(--margin);
 }
 
 .settings__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0;
+  gap: 16px;
+  padding: 20px 0;
   border-bottom: 1px solid var(--border);
 }
 
 .settings__item-label {
   font-weight: 500;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--foreground);
 }

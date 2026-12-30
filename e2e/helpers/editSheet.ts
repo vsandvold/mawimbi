@@ -15,7 +15,8 @@ import { holdThumb, moveThumb, readScale } from './drawerSlider';
 import { catchWavDownload } from './wavFile';
 
 const MIN_TOUCH_PX = 44;
-const MIN_ROW_PX = 24;
+/** A button in the row of a slider may be lower. */
+const MIN_ROW_PX = 36;
 
 export type Sound = { samples: Float32Array; sampleRate: number };
 
@@ -213,9 +214,7 @@ export async function expectSelected(
 
 /**
  * Every button and slider can be hit with a finger, is in view, and shows its
- * label, on both pages of the drawer. The sliders are four rows as high as they
- * were before spec 014, which the owner asked to have back.
- */
+ * label, on both pages of the drawer. */
 export async function expectReachable(page: Page): Promise<void> {
   await expectReachableNow(page);
   const more = button(page, 'More');

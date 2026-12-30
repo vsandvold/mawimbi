@@ -47,6 +47,9 @@
   --secondary-foreground: hsl(0 0% 9%);
   --muted: hsl(0 0% 92%);
   --muted-foreground: hsl(0 0% 40%);
+  /* A row in a list, on a panel. */
+  --row: hsl(0 0% 90%);
+  --thumb: white;
   --accent: hsl(0 0% 92%);
   --accent-foreground: hsl(0 0% 9%);
   --destructive: hsl(0 84.2% 60.2%);
@@ -54,7 +57,18 @@
   --border: hsl(0 0% 87%);
   --input: hsl(0 0% 87%);
   --ring: hsl(0 0% 3.9%);
-  --radius: 0.5rem;
+  --radius: 0.75rem;
+  /* Between the edge of the screen and what is in it, on every page and panel. */
+  --margin: 16px;
+  /* Between things that belong together, and between those that do not. */
+  --gap: 8px;
+  --gap-wide: 16px;
+  /*
+   * What the system keeps at the bottom, for its swipe bar. `viewport-fit=cover`
+   * lets the page reach below that, so whatever is at the bottom has to stay
+   * above it, and to continue its colour down to the edge.
+   */
+  --screen-bottom: env(safe-area-inset-bottom, 0px);
   --success: #52c41a;
   --error: #ff4d4f;
   --surface: hsl(0 0% 96%);
@@ -78,6 +92,7 @@
   --secondary-foreground: hsl(0 0% 98%);
   --muted: hsl(0 0% 15%);
   --muted-foreground: hsl(0 0% 64%);
+  --row: hsl(0 0% 13%);
   --accent: hsl(0 0% 15%);
   --accent-foreground: hsl(0 0% 98%);
   --destructive: hsl(0 62.8% 30.6%);
@@ -99,6 +114,14 @@
   /* Tailwind's own default is the colour of the text. */
   * {
     border-color: var(--border);
+  }
+}
+
+/* In full screen, the bar is hidden and reports no height, but a swipe from the
+   edge still belongs to the system. */
+@media (pointer: coarse) {
+  .fullscreen-enabled {
+    --screen-bottom: max(env(safe-area-inset-bottom, 0px), 24px);
   }
 }
 
@@ -168,7 +191,8 @@ body {
 .floating-button-group {
   display: flex;
   align-items: center;
-  padding: 0 4px;
+  gap: 4px;
+  padding: 4px;
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;

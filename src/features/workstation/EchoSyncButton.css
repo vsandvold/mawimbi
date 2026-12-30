@@ -1,12 +1,12 @@
 /*
- * As wide for each value, so that the slider beside it keeps its length, and as
- * low as the row of that slider.
+ * As wide for each value, so that the slider beside it keeps its length, and
+ * lower than the row of that slider, so that no other row is touched.
  */
 .echo-sync {
-  width: 52px;
-  height: 24px;
+  width: 56px;
+  height: 36px;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
 }
 

@@ -40,7 +40,7 @@ const LogOverlay = (props: LogOverlayProps) => {
       <div className="log-overlay-header">
         <h2 className="log-overlay-title">Logs</h2>
         <div className="log-overlay-actions">
-          <Button variant="outline" onClick={clear}>
+          <Button variant="secondary" onClick={clear}>
             Clear
           </Button>
           <Button variant="ghost" size="icon" title="Close" onClick={onClose}>

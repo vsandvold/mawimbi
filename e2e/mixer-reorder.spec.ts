@@ -119,7 +119,7 @@ test.describe('Mixer channel reordering', () => {
     const channels = page.locator('.channel');
     const colorBefore = await channels
       .first()
-      .evaluate((el) => (el as HTMLElement).style.backgroundColor);
+      .evaluate((el) => (el as HTMLElement).style.getPropertyValue('--track'));
 
     // Drag the top channel's handle down to the bottom channel's handle.
     const handles = page.locator('.channel__move');
@@ -129,7 +129,9 @@ test.describe('Mixer channel reordering', () => {
     await expect(async () => {
       const colorAfter = await channels
         .first()
-        .evaluate((el) => (el as HTMLElement).style.backgroundColor);
+        .evaluate((el) =>
+          (el as HTMLElement).style.getPropertyValue('--track'),
+        );
       expect(colorAfter).not.toBe(colorBefore);
     }).toPass({ timeout: 2000 });
   });
@@ -139,7 +141,9 @@ test.describe('Mixer channel reordering', () => {
     const getColor = () =>
       channels
         .first()
-        .evaluate((el) => (el as HTMLElement).style.backgroundColor);
+        .evaluate((el) =>
+          (el as HTMLElement).style.getPropertyValue('--track'),
+        );
     const before = await getColor();
 
     await page.locator('.channel__move').first().focus();
@@ -190,7 +194,7 @@ test.describe('Mixer channel reordering – touch', () => {
     const channels = page.locator('.channel');
     const colorBefore = await channels
       .first()
-      .evaluate((el) => (el as HTMLElement).style.backgroundColor);
+      .evaluate((el) => (el as HTMLElement).style.getPropertyValue('--track'));
 
     // Touch-drag the top channel's handle down to the bottom channel's handle
     const handles = page.locator('.channel__move');
@@ -200,7 +204,9 @@ test.describe('Mixer channel reordering – touch', () => {
     await expect(async () => {
       const colorAfter = await channels
         .first()
-        .evaluate((el) => (el as HTMLElement).style.backgroundColor);
+        .evaluate((el) =>
+          (el as HTMLElement).style.getPropertyValue('--track'),
+        );
       expect(colorAfter).not.toBe(colorBefore);
     }).toPass({ timeout: 2000 });
   });

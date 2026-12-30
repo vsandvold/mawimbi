@@ -7,10 +7,10 @@ vi.mock('@/shared/message', () => ({ default: () => message }));
 
 const LEFT = 100;
 /** The middle of the thumb travels 240 px, 10 for each step. */
-const WIDTH = 256;
+const WIDTH = 260;
 const MIDDLE = LEFT + WIDTH / 2;
 const PX_PER_STEP = 10;
-const THUMB_PX = 16;
+const THUMB_PX = 20;
 const SCALE: SliderScale = { min: -12, max: 12, zero: 0, step: 1 };
 
 const handlers = { onChange: vi.fn(), onCommit: vi.fn(), onCancel: vi.fn() };
@@ -83,8 +83,8 @@ describe('Slider', () => {
     const { container } = show(-6);
     expect(container.querySelector('[data-slot=slider-range]')).toHaveStyle({
       // The middle of the thumb, which stays within the slider.
-      left: 'min(25% + 4px, 50%)',
-      right: 'calc(100% - max(25% + 4px, 50%))',
+      left: 'min(25% + 5px, 50%)',
+      right: 'calc(100% - max(25% + 5px, 50%))',
     });
   });
 

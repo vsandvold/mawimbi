@@ -24,11 +24,11 @@ import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag'
 import './ToolbarBottomSheet.css';
 
 // Height of the compact handle bar area
-const HEADER_HEIGHT = 20;
+const HEADER_HEIGHT = 24;
 
 // Content-area snap points (excludes header)
-const ONE_ROW_HEIGHT = 48;
-const TWO_ROW_HEIGHT = 96;
+const ONE_ROW_HEIGHT = 64;
+const TWO_ROW_HEIGHT = 128;
 
 type ToolbarBottomSheetProps = {
   isEffectsOpen: boolean;
@@ -162,8 +162,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
         >
           <div className="toolbar-sheet__row">
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Ask for a change"
               onClick={onOpenAgent}
               disabled={isEmpty || isRecordingLocked}
@@ -171,8 +171,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               <MessageCircle />
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Lyrics"
               onClick={onToggleLyrics}
               disabled={isEmpty || isRecordingLocked}
@@ -180,8 +180,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               <Captions />
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Mixer"
               onClick={onToggleMixer}
               disabled={isEmpty || isRecordingLocked}
@@ -191,8 +191,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               </span>
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Effects"
               onClick={onToggleEffects}
               disabled={isEmpty || isRecordingLocked}
@@ -200,8 +200,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               <SlidersHorizontal />
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Edit"
               onClick={onToggleEdit}
               disabled={isEmpty || isRecordingLocked}
@@ -212,8 +212,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
           <div className="toolbar-sheet__row">
             <UploadButton uploadFile={uploadFile} />
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Undo"
               disabled={!canUndo}
               onClick={undo}
@@ -221,8 +221,8 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
               <Undo />
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="bar"
               title="Redo"
               disabled={!canRedo}
               onClick={redo}
@@ -276,8 +276,8 @@ const UploadButton = (props: UploadButtonProps) => {
         onChange={handleFileChange}
       />
       <Button
-        variant="ghost"
-        size="icon"
+        variant="secondary"
+        size="bar"
         title="Upload files"
         onClick={() => fileInputRef.current?.click()}
       >
@@ -314,8 +314,8 @@ const OverflowMenu = (props: OverflowMenuProps) => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="ghost"
-          size="icon"
+          variant="secondary"
+          size="bar"
           className="overflow-button"
           title="More"
         >

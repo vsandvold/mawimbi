@@ -203,11 +203,12 @@ it('applies channel background color from track color', () => {
 
   const channel = container.querySelector('.channel');
   expect(channel).toHaveStyle({
-    backgroundColor: 'rgba(77,238,234, 1)',
+    '--track': 'rgb(77, 238, 234)',
+    '--shown': '100%',
   });
 });
 
-it('sets opacity to 0 in background color when externally muted', () => {
+it('shows nothing of its color when externally muted', () => {
   const track = mockTrack({
     trackId: 'track-1',
     color: { r: 77, g: 238, b: 234 },
@@ -217,9 +218,7 @@ it('sets opacity to 0 in background color when externally muted', () => {
   );
 
   const channel = container.querySelector('.channel');
-  expect(channel).toHaveStyle({
-    backgroundColor: 'rgba(77,238,234, 0)',
-  });
+  expect(channel).toHaveStyle({ '--shown': '0%' });
 });
 
 it('reads volume from signal store', () => {

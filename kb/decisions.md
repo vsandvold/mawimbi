@@ -4,6 +4,14 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — Room around everything, measured on Songsterr
+
+**Decision (the owner):** Sizes and distances follow the Android app of Songsterr, from screenshots: 16 px to the edge of the screen, tiles 48 px high, rows of a list 60 px with 8 px between them, sliders in rows of 44 px (26 before), panels with round corners of 24 px. Not its colours, nor its layout. The distances are in `index.css`.
+**The swipe bar:** `viewport-fit=cover` lets the page reach below Android's swipe bar. The toolbar had a padding for it inside a fixed height, so it never moved. Toolbar and panels are now lifted by `--screen-bottom`, and their colour goes on to the edge. In full screen, the system reports 0, so 24 px are kept there on touch screens.
+**Mute and solo:** The mixer's button is the shared one, as `tinted`: a light shade of what is around it, with a border while it is on. Filled in black, as "on" is elsewhere, it was a hole in the track's colour. The row sets `--foreground`, `--primary`, `--muted` and `--thumb`, and everything in it takes them from there.
+**The price:** A panel takes 8 px more of the picture, and the space of the swipe bar.
+**Source:** Owner in the project thread, 2026-12-30.
+
 ## 2026-12-30 — Panels are on Base UI's drawer (a trial)
 
 **Decision:** `shared/bottomSheet/` was the last panel code of our own. Dragging, snapping, the quick swipe that closes, Escape and focus now come from `Drawer` in `@base-ui/react`. The owner approved a trial, so whether it stays is for them to judge on a phone.
@@ -16,7 +24,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 ## 2026-12-30 — One button, one look for "on", one name for each thing
 
 **Decision (the owner):** After a pass through the whole interface, what differed without a reason is made the same. All buttons are `shared/ui/button`, 44 px, at 40 % opacity when disabled, and filled in the colour of the text while they are switched on (`aria-pressed`) or have something open (`aria-expanded`).
-**Exceptions:** The echo button is as low as the row of its slider. In the mixer, "on" is filled with the colour that can be read on the track's own, so black on a bright track.
+**Exceptions:** The echo button is as low as the row of its slider. The mixer's has a border instead of the filling (see "Room around everything").
 **Icons:** Headphones are for hearing one track only (solo, Alone), an ear for hearing oneself, a pen for Edit, captions for Lyrics. The note is an unknown instrument and nothing else.
 **Names:** "Whole mix", not "Whole song". "New project" everywhere. A toolbar button has the title of its panel.
 **"Hear it" is removed.** Two play buttons in one panel did nearly the same. "Hear this track alone" took its place in Edit, for a track only, and Play and every edit follow it until it is switched off or Edit is closed.
@@ -48,8 +56,8 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **While playing, only the zoom settles.** The position is that of the music.
 - **A pinch on the mix never means "all of it, close up" any more,** because letting go would zoom out to the whole song. It leads to a section. A panel that opens on a close view of the mix still means all of it, unless a section was selected in that very view, and moves nothing.
 - **Ctrl and wheel, or a trackpad, settle 0.3 s after the last movement.** The zoom buttons do not, nor does a swipe to a longer or shorter part.
-**How:** The kind of part that was settled on keeps the zoom it was given (`settleExtent`), or a long note would become a phrase with the next touch. `settleZoom` is the one way to zoom that selects nothing.
-**Source:** the owner in the project chat; thread "Snap zoom to the selected part".
+  **How:** The kind of part that was settled on keeps the zoom it was given (`settleExtent`), or a long note would become a phrase with the next touch. `settleZoom` is the one way to zoom that selects nothing.
+  **Source:** the owner in the project chat; thread "Snap zoom to the selected part".
 
 ## 2026-12-29 — Interactive elements are native or from a library, not our own
 
@@ -97,62 +105,67 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision (the owner):** While Edit or Effects is open, the timeline has a slightly tinted background in the colour of the selected track. Right of the beam it is tinted more, with the icon of the track in the middle. The dots that were there are gone. The two buttons for the next track were gone as well for some hours, and are back above and below the icon.
 **Chosen while building, not confirmed by the owner:**
+
 - **The tint is there as long as the drawer is open,** whatever part of the track is selected, because a swipe can change the track all that time.
 - **Every track is tinted equally strongly:** only the hue is the track's, not how light its colour is (`TrackTint`).
 - **The whole mix is grey,** with the icon of a sound wave. It has no colour.
 - **The tint goes along with the finger,** and fades in and out in 0.24 s. The icon changes when the finger lets go.
 - **A swipe can begin on a button** and is then no tap on it.
 - **On a phone held sideways,** the buttons are beside the icon, because there is no height for them above and below it.
-**Source:** the owner in the project thread "Tint timeline in selected track's color".
+  **Source:** the owner in the project thread "Tint timeline in selected track's color".
 
 ## 2026-12-29 — Plain sliders in Edit and Effects again
 
 **Decision (the owner):** The sliders of both drawers look and act as those of Effects did before #712: a name, a thin line and a round thumb, four rows below each other. Pitch, Length and Time begin in the middle. The four buttons for the note lengths of Echo are one button in the row of Echo, which goes to the next one with each tap.
 **Why:** the 50 px high fields with a step at either end, which replaced them for a day, were felt as step buttons and not as sliders.
 **Chosen while building, not confirmed by the owner:**
+
 - **Superseded** (see "Interactive elements are native or from a library", 2026-12-29): **`DrawerSlider` stays our own** and only looks like the Radix one. It can say that a drag was interrupted, begin in the middle, and have twice as long as far from the middle as half as long.
 - **A touch beside the thumb brings it there,** as before. The thumb itself can be held without changing anything. An arrow key is the smallest step: 1, or 5 % of length.
 - **A row is 26 px high,** as it was, below the 44 px that spec 014 asked for (goal 9). All of the row can be touched. So the drawers are as high as they were, and the picture keeps its place.
 - **Volume in Edit has the same slider.** Its 0 dB is not in the middle, because it goes from −24 to +9 dB.
 - **The delay button begins with 0.25 s,** the fixed delay without a note length. The mix has no such button, because it has no tempo of its own.
-**Source:** the owner in the project thread "Bring back effect and edit sliders".
+  **Source:** the owner in the project thread "Bring back effect and edit sliders".
 
 ## 2026-12-29 — The agent sets effects by amount, on the mix, a track or a part
 
 **Decision:** `set_effect` takes `"song"` as the track for the whole mix (`SET_MIX_EFFECT`). A new edit, `set_part_effect`, is for notes, a phrase, a time or the selection, of one track or of all (spec 014, step 8). The agent sees the effects of the mix with the song, and those of parts as `partEffects`, by seconds and by note number.
 **Chosen while building, not confirmed by the owner:**
+
 - **The amount is what all of the part gets,** whatever its notes had (`setEffect`). The slider in the drawer adds the same to each (`changeEffect`), because it shows only the highest. "A bit of echo on this phrase" has to reach also the notes without any.
 - **"The whole song" means the effects of the mix,** not those of every track. The same goes for "the mix".
 - **A whole track or the whole song as a part is refused,** with a pointer to `set_effect`. Otherwise the same words could end in two different places, and the drawer would show only one.
 - **Asked where a part is, the agent now tells to zoom to it with Edit open.** It still spoke of the edit sheet's selection.
-**Measured:** 82 requests, 17 of them new, three runs each on Opus 5.6 at medium effort: all passed, held-out ones included. A request costs 1.1 cents on average, before 0.9.
-**Source:** `specs/014-editing-by-touch.md` (decision 7), issue #704.
+  **Measured:** 82 requests, 17 of them new, three runs each on Opus 5.6 at medium effort: all passed, held-out ones included. A request costs 1.1 cents on average, before 0.9.
+  **Source:** `specs/014-editing-by-touch.md` (decision 7), issue #704.
 
 ## 2026-12-29 — Crush and Tone of a part are worked into its sound beforehand
 
 **Decision:** A clip can have `crush` and `tone`, 0 to 100 (spec 014, step 7). `TrackPieces` renders such a part with the same nodes and maps as the track's effects, starting 0.05 s early so that the filter has settled. In a test, the part comes out as it does with the same amounts on the whole track, within the rounding of a 16-bit file.
 **Chosen while building, not confirmed by the owner:**
+
 - **A part without a pitch or length of its own is cut from the track as it sounds,** at the pitch of the track. So it is shifted once, together with its neighbours.
 - **Parts that follow each other with the same amounts are rendered as one,** so a section is one piece per track and not one per note.
 - **A lot of Crush makes a part louder,** as it does a whole track: Tone's mix of dry and wet is made for sounds that differ. 90 of 100 gave a steady tone 2.6 dB.
 - **The change is heard after letting go,** like echo and space of a part. The drawer says "changing…" until then.
 - **The project file stays version 4,** as for echo and space.
-**What it costs:** nothing while playing, and about 0.35 MB per second of stereo. Measured in desktop Chromium, stereo, both effects: 12 ms for 0.3 s, 70 ms for 8 s, 1 s for two minutes. 400 renders in a row stayed equally fast, so a crusher does not have the trouble of the pitch library (`tracks/CLAUDE.md`). Not measured on a phone.
-**Source:** `specs/014-editing-by-touch.md` (decision 6), issue #703.
+  **What it costs:** nothing while playing, and about 0.35 MB per second of stereo. Measured in desktop Chromium, stereo, both effects: 12 ms for 0.3 s, 70 ms for 8 s, 1 s for two minutes. 400 renders in a row stayed equally fast, so a crusher does not have the trouble of the pitch library (`tracks/CLAUDE.md`). Not measured on a phone.
+  **Source:** `specs/014-editing-by-touch.md` (decision 6), issue #703.
 
 ## 2026-12-29 — A part sends into an echo and a reverb that it shares
 
 **Decision:** A clip can have `echo` and `space`, 0 to 100, stored by `SET_TRACK_CLIPS` (spec 014, step 6). `playClips` sends each clip into them, live and in the export. A track has one echo for its parts (`PartSends`), made when a clip first needs it, which plays into the track's own effects. Space goes to the reverb that all tracks share, by a fader of its own with the volume, mute and solo of the track. So both sound on after the part, and its neighbours stay as they are.
 **Chosen while building, not confirmed by the owner:**
+
 - **The sound of the part itself is not turned down.** What is added is as loud as the wet share of a whole track at the same amount.
 - **How often the echo repeats is fixed** (feedback 0.45, as in the prototype), because all parts of a track share it. The amount only says how loud it is. The note length is that of the track's Echo.
 - **A slider shows the highest amount in what is selected.** So 0 takes the effect away everywhere in it.
 - **Superseded** by "Edit and Effects are two panels" above: **Edit and Effects are one sheet** (`PartBottomSheet`), so what is selected stays from one to the other, and Effects opens on the part in view. The arrows go along the track in both. Another track is a swipe right of the beam.
 - **Crush and Tone are off for a part** until step 7 (#703). **Superseded** by the entry above.
 - **The project file stays version 4.** An app of a few hours earlier, which knows version 4 but not these fields, calls such a file damaged.
-**What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.
-**Not shown:** the picture does not show effects of parts (spec 014, open question 3), and the agent did not know them until #704.
-**Source:** `specs/014-editing-by-touch.md` (decision 6), issue #702.
+  **What it costs:** measured in headless Chromium with eight tracks playing, as the share of one core that the sound threads take: 3 to 4 % without (one run showed 9 %), about 5 % with an echo on a part each that has sounded, 9 % while all eight sound, 20 % if all eight have Space as well, most of which is the one reverb. Not measured on a phone.
+  **Not shown:** the picture does not show effects of parts (spec 014, open question 3), and the agent did not know them until #704.
+  **Source:** `specs/014-editing-by-touch.md` (decision 6), issue #702.
 
 ## 2026-12-29 — The Effects drawer has the form of Edit
 
@@ -160,24 +173,26 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision:** Both drawers are a `PartDrawer` with four `DrawerSlider`s and are equally high, with a switch between them (spec 014, decision 5). Undo and Redo are in both.
 **Chosen while building, not confirmed by the owner:**
+
 - **A drag that is interrupted is taken back,** as in Edit. It used to be saved, because a Radix slider does not say that it was interrupted.
 - **A tap at an end of a slider is a step of 5,** a drag goes by 1.
 - **The note lengths of Echo are beside the switch,** where Edit has its actions, and not on the slider. They exist only for a track with a known tempo.
 - **The arrows go from track to track,** as long as effects are only of a whole track or the mix. In Edit they move along the track. **Superseded** by the entry above: they go along the track in both (#702).
 - **"The whole mix"** is the name in both.
-**Source:** issue #701.
+  **Source:** issue #701.
 
 ## 2026-12-28 — A held finger and a slider make the same change
 
 **Decision:** Pitch, length, volume and time of a part are changed by holding it in the timeline or by a slider in the drawer Edit (spec 014, step 4). Both go through `usePartChanges`: while one drags, only the picture follows, and letting go is one checked edit.
 **Found while building:**
+
 - **A tap on a slider is the step that the buttons had** (a quarter of a doubling, 3 dB), a drag is finer (5 %, 1 dB). **Superseded** on 2026-12-29: a tap brings the thumb there.
 - **The slider Time is not stored.** How far a part was moved is known only since the project was opened, found by where the part is, so an undo needs no code of its own.
 - **All tracks move by whole beats.** Half a beat would put the rest of the song off the grid.
 - **A whole track or the mix goes on playing while it is changed.** Smaller parts are paused and played afterwards. The pitch of a track used to be in Effects, where it could be heard on the way, and that should not be lost.
 - **The line worker gets the next change only after its answer,** or a finger that drags eight tracks leaves a queue of lines behind it.
-**Confirmed by the owner:** holding, dragging and pinching, in the prototype. The points above are not.
-**Source:** `specs/014-editing-by-touch.md`, issue #700, PR #711.
+  **Confirmed by the owner:** holding, dragging and pinching, in the prototype. The points above are not.
+  **Source:** `specs/014-editing-by-touch.md`, issue #700, PR #711.
 
 ## 2026-12-28 — The whole mix has one set of effects, after all tracks
 
@@ -192,12 +207,13 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Decision:** The edit sheet has no buttons for the width of a selection. The zoom chooses it (spec 014, step 3): the part whose length is nearest to what is in view. Below the tracks, the whole mix is one more stop.
 **Found while building:**
+
 - **Hits and very long phrases are counted.** A drum loop has no pauses, so the phrases found in it were the whole song. Hits, and phrases longer than a section, are cut into 8 beats on the grid.
 - **Swipes come to rest only while it is quiet.** While playing, and with a wheel, nothing snaps: the position is on its way anyway.
 - **All of the mix cannot be removed, copied or moved,** only a section of it. All of a track can.
 - **A section of the mix is framed in the song strip, but not lit on the ribbons,** because all of them would be.
-**Confirmed by the owner:** the way of selecting, in the prototype. The four points above are not.
-**Source:** `specs/014-editing-by-touch.md`, issue #699.
+  **Confirmed by the owner:** the way of selecting, in the prototype. The four points above are not.
+  **Source:** `specs/014-editing-by-touch.md`, issue #699.
 
 ## 2026-12-28 — Features depend on each other in one direction, and lint checks it
 
@@ -316,9 +332,9 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-27 — The agent names notes, beats and seconds, and the app finds the cut
 
-**Decision:** The agent's tool has edits such as remove, repeat and move, with *what* given as note numbers, a phrase, beats, seconds or the selection. `arrangingEdits.ts` turns them into clips with the functions of the edit sheet. The agent never writes a list of clips.
+**Decision:** The agent's tool has edits such as remove, repeat and move, with _what_ given as note numbers, a phrase, beats, seconds or the selection. `arrangingEdits.ts` turns them into clips with the functions of the edit sheet. The agent never writes a list of clips.
 **Why:** models are bad at adding up long lists of times. All 65 test requests passed three times with the first instructions, held-out ones included, so the variant with clips was not tried.
-**What it costs:** 0.9 cents a request on average, instead of 0.4 (2026-12-27, Opus 5.6 medium). Most of it is the project text with the notes of the track in focus, which is new with every request and so never cached. Notes as lines of text and one shared definition of *what* in the tool (`$defs`) cut the first draft's input by more than a third.
+**What it costs:** 0.9 cents a request on average, instead of 0.4 (2026-12-27, Opus 5.6 medium). Most of it is the project text with the notes of the track in focus, which is new with every request and so never cached. Notes as lines of text and one shared definition of _what_ in the tool (`$defs`) cut the first draft's input by more than a third.
 **The selection outlives its sheet:** `selectedNotes` is what the picture lights up, and ends with the sheet. `keptSelection` stays for the agent, by where the notes are in the recording, so it follows later edits.
 **Source:** `specs/013-clips-and-arranging.md`, decision 7; issue #673.
 
@@ -610,7 +626,7 @@ Separately, the recording track's own `container.style.height`/`marginBottom` wr
 ## 2026-07-20 — Timeline track lift: one pointer-driven mechanism for fader focus, reorder drag, and edit mode
 
 **Decision:** The timeline's lift/dim treatment is a single CSS mechanism (grouped selectors in `Timeline.css`: lifted → `z-index: 1`, others → `opacity: 0.5`) shared by the mixer focus effect and edit mode; the class names stay distinct because the states have different owners. Focus begin/end is **pointer-lifecycle-driven**: `pointerdown` (primary button only) → `pointerup`/`pointercancel`/`lostpointercapture` → unmount cleanup as last resort; reorder drags participate via an effect on dnd-kit's `isDragging` in `Mixer.tsx` (an effect, not `DndContext` callbacks, because only the effect's cleanup fires when the mixer unmounts mid-drag). The lift wins over mute — interacting with a muted channel reveals its track for the duration, extending #515's edit-mode principle. Keyboard volume changes deliberately get no lift (no reliable release event; the pre-fix behavior left keyboard focus stuck). `focusSignals` stays a membership set, not a refcount — at most one live gesture per track is the documented assumption; overlapping multi-touch gestures may drop the lift early and self-heal on release. _(Numbering superseded the same day — a third tier was inserted between lifted and dimmed; see the entry below.)_
-**Why:** The stuck-focus bug came from using Radix Slider's `onValueCommit` as the release edge — it never fires for a press-and-release without a value change (mechanism details: CLAUDE.md, "Radix Slider's `onValueCommit` is not a release event"). Code review then found the remaining stuck paths (unmount mid-press, right-click's swallowed pointerup) — each closed red-then-green. Unifying the CSS also changed edit mode's dim from 0.35/1.0 to the mixer's 0.5/0.9-base — deliberate, per the owner's "identical to the mixer" direction; the e2e guard is a named `MAX_DIMMED_OPACITY = 0.7` bound so a dim creeping toward the base opacity fails perceptibility instead of passing a bare comparison. *(Since String mode the tiers are `TIER_OPACITY` in `workstation/timelineTrackTier.ts`; the CSS selectors, rails and e2e constant are history.)*
+**Why:** The stuck-focus bug came from using Radix Slider's `onValueCommit` as the release edge — it never fires for a press-and-release without a value change (mechanism details: CLAUDE.md, "Radix Slider's `onValueCommit` is not a release event"). Code review then found the remaining stuck paths (unmount mid-press, right-click's swallowed pointerup) — each closed red-then-green. Unifying the CSS also changed edit mode's dim from 0.35/1.0 to the mixer's 0.5/0.9-base — deliberate, per the owner's "identical to the mixer" direction; the e2e guard is a named `MAX_DIMMED_OPACITY = 0.7` bound so a dim creeping toward the base opacity fails perceptibility instead of passing a bare comparison. _(Since String mode the tiers are `TIER_OPACITY` in `workstation/timelineTrackTier.ts`; the CSS selectors, rails and e2e constant are history.)_
 **Source:** #515 follow-up tuning session (owner-reported stuck-fader bug, 2026-07-20).
 
 ## 2026-07-20 — Mixer reorder-drag adds a live third z-index tier; lift-wins-over-mute narrowed to the manipulated track only

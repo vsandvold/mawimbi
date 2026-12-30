@@ -12,7 +12,8 @@ import { Button } from '../ui/button';
 import './BottomSheet.css';
 
 // Handle and title row
-const HEADER_HEIGHT = 56;
+const HEADER_PX = 64;
+const HEADER_SMALL_PX = 56;
 
 // Default snap point heights (px)
 const SNAP_POINT_PX = 280;
@@ -22,6 +23,8 @@ const SMALL_SCREEN_BREAKPOINT = 481;
 
 // Near-top snap point (fraction of viewport)
 const TOP_SNAP_RATIO = 0.85;
+/** Of the picture, so that one can see what the panel lies on. */
+const MIN_ABOVE_PX = 48;
 
 /** Only the header, the usual height, and most of the screen. */
 type Snap = 0 | 1 | 2;
@@ -105,7 +108,7 @@ const OpenSheet = ({
         <Drawer.Portal container={container}>
           <Drawer.Viewport
             className="bottom-sheet-viewport"
-            style={{ bottom: bottomInset }}
+            style={{ '--keyboard': `${bottomInset}px` } as CSSProperties}
           >
             <Drawer.Popup
               className="bottom-sheet-popup"
@@ -222,12 +225,15 @@ function useSnapPoints(): SnapPoints {
 }
 
 function getSnapPoints(): SnapPoints {
-  const usual =
-    window.innerHeight < SMALL_SCREEN_BREAKPOINT
-      ? SNAP_POINT_SMALL_PX
-      : SNAP_POINT_PX;
-  const highest = Math.round(window.innerHeight * TOP_SNAP_RATIO);
-  return [HEADER_HEIGHT, usual + HEADER_HEIGHT, highest + HEADER_HEIGHT];
+  const { innerHeight } = window;
+  const isSmall = innerHeight < SMALL_SCREEN_BREAKPOINT;
+  const header = isSmall ? HEADER_SMALL_PX : HEADER_PX;
+  const usual = isSmall ? SNAP_POINT_SMALL_PX : SNAP_POINT_PX;
+  const highest = Math.min(
+    header + Math.round(innerHeight * TOP_SNAP_RATIO),
+    innerHeight - MIN_ABOVE_PX,
+  );
+  return [header, header + usual, highest];
 }
 
 export default BottomSheet;

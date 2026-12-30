@@ -2,7 +2,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 /** As wide as in `shared/ui/slider`. Its middle is at the value. */
-const THUMB_PX = 16;
+const THUMB_PX = 20;
 
 /** The slider is the thumb, and this is all of what can be touched. */
 export function getTrack(slider: Locator): Locator {

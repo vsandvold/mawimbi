@@ -14,12 +14,17 @@ export function getDrawerBottomStyle(
   drawerHeight: number,
 ): CSSProperties | undefined {
   if (drawerHeight <= 0) return undefined;
-  return { bottom: `${drawerHeight}px` };
+  return { bottom: fromBottom(drawerHeight) };
 }
 
 export function getZoomControlsStyle(drawerHeight: number): CSSProperties {
   return {
     ...baseTransformStyle,
-    transform: `translateY(-${drawerHeight}px)`,
+    transform: `translateY(calc(-1 * ${fromBottom(drawerHeight)}))`,
   };
+}
+
+/** The drawer itself is above the system's swipe bar. */
+function fromBottom(drawerHeight: number): string {
+  return `calc(${drawerHeight}px + var(--screen-bottom))`;
 }

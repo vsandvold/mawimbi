@@ -199,7 +199,7 @@ const TrackAction = ({ state, onClick }: TrackActionProps) => {
 
   if (state === 'error') {
     return (
-      <Button variant="outline" onClick={onClick}>
+      <Button variant="secondary" onClick={onClick}>
         Retry
       </Button>
     );
@@ -211,7 +211,7 @@ const TrackAction = ({ state, onClick }: TrackActionProps) => {
 
   // idle
   return (
-    <Button variant="outline" onClick={onClick}>
+    <Button variant="secondary" onClick={onClick}>
       Transcribe
     </Button>
   );

@@ -31,7 +31,7 @@ const EchoSyncButton = ({ track }: { track: Track }) => {
   const { glyph, name } = describe(chosen);
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       className="echo-sync"
       aria-pressed={chosen !== null}
       aria-label={`Echo delay: ${name}`}
