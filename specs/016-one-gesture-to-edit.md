@@ -36,12 +36,35 @@ This replaces decision 6 of spec 014 (up and down is pitch, sideways time, a pin
 
 - **Up and right are the same, and so are down and left, for every button** (the owner, 2026-12-30: "I think we can allow drag up and right as the same, and down and left, for all actions"). They are the slider's right and left. The direction in which a drag begins, along or across, counts until the finger is lifted, so a slanted drag never works against itself. The pace is the same both ways.
 - One mode is always chosen, and shown as pressed. It stays when another part or track is selected, and as long as the project is open. It begins with Volume, the only one that also works on the whole mix.
-- The panel has two rows of five: the seven modes, Delete, Alone and More. More keeps the rest (Repeat, Split, Join, On beat, Copy to, Move to, Begin here, End here, sections). Fades move out of it.
+- The panel has two rows of six: Volume, Pitch, Move, Stretch, Fade in, Fade out; Clone, Copy, Paste, Delete, Alone, More. At 360 px, each is 48 px wide.
 - A mode that the part does not have (the pitch of a drum hit, the length of the mix) says why, above the finger.
 - A second finger on a held part does nothing.
-- A clone reaches at least the length of the part either way, so that a copy can go right after it. Copy to, under More, goes farther. A clone takes the place of what is there, as Copy to does; a single note joins it. For a section of the mix, all tracks get the copy and time is put in for it.
+- Move and Clone reach at least the length of the part either way, so that a copy can go right after it. Copy and Paste go farther. A copy takes the place of what is there, as today; a single note joins it. For a section of the mix, all tracks get the copy and time is put in for it.
 - A copy to a new track is another feature, and not part of this.
 - Fades get any length, instead of only all of the part. They are the ramps of spec 015.
+
+## Which actions stay
+
+The owner, 2026-12-30: "Feel free to retain other actions like copy, paste/stamp. Think about which actions are truly intuitive and useful, and which may replace others, and what we really need."
+
+| Today | From now on | Why |
+| --- | --- | --- |
+| Pitch, Length, Volume, Time | stay, as drags | the core of editing; Length is called Stretch, Time Move |
+| Fade in, Fade out | stay, as drags | and get any length |
+| Remove, Restore | stay, as Delete and Restore | Restore brings back what was deleted long ago, where undo no longer reaches |
+| Copy to | becomes Copy and Paste | everybody knows them, and the step "go there, then confirm or cancel" goes away |
+| Repeat | goes, Paste does it | a part rests with its end at the beam, so Paste puts the copy right after it, and each further tap adds one |
+| Move to | goes | near: Move. Far: Copy, Delete, Paste, which is rare |
+| Copy here, Move here, Cancel, one beat back or on | go | belonged to Copy to and Move to |
+| Alone | stays | one hears best what one changes |
+| Split, Join | stay under More, for a note | the only way to correct where notes were found |
+| Section earlier, Section later | stay under More, for a section | the only way to a chorus that does not begin on the grid |
+| Begin here, End here | stay under More, for a whole track | to cut the noise before and after a take, at any moment |
+| On beat | stays under More | for what was played freely |
+
+- **Paste** puts the copy where the beam is, on the beat if that is on. Right after a part has been copied or pasted, that is where the next one belongs, as Repeat works it out today. What was pasted is then selected.
+- What is copied is kept until something else is copied or the project is closed. Paste is off until then. A part of one track can only be pasted in that track, because a clip plays its own recording: on another one, the button says so. A section of the mix is pasted into the mix, and time is put in for it.
+- More shows only what applies: at most three buttons, instead of nine of which most were off.
 
 ## The question for the owner
 
@@ -67,6 +90,7 @@ The part effects stay as they are. The agent and the project file do not change.
 | --- | --- | --- |
 | One gesture | Every row of the table by touch, measured in the exported sound, one undo step each. An interrupted drag changes nothing | `e2e/lift-to-edit.spec.ts` |
 | No pinch on a held part | A second finger changes neither the length nor the zoom, and a pinch without a hold still zooms | same, and `timelineGesture.test.ts` |
+| Copy and Paste | Three taps on Paste sound as three times Repeat did, for a note, a phrase and a section, in a track and in the mix. Pasted 30 s later, it sounds as Copy to did. Refused on another track | `e2e/edit-notes.spec.ts`, `e2e/edit-song.spec.ts` |
 | Modes | The mode stays from part to part and track to track. A refused one says why | same |
 | Fades of any length | Dragged to half of the part: the level is that of a ramp of half the length. Back to none: the project is as it was | `e2e/fades.spec.ts`, `curves.test.ts` |
 | Without a finger | Everything by buttons and arrow keys | `e2e/edit-notes.spec.ts`, `e2e/edit-song.spec.ts` |
