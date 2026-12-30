@@ -43,6 +43,9 @@ import OverviewStrip from './OverviewStrip';
 import RemovedNote from './RemovedNote';
 import { DARK_STAGE, PAPER_STAGE } from './stagePalette';
 import StringStage from './StringStage';
+import { useMixCurves } from '../project/useMixCurves';
+import { getCurvePoints } from '../tracks/curves';
+import { getSongEnd } from '../arrange/getSongGrid';
 import StringTrack from './StringTrack';
 import TrackSwitcher from './TrackSwitcher';
 import { useFlowEngine } from './useFlowEngine';
@@ -188,6 +191,12 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     useImperativeHandle(ref, () => ({ syncScrollToTime, glideTo }));
     // While a take is being recorded it is one track more.
     const { isRecording } = recording;
+    const mixCurves = useMixCurves();
+    const songEnd = getSongEnd(tracks);
+    const mixCurve = useMemo(
+      () => getCurvePoints(mixCurves?.volume ?? [], songEnd),
+      [mixCurves, songEnd],
+    );
     const laneCount = tracks.length + (isRecording ? 1 : 0);
 
     return (
@@ -207,6 +216,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
               lane={lane}
               laneCount={laneCount}
               opacity={TIER_OPACITY[tier]}
+              mixCurve={mixCurve}
               engine={engine}
             />
           );

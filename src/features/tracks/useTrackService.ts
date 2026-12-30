@@ -12,6 +12,7 @@ import {
   unfocusTrack,
 } from './focusSignals';
 import { type Clip } from './clips';
+import { type CurvePoint, type TrackCurvePoints } from './curves';
 import { type EffectAmounts } from './EffectsChain';
 import { type EchoSync } from './echoSync';
 import { type NoteSound } from './soundNote';
@@ -106,6 +107,9 @@ export function useTrackService() {
     ) => service.recreateChannel(trackId, pitchSemitones, clips),
     setClips: (trackId: TrackId, clips: Clip[]) =>
       service.setClips(trackId, clips),
+    setCurves: (trackId: TrackId, points: TrackCurvePoints) =>
+      service.setCurves(trackId, points),
+    setMixCurve: (points: readonly CurvePoint[]) => service.setMixCurve(points),
     setPitch: (trackId: TrackId, semitones: number) =>
       service.setPitch(trackId, semitones),
 

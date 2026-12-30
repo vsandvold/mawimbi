@@ -4,6 +4,7 @@
 
 import { type ProjectState } from '../../src/features/project/projectPageReducer';
 import { type Clip } from '../../src/features/tracks/clips';
+import { type Ramp } from '../../src/features/tracks/curves';
 import { NOTE_STARTS } from './sounds';
 
 /** What is wrong with the song after a request. */
@@ -73,6 +74,17 @@ type FadeCheck = {
   longest: number;
 };
 
+/** The tracks keep theirs. */
+export const hasNoFadeOfMix: ArrangementCheck = (after, before) => [
+  ...(after.mixCurves?.volume?.length ? ['the mix still fades'] : []),
+  ...after.tracks.flatMap((track) =>
+    checkUntouched(
+      before.tracks.find(({ trackId }) => trackId === track.trackId)!,
+      track,
+    ),
+  ),
+];
+
 export function fades(fade: FadeCheck): ArrangementCheck {
   const { trackIds, kind, silentAt, shortest, longest } = fade;
   const direction = kind === 'in' ? 1 : -1;
@@ -84,8 +96,14 @@ export function fades(fade: FadeCheck): ArrangementCheck {
         return checkUntouched(trackBefore, track);
       }
       const clips = getClips(track);
-      const levelAfter = (seconds: number) =>
-        hear(clips, silentAt + direction * seconds)[0]?.level ?? 0;
+      const levelAfter = (seconds: number) => {
+        const time = silentAt + direction * seconds;
+        const ramps = [track.curves, after.mixCurves].flatMap((curves) => [
+          ...(curves?.volume ?? []),
+          ...(curves?.partVolume ?? []),
+        ]);
+        return (hear(clips, time)[0]?.level ?? 0) * getRampLevel(ramps, time);
+      };
       const problems = [];
       if (levelAfter(SAME_TIME_S) > 0.1) problems.push('does not begin silent');
       if (levelAfter(shortest / 2) > FULL) problems.push('is too short');
@@ -223,9 +241,11 @@ function isSameEffects(a: Effects, b: Effects): boolean {
 type TestedTrack = ProjectState['tracks'][number];
 
 function checkUntouched(before: TestedTrack, after: TestedTrack): string[] {
-  return JSON.stringify(before.clips) === JSON.stringify(after.clips)
+  const read = ({ clips, curves }: TestedTrack) =>
+    JSON.stringify([clips, curves]);
+  return read(before) === read(after)
     ? []
-    : [`${after.trackId}: its clips changed`];
+    : [`${after.trackId}: its clips or fades changed`];
 }
 
 function checkPieces(
@@ -258,6 +278,16 @@ function checkPieces(
     }
   }
   return [];
+}
+
+function getRampLevel(ramps: readonly Ramp[], time: number): number {
+  const levels = ramps
+    .filter(({ start, end }) => time >= start && time < end)
+    .map(
+      ({ start, end, from, to }) =>
+        from + ((time - start) / (end - start)) * (to - from),
+    );
+  return Math.min(1, ...levels);
 }
 
 function hear(clips: readonly Clip[], time: number): Heard[] {

@@ -23,6 +23,7 @@ For **each requirement**, decide how an agent working alone will prove it correc
 Rules:
 - A requirement with no runnable verification and no human-QA flag is **not done being specified** — redesign the requirement or the verification until one exists.
 - Name concrete artifacts: the test file, the invariant asserted, the command that runs it.
+- If it adds or multiplies something (clips, notes, tracks, points), say how many there can be, and give the time that an action takes at that number a row of its own (`kb/performance.md`).
 - If verification needs new infrastructure (a fixture, a harness, a decode helper, a new e2e pattern), that infrastructure is **Milestone 1 of the spec** — it gets built before any feature code, so every subsequent milestone lands with its checks already runnable.
 - New verification patterns discovered while designing go into `kb/verification.md` (via `/kb write`).
 

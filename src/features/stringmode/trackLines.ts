@@ -4,6 +4,7 @@
 import { arrangePercepts } from '../arrange/arrangePercepts';
 import { arrangeNotes } from '../arrange/arrangeTimes';
 import { type Clip } from '../tracks/clips';
+import { type CurvePoint } from '../tracks/curves';
 import { buildEchoLines } from './echoes';
 import {
   AXIS_HIGH_MIDI,
@@ -31,6 +32,8 @@ export type TrackSound = {
   /** Empty while the transcription is still running. */
   notes: readonly NoteLike[];
   clips: readonly Clip[];
+  /** Its fades, and those of the mix. */
+  curves?: readonly (readonly CurvePoint[])[];
   /** From the instrument label. Without one, the sound itself decides. */
   percussive?: boolean;
   /** Seconds that a live effect preview replaces, until it is committed. */
@@ -86,7 +89,11 @@ export function buildTrackLines(
   const recording = sound.preview
     ? patchFeatures(sound.features, sound.preview)
     : sound.features;
-  const { features, startTime } = arrangePercepts(recording, sound.clips);
+  const { features, startTime } = arrangePercepts(
+    recording,
+    sound.clips,
+    sound.curves,
+  );
   if (features.count === 0) return RESTING_LINES;
   const percussive = sound.percussive ?? isPercussive(sound.features);
   const options = { ...DEFAULT_LINE_OPTIONS, percussive: percussive ? 1 : 0 };

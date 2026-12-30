@@ -8,10 +8,12 @@ import AudioStartup from './features/audio/AudioStartup';
 import { Toaster } from './shared/ui/sonner';
 import { ThemeProvider } from './shared/hooks/useTheme';
 import LogService from './shared/log/LogService';
+import { logSlowResponses } from './shared/log/slowResponses';
 import './index.css';
 
 // Intercept console methods before any logging occurs
 LogService.install();
+logSlowResponses();
 
 // Before the router reads the address, which this changes.
 const signInResult = takeSignInReturn();

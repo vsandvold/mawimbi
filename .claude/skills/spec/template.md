@@ -40,7 +40,8 @@ How an agent proves each goal, before any of it is built:
 | --- | --- | --- | --- |
 | 1 | e.g. alignment invariant ±8px | e2e invariant | `e2e/….spec.ts` |
 | 2 | … | unit | `src/…/__tests__/….test.ts` |
-| 3 | on-device feel | human QA | checklist issue |
+| 3 | time of one action at the largest number of items | budget | `e2e/edit-budget.spec.ts` |
+| 4 | on-device feel | human QA | checklist issue |
 
 New verification infrastructure required (this becomes Milestone 1; write "none — existing patterns cover everything" if true): …
 

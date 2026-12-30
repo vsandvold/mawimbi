@@ -284,4 +284,5 @@ const RIGHT_ANSWERS: Record<string, { edits?: Edit[]; reply?: string }> = {
     edits: [partEffect(SOLO, phrase(4), 'space', 25)],
     reply: 'Den siste frasen har klang.',
   },
+  F1: { edits: [{ type: 'unfade', track: SONG, what: seconds(175, 180) }] },
 };

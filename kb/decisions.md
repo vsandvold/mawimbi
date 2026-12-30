@@ -4,7 +4,26 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — A fade is a curve: of a part before the effects, of a track or the mix after them
+
+**Decision (the owner):** Fades are stored as ramps on a setting (`Curves`, spec 015), not as clips in steps. `partVolume` is for a note, phrase or section, and sits before the effects of its track. `volume` is for a whole track or the mix, and sits after them. A fade inside a part that is moved goes along, a longer one stays and gets shorter or longer with the song.
+**Why before the effects:** Calculated for an echo of 0.3 s: a fade of one phrase after the effects pulls the echoes of the phrase before it down by 17 dB, and its own echo comes back 9 dB louder once it is over. Before the effects, the phrase rings out, as a note with a release does. A fade of a whole track or of the song is meant to end in silence, so it takes the echo with it.
+**ADSR:** The owner asked how this relates to the envelopes of synthesized notes. An ADSR belongs to an instrument and is the same for each of its notes. A ramp belongs to one place in the song. Both sit before the effects, and they multiply.
+**Why ramps and not points:** each is what somebody asked for, so it can be found again and taken away exactly. With points, two fades that overlap melt into one line.
+**What it cost:** 100 fades in each of eight tracks and in the mix leave the budgets of `edit-budget.spec.ts` and `string-mode-budget.spec.ts` where they were.
+**Source:** Owner in the project thread, 2026-12-30.
+
+## 2026-12-30 — What an edit costs is tested, on a song that was edited a lot
+
+**Decision:** The functions of `arrange/` have a growth test: four times as many clips and notes may take at most eight times as long. `e2e/edit-budget.spec.ts` opens the panels and moves the sliders on eight tracks with 1,000 clips and 1,200 notes each, and has a limit for each action. Slow taps and drags are logged for the log overlay. The rules are in CLAUDE.md, the background in `kb/performance.md`.
+**Why:** PR #733 fixed panels that took seconds, and no test had more than a few clips. 25 of the 72 cases of the growth test failed on the code of that day. Most went through `getCut`, which searched all notes for the same cut again for each clip, at every step of the slider Time.
+**Checked:** The old and the new functions gave the same on 2,500 random songs. One step of Time went from 5.0 to 1.2 s in the new test (desktop, CPU slowed six times).
+**Not reached:** The goals are 50 ms for a step and 200 ms for a tap. The limits only keep it from getting worse.
+**Source:** Owner in the project thread, 2026-12-30.
+
 ## 2026-12-30 — A fade in steps cuts at half decibels, not at every note
+
+**Superseded** the same day: a fade is a curve (above).
 
 **Decision:** A fade over several clips cuts a track where the level has changed by 0.5 dB, at a note if there is one (`getStepCuts`). The places depend on the span and the notes only, so a fade in and a fade out over the same span share their pieces, and each can be switched off.
 **Why:** It cut every 0.25 s and at every note. "Fade in" on a mix that had any cut made about 1,000 clips of each track of a four-minute song. Copying that reached the limit of 2,000 clips, and Edit took 47 s to open (desktop, CPU slowed six times). Now it is about 55 clips.
@@ -310,7 +329,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **A track is cut at its own note nearest to the beat,** if one is within a quarter of a beat, otherwise 10 ms ahead of the beat. Copies are placed by the beat, not by the cut, so players stay as far apart as they were. If a note would then begin before the song does, all tracks begin that much later.
 **Where time is taken out, a held note rings on for at most a beat; after a part that is repeated, copied or moved, for up to four beats. What is left of a note whose beginning was taken out goes too.** Except when it lasts more than four beats longer: a pad is no note that ends, and it would leave a hole. The number is a choice, not measured by ear.
 **Two lists of beats.** The picture lights up only on beats that are heard. Edits and the count-in use a grid that goes on through silence. The grid leaves out a beat when the song ends within 30 ms after the last, because beats are found about 13 ms early and a loop would otherwise get one beat too many.
-**A fade over several clips goes in steps of volume,** because a clip can only fade to silence. The last eighth is one piece that fades by itself. (Where it is cut: see 2026-12-30.)
+**A fade over several clips goes in steps of volume,** because a clip can only fade to silence. The last eighth is one piece that fades by itself. (Superseded: see 2026-12-30.)
 **Drums are counted in beats in a section,** not in phrases: a loop is one long phrase.
 **Removed notes are found from their neighbours** (`findGaps.ts`), because a clip that is gone does not say where it was. Where time was taken out, or a copy took the place of a note, nothing is missing.
 **Source:** `specs/013-clips-and-arranging.md`, milestone 7; issue #672.

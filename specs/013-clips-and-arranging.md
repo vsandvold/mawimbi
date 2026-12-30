@@ -156,7 +156,7 @@ The stricter settings were chosen on the same recordings, so real results will b
 - **Single notes within a chord,** and single drums that sound together. The measurements speak against promising it. Better separation is a later project.
 - **Timbre of a single note,** and effects on less than a track (decision 9).
 - **Writing new notes.** Only what was recorded is edited.
-- **Volume changes over time.** A fade belongs to the beginning or end of a clip and is no longer than the clip.
+- **Volume changes over time.** A fade belongs to the beginning or end of a clip and is no longer than the clip. (Replaced by spec 015: a fade is a curve.)
 - **Bars and time signatures.** The app finds beats, not where a bar begins. When the user says "bar", the agent counts four beats and says so.
 - **Finding the chorus by itself,** from sound or lyrics (open question 3).
 - **An editing mode, or any second view.** String mode is played, scrubbed and zoomed as before. The only things added to its picture are the bright selected note, and the arrows and dots right of the beam.

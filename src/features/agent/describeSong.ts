@@ -17,6 +17,7 @@ import {
   hasEffect,
 } from '../tracks/clips';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
+import { type Curves } from '../tracks/curves';
 import { type Track, type TrackId } from '../tracks/types';
 import { WHOLE_SONG } from './arrangingEdits';
 import type SongDraft from './SongDraft';
@@ -41,6 +42,7 @@ export function describeSong(draft: SongDraft) {
     lengthSeconds: round(end),
     beats: isBeatKnown ? beats.length - 1 : UNKNOWN,
     ...(isBeatKnown && { beatSeconds: round(getBeatLength(beats, 0)) }),
+    ...describeFades(draft.mixCurves),
   };
 }
 
@@ -72,9 +74,19 @@ export function describeArrangement(draft: SongDraft, trackId: TrackId) {
   const partEffects = describePartEffects(part);
   return {
     playsSeconds: limit(describeStretches(part)),
+    ...describeFades(draft.getTrack(trackId).curves),
     ...(changed.length > 0 && { changedNotes: limit(changed) }),
     ...(partEffects.length > 0 && { partEffects: limit(partEffects) }),
   };
+}
+
+function describeFades(curves: Curves | null | undefined) {
+  const { volume = [], partVolume = [] } = curves ?? {};
+  const fades = [...volume, ...partVolume].map(({ start, end, from, to }) => ({
+    direction: from < to ? 'in' : 'out',
+    seconds: [start, end].map(round),
+  }));
+  return fades.length > 0 ? { fades: limit(fades) } : {};
 }
 
 export function describeNoteCount(draft: SongDraft, trackId: TrackId) {

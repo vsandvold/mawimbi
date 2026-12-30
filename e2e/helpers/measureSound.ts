@@ -13,6 +13,9 @@ const REFINE_STEPS = 20;
 const TRACE_WINDOW_S = 0.02;
 const TRACE_STEP_S = 0.01;
 
+const LEVEL_WINDOW_S = 0.05;
+const LEVEL_STEP_S = 0.05;
+
 const ENVELOPE_WINDOW_S = 0.001;
 /** An onset is where the sound first reaches this share of its loudest peak. */
 const ONSET_THRESHOLD = 0.3;
@@ -153,6 +156,25 @@ export function traceTones(
       }))
       .sort((a, b) => b.level - a.level);
     points.push(loudest);
+  }
+  return points;
+}
+
+/** How loud one frequency is over time, 0 to 1, for sound that fades. */
+export function traceLevel(
+  samples: Float32Array,
+  sampleRate: number,
+  frequencyHz: number,
+): { time: number; level: number }[] {
+  const points: { time: number; level: number }[] = [];
+  const seconds = samples.length / sampleRate;
+  for (let i = 0; i * LEVEL_STEP_S + LEVEL_WINDOW_S <= seconds; i++) {
+    const from = i * LEVEL_STEP_S;
+    const window = cut(samples, sampleRate, from, from + LEVEL_WINDOW_S);
+    points.push({
+      time: from + LEVEL_WINDOW_S / 2,
+      level: getLevelAt(window, sampleRate, frequencyHz),
+    });
   }
   return points;
 }

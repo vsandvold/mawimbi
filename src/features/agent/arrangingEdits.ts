@@ -23,7 +23,21 @@ import {
   type Selection,
   selectRange,
 } from '../arrange/arrangeTrack';
-import { fadeParts, type FadeKind } from '../arrange/fades';
+import {
+  addFade,
+  clearCurves,
+  clearFades,
+  copyTimeOfCurves,
+  type FadeKind,
+  getMixFadeSpan,
+  getTrackFadeSpan,
+  moveTimeOfCurves,
+  placeCurves,
+  removeTimeOfCurves,
+  repeatCurves,
+  repeatTimeOfCurves,
+  stretchCurves,
+} from '../arrange/curves';
 import { getSelectionSpan, getSpans } from '../arrange/noteSelection';
 import {
   changeGain,
@@ -79,6 +93,9 @@ type Target = {
   selection: Selection;
 };
 
+/** For an edit that is not about clips. */
+const KEEP_CLIPS = Symbol('keep clips');
+
 type TrackEdit = (context: {
   draft: SongDraft;
   trackId: TrackId;
@@ -86,7 +103,7 @@ type TrackEdit = (context: {
   target: Target;
   timing: Timing;
   edit: Edit;
-}) => Clip[] | null;
+}) => Clip[] | null | typeof KEEP_CLIPS;
 
 type SongEdit = (context: {
   draft: SongDraft;
@@ -94,7 +111,7 @@ type SongEdit = (context: {
   span: Span;
   timing: Timing;
   edit: Edit;
-}) => ArrangedClips;
+}) => ArrangedClips | typeof KEEP_CLIPS;
 
 export function isArrangingEdit(type: unknown): boolean {
   return TRACK_EDITS.has(type);
@@ -130,7 +147,9 @@ function editSong(draft: SongDraft, edit: Edit): TrackId[] {
   const parts = trackIds.map((trackId) => draft.getPart(trackId));
   const timing = getTimingAt(draft, span.start);
   const arranged = arrange({ draft, parts, span, timing, edit });
-  trackIds.forEach((trackId, i) => draft.setClips(trackId, arranged[i]));
+  if (arranged !== KEEP_CLIPS) {
+    trackIds.forEach((trackId, i) => draft.setClips(trackId, arranged[i]));
+  }
   return trackIds;
 }
 
@@ -155,15 +174,16 @@ function editTrack(
   const timing = getTimingAt(draft, target.span.start);
   const change = TRACK_EDITS.get(edit.type)!;
   const clips = change({ draft, trackId, part, target, timing, edit });
-  draft.setClips(trackId, clips);
+  if (clips !== KEEP_CLIPS) draft.setClips(trackId, clips);
   return [trackId];
 }
 
 const TRACK_EDITS = new Map<unknown, TrackEdit>([
   [
     'remove',
-    ({ draft, part, target, timing }) => {
+    ({ draft, trackId, part, target, timing }) => {
       const { kind, selection } = target;
+      draft.changeCurves(trackId, (curves) => clearCurves(curves, target.span));
       if (kind !== 'range') {
         return removeNotes(part.clips, selection.spans, part.recording);
       }
@@ -225,6 +245,9 @@ const TRACK_EDITS = new Map<unknown, TrackEdit>([
       refuseHits(draft, trackId, 'length');
       const factor = readNumber(edit, 'factor', MIN_STRETCH, MAX_STRETCH);
       const beginnings = part.notes.map(({ from }) => from);
+      draft.changeCurves(trackId, (curves) =>
+        stretchCurves(curves, target.span, factor),
+      );
       const { spans } = target.selection;
       return changeLength(
         part.clips,
@@ -247,24 +270,48 @@ const TRACK_EDITS = new Map<unknown, TrackEdit>([
   ],
   [
     'fade',
-    ({ part, target, timing, edit }) =>
-      fadeParts([part], target.span, readFadeKind(edit), timing)[0],
+    ({ draft, trackId, part, target, timing, edit }) => {
+      const kind = readFadeKind(edit);
+      const setting = target.kind === 'track' ? 'volume' : 'partVolume';
+      const span = getTrackFadeSpan(part, target.span, timing);
+      draft.changeCurves(trackId, (curves) =>
+        addFade(curves, setting, span, kind),
+      );
+      return KEEP_CLIPS;
+    },
+  ],
+  [
+    'unfade',
+    ({ draft, trackId, target }) => {
+      const { curves = null } = draft.getTrack(trackId);
+      const rest = clearFades(curves, target.span, null);
+      if (rest === curves) throw new Refusal('There is no fade there');
+      draft.changeCurves(trackId, () => rest);
+      return KEEP_CLIPS;
+    },
   ],
 ]);
 
 const SONG_EDITS = new Map<unknown, SongEdit>([
   [
     'remove',
-    ({ draft, parts, span, timing }) =>
-      removeTime(parts, fromTheBeginning(draft, span), timing),
+    ({ draft, parts, span, timing }) => {
+      const removed = fromTheBeginning(draft, span);
+      draft.changeAllCurves((curves) => removeTimeOfCurves(curves, removed));
+      return removeTime(parts, removed, timing);
+    },
   ],
   [
     'repeat',
-    ({ parts, span, timing, edit }) => {
+    ({ draft, parts, span, timing, edit }) => {
       if (typeof edit.times !== 'number') {
         throw new Refusal('For the song, "times" has to say how often');
       }
-      return repeatTime(parts, span, readTimes(edit), timing);
+      const times = readTimes(edit);
+      draft.changeAllCurves((curves) =>
+        repeatTimeOfCurves(curves, span, times),
+      );
+      return repeatTime(parts, span, times, timing);
     },
   ],
   [
@@ -273,7 +320,9 @@ const SONG_EDITS = new Map<unknown, SongEdit>([
       const { isLater, value } = readPlace(draft, edit.to, span.start);
       if (edit.copy === true) {
         const at = isLater ? span.start + value : value;
-        return copyTime(parts, span, limitToSong(draft, at), timing);
+        const to = limitToSong(draft, at);
+        draft.changeAllCurves((curves) => copyTimeOfCurves(curves, span, to));
+        return copyTime(parts, span, to, timing);
       }
       // Counted before it is taken out. So what goes later makes room for what
       // was after it.
@@ -284,6 +333,7 @@ const SONG_EDITS = new Map<unknown, SongEdit>([
       if (to >= span.start - ROUNDING_S && to <= span.end + ROUNDING_S) {
         throw new Refusal('It is there already');
       }
+      draft.changeAllCurves((curves) => moveTimeOfCurves(curves, span, to));
       return moveTime(parts, span, to, timing);
     },
   ],
@@ -302,8 +352,24 @@ const SONG_EDITS = new Map<unknown, SongEdit>([
   ],
   [
     'fade',
-    ({ parts, span, timing, edit }) =>
-      fadeParts(parts, span, readFadeKind(edit), timing),
+    ({ draft, span, edit }) => {
+      const faded = getMixFadeSpan(span, draft.end);
+      draft.changeMixCurves((curves) =>
+        addFade(curves, 'volume', faded, readFadeKind(edit)),
+      );
+      return KEEP_CLIPS;
+    },
+  ],
+  [
+    'unfade',
+    ({ draft, span }) => {
+      const rest = clearFades(draft.mixCurves, span, null);
+      if (rest === draft.mixCurves) {
+        throw new Refusal('The mix has no fade there');
+      }
+      draft.changeMixCurves(() => rest);
+      return KEEP_CLIPS;
+    },
   ],
 ]);
 
@@ -324,8 +390,13 @@ function repeatInTrack({
   const length = isCounted
     ? seconds
     : getPeriod(draft.beats, start, seconds, stepBeats);
+  const repeatFades = (times: number) =>
+    draft.changeCurves(trackId, (curves) =>
+      repeatCurves(curves, { start, end: start + length }, length, times),
+    );
   if (typeof edit.times === 'number') {
     const times = readTimes(edit);
+    repeatFades(times);
     return repeatNotes(part, selection, { start, length }, times, timing);
   }
 
@@ -335,6 +406,7 @@ function repeatInTrack({
   const until = edit.until_second;
   const times = Math.ceil((until - start - length) / length - ROUNDING_S);
   if (times < 1) throw new Refusal('until_second is before the first copy');
+  repeatFades(times);
   const clips = repeatNotes(part, selection, { start, length }, times, timing);
   const repeated = draft.getPartWith(trackId, clips);
   return joinAt(repeated, part, until, timing);
@@ -342,6 +414,7 @@ function repeatInTrack({
 
 function moveInTrack({
   draft,
+  trackId,
   part,
   target,
   timing,
@@ -356,6 +429,8 @@ function moveInTrack({
     if (Math.abs(moved) < ROUNDING_S) {
       throw new Refusal('It is there already');
     }
+    const place = { shift: moved, isCopy, isAdded: true };
+    draft.changeCurves(trackId, (curves) => placeCurves(curves, span, place));
     return moveNotes(part.clips, selection.spans, moved, part.recording);
   }
   // On a beat, a note keeps its place within it.
@@ -369,6 +444,7 @@ function moveInTrack({
     // A single note joins what is there, more take its place.
     isAdded: kind === 'notes' && selection.notes.length === 1,
   };
+  draft.changeCurves(trackId, (curves) => placeCurves(curves, span, options));
   return placeSelection(part, selection, options, timing);
 }
 

@@ -1,4 +1,4 @@
-// The 82 test requests, from the appendices of specs 012 to 014. Instructions
+// The 83 test requests, from the appendices of specs 012 to 015. Instructions
 // are tuned on those that are not held out, and only on those.
 
 import { type KeptSelection } from '../../src/features/selection/keptSelection';
@@ -9,6 +9,7 @@ import {
   changesNotes,
   changesPart,
   fades,
+  hasNoFadeOfMix,
   type HeardNote,
   lasts,
   type Piece,
@@ -21,8 +22,8 @@ import { SOLO_NOTES, SOLO_PHRASES } from './sounds';
 type Turn = { say: string; expected: Expected };
 
 export type TestRequest = {
-  /** `A1` and so on are from spec 013, `E1` and so on from spec 014. */
-  id: number | `A${number}` | `E${number}`;
+  /** `A1` and so on are from spec 013, `E1` from 014, `F1` from 015. */
+  id: number | `A${number}` | `E${number}` | `F${number}`;
   isHeldOut: boolean;
   project: ProjectName;
   selection?: KeptSelection;
@@ -556,6 +557,12 @@ export const REQUESTS: TestRequest[] = [
     'Legg litt klang på den siste frasen i soloen',
     changesPhrase(4, hasOnly('space', 10, 40)),
     { checkByHand: 'is in Norwegian' },
+  ),
+  test(
+    'F1',
+    'Band with fades',
+    'Take the fade at the end away',
+    hasNoFadeOfMix,
   ),
 ];
 

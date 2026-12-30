@@ -20,10 +20,12 @@ import {
   openEffects,
   openSheet,
   select,
+  slider,
   type Sound,
   status,
   tap,
 } from './helpers/editSheet';
+import { holdThumb, moveThumb } from './helpers/drawerSlider';
 import { swipeTimeline } from './helpers/gestures';
 import { getEngineTime } from './helpers/mawimbiBridge';
 import { cut, getTuningCents } from './helpers/measureSound';
@@ -294,9 +296,7 @@ test.describe('what is heard', () => {
     await expectSelected(page, 'Note 4 of 12');
   });
 
-  test('alone, Play is about the selected track only', async ({
-    page,
-  }) => {
+  test('alone, Play is about the selected track only', async ({ page }) => {
     await listenToOutput(page);
     await openMelody(page);
     await selectNote(page, 8);
@@ -439,6 +439,41 @@ test.describe('pitch and length', () => {
       .toBeGreaterThan(0.01);
     await expect.poll(() => isPlaying(page)).toBe(false);
     await expectSelected(page, 'Note 4 of 12');
+  });
+
+  test('is heard while it is chosen, also where the song is faded out', async ({
+    page,
+  }) => {
+    await listenToOutput(page);
+    await openMelody(page);
+    await page.evaluate((seconds) => {
+      const silence = { start: 0, end: seconds, from: 0, to: 0 };
+      window.__mawimbi!.project!.edit([
+        ['SET_MIX_CURVES', { curves: { volume: [{ id: 'a', ...silence }] } }],
+        ...window
+          .__mawimbi!.project!.getState()
+          .tracks.map(
+            ({ trackId }) =>
+              [
+                'SET_TRACK_CURVES',
+                { trackId, curves: { partVolume: [{ id: 'b', ...silence }] } },
+              ] as const,
+          ),
+      ] as Parameters<NonNullable<typeof window.__mawimbi.project>['edit']>[0]);
+    }, SECONDS);
+    await selectNote(page, LAST);
+    // Played once, so that the levels are down.
+    await tap(page, 'Lower');
+    await expect.poll(() => isPlaying(page)).toBe(false);
+    const pitch = slider(page, 'Pitch');
+    await holdThumb(page, pitch);
+    await moveThumb(page, pitch, -3);
+    await expect
+      .poll(() => getOutputLevel(page, toHz(MIDIS[LAST] - 3)), {
+        intervals: [50],
+      })
+      .toBeGreaterThan(0.01);
+    await page.mouse.up();
   });
 
   test('is undone and redone', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { type Clip } from '../tracks/clips';
+import { type Curves } from '../tracks/curves';
 import {
   DEFAULT_EFFECT_AMOUNTS,
   EFFECT_ORDER,
@@ -33,6 +34,8 @@ export type ProjectState = {
   tracks: Track[];
   // Of the whole mix, on top of those of the tracks. Absent while all are off.
   mixEffects?: EffectAmounts;
+  // Likewise. The fades of the mix.
+  mixCurves?: Curves;
 };
 
 type AddTrackPayload = {
@@ -111,6 +114,16 @@ type SetTrackClipsPayload = {
   clips: Clip[] | null;
 };
 
+// All of them, as with clips. `null` is without any.
+type SetTrackCurvesPayload = {
+  trackId: TrackId;
+  curves: Curves | null;
+};
+
+type SetMixCurvesPayload = {
+  curves: Curves | null;
+};
+
 type SetTrackEffectPayload = {
   trackId: TrackId;
   effectId: EffectId;
@@ -177,6 +190,8 @@ export type EditCommand =
   | [typeof SET_TRACK_ECHO_SYNC, SetTrackEchoSyncPayload]
   | [typeof SET_TRACK_PITCH, SetTrackPitchPayload]
   | [typeof SET_TRACK_CLIPS, SetTrackClipsPayload]
+  | [typeof SET_TRACK_CURVES, SetTrackCurvesPayload]
+  | [typeof SET_MIX_CURVES, SetMixCurvesPayload]
   | [typeof SET_TRACK_UNIT, SetTrackUnitPayload]
   | [typeof SET_TRACK_BOUNDARIES, SetTrackBoundariesPayload]
   | [typeof SET_TRACK_VOLUME, SetTrackVolumePayload]
@@ -213,6 +228,8 @@ export const SET_TRACK_TEMPO = 'SET_TRACK_TEMPO';
 export const SET_INITIAL_VOLUME = 'SET_INITIAL_VOLUME';
 export const SET_TRACK_DURATION = 'SET_TRACK_DURATION';
 export const SET_TRACK_CLIPS = 'SET_TRACK_CLIPS';
+export const SET_TRACK_CURVES = 'SET_TRACK_CURVES';
+export const SET_MIX_CURVES = 'SET_MIX_CURVES';
 export const SET_TRACK_EFFECT = 'SET_TRACK_EFFECT';
 export const SET_MIX_EFFECT = 'SET_MIX_EFFECT';
 export const SET_TRACK_ECHO_SYNC = 'SET_TRACK_ECHO_SYNC';
@@ -259,6 +276,10 @@ export function projectReducer(
       return setTrackDuration(state, action[1]);
     case SET_TRACK_CLIPS:
       return setTrackClips(state, action[1]);
+    case SET_TRACK_CURVES:
+      return setTrackCurves(state, action[1]);
+    case SET_MIX_CURVES:
+      return setMixCurves(state, action[1]);
     case SET_TRACK_EFFECT:
       return setTrackEffect(state, action[1]);
     case SET_MIX_EFFECT:
@@ -354,6 +375,14 @@ export function reverseProjectAction(
       if (!track) return null;
       return [SET_TRACK_CLIPS, { trackId, clips: track.clips ?? null }];
     }
+    case SET_TRACK_CURVES: {
+      const { trackId } = action[1];
+      const track = state.tracks.find((t) => t.trackId === trackId);
+      if (!track) return null;
+      return [SET_TRACK_CURVES, { trackId, curves: track.curves ?? null }];
+    }
+    case SET_MIX_CURVES:
+      return [SET_MIX_CURVES, { curves: state.mixCurves ?? null }];
     case SET_TRACK_UNIT: {
       const { trackId } = action[1];
       const track = state.tracks.find((t) => t.trackId === trackId);
@@ -515,6 +544,37 @@ function setTrackClips(
         : track,
     ),
   };
+}
+
+function setTrackCurves(
+  state: ProjectState,
+  { trackId, curves }: SetTrackCurvesPayload,
+): ProjectState {
+  return {
+    ...state,
+    tracks: state.tracks.map((track) =>
+      track.trackId === trackId ? withCurves(track, 'curves', curves) : track,
+    ),
+  };
+}
+
+function setMixCurves(
+  state: ProjectState,
+  { curves }: SetMixCurvesPayload,
+): ProjectState {
+  return withCurves(state, 'mixCurves', curves);
+}
+
+/** Without any, it is as if it had never had one. */
+function withCurves<Field extends 'curves' | 'mixCurves', T extends object>(
+  owner: T & { [key in Field]?: Curves },
+  field: Field,
+  curves: Curves | null,
+): T {
+  const others = { ...owner };
+  delete others[field];
+  const isAny = curves?.volume?.length || curves?.partVolume?.length;
+  return isAny ? { ...others, [field]: curves } : others;
 }
 
 function setTrackVolume(

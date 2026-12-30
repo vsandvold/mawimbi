@@ -9,6 +9,7 @@ import {
   toSongTime,
 } from '../tracks/clips';
 import { type TranscriptionSegment } from '../transcription/types';
+import { createOverlapFinder } from '../../shared/findOverlaps';
 
 /** Pieces that are this close run on. Far less than anyone can hear. */
 const JOIN_TOLERANCE_S = 0.001;
@@ -32,11 +33,15 @@ export function arrangeTimes(
   times: readonly number[],
   clips: readonly Clip[],
 ): number[] {
+  const findTimes = createOverlapFinder(times, (time) => ({
+    start: time,
+    end: time,
+  }));
   return clips
     .flatMap((clip) => {
       const { offset, length } = clip;
       const placement = getPlacement(clip);
-      return times
+      return findTimes({ start: offset, end: offset + length })
         .filter((time) => time >= offset && time < offset + length)
         .map((time) => toSongTime(placement, time));
     })
@@ -48,8 +53,12 @@ export function arrangeNotes<T extends Note>(
   notes: readonly T[],
   clips: readonly Clip[],
 ): T[] {
+  const findNotes = createOverlapFinder(notes, (note) => ({
+    start: note.startTime,
+    end: note.endTime,
+  }));
   return joinClips(clips).flatMap((stretch) =>
-    notes.flatMap((note) => {
+    findNotes(getRecorded(stretch)).flatMap((note) => {
       const span = { start: note.startTime, end: note.endTime };
       const heard = cutTo(stretch, span);
       if (heard.end <= heard.start) return [];
@@ -79,13 +88,16 @@ export function arrangeLyrics(
   clips: readonly Clip[],
   duration = Infinity,
 ): TranscriptionSegment[] {
+  const getMiddle = ({ start, end }: Span) =>
+    Math.min((start + end) / 2, duration);
+  const findSegments = createOverlapFinder(segments, (segment) => {
+    const middles = getItems(segment).map(getMiddle);
+    return { start: Math.min(...middles), end: Math.max(...middles) };
+  });
   const placed = joinClips(clips).flatMap((stretch) =>
-    segments.flatMap((segment) => {
-      const { words } = segment;
-      // Without word times, the line is placed as a whole.
-      const items = words.length > 0 ? words : [segment];
-      return items.flatMap((item, index) => {
-        const middle = Math.min((item.start + item.end) / 2, duration);
+    findSegments(getRecorded(stretch)).flatMap((segment) => {
+      return getItems(segment).flatMap((item, index) => {
+        const middle = getMiddle(item);
         if (!isPlayedIn(stretch, middle, duration)) return [];
         const placed = toSong(stretch, cutTo(stretch, item));
         return [{ segment, index, ...placed }];
@@ -128,21 +140,42 @@ export function findMostHeard(
   return best;
 }
 
+/** Without word times, a line is placed as a whole. */
+function getItems(segment: TranscriptionSegment): readonly Span[] {
+  return segment.words.length > 0 ? segment.words : [segment];
+}
+
 /** As one, where the recording runs on, whatever the volume does there. */
 function joinClips(clips: readonly Clip[]): Stretch[] {
   const joined: Stretch[] = [];
+  // Clips are in the order of the song, so what has ended does not go on.
+  let open: Stretch[] = [];
   for (const { start, offset, length, semitones = 0, stretch = 1 } of clips) {
-    const before = joined.find(
+    open = open.filter((other) => getClipEnd(other) > start - JOIN_TOLERANCE_S);
+    const before = open.find(
       (other) =>
         other.semitones === semitones &&
         other.stretch === stretch &&
         Math.abs(getClipEnd(other) - start) < JOIN_TOLERANCE_S &&
         Math.abs(other.offset + other.length - offset) < JOIN_TOLERANCE_S,
     );
-    if (before) before.length = offset + length - before.offset;
-    else joined.push({ start, offset, length, semitones, stretch });
+    if (before) {
+      before.length = offset + length - before.offset;
+    } else {
+      const next = { start, offset, length, semitones, stretch };
+      joined.push(next);
+      open.push(next);
+    }
   }
   return joined;
+}
+
+/** A little more than what a clip has of the recording. */
+function getRecorded({ offset, length }: Stretch): Span {
+  return {
+    start: offset - JOIN_TOLERANCE_S,
+    end: offset + length + JOIN_TOLERANCE_S,
+  };
 }
 
 function isPlayedIn(

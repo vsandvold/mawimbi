@@ -33,7 +33,15 @@ const partSends = {
   wake: vi.fn(),
   dispose: vi.fn(),
 } as unknown as PartSends;
+const fades = {
+  nodes: [],
+  curves: {
+    volume: { open: vi.fn(), dispose: vi.fn(), setPoints: vi.fn() },
+    partVolume: { open: vi.fn(), dispose: vi.fn(), setPoints: vi.fn() },
+  },
+} as unknown as ConstructorParameters<typeof AudioChannel>[7];
 const partSpaceFader = {
+  dispose: vi.fn(),
   mute: false,
   solo: false,
   volume: { rampTo: vi.fn() },
@@ -163,6 +171,7 @@ describe('AudioChannel', () => {
       makeSpaceSend(),
       partSends,
       partSpaceFader,
+      fades,
     );
   });
 
@@ -260,6 +269,7 @@ describe('AudioChannel', () => {
         makeSpaceSend(),
         partSends,
         partSpaceFader,
+        fades,
         normGainDb,
       );
 
@@ -282,6 +292,7 @@ describe('AudioChannel', () => {
         makeSpaceSend(),
         partSends,
         partSpaceFader,
+        fades,
         normGainDb,
       );
 
@@ -303,6 +314,7 @@ describe('AudioChannel', () => {
         makeSpaceSend(),
         partSends,
         partSpaceFader,
+        fades,
       );
 
       channel.volume = 100;
@@ -345,6 +357,7 @@ describe('rest', () => {
       makeSpaceSend(),
       partSends,
       partSpaceFader,
+      fades,
     );
     return { player, channel };
   }

@@ -11,15 +11,18 @@ import {
   ADD_TRACK,
   createInitialState,
   RENAME_PROJECT,
+  SET_MIX_CURVES,
   SET_MIX_EFFECT,
   SET_INSTRUMENT,
   SET_TRACK_CLIPS,
+  SET_TRACK_CURVES,
   SET_TRACK_EFFECT,
   SET_TRACK_MUTE_SOLO,
   SET_TRACK_PITCH,
   SET_TRACK_TEMPO,
   type EditCommand,
 } from '../../src/features/project/projectPageReducer';
+import { type Ramp } from '../../src/features/tracks/curves';
 import { type InstrumentLabel } from '../../src/features/classification/instrumentLabels';
 
 type TestTrack = {
@@ -71,7 +74,16 @@ const BAND: TestProject = {
   tracksFromTopToBottom: BAND_TRACKS,
 };
 
-// The projects of the appendices of specs 012 to 014
+const FADE_IN: Ramp = { id: 'in', start: 0, end: 4, from: 0, to: 1 };
+const FADE_OUT: Ramp = {
+  id: 'out',
+  start: DURATION_SECONDS - 5,
+  end: DURATION_SECONDS,
+  from: 1,
+  to: 0,
+};
+
+// The projects of the appendices of specs 012 to 015
 export const PROJECTS = {
   Band: BAND,
   Shaped: {
@@ -80,6 +92,14 @@ export const PROJECTS = {
       [SET_TRACK_EFFECT, { trackId: 'guitar', effectId: 'echo', amount: 40 }],
       [SET_TRACK_PITCH, { trackId: 'vocals', semitones: -2 }],
       [SET_TRACK_MUTE_SOLO, { trackId: 'keyboard', mute: true, solo: false }],
+    ],
+  },
+  // The vocals fade in, and the song fades out.
+  'Band with fades': {
+    ...BAND,
+    shape: [
+      [SET_TRACK_CURVES, { trackId: 'vocals', curves: { volume: [FADE_IN] } }],
+      [SET_MIX_CURVES, { curves: { volume: [FADE_OUT] } }],
     ],
   },
   Solo: { title: 'Summer demo', tracksFromTopToBottom: SOLO_TRACKS },

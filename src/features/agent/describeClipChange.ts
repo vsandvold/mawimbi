@@ -25,15 +25,12 @@ export function describeClipChange(
   before: readonly Clip[],
   after: readonly Clip[],
 ): { name: string; values: string } {
-  // A fade is made of steps in volume, where it cannot be one piece.
-  const isFaded = getFades(before) !== getFades(after);
   const values = [before, after]
     .map((clips) => formatMinutes(getHeardSeconds(clips)))
     .join(' → ');
   const added = getPlayedSeconds(after) - getPlayedSeconds(before);
   if (added <= -CUT_S) return { name: 'Cut', values };
   if (added < -ROUNDING_S) return { name: 'Notes removed', values: '' };
-  if (isFaded) return { name: 'Fade', values: '' };
   const changed = ASPECTS.filter(
     ([, read]) => summarize(before, read) !== summarize(after, read),
   ).map(([name]) => name);
@@ -41,13 +38,6 @@ export function describeClipChange(
   return added >= CUT_S
     ? { name: 'Longer', values }
     : { name: 'Moved', values: '' };
-}
-
-function getFades(clips: readonly Clip[]): string {
-  return clips
-    .filter(({ fadeIn, fadeOut }) => fadeIn || fadeOut)
-    .map(({ fadeIn = 0, fadeOut = 0 }) => `${fadeIn} ${fadeOut}`)
-    .join();
 }
 
 /** Which values there are, and how much of the recording has each. */

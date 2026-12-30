@@ -15,6 +15,7 @@ import MixerBottomSheet from './MixerBottomSheet';
 import LyricsBottomSheet from './LyricsBottomSheet';
 import RecordingBottomSheet from './RecordingBottomSheet';
 import { useBeats } from '../arrange/useBeats';
+import { usePreparedParts } from '../arrange/usePreparedParts';
 import { type StringTimelineHandle } from '../stringmode/StringTimeline';
 import ToolbarBottomSheet from './ToolbarBottomSheet';
 import { useKeepTrackInFocus } from '../selection/useTrackInFocus';
@@ -111,6 +112,7 @@ const Workstation = (props: WorkstationProps) => {
   useTotalTime(tracks);
   useKeepTrackInFocus(tracks);
   const { beats, grid } = useBeats(tracks);
+  usePreparedParts(tracks);
 
   const handleCountInComplete = useCallback(() => {
     setIsCountingIn(false);

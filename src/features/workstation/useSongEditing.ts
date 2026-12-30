@@ -12,11 +12,17 @@ import {
   repeatTime,
 } from '../arrange/arrangeSong';
 import {
-  fadeParts,
+  addFade,
+  copyTimeOfCurves,
   type FadeKind,
-  isFaded,
-  unfadeParts,
-} from '../arrange/fades';
+  getMixFadeSpan,
+  hasFade,
+  moveTimeOfCurves,
+  removeFade,
+  removeTimeOfCurves,
+  repeatTimeOfCurves,
+} from '../arrange/curves';
+import { getSongEnd } from '../arrange/getSongGrid';
 import { getPart } from '../arrange/getPart';
 import {
   type BeatSpan,
@@ -29,10 +35,14 @@ import { usePlaybackPosition } from '../playback/usePlaybackPosition';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import {
   type EditCommand,
+  SET_MIX_CURVES,
   SET_TRACK_CLIPS,
+  SET_TRACK_CURVES,
 } from '../project/projectPageReducer';
+import { useMixCurves } from '../project/useMixCurves';
 import useProjectEdit from '../project/useProjectEdit';
 import { type Clip, type ClipEffectId, getClips } from '../tracks/clips';
+import { type Curves } from '../tracks/curves';
 import { type Track } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
@@ -74,6 +84,10 @@ const LEAD_IN_BEATS = 2;
 const AFTER_CUT_BEATS = 4;
 const MESSAGE_KEY = 'edit-song';
 const ROUNDING = 1e-6;
+/** What becomes of the fades of a track, or of the mix. */
+type ChangeCurves = (curves: Curves | null) => Curves | null;
+const keepCurves: ChangeCurves = (curves) => curves;
+
 /** What `MovedByHand` knows a section of all tracks by. */
 const MIX = 'mix';
 
@@ -110,6 +124,7 @@ export function useSongEditing({
 }: SongEditingOptions) {
   const playback = usePlaybackService();
   const edit = useProjectEdit();
+  const mixCurves = useMixCurves();
   const message = useMessage();
   const getParts = useParts();
   const listening = useListening(onGoTo);
@@ -176,15 +191,17 @@ export function useSongEditing({
   // Every edit is heard where it was made, and so is its undo.
   const isHeard = useIsHeard(tracks);
   const cutRef = useRef<Cut | null>(null);
-  const knownRef = useRef(tracks);
+  const knownRef = useRef({ tracks, mixCurves });
   const listenRef = useRef(listen);
   listenRef.current = (span, rest) => {
     if (!isPlayedThrough()) listen(span, rest);
   };
   useEffect(() => {
     if (!isHeard) return;
-    const isSame = isSameArrangement(knownRef.current, tracks);
-    knownRef.current = tracks;
+    const known = knownRef.current;
+    const isSame =
+      known.mixCurves === mixCurves && isSameArrangement(known.tracks, tracks);
+    knownRef.current = { tracks, mixCurves };
     if (isSame) return;
     const { hear, show } = cutRef.current ?? { hear: start, show: start };
     cutRef.current = null;
@@ -193,7 +210,7 @@ export function useSongEditing({
     // What repeats is then the part where it was moved to.
     if (isLooping && shown) restRef.current = getRest(shown);
     listenRef.current({ start: hear, end }, shown && getRest(shown));
-  }, [tracks, isHeard, start, beat, parts, isAll, isLooping]);
+  }, [tracks, mixCurves, isHeard, start, beat, parts, isAll, isLooping]);
 
   const kept = placing ?? part;
   useLayoutEffect(
@@ -204,22 +221,39 @@ export function useSongEditing({
   const isLoading = tracks.some(({ duration }) => duration === undefined);
 
   /** `cut` is where one hears best what it did, and then sees it. */
-  const apply = (arrange: (parts: Part[]) => ArrangedClips, cut: Cut) => {
+  const apply = (
+    arrange: (parts: Part[]) => ArrangedClips,
+    changeCurves: ChangeCurves,
+    cut: Cut,
+  ) => {
+    if (refuseWhileLoading()) return;
+    store(arrange(getParts(tracks)), cut, changeCurves);
+  };
+
+  const refuseWhileLoading = () => {
     if (isLoading) {
       message('The tracks are still loading', {
         type: 'info',
         key: MESSAGE_KEY,
       });
-      return;
     }
-    store(arrange(getParts(tracks)), cut);
+    return isLoading;
   };
 
-  const store = (arranged: ArrangedClips, cut: Cut) => {
-    const commands = tracks.map(({ trackId }, i): EditCommand => [
-      SET_TRACK_CLIPS,
-      { trackId, clips: arranged[i] },
+  const store = (
+    arranged: ArrangedClips,
+    cut: Cut,
+    changeCurves = keepCurves,
+  ) => {
+    const ofTracks = tracks.flatMap(({ trackId, curves }, i): EditCommand[] => [
+      [SET_TRACK_CLIPS, { trackId, clips: arranged[i] }],
+      [SET_TRACK_CURVES, { trackId, curves: changeCurves(curves ?? null) }],
     ]);
+    const ofMix = changeCurves(mixCurves ?? null);
+    commit([...ofTracks, [SET_MIX_CURVES, { curves: ofMix }]], cut);
+  };
+
+  const commit = (commands: EditCommand[], cut: Cut) => {
     cutRef.current = cut;
     const result = edit(commands);
     if (!result.ok) message(result.reason, { type: 'error', key: MESSAGE_KEY });
@@ -230,7 +264,11 @@ export function useSongEditing({
     // Nothing worth keeping is before the first beat.
     const isFirst = isOnBeat && start === beats[0];
     const span = { start: isFirst ? 0 : start, end };
-    apply((parts) => removeTime(parts, span, timing), at(span.start));
+    apply(
+      (parts) => removeTime(parts, span, timing),
+      (curves) => removeTimeOfCurves(curves, span),
+      at(span.start),
+    );
   };
 
   /** So that what was placed there is a part again. */
@@ -246,6 +284,7 @@ export function useSongEditing({
       beginSectionAt(placeTime);
       apply(
         (parts) => copyTime(parts, placing, placeTime, timing),
+        (curves) => copyTimeOfCurves(curves, placing, placeTime),
         at(placeTime),
       );
       return;
@@ -257,7 +296,11 @@ export function useSongEditing({
     const isLater = placeTime > placing.start;
     const begin = isLater ? placeTime - seconds : placeTime;
     beginSectionAt(begin);
-    apply((parts) => moveTime(parts, placing, placeTime, timing), at(begin));
+    apply(
+      (parts) => moveTime(parts, placing, placeTime, timing),
+      (curves) => moveTimeOfCurves(curves, placing, placeTime),
+      at(begin),
+    );
   };
 
   const stepPlace = (direction: -1 | 1) => {
@@ -327,6 +370,11 @@ export function useSongEditing({
       getSongGain(tracksParts, isAll ? null : part, getTiming(beat, isOnBeat)),
     [tracksParts, isAll, part, beat, isOnBeat],
   );
+
+  const songEnd = useMemo(() => getSongEnd(tracks), [tracks]);
+  const fadeSpan = getMixFadeSpan(part, songEnd);
+  const isFaded = (kind: FadeKind) =>
+    hasFade(mixCurves, 'volume', fadeSpan, kind);
 
   const values: PartValues = {
     ...effects,
@@ -402,7 +450,9 @@ export function useSongEditing({
       store: () => {
         movedByHand.move(MIX, start, begin - start);
         beginSectionAt(begin);
-        store(clips, at(begin));
+        store(clips, at(begin), (curves) =>
+          moveTimeOfCurves(curves, part, target),
+        );
       },
     };
   };
@@ -500,18 +550,16 @@ export function useSongEditing({
     onZoom: (history) => setExtent(chooseExtent(getViews(), history), history),
   });
 
-  const toggleFade = (kind: FadeKind) =>
-    apply(
-      (parts) =>
-        isFaded(parts, part, kind, timing)
-          ? unfadeParts(parts, part, kind, timing)
-          : fadeParts(parts, part, kind, timing),
-      {
-        hear:
-          kind === 'in' ? start : Math.max(start, end - AFTER_CUT_BEATS * beat),
-        show: start,
-      },
-    );
+  const toggleFade = (kind: FadeKind) => {
+    if (refuseWhileLoading()) return;
+    const change = isFaded(kind) ? removeFade : addFade;
+    const curves = change(mixCurves, 'volume', fadeSpan, kind);
+    const isAtEnd = kind === 'out';
+    commit([[SET_MIX_CURVES, { curves }]], {
+      hear: isAtEnd ? Math.max(start, end - AFTER_CUT_BEATS * beat) : start,
+      show: start,
+    });
+  };
 
   return {
     part,
@@ -529,14 +577,18 @@ export function useSongEditing({
     remove,
     repeat: () => {
       if (!isAll) beginSectionAt(end);
-      apply((parts) => repeatTime(parts, part, 1, timing), at(end));
+      apply(
+        (parts) => repeatTime(parts, part, 1, timing),
+        (curves) => repeatTimeOfCurves(curves, part, 1),
+        at(end),
+      );
     },
     startPlacing: (isCopy: boolean) =>
       onPlacingChange({ start, end, isCopy, tracks }),
     cancelPlacing: () => onPlacingChange(null),
     place,
-    isFadedIn: isFaded(tracksParts, part, 'in', timing),
-    isFadedOut: isFaded(tracksParts, part, 'out', timing),
+    isFadedIn: isFaded('in'),
+    isFadedOut: isFaded('out'),
     toggleFade,
   };
 }

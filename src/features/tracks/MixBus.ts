@@ -13,12 +13,16 @@ import EffectsChain, {
   type EffectAmounts,
   type EffectId,
 } from './EffectsChain';
+import { type CurvePoint } from './curves';
+import LevelCurve from './LevelCurve';
 import SharedSpace, { SpaceSend } from './SharedSpace';
 
 class MixBus {
   readonly input: Tone.Gain;
   private readonly chain: EffectsChain;
   private readonly spaceSend: SpaceSend;
+  /** Last of all, so that echoes and reverb fade with the rest. */
+  private readonly level: LevelCurve;
   private amounts: EffectAmounts = DEFAULT_EFFECT_AMOUNTS;
 
   constructor(destination: Tone.ToneAudioNode) {
@@ -26,10 +30,12 @@ class MixBus {
     this.input = new Tone.Gain({ context });
     const output = new Tone.Gain({ context });
     this.chain = new EffectsChain(this.input, output);
+    const levelGain = new Tone.Gain({ context }).connect(destination);
+    this.level = new LevelCurve([levelGain]);
     this.spaceSend = new SpaceSend(
       output,
-      new SharedSpace(destination),
-      destination,
+      new SharedSpace(levelGain),
+      levelGain,
     );
   }
 
@@ -41,8 +47,18 @@ class MixBus {
     this.amounts = amounts;
   }
 
+  setCurve(points: readonly CurvePoint[]): void {
+    this.level.setPoints(points);
+  }
+
+  /** For a sound beside the song. */
+  openLevel(): void {
+    this.level.open();
+  }
+
   /** Off, and without the echoes that would sound when they are on again. */
   reset(): void {
+    this.setCurve([]);
     this.chain.rest();
     this.setEffects(DEFAULT_EFFECT_AMOUNTS);
     this.chain.wake();

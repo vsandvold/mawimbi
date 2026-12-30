@@ -14,7 +14,14 @@ const TRACKS_WITH_CHORDS = 2;
 const RESTORE_TIMEOUT_MS = 60_000;
 export const BUDGET_PROJECT = `/project/${PROJECT_ID}`;
 
-type Load = { audioSeconds: number; analysedSeconds: number };
+type Load = {
+  audioSeconds: number;
+  analysedSeconds: number;
+  /** How much was edited, in each track. */
+  edited?: { notes: number; clips: number };
+  /** Of each track, and of the mix (spec 015). */
+  fades?: number;
+};
 
 /** Leaves the page on the home page, with the project in the list. */
 export async function seedBudgetProject(page: Page, load: Load): Promise<void> {
@@ -54,6 +61,8 @@ async function writeProject(options: {
   analysedSeconds: number;
   tracks: number;
   tracksWithChords: number;
+  edited?: { notes: number; clips: number };
+  fades?: number;
 }): Promise<void> {
   // The app's own modules, from the dev server. Hidden from the test runner,
   // which would try to resolve them itself.
@@ -70,7 +79,7 @@ async function writeProject(options: {
     '/e2e/helpers/percepts.ts',
   )) as unknown as typeof import('./percepts');
 
-  const { id, audioSeconds, analysedSeconds } = options;
+  const { id, audioSeconds, analysedSeconds, edited } = options;
   const dry = effects.hashEffectAmounts(effects.DEFAULT_EFFECT_AMOUNTS);
   const audio = quietWav(audioSeconds);
   const tracks = Array.from({ length: options.tracks }, (_, index) => ({
@@ -83,23 +92,26 @@ async function writeProject(options: {
     duration: analysedSeconds,
     // One of INSTRUMENT_LABELS, or every track would be classified again.
     instrument: 'guitar' as const,
+    ...(edited && { clips: clipsOf(edited.clips) }),
+    ...(options.fades && { curves: { volume: fadesOf(options.fades) } }),
   }));
 
   for (const { trackId, index } of tracks) {
     const root = 40 + 4 * index;
     await storage.saveAudioData(trackId, audio.slice(0));
-    await storage.saveRhythmData({
-      trackId,
-      bpm: 120,
-      confidence: 0,
-      ticks: [],
-      onsets: [],
-    });
+    await storage.saveRhythmData(
+      edited
+        ? { trackId, bpm: 120, confidence: 4, ...beatsOf(edited.notes) }
+        : { trackId, bpm: 120, confidence: 0, ticks: [], onsets: [] },
+    );
     await storage.saveMelodyData({
       trackId,
       timeResolution: 0.01,
-      notes:
-        index < options.tracksWithChords ? chords(root, analysedSeconds) : [],
+      notes: edited
+        ? melody(root, edited.notes)
+        : index < options.tracksWithChords
+          ? chords(root, analysedSeconds)
+          : [],
     });
     await storage.savePerceptsData({
       trackId,
@@ -123,6 +135,7 @@ async function writeProject(options: {
     id,
     title: 'Budget',
     tracks,
+    ...(options.fades && { mixCurves: { volume: fadesOf(options.fades) } }),
     nextColorId: options.tracks,
     nextIndex: options.tracks,
     createdAt: 0,
@@ -138,6 +151,49 @@ async function writeProject(options: {
         confidence: 1,
       })),
     ).flat();
+  }
+
+  /** One after the other, without a rest. */
+  function melody(root: number, count: number) {
+    const length = analysedSeconds / count;
+    return Array.from({ length: count }, (_, i) => ({
+      startTime: i * length,
+      endTime: (i + 0.9) * length,
+      midiNote: root + (i % 7),
+      confidence: 1,
+    }));
+  }
+
+  function beatsOf(notes: number) {
+    const length = analysedSeconds / notes;
+    return {
+      ticks: Array.from({ length: analysedSeconds * 2 }, (_, i) => i / 2),
+      onsets: Array.from({ length: notes }, (_, i) => i * length),
+    };
+  }
+
+  /** Each has a volume of its own, or they would be joined. */
+  function clipsOf(count: number) {
+    const length = analysedSeconds / count;
+    return Array.from({ length: count }, (_, i) => ({
+      id: `${i}`,
+      start: i * length,
+      offset: i * length,
+      length,
+      gainDb: -1 - (i % 9),
+    }));
+  }
+
+  /** In and out by turns, one after the other. */
+  function fadesOf(count: number) {
+    const length = analysedSeconds / count;
+    return Array.from({ length: count }, (_, i) => ({
+      id: `${i}`,
+      start: i * length,
+      end: (i + 1) * length,
+      from: i % 2,
+      to: 1 - (i % 2),
+    }));
   }
 
   function quietWav(seconds: number): ArrayBuffer {

@@ -7,7 +7,6 @@ import { findGaps } from './findGaps';
 import { numberSongPhrases } from './songPhrases';
 import {
   type Clip,
-  getClipEnd,
   getPlacement,
   MIN_CLIP_SECONDS,
   type Placement,
@@ -111,20 +110,64 @@ export function isSamePlacement(a: Placement, b: Placement): boolean {
   );
 }
 
+/** Without those that are the same as one before. */
+export function getPlacements(placements: readonly Placement[]): Placement[] {
+  const groups = new Map<number, Placement[]>();
+  return placements.filter((placement) => {
+    const isKnown = getNearGroups(groups, placement).some((group) =>
+      group.some((other) => isSamePlacement(other, placement)),
+    );
+    if (!isKnown) addToGroup(groups, placement);
+    return !isKnown;
+  });
+}
+
 /** Which of the spans have something of a clip, at the same placement. */
 export function createSpanFinder(
   spans: readonly NoteSpan[],
 ): (clip: Clip) => NoteSpan[] {
-  const find = createOverlapFinder(spans, (span) => ({
-    start: toSongTime(span, span.from) - SAME_SHIFT_S,
-    end: toSongTime(span, span.to) + SAME_SHIFT_S,
-  }));
+  // By placement first: of a whole track, each has a span as long as the song.
+  const groups = new Map<number, NoteSpan[]>();
+  for (const span of spans) addToGroup(groups, span);
+  const finders = new Map(
+    [...groups].map(([key, group]) => [
+      key,
+      createOverlapFinder(group, ({ from, to }) => ({ start: from, end: to })),
+    ]),
+  );
   return (clip) => {
     const placement = getPlacement(clip);
-    return find({ start: clip.start, end: getClipEnd(clip) }).filter((span) =>
-      isSamePlacement(placement, span),
+    const start = clip.offset - SAME_SHIFT_S;
+    const end = clip.offset + clip.length + SAME_SHIFT_S;
+    return getNearGroups(finders, placement).flatMap((find) =>
+      find({ start, end }).filter((span) => isSamePlacement(placement, span)),
     );
   };
+}
+
+function addToGroup<T extends Placement>(
+  groups: Map<number, T[]>,
+  item: T,
+): void {
+  const key = getGroupKey(item);
+  const group = groups.get(key);
+  if (group) group.push(item);
+  else groups.set(key, [item]);
+}
+
+/** Those that can have the same placement: rounding can put them apart. */
+function getNearGroups<T>(
+  groups: ReadonlyMap<number, T>,
+  placement: Placement,
+): T[] {
+  const key = getGroupKey(placement);
+  return [key - 1, key, key + 1]
+    .map((near) => groups.get(near))
+    .filter((group) => group !== undefined);
+}
+
+function getGroupKey({ shift }: Placement): number {
+  return Math.floor(shift / SAME_SHIFT_S);
 }
 
 /** Whether a clip is a piece of one of these. */

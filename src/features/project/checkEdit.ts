@@ -3,6 +3,7 @@ import { EVENT_UNITS } from '../tracks/eventUnit';
 import { INSTRUMENT_LABELS } from '../classification/instrumentLabels';
 import { selectConfidentTempo } from '../rhythm/tempo';
 import { checkClips } from './checkClips';
+import { checkMixCurves, checkTrackCurves } from './checkCurves';
 import { EFFECT_ORDER } from '../tracks/EffectsChain';
 import { ECHO_SUBDIVISIONS } from '../tracks/echoSync';
 import { MAX_SEMITONES, MIN_SEMITONES } from '../tracks/pitch';
@@ -11,7 +12,9 @@ import {
   DELETE_TRACK,
   MOVE_TRACK,
   RENAME_PROJECT,
+  SET_MIX_CURVES,
   SET_MIX_EFFECT,
+  SET_TRACK_CURVES,
   SET_TRACK_CLIPS,
   SET_TRACK_BOUNDARIES,
   SET_TRACK_ECHO_SYNC,
@@ -76,6 +79,17 @@ export function checkEdit(
         checkTrack(state, command[1].trackId) ??
         checkTrackClips(state, command[1])
       );
+    case SET_TRACK_CURVES:
+      return (
+        checkTrack(state, command[1].trackId) ??
+        (command[1].curves === null
+          ? null
+          : checkTrackCurves(command[1].curves))
+      );
+    case SET_MIX_CURVES:
+      return command[1].curves === null
+        ? null
+        : checkMixCurves(command[1].curves);
     case SET_TRACK_MUTE_SOLO:
       return (
         checkTrack(state, command[1].trackId) ??

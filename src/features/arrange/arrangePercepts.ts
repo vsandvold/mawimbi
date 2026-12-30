@@ -3,6 +3,7 @@
 
 import { type PerceptualFeatures } from '../analysis/perceptualFeatures';
 import { loudnessFactor } from '../tracks/loudnessFactor';
+import { type CurvePoint, getLevelAt } from '../tracks/curves';
 import { type Clip, getClipEnd } from '../tracks/clips';
 
 /** Rounding must not move an edge by a whole frame. */
@@ -33,6 +34,8 @@ type ArrangedPercepts = {
 export function arrangePercepts(
   recording: PerceptualFeatures,
   clips: readonly Clip[],
+  /** Its fades, and those of the mix. */
+  curves: readonly (readonly CurvePoint[])[] = [],
 ): ArrangedPercepts {
   const { hop } = recording;
   // On the frames of the first clip, so that a cut alone changes nothing.
@@ -56,6 +59,13 @@ export function arrangePercepts(
       source[i] = frame;
       loudness[i] = loud;
       semitones[i] = clip.semitones ?? 0;
+    }
+  }
+
+  for (const points of curves.filter(({ length }) => length > 0)) {
+    for (let i = 0; i < count; i++) {
+      const level = getLevelAt(points, startTime + (i + 1) * hop);
+      loudness[i] *= loudnessFactor(20 * Math.log10(level));
     }
   }
 

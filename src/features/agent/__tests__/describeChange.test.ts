@@ -82,7 +82,6 @@ describe('describeChanges', () => {
     ['Notes removed', [{ ...whole, length: 179.5 }]],
     ['Moved', [{ ...whole, start: 0.5 }]],
     ['Longer 3:00 → 3:16', [whole, { ...whole, start: 180, length: 16 }]],
-    ['Fade', [{ ...whole, fadeOut: 5 }]],
     [
       'Volume of notes, Pitch of notes',
       [{ ...whole, gainDb: -3, semitones: 1 }],

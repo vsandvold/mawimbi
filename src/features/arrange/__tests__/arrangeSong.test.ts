@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type NoteEvent } from '../../notes/events';
 import { checkClips } from '../../project/checkClips';
-import { type Clip, getClipEnd } from '../../tracks/clips';
+import { type Clip } from '../../tracks/clips';
 import { getTiming, type Part } from '../arrangeParts';
 import {
   changeSongEffect,
@@ -20,7 +20,6 @@ import {
   trimEnd,
   trimStart,
 } from '../arrangeTrack';
-import { fadeParts, isFaded, unfadeParts } from '../fades';
 import { getNoteStart, placeNotes } from '../placedNotes';
 
 const BEAT_S = 0.5;
@@ -361,52 +360,7 @@ describe('one track', () => {
   });
 });
 
-describe('fades', () => {
-  const span = { start: 8, end: 12 };
-
-  it('are one with a single clip, and leave no trace', () => {
-    const part = makePart(ON_EACH());
-    const [clips] = fadeParts([part], { start: 12, end: 99 }, 'out', ON_BEAT);
-    expect(clips).toHaveLength(1);
-    expect(clips![0].fadeOut).toBeCloseTo(4, 1);
-    const faded = [{ ...part, clips: clips! }];
-    expect(isFaded(faded, { start: 12, end: 99 }, 'out', ON_BEAT)).toBe(true);
-    expect(isFaded(faded, { start: 12, end: 99 }, 'in', ON_BEAT)).toBe(false);
-    expect(unfadeParts(faded, { start: 12, end: 99 }, 'out', ON_BEAT)).toEqual([
-      null,
-    ]);
-  });
-
-  it.each(['in', 'out'] as const)(
-    '%s, across pieces, in small steps',
-    (kind) => {
-      const pieces: Clip[] = [
-        { ...WHOLE, id: 'a', length: 10.49, gainDb: -3 },
-        { ...WHOLE, id: 'b', start: 10.49, offset: 10.49, length: 5.51 },
-      ];
-      const part = makePart(ON_EACH(), pieces);
-      const [clips] = fadeParts([part], span, kind, ON_BEAT);
-      for (let time = 8.1; time < 11.8; time += 0.1) {
-        const share = (time - 8) / 4;
-        const wanted = kind === 'in' ? share : 1 - share;
-        const before = time < 10.49 ? 10 ** (-3 / 20) : 1;
-        expect(levelAt(clips!, time) / before).toBeCloseTo(wanted, 0.9);
-        expect(Math.abs(levelAt(clips!, time) / before - wanted)).toBeLessThan(
-          0.1,
-        );
-      }
-      expect(levelAt(clips!, 5)).toBeCloseTo(10 ** (-3 / 20));
-      expect(levelAt(clips!, 14)).toBeCloseTo(1);
-      const faded = [{ ...part, clips: clips! }];
-      expect(isFaded(faded, span, kind, ON_BEAT)).toBe(true);
-      const [back] = unfadeParts(faded, span, kind, ON_BEAT);
-      expect(times(back)).toEqual(times(pieces));
-      expect(back![0].gainDb).toBe(-3);
-    },
-  );
-});
-
-describe('fades over a whole song', () => {
+describe('over a whole song', () => {
   const SECONDS = 240;
   const all = { start: 0, end: SECONDS };
   const recording = { duration: SECONDS, homeShift: 0 };
@@ -421,29 +375,7 @@ describe('fades over a whole song', () => {
     notes: placeNotes(events, clips, SECONDS, 0),
     recording,
   });
-  // It has a cut, so it cannot fade as one.
-  const cut = makeLong([
-    { id: 'a', start: 0, offset: 0, length: 100, gainDb: 3 },
-    { id: 'b', start: 100, offset: 100, length: 140 },
-  ]);
-
-  it('need few clips, and go one by one without a trace', () => {
-    const fade = (part: Part, kind: 'in' | 'out', change = fadeParts) =>
-      makeLong(change([part], all, kind, ON_BEAT)[0]!);
-    const both = fade(fade(cut, 'in'), 'out');
-    expect(both.clips.length).toBeLessThan(80);
-    for (const time of [10, 40, 60, 90]) {
-      const wanted = (time / SECONDS) * (1 - time / SECONDS) * 10 ** (3 / 20);
-      expect(Math.abs(levelAt([...both.clips], time) - wanted)).toBeLessThan(
-        0.05,
-      );
-    }
-    const back = fade(fade(both, 'in', unfadeParts), 'out', unfadeParts);
-    expect(times([...back.clips])).toEqual(times([...cut.clips]));
-    expect(back.clips.map(({ gainDb }) => gainDb)).toEqual([3, undefined]);
-  });
-
-  it('do not make the panels wait, even with a thousand clips', () => {
+  it('does not make the panels wait, even with a thousand clips', () => {
     const pieces = Array.from({ length: 960 }, (_, i) => ({
       id: `${i}`,
       start: i / 4,
@@ -459,21 +391,6 @@ describe('fades over a whole song', () => {
   });
 });
 
-it('fade together, also a track that ends before the others', () => {
-  const span = { start: 12, end: 16 };
-  const parts = [
-    makePart(ON_EACH()),
-    makePart(ON_EACH(), [{ ...WHOLE, length: 14 }]),
-  ];
-  const faded = fadeParts(parts, span, 'out', ON_BEAT);
-  expect(levelAt(faded[1]!, 13.9)).toBeLessThan(0.6);
-  const all = parts.map((part, i) => ({ ...part, clips: faded[i]! }));
-  const back = unfadeParts(all, span, 'out', ON_BEAT);
-  expect(back[0]).toBeNull();
-  expect(times(back[1])).toEqual([[0, 0, 14]]);
-  expect(back[1]![0].gainDb).toBeUndefined();
-});
-
 it('gives valid clips after any sequence of edits', () => {
   const random = createRandom(11);
   const pick = <T>(items: readonly T[]): T =>
@@ -486,7 +403,6 @@ it('gives valid clips after any sequence of edits', () => {
       const span = { start, end: start + pick([1, 4, 8]) * BEAT_S };
       const to = Math.floor(random() * 30) * BEAT_S;
       const timing = pick([ON_BEAT, OFF_BEAT]);
-      const kind = pick(['in', 'out'] as const);
       const one = pick(all);
       const notes = one.notes.filter(
         (note) => getNoteStart(note) >= start && getNoteStart(note) < span.end,
@@ -499,8 +415,6 @@ it('gives valid clips after any sequence of edits', () => {
         () => repeatTime(all, span, pick([1, 2]), timing),
         () => copyTime(all, span, to, timing),
         () => moveTime(all, span, to, timing),
-        () => fadeParts(all, span, kind, timing),
-        () => unfadeParts(all, span, kind, timing),
         () => onlyOne(trimStart(one, to, timing)),
         () => onlyOne(trimEnd(one, to, timing)),
         () =>
@@ -579,18 +493,6 @@ function starts(clips: Clip[]): number[] {
     .filter((note) => !note.isRemoved)
     .map(getNoteStart)
     .map(round);
-}
-
-function levelAt(clips: Clip[], time: number): number {
-  const clip = clips.findLast(
-    (candidate) => candidate.start <= time && getClipEnd(candidate) > time,
-  )!;
-  const { fadeIn = 0, fadeOut = 0, gainDb = 0 } = clip;
-  const levels = [
-    fadeIn ? (time - clip.start) / fadeIn : 1,
-    fadeOut ? (getClipEnd(clip) - time) / fadeOut : 1,
-  ];
-  return Math.min(1, ...levels) * 10 ** (gainDb / 20);
 }
 
 function times(clips: Clip[] | null): number[][] {

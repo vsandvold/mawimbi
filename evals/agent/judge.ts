@@ -75,6 +75,7 @@ function readSettings({
   title,
   tracks,
   mixEffects,
+  mixCurves,
   ...rest
 }: ProjectState): Settings {
   const topToBottom = tracks.toReversed().map((track) => track.trackId);
@@ -82,6 +83,7 @@ function readSettings({
     ['title', title],
     ['order', topToBottom.join()],
     ['other', JSON.stringify(rest)],
+    ['mix.clips', JSON.stringify(mixCurves)],
     ['mix.crush', mixEffects?.crush ?? 0],
     ['mix.tone', mixEffects?.tone ?? 0],
     ['mix.echo', mixEffects?.echo ?? 0],
@@ -97,6 +99,7 @@ function readSettings({
       echoSync,
       pitchSemitones,
       clips,
+      curves,
       ...other
     } = track;
     const trackSettings: Record<string, Value | undefined> = {
@@ -106,7 +109,8 @@ function readSettings({
       ...effects,
       echoSync,
       pitch: pitchSemitones ?? 0,
-      clips: JSON.stringify(clips),
+      // With its fades: `arrangement.ts` judges both.
+      clips: JSON.stringify([clips, curves]),
       // The order says it already.
       other: JSON.stringify({ ...other, index: undefined }),
     };

@@ -9,6 +9,8 @@ import { getChannelVolumeDb, TRACK_CHANNEL_COUNT } from './channelVolume';
 import { type Clip } from './clips';
 import { type ClipSound } from './playClips';
 import { type NoteSound } from './soundNote';
+import { type CurvePoint, type Curves, type TrackCurvePoints } from './curves';
+import LevelCurve from './LevelCurve';
 import MixBus from './MixBus';
 import PartSends from './PartSends';
 import SharedSpace, { SpaceSend } from './SharedSpace';
@@ -39,12 +41,18 @@ class MixerService {
       channelCount: TRACK_CHANNEL_COUNT,
     });
     const output = new Tone.Gain();
-    const partSends = new PartSends(output, partSpaceFader, this.space);
-    const player = new TrackPlayer(output, partSends);
-    const spaceSend = new SpaceSend(channel, this.space, this.mixBus.input);
-    // The chain owns the player → channel segment and splices effect
+    // After the effects of the track, so that its echo fades with it.
+    const levelGain = new Tone.Gain();
+    channel.connect(levelGain);
+    const spaceWay = { first: new Tone.Gain(), last: new Tone.Gain() };
+    spaceWay.first.chain(partSpaceFader, spaceWay.last);
+    const partSends = new PartSends(output, spaceWay, this.space);
+    const partGain = new Tone.Gain().connect(output);
+    const player = new TrackPlayer(partGain, partSends);
+    const spaceSend = new SpaceSend(levelGain, this.space, this.mixBus.input);
+    // The chain owns the output → channel segment and splices effect
     // nodes into it as their amounts activate.
-    const effectsChain = new EffectsChain(player.output, channel);
+    const effectsChain = new EffectsChain(output, channel);
     this.audioChannelRepository.add(
       new AudioChannel(
         trackId,
@@ -54,6 +62,13 @@ class MixerService {
         spaceSend,
         partSends,
         partSpaceFader,
+        {
+          nodes: [output, levelGain],
+          curves: {
+            volume: new LevelCurve([levelGain, spaceWay.last]),
+            partVolume: new LevelCurve([partGain, ...partSends.inputs]),
+          },
+        },
         normalizationGainDb,
       ),
     );
@@ -78,7 +93,17 @@ class MixerService {
     this.mixBus.setEffects(amounts);
   }
 
-  resetMixEffects(): void {
+  setMixCurve(points: readonly CurvePoint[]): void {
+    this.mixBus.setCurve(points);
+  }
+
+  /** Beside the song, so a fade of the mix must not silence it. */
+  soundNote(trackId: string, note: NoteSound): void {
+    this.mixBus.openLevel();
+    this.retrieveChannel(trackId)?.soundNote(note);
+  }
+
+  resetMix(): void {
     this.mixBus.reset();
   }
 
@@ -106,6 +131,12 @@ class MixerService {
   }
 }
 
+type TrackFades = {
+  /** To be disposed with the track. */
+  nodes: Tone.Gain[];
+  curves: Record<keyof Curves, LevelCurve>;
+};
+
 export class AudioChannel {
   id: string;
   private player: TrackPlayer;
@@ -115,6 +146,7 @@ export class AudioChannel {
   private partSends: PartSends;
   /** Goes along with `channel`. */
   private partSpaceFader: Tone.Channel;
+  private fades: TrackFades;
   private normalizationGainDb: number;
   private restTimer: ReturnType<typeof setTimeout> | undefined;
   private isResting = false;
@@ -127,6 +159,7 @@ export class AudioChannel {
     spaceSend: SpaceSend,
     partSends: PartSends,
     partSpaceFader: Tone.Channel,
+    fades: TrackFades,
     normalizationGainDb = 0,
   ) {
     this.id = id;
@@ -136,15 +169,20 @@ export class AudioChannel {
     this.spaceSend = spaceSend;
     this.partSends = partSends;
     this.partSpaceFader = partSpaceFader;
+    this.fades = fades;
     this.normalizationGainDb = normalizationGainDb;
   }
 
   dispose(): void {
     clearTimeout(this.restTimer);
+    this.fades.curves.volume.dispose();
+    this.fades.curves.partVolume.dispose();
     this.partSends.dispose();
+    this.partSpaceFader.dispose();
     this.player.dispose();
     this.effectsChain.dispose();
     this.channel.dispose();
+    for (const node of this.fades.nodes) node.dispose();
     this.spaceSend.dispose();
   }
 
@@ -180,7 +218,14 @@ export class AudioChannel {
     this.player.setSound(sound, clips);
   }
 
+  setCurves({ volume, partVolume }: TrackCurvePoints): void {
+    this.fades.curves.volume.setPoints(volume);
+    this.fades.curves.partVolume.setPoints(partVolume);
+  }
+
   soundNote(note: NoteSound): void {
+    this.fades.curves.volume.open();
+    this.fades.curves.partVolume.open();
     this.player.soundNote(note);
   }
 

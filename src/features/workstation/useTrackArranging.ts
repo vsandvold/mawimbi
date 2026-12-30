@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { getTiming, type Part, type Span } from '../arrange/arrangeParts';
 import {
   placeSelection,
@@ -8,11 +8,16 @@ import {
   trimStart,
 } from '../arrange/arrangeTrack';
 import {
-  fadeParts,
+  addFade,
   type FadeKind,
-  isFaded,
-  unfadeParts,
-} from '../arrange/fades';
+  getClipsSpan,
+  getTrackFadeSpan,
+  hasFade,
+  placeCurves,
+  removeFade,
+  repeatCurves,
+  trimCurves,
+} from '../arrange/curves';
 import { type TrackWidth } from '../arrange/noteSelection';
 import {
   findBeatIndex,
@@ -22,13 +27,19 @@ import {
 } from '../arrange/songBeats';
 import { usePlaybackPosition } from '../playback/usePlaybackPosition';
 import { usePlaybackService } from '../playback/usePlaybackService';
-import { type Clip } from '../tracks/clips';
+import { type Clip, getClips } from '../tracks/clips';
+import { type Curves } from '../tracks/curves';
 
 /** Off the beat, ‹ and › move by this much. */
 export const FINE_STEP_S = 0.1;
 
+/** What is left out stays. `null` is as recorded, or without fades. */
+export type TrackEdit = { clips?: Clip[] | null; curves?: Curves | null };
+
 type TrackArrangingOptions = {
   part: Part;
+  /** Its fades. */
+  curves: Curves | null;
   selection: Selection;
   /** What is selected, as it is heard. */
   span: Span;
@@ -37,8 +48,8 @@ type TrackArrangingOptions = {
   counted: Span | null;
   beats: readonly number[];
   isOnBeat: boolean;
-  /** Stores the clips. The selection is then `shift` later than it was. */
-  onEdit: (clips: Clip[] | null, shift: number, selection: Selection) => void;
+  /** Stores it. The selection is then `shift` later than it was. */
+  onEdit: (edit: TrackEdit, shift: number, selection: Selection) => void;
   onSeekTo: (time: number) => void;
 };
 
@@ -54,6 +65,7 @@ type Placing = {
 /** Repeats, places, trims and fades what is selected in a track. */
 export function useTrackArranging({
   part,
+  curves,
   selection,
   span,
   width,
@@ -92,7 +104,13 @@ export function useTrackArranging({
     const period = getRepeatPeriod();
     const clips = repeatNotes(part, selection, period, 1, timing);
     // On to the copy, so that the next tap adds one more.
-    onEdit(clips, period.length, selection);
+    const { start, length } = period;
+    const repeated = { start, end: start + length };
+    onEdit(
+      { clips, curves: repeatCurves(curves, repeated, length, 1) },
+      length,
+      selection,
+    );
   };
 
   const place = () => {
@@ -102,7 +120,8 @@ export function useTrackArranging({
     const options = { shift, isCopy, isAdded };
     const clips = placeSelection(part, selection, options, timing);
     setAsked(null);
-    onEdit(clips, shift, selection);
+    const placed = placeCurves(curves, placing.span, options);
+    onEdit({ clips, curves: placed }, shift, selection);
   };
 
   const getTimeHere = () => {
@@ -110,12 +129,27 @@ export function useTrackArranging({
     return isOnBeat ? findNearestBeat(beats, time)! : time;
   };
 
+  const setting = width === 'all' ? 'volume' : 'partVolume';
+  const fadeSpan = useMemo(
+    () => getTrackFadeSpan(part, span, timing),
+    // New objects with each render, but the same times.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [part.clips, part.notes, span.start, span.end, timing.beat, timing.snap],
+  );
+  const isFaded = (kind: FadeKind) => hasFade(curves, setting, fadeSpan, kind);
   const toggleFade = (kind: FadeKind) => {
-    const change = isFaded([part], span, kind, timing)
-      ? unfadeParts
-      : fadeParts;
-    const [clips] = change([part], span, kind, timing);
-    onEdit(clips, 0, selection);
+    const change = isFaded(kind) ? removeFade : addFade;
+    onEdit({ curves: change(curves, setting, fadeSpan, kind) }, 0, selection);
+  };
+
+  const trim = (clips: Clip[] | null) => {
+    const { duration, homeShift: startTime } = part.recording;
+    const after = getClips({ startTime, duration, clips: clips ?? undefined });
+    const isAny = part.clips.length > 0 && after.length > 0;
+    const trimmed = isAny
+      ? trimCurves(curves, getClipsSpan(part.clips), getClipsSpan(after))
+      : curves;
+    onEdit({ clips, curves: trimmed }, 0, selection);
   };
 
   return {
@@ -137,11 +171,10 @@ export function useTrackArranging({
       onSeekTo(Math.max(0, target));
     },
     repeat,
-    isFadedIn: isFaded([part], span, 'in', timing),
-    isFadedOut: isFaded([part], span, 'out', timing),
+    isFadedIn: isFaded('in'),
+    isFadedOut: isFaded('out'),
     toggleFade,
-    startHere: () =>
-      onEdit(trimStart(part, getTimeHere(), timing), 0, selection),
-    endHere: () => onEdit(trimEnd(part, getTimeHere(), timing), 0, selection),
+    startHere: () => trim(trimStart(part, getTimeHere(), timing)),
+    endHere: () => trim(trimEnd(part, getTimeHere(), timing)),
   };
 }
