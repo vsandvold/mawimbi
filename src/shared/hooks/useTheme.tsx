@@ -28,6 +28,7 @@ function getStoredTheme(): Theme {
   return 'dark';
 }
 
+/** `index.html` does the same before the first paint. */
 function applyTheme(theme: Theme) {
   const isDark =
     theme === 'dark' ||

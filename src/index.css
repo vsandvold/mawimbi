@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* `dark:` follows the theme of the app. Without this, it follows the phone's. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -23,7 +26,9 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-error: var(--error);
+  --color-warning: var(--warning);
   --color-surface: var(--surface);
+  --color-rail: var(--rail);
   --color-foreground-muted: var(--foreground-muted);
   --color-foreground-faint: var(--foreground-faint);
   --color-overlay-bg: var(--overlay-bg);
@@ -35,6 +40,8 @@
 }
 
 :root {
+  /* What the browser draws itself, and keeps Chrome from darkening the page. */
+  color-scheme: light;
   --background: hsl(0 0% 96%);
   --foreground: hsl(0 0% 9%);
   --card: hsl(0 0% 100%);
@@ -43,16 +50,19 @@
   --popover-foreground: hsl(0 0% 9%);
   --primary: hsl(0 0% 9%);
   --primary-foreground: hsl(0 0% 98%);
-  --secondary: hsl(0 0% 92%);
+  --secondary: hsl(0 0% 88%);
   --secondary-foreground: hsl(0 0% 9%);
-  --muted: hsl(0 0% 92%);
-  --muted-foreground: hsl(0 0% 40%);
+  --muted: hsl(0 0% 88%);
+  --muted-foreground: hsl(0 0% 36%);
   /* A row in a list, on a panel. */
   --row: hsl(0 0% 90%);
   --thumb: white;
-  --accent: hsl(0 0% 92%);
+  /* The part of a slider or a meter that is not filled. */
+  --rail: hsl(0 0% 80%);
+  --accent: hsl(0 0% 88%);
   --accent-foreground: hsl(0 0% 9%);
-  --destructive: hsl(0 84.2% 60.2%);
+  /* Behind white text. For red text and icons there is `--error`. */
+  --destructive: hsl(0 72% 48%);
   --destructive-foreground: hsl(0 0% 98%);
   --border: hsl(0 0% 87%);
   --input: hsl(0 0% 87%);
@@ -70,16 +80,17 @@
    */
   --screen-bottom: env(safe-area-inset-bottom, 0px);
   --success: #52c41a;
-  --error: #ff4d4f;
-  --surface: hsl(0 0% 96%);
+  --error: hsl(0 72% 45%);
+  --warning: hsl(32 95% 33%);
+  --surface: hsl(0 0% 100%);
   --foreground-muted: rgba(0, 0, 0, 0.65);
   --foreground-faint: rgba(0, 0, 0, 0.3);
-  --shade-color: 255, 255, 255;
   --overlay-bg: rgba(255, 255, 255, 0.65);
   --overlay-solid: hsl(0 0% 96%);
 }
 
 .dark {
+  color-scheme: dark;
   --background: hsl(0 0% 0%);
   --foreground: rgba(255, 255, 255, 0.85);
   --card: hsl(0 0% 8%);
@@ -93,19 +104,20 @@
   --muted: hsl(0 0% 15%);
   --muted-foreground: hsl(0 0% 64%);
   --row: hsl(0 0% 13%);
+  --rail: hsl(0 0% 27%);
   --accent: hsl(0 0% 15%);
   --accent-foreground: hsl(0 0% 98%);
-  --destructive: hsl(0 62.8% 30.6%);
+  --destructive: hsl(0 65% 42%);
   --destructive-foreground: hsl(0 0% 98%);
   --border: hsl(0 0% 20%);
   --input: hsl(0 0% 15%);
   --ring: hsl(0 0% 83.1%);
   --success: #52c41a;
-  --error: #ff4d4f;
+  --error: #ff6b6d;
+  --warning: #faad14;
   --surface: hsl(0 0% 8%);
   --foreground-muted: rgba(255, 255, 255, 0.65);
   --foreground-faint: rgba(255, 255, 255, 0.3);
-  --shade-color: 0, 0, 0;
   --overlay-bg: rgba(0, 0, 0, 0.65);
   --overlay-solid: hsl(0 0% 0%);
 }

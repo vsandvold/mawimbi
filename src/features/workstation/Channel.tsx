@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Slider, type SliderScale } from '../../shared/ui/slider';
 import { Button } from '../../shared/ui/button';
+import { inkOn, mixOver } from '../../shared/ink';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,6 +46,9 @@ const PERCENT_DIVISOR = 100;
 const VOLUME_SCALE: SliderScale = { min: 0, max: 100, zero: 0, step: 1 };
 const formatVolume = String;
 const PRIMARY_POINTER_BUTTON = 0;
+/** `--row` in both themes, 0 to 255. */
+const LIGHT_ROW = 0.9 * 255;
+const DARK_ROW = 0.13 * 255;
 
 const Channel = ({
   isMuted,
@@ -90,13 +94,15 @@ const Channel = ({
   };
 
   const { r, g, b } = color;
-  const channelOpacity = isMuted ? 0 : convertToOpacity(volume);
-  const isInverted = channelOpacity < 0.5 || mute;
+  const channelOpacity = isMuted || mute ? 0 : convertToOpacity(volume);
+  const hasWhiteInk = (row: number) =>
+    inkOn(mixOver(color, channelOpacity, row)) === 'white';
 
   return (
     <div
       className={classNames('channel', {
-        'channel--inverted': isInverted,
+        'channel--white-on-light': hasWhiteInk(LIGHT_ROW),
+        'channel--white-on-dark': hasWhiteInk(DARK_ROW),
       })}
       style={
         {

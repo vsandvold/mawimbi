@@ -5,8 +5,8 @@
  */
 .channel {
   --ink: rgba(0, 0, 0, 0.85);
-  --primary: rgba(0, 0, 0, 0.75);
-  --muted: rgba(0, 0, 0, 0.25);
+  --primary: rgba(0, 0, 0, 0.8);
+  --rail: rgba(0, 0, 0, 0.3);
   --thumb: hsl(0 0% 9%);
   display: flex;
   align-items: center;
@@ -19,15 +19,13 @@
   transition: background-color 0.1s;
 }
 
-/* There is so little of its colour that the panel shows through. */
-.channel--inverted {
+/* A row that is dark enough for white on a light panel is so on a dark one. */
+.channel--white-on-light,
+.dark .channel--white-on-dark {
+  --ink: rgba(255, 255, 255, 0.9);
+  --primary: rgba(255, 255, 255, 0.85);
+  --rail: rgba(255, 255, 255, 0.35);
   --thumb: white;
-}
-
-.dark .channel--inverted {
-  --ink: rgba(255, 255, 255, 0.85);
-  --primary: rgba(255, 255, 255, 0.75);
-  --muted: rgba(255, 255, 255, 0.25);
 }
 
 .channel__instrument .custom-icon {
