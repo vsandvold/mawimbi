@@ -61,8 +61,10 @@ export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
       const reader = new FileReader();
       readersRef.current.add(reader);
       reader.onloadend = () => readersRef.current.delete(reader);
-      reader.onabort = () => message(fileName, { type: 'info', key });
-      reader.onerror = () => message(fileName, { type: 'error', key });
+      reader.onabort = () =>
+        message(`Stopped adding ${fileName}`, { type: 'info', key });
+      reader.onerror = () =>
+        message(`Could not add ${fileName}`, { type: 'error', key });
       reader.onload = () => {
         const arrayBuffer = reader.result as ArrayBuffer;
         // Clone before createTrack — decodeAudioData detaches the original
@@ -82,13 +84,17 @@ export const useUploadFile = (dispatch: React.Dispatch<ReportedAction>) => {
               ADD_TRACK,
               { trackId, fileName, duration, volume: initialVolume },
             ]);
-            if (await storing) message(fileName, { type: 'success', key });
+            if (await storing)
+              message(`Added ${fileName}`, { type: 'success', key });
           })
           .catch((error) => {
-            message(`${fileName}: ${error}`, { type: 'error', key });
+            message(`Could not add ${fileName}. ${error}`, {
+              type: 'error',
+              key,
+            });
           });
       };
-      message(fileName, { type: 'loading', key });
+      message(`Adding ${fileName}`, { type: 'loading', key });
       reader.readAsArrayBuffer(file);
     },
     // Hook callbacks reference stable service singletons
@@ -411,7 +417,7 @@ export const useAutoSave = (state: ProjectState) => {
       .then(() => {
         if (!hasFailedRef.current) return;
         hasFailedRef.current = false;
-        message('Your changes are saved again.', { type: 'success', key });
+        message('Your changes are saved again', { type: 'success', key });
       })
       .catch((error) => {
         console.warn('[storage] Could not save the project', error);
@@ -445,7 +451,7 @@ export const useRestoreAudio = (
         } catch (error) {
           console.warn('[storage] Could not read the audio of a track', error);
           if (!cancelled) {
-            message(`The sound of ${track.fileName} could not be read.`, {
+            message(`The sound of ${track.fileName} could not be read`, {
               type: 'error',
               key: `restore-${track.trackId}`,
             });
@@ -501,7 +507,7 @@ export const useRestoreAudio = (
           if (cancelled) break;
           // Its sound stays stored: another browser may know the format.
           console.warn('[project] Could not decode a track', error);
-          message(`This browser cannot play ${track.fileName}.`, {
+          message(`This browser cannot play ${track.fileName}`, {
             type: 'error',
             key: `restore-${track.trackId}`,
           });

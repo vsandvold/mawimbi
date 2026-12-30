@@ -46,7 +46,6 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
         <Button
           variant="ghost"
           size="icon"
-          className="button floating-toolbar__button--loop"
           title="Loop"
           aria-pressed={isLoopOn}
           onClick={toggleLoop}
@@ -58,7 +57,6 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
       <Button
         variant="ghost"
         size="icon"
-        className="button"
         title="Rewind"
         onClick={onRewind}
         disabled={isEmpty || isTransportLocked}
@@ -67,8 +65,8 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
       </Button>
       <Button
         variant="ghost"
-        size="icon-lg"
-        className="button floating-toolbar__button--play"
+        size="icon"
+        className="floating-toolbar__button--play"
         title={isPlaying ? 'Pause' : 'Play'}
         onClick={togglePlay}
         disabled={isEmpty || isTransportLocked}
@@ -78,8 +76,8 @@ const FloatingToolbar = (props: FloatingToolbarProps) => {
       <Button
         variant="ghost"
         size="icon"
-        className="button"
-        title={isRecordingOpen ? 'Hide recording' : 'Show recording'}
+        title="Recording"
+        aria-pressed={isRecordingOpen}
         onClick={onToggleRecording}
         disabled={isRecordingLocked}
       >

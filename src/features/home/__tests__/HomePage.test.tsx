@@ -95,7 +95,7 @@ it('shows empty state when no projects exist', async () => {
   expect(
     screen.getByText('No projects yet. Create one to get started.'),
   ).toBeInTheDocument();
-  expect(screen.getByText('Create Project')).toBeInTheDocument();
+  expect(screen.getByText('New project')).toBeInTheDocument();
 });
 
 it('says so when the projects cannot be read, instead of that there are none', async () => {
@@ -130,10 +130,10 @@ it('navigates to new project with UUID on create', async () => {
   render(<HomePage />);
 
   await waitFor(() => {
-    expect(screen.getByLabelText('New project')).toBeInTheDocument();
+    expect(screen.getByTitle('New project')).toBeInTheDocument();
   });
 
-  fireEvent.click(screen.getByLabelText('New project'));
+  fireEvent.click(screen.getByTitle('New project'));
 
   const navigate = useNavigate();
   expect(navigate).toHaveBeenCalledWith(
@@ -148,10 +148,10 @@ it('navigates to new project from empty state', async () => {
   render(<HomePage />);
 
   await waitFor(() => {
-    expect(screen.getByText('Create Project')).toBeInTheDocument();
+    expect(screen.getByText('New project')).toBeInTheDocument();
   });
 
-  fireEvent.click(screen.getByText('Create Project'));
+  fireEvent.click(screen.getByText('New project'));
 
   const navigate = useNavigate();
   expect(navigate).toHaveBeenCalledWith(
@@ -169,7 +169,7 @@ it('opens a project on click', async () => {
     expect(screen.getByText('My Song')).toBeInTheDocument();
   });
 
-  fireEvent.click(screen.getByText('My Song'));
+  fireEvent.click(screen.getByTitle('Open project'));
 
   const navigate = useNavigate();
   expect(navigate).toHaveBeenCalledWith('/project/project-a');
@@ -183,7 +183,7 @@ it('deletes a project after confirmation', async () => {
     expect(screen.getByText('My Song')).toBeInTheDocument();
   });
 
-  const deleteButtons = screen.getAllByLabelText('Delete project');
+  const deleteButtons = screen.getAllByTitle('Delete project');
   fireEvent.click(deleteButtons[0]);
 
   // AlertDialog should appear
@@ -279,7 +279,7 @@ it('hides storage usage when no projects exist', async () => {
   render(<HomePage />);
 
   await waitFor(() => {
-    expect(screen.getByText('Create Project')).toBeInTheDocument();
+    expect(screen.getByText('New project')).toBeInTheDocument();
   });
 
   expect(screen.queryByText(/Using/)).not.toBeInTheDocument();

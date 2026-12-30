@@ -4,6 +4,17 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — One button, one look for "on", one name for each thing
+
+**Decision (the owner):** After a pass through the whole interface, what differed without a reason is made the same. All buttons are `shared/ui/button`, 44 px, at 40 % opacity when disabled, and filled in the colour of the text while they are switched on (`aria-pressed`) or have something open (`aria-expanded`).
+**Exceptions:** The echo button is as low as the row of its slider. In the mixer, "on" is filled with the colour that can be read on the track's own, so black on a bright track.
+**Icons:** Headphones are for hearing one track only (solo, Alone), an ear for hearing oneself, a pen for Edit, captions for Lyrics. The note is an unknown instrument and nothing else.
+**Names:** "Whole mix", not "Whole song". "New project" everywhere. A toolbar button has the title of its panel.
+**"Hear it" is removed.** Two play buttons in one panel did nearly the same. "Hear this track alone" took its place in Edit, for a track only, and Play and every edit follow it until it is switched off or Edit is closed.
+**The toolbar is `inert` while a panel covers it.** Tab used to reach it.
+**The zoom buttons, which only a mouse gets, are at the left.** At 44 px they were on top of the track buttons in a narrow window.
+**Source:** Owner in the project chat, 2026-12-30.
+
 ## 2026-12-29 — The mix is at the top of what one swipes through
 
 **Decision (the owner):** Right of the beam, the whole mix is at the top, then the oldest track, and the newest is at the bottom. The lower button goes on from the mix to the first track, as a finger that moves up does. The swipe itself did not change.
@@ -47,7 +58,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **The loop is a button in the group with Play,** there only while one of the panels is open, and off at first. It can be switched while playing.
 - **What is selected is what repeats,** also after a pinch, a swipe or a change of track. Edits do not interrupt it. When the panel closes, the song plays on.
 - **A phrase or section of a track repeats in whole beats,** with the pause after it up to a full bar, or up to where the next one begins. Otherwise it would come back out of time.
-- **"Hear it" stays:** it has two beats before and one after, and "Alone".
+- **"Hear it" is gone (2026-12-30):** Play does it. Only what plays by itself after an edit still has two beats before and one after.
 
 **How:** Tone's transport loops, which is exact to a few ms. A timer that seeks would be late by a different amount each time. `TrackPlayer` listens to `loopStart`, `PlaybackService` keeps the times right for what is drawn, and `usePartPlayback` says what repeats.
 **Source:** the owner in the project thread "Play and loop the selected part".
@@ -69,7 +80,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **Effects is lower than Edit,** 118 against 168 px, because it has no buttons. That leaves more of the picture.
 - **While something is to be placed** ("Copy to"), two arrows for a beat back and forth take the place of the buttons, because a finger is too rough for that when zoomed out.
 - **A track that is added does not take one away from the mix.** Whoever is at a track goes to the new one, as before.
-- **The zoom buttons are above the play button.** They were outside of the window, which nobody noticed as long as the row did the same.
+- **The zoom buttons are above the play button** (at the left since 2026-12-30). They were outside of the window, which nobody noticed as long as the row did the same.
 - **Zoomed out to the whole song, everything is selected.** In a short track with a single phrase, it was the phrase, and only the row led to the track.
   **Source:** the owner in the project thread "Separate Edit and Effects panels".
 

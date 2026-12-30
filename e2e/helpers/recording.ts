@@ -79,10 +79,10 @@ export async function recordAudio(
     expectedTrackCount = 1,
   }: { durationMs?: number; expectedTrackCount?: number } = {},
 ): Promise<void> {
-  await page.getByTitle('Show recording').click();
+  await page.getByTitle('Recording').click();
 
   // exact: true — 'Record' is otherwise a substring match of the toolbar
-  // toggle's 'Hide recording' title.
+  // toggle's title 'Recording'.
   const recordControl = page.getByTitle('Record', { exact: true });
   await expect(recordControl).toBeVisible();
   await recordControl.click();

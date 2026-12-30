@@ -56,14 +56,14 @@ test('a project plays its own tracks only', async ({ page }) => {
   await goHome(page);
   await expectSilence(page, FIRST_HZ);
 
-  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByTitle('New project').click();
   await uploadTone(page, SECOND_HZ);
   await playAndExpectTone(page, SECOND_HZ);
   expect(await getOutputLevel(page, FIRST_HZ)).toBeLessThan(SILENT);
 
   // And the other way round. The first project is the older one.
   await goHome(page);
-  await page.getByText('1 track').last().click();
+  await page.getByTitle('Open project', { exact: true }).last().click();
   await expectTracks(page, 1);
   await playAndExpectTone(page, FIRST_HZ);
   await page.waitForTimeout(AUTO_SAVE_WAIT_MS);

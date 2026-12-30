@@ -1,7 +1,7 @@
 import {
+  Captions,
   Ellipsis,
   MessageCircle,
-  Music,
   PenLine,
   Redo,
   SlidersHorizontal,
@@ -21,7 +21,6 @@ import ControlSvg from '../../icons/control.svg?react';
 import { type StatusSlot } from './EditStatus';
 import FloatingToolbar from './FloatingToolbar';
 import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag';
-import './Toolbar.css';
 import './ToolbarBottomSheet.css';
 
 // Height of the compact handle bar area
@@ -32,8 +31,6 @@ const ONE_ROW_HEIGHT = 48;
 const TWO_ROW_HEIGHT = 96;
 
 type ToolbarBottomSheetProps = {
-  isMixerOpen: boolean;
-  isLyricsOpen: boolean;
   isEffectsOpen: boolean;
   isEditOpen: boolean;
   isRecordingOpen: boolean;
@@ -69,8 +66,6 @@ type ToolbarBottomSheetProps = {
 
 const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
   const {
-    isMixerOpen,
-    isLyricsOpen,
     isEffectsOpen,
     isEditOpen,
     isRecordingOpen,
@@ -118,11 +113,6 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
 
   const isContentSheetOpen = sheetOffset > 0;
   const totalHeight = isContentSheetOpen ? 0 : contentHeight + HEADER_HEIGHT;
-  const lyricsIconClass = classNames({ 'show-lyrics': isLyricsOpen });
-  const mixerIconClass = classNames('custom-icon', {
-    'show-mixer': isMixerOpen,
-  });
-  const effectsIconClass = classNames({ 'show-effects': isEffectsOpen });
 
   return (
     <div
@@ -151,6 +141,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
         className={classNames('toolbar-sheet', {
           'toolbar-sheet--hidden': isContentSheetOpen,
         })}
+        inert={isContentSheetOpen}
         style={{
           height: totalHeight,
           transition: isDraggingRef.current ? 'none' : undefined,
@@ -172,8 +163,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
           <div className="toolbar-sheet__row">
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
+              size="icon"
               title="Ask for a change"
               onClick={onOpenAgent}
               disabled={isEmpty || isRecordingLocked}
@@ -182,54 +172,48 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
-              title={isLyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
+              size="icon"
+              title="Lyrics"
               onClick={onToggleLyrics}
               disabled={isEmpty || isRecordingLocked}
             >
-              <PenLine className={lyricsIconClass} />
+              <Captions />
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
-              title={isMixerOpen ? 'Hide mixer' : 'Show mixer'}
+              size="icon"
+              title="Mixer"
               onClick={onToggleMixer}
               disabled={isEmpty || isRecordingLocked}
             >
-              <span className={mixerIconClass}>
+              <span className="custom-icon toolbar-sheet__mixer-icon">
                 <ControlSvg />
               </span>
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
-              title={isEffectsOpen ? 'Hide effects' : 'Show effects'}
+              size="icon"
+              title="Effects"
               onClick={onToggleEffects}
               disabled={isEmpty || isRecordingLocked}
             >
-              <SlidersHorizontal className={effectsIconClass} />
+              <SlidersHorizontal />
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
-              title={isEditOpen ? 'Hide notes' : 'Edit notes'}
+              size="icon"
+              title="Edit"
               onClick={onToggleEdit}
               disabled={isEmpty || isRecordingLocked}
             >
-              <Music />
+              <PenLine />
             </Button>
           </div>
           <div className="toolbar-sheet__row">
             <UploadButton uploadFile={uploadFile} />
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
-              aria-label="Undo"
+              size="icon"
               title="Undo"
               disabled={!canUndo}
               onClick={undo}
@@ -238,9 +222,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
-              className="button"
-              aria-label="Redo"
+              size="icon"
               title="Redo"
               disabled={!canRedo}
               onClick={redo}
@@ -295,8 +277,7 @@ const UploadButton = (props: UploadButtonProps) => {
       />
       <Button
         variant="ghost"
-        size="icon-lg"
-        className="button"
+        size="icon"
         title="Upload files"
         onClick={() => fileInputRef.current?.click()}
       >
@@ -334,9 +315,9 @@ const OverflowMenu = (props: OverflowMenuProps) => {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-lg"
-          className="button overflow-button"
-          aria-label="More"
+          size="icon"
+          className="overflow-button"
+          title="More"
         >
           <Ellipsis />
         </Button>
@@ -352,10 +333,10 @@ const OverflowMenu = (props: OverflowMenuProps) => {
           Save project file
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => toggleFullscreen()}>
-          {isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
+          {isFullscreen ? 'Exit full screen' : 'Enter full screen'}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={toggleLogOverlay}>
-          {isLogOverlayOpen ? 'Hide Logs' : 'View Logs'}
+          {isLogOverlayOpen ? 'Hide logs' : 'Show logs'}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

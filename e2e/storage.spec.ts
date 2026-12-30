@@ -113,7 +113,7 @@ test.describe('When storage is full', () => {
   }) => {
     await openProjectWithLittleStorage(page, baseURL!);
     await page.getByRole('button', { name: 'More' }).click();
-    await page.getByText('Enter Full Screen').click();
+    await page.getByText('Enter full screen').click();
     await expect
       .poll(() => page.evaluate(() => Boolean(document.fullscreenElement)))
       .toBe(true);

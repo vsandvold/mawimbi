@@ -8,7 +8,7 @@ test.describe('Instrument classification on upload', () => {
     await expectTracks(page);
 
     // Open the mixer to see the channel with classification state
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toBeVisible();
 
     // Classification should complete — the loading spinner should disappear

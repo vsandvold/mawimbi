@@ -1,7 +1,7 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
-import App, { NoMatch } from '../App';
+import App from '../App';
 
 vi.mock('../features/home/HomePage', () => ({
   default: () => <div data-testid="home-page"></div>,
@@ -40,14 +40,13 @@ it('renders unknown route for /project without id', () => {
   expect(queryByTestId('project-page')).not.toBeInTheDocument();
 });
 
-it('renders unknown route', () => {
-  const { container: appContainer } = render(
+it('says that there is no such page, and has a way back', () => {
+  render(
     <MemoryRouter initialEntries={['/unknown/route']}>
       <App />
     </MemoryRouter>,
   );
 
-  const { container: componentContainer } = render(<NoMatch />);
-
-  expect(appContainer).toEqual(componentContainer);
+  expect(screen.getByText(/There is no page at/)).toBeInTheDocument();
+  expect(screen.getByTitle('Back')).toHaveAttribute('href', '/');
 });

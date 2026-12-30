@@ -1,5 +1,4 @@
-import { Headphones, Mic, Square } from 'lucide-react';
-import classNames from 'classnames';
+import { Ear, Mic, Square } from 'lucide-react';
 import { Button } from '../../shared/ui/button';
 import { Slider, type SliderScale } from '../../shared/ui/slider';
 import BottomSheet, {
@@ -58,7 +57,7 @@ const RecordingBottomSheet = ({
         <MicLevelMeter active={isActive} />
         <Button
           variant={isActive ? 'destructive' : 'default'}
-          size="icon-lg"
+          size="icon"
           className="recording-bottom-sheet__record"
           title={label}
           onClick={onToggleRecord}
@@ -70,13 +69,11 @@ const RecordingBottomSheet = ({
           <Button
             variant="ghost"
             size="icon"
-            className={classNames('recording-bottom-sheet__monitor-toggle', {
-              'recording-bottom-sheet__monitor-toggle--active': isMonitoring,
-            })}
-            title={isMonitoring ? 'Disable monitoring' : 'Enable monitoring'}
+            title="Hear yourself"
+            aria-pressed={isMonitoring}
             onClick={onToggleMonitoring}
           >
-            <Headphones />
+            <Ear />
           </Button>
           <Slider
             className="recording-bottom-sheet__monitor-slider"

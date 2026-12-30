@@ -6,10 +6,3 @@
 .floating-toolbar__button--play {
   transform: scale(1.1);
 }
-
-/* Also right after the tap, when `.button:focus` takes the background away. */
-.floating-toolbar .button.floating-toolbar__button--loop[aria-pressed='true'] {
-  border-radius: 999px;
-  background: var(--foreground);
-  color: var(--background);
-}

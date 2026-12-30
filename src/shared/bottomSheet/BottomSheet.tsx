@@ -135,7 +135,7 @@ const BottomSheet = ({
           <div className="bottom-sheet__history">
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               title="Undo"
               onClick={history.undo}
               disabled={isLocked || !history.canUndo}
@@ -144,7 +144,7 @@ const BottomSheet = ({
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               title="Redo"
               onClick={history.redo}
               disabled={isLocked || !history.canRedo}
@@ -154,13 +154,12 @@ const BottomSheet = ({
           </div>
           <Button
             variant="ghost"
-            size="icon-sm"
-            className="bottom-sheet__close"
+            size="icon"
             title="Close"
             onClick={handleClose}
             disabled={isLocked}
           >
-            <X size={16} />
+            <X />
           </Button>
         </div>
       </div>

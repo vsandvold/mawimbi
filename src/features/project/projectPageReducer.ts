@@ -228,7 +228,7 @@ export function createInitialState(id: string): ProjectState {
     id,
     nextColorId: Math.floor(Math.random() * Math.floor(COLOR_PALETTE.length)),
     nextIndex: 0,
-    title: 'New Project',
+    title: 'New project',
     tracks: [],
   };
 }

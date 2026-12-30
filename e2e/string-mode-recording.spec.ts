@@ -145,7 +145,7 @@ test.describe('String mode: recording', () => {
     await scrubTo(page, from);
 
     await sing(page, HIGH_MIDI);
-    await page.getByTitle('Show recording').click();
+    await page.getByTitle('Recording').click();
     await page.getByTitle('Record', { exact: true }).click();
 
     // The lead-in plays, the picture waits.
@@ -206,7 +206,7 @@ function newestPitch(page: Page): Promise<number> {
 }
 
 async function startRecording(page: Page): Promise<void> {
-  await page.getByTitle('Show recording').click();
+  await page.getByTitle('Recording').click();
   await page.getByTitle('Record', { exact: true }).click();
   await expect(page.locator('.count-in')).toBeVisible();
   await expect(page.locator('.count-in')).not.toBeVisible({

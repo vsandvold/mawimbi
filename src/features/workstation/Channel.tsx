@@ -2,8 +2,8 @@ import {
   GripVertical,
   Headphones,
   Loader2,
-  Volume,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { Slider, type SliderScale } from '../../shared/ui/slider';
 import { Button } from '../../shared/ui/button';
@@ -150,9 +150,8 @@ const Channel = ({
         <Button
           variant="ghost"
           size="icon"
-          className={classNames('channel-button', {
-            'channel-button--active': mute || solo,
-          })}
+          className="channel-button"
+          aria-pressed={mute || solo}
           title={getChannelStateTitle(mute, solo)}
           onClick={cycleState}
         >
@@ -196,7 +195,7 @@ const Channel = ({
 
 function getChannelStateIcon(mute: boolean, solo: boolean) {
   if (solo) return <Headphones />;
-  if (mute) return <Volume />;
+  if (mute) return <VolumeX />;
   return <Volume2 />;
 }
 

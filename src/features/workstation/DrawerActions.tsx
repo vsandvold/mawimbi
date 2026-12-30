@@ -1,10 +1,17 @@
-import { Ellipsis, Play, Repeat, Trash2, Undo2 } from 'lucide-react';
+import {
+  ArchiveRestore,
+  Ellipsis,
+  Headphones,
+  Repeat,
+  Trash2,
+} from 'lucide-react';
+import { Button } from '../../shared/ui/button';
 import { IconButton } from './EditButtons';
 
 type DrawerActionsProps = {
-  /** Whether there is anything to hear. */
-  canListen: boolean;
-  onListen: () => void;
+  /** Whether only this track is heard. Not for the mix. */
+  isAlone?: boolean;
+  onAloneChange?: (isAlone: boolean) => void;
   isRemoved?: boolean;
   canRemove: boolean;
   onRemove: () => void;
@@ -17,8 +24,8 @@ type DrawerActionsProps = {
 
 /** What one does most often to a part, and the way to all the rest. */
 const DrawerActions = ({
-  canListen,
-  onListen,
+  isAlone = false,
+  onAloneChange,
   isRemoved = false,
   canRemove,
   onRemove,
@@ -29,12 +36,18 @@ const DrawerActions = ({
   onMoreChange,
 }: DrawerActionsProps) => (
   <>
-    <IconButton title="Hear it" onClick={onListen} disabled={!canListen}>
-      <Play />
-    </IconButton>
+    {onAloneChange && (
+      <IconButton
+        title="Hear this track alone"
+        aria-pressed={isAlone}
+        onClick={() => onAloneChange(!isAlone)}
+      >
+        <Headphones />
+      </IconButton>
+    )}
     {isRemoved && onRestore ? (
       <IconButton title="Restore" onClick={onRestore} disabled={!canRemove}>
-        <Undo2 />
+        <ArchiveRestore />
       </IconButton>
     ) : (
       <IconButton title="Remove" onClick={onRemove} disabled={!canRemove}>
@@ -44,16 +57,16 @@ const DrawerActions = ({
     <IconButton title="Repeat" onClick={onRepeat} disabled={!canRepeat}>
       <Repeat />
     </IconButton>
-    <button
-      type="button"
-      className="part-drawer__button part-drawer__button--icon"
+    <Button
+      variant="outline"
+      size="icon"
       title="More"
       aria-label="More"
       aria-expanded={isMoreOpen}
       onClick={() => onMoreChange(!isMoreOpen)}
     >
       <Ellipsis />
-    </button>
+    </Button>
   </>
 );
 

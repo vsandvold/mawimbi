@@ -36,13 +36,13 @@ const defaultProps = {
 };
 
 async function openOverflowMenu() {
-  await userEvent.click(screen.getByLabelText('More'));
+  await userEvent.click(screen.getByTitle('More'));
 }
 
 it('offers the logs and nothing to tune', async () => {
   render(<ToolbarBottomSheet {...defaultProps} />);
   await openOverflowMenu();
-  expect(await screen.findByText('View Logs')).toBeInTheDocument();
+  expect(await screen.findByText('Show logs')).toBeInTheDocument();
   expect(screen.queryByText(/tuning/i)).toBeNull();
 });
 
@@ -50,9 +50,9 @@ it('disables the chat, lyrics, mixer, and effects toggles while the recording li
   render(<ToolbarBottomSheet {...defaultProps} isRecordingLocked={true} />);
 
   expect(screen.getByTitle('Ask for a change')).toBeDisabled();
-  expect(screen.getByTitle('Show lyrics')).toBeDisabled();
-  expect(screen.getByTitle('Show mixer')).toBeDisabled();
-  expect(screen.getByTitle('Show effects')).toBeDisabled();
+  expect(screen.getByTitle('Lyrics')).toBeDisabled();
+  expect(screen.getByTitle('Mixer')).toBeDisabled();
+  expect(screen.getByTitle('Effects')).toBeDisabled();
 });
 
 const exportItem = () => screen.findByRole('menuitem', { name: 'Export mix' });

@@ -106,7 +106,7 @@ test.describe('Drag and drop – file upload', () => {
   }) => {
     await page.goto('/project/test-id');
     await expect(page.getByTitle('Play')).toBeDisabled();
-    await expect(page.getByTitle('Show mixer')).toBeDisabled();
+    await expect(page.getByTitle('Mixer')).toBeDisabled();
 
     // Drop single audio file → creates track, enables controls
     const dt = await createAudioDataTransfer(page, [SHORT_AUDIO]);
@@ -118,7 +118,7 @@ test.describe('Drag and drop – file upload', () => {
     ).toBeHidden();
     await expectTracks(page);
     await expect(page.getByTitle('Play')).toBeEnabled();
-    await expect(page.getByTitle('Show mixer')).toBeEnabled();
+    await expect(page.getByTitle('Mixer')).toBeEnabled();
   });
 
   test('dropping multiple audio files creates one track per file', async ({

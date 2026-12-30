@@ -66,9 +66,10 @@ const AgentSheetContent = () => {
         )}
         {!isSignedIn && !latest && (
           <p className="agent-sheet__notice">
-            What you write is sent to Claude, made by Anthropic, with the names,
-            settings, arrangement and notes of your tracks. Your audio is never
-            sent. Anthropic keeps requests for 30 days. You need an invitation.
+            The assistant is Claude, made by Anthropic. It gets what you write,
+            with the names, settings, arrangement and notes of your tracks. Your
+            audio is never sent. Anthropic keeps requests for 30 days. You need
+            an invitation.
           </p>
         )}
         {isSignedIn && !latest && (
@@ -114,12 +115,12 @@ const AgentSelection = () => {
       <span className="agent-selection__name">Selected: {name}</span>
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         className="agent-selection__forget"
         title="Take the selection off"
         onClick={forget}
       >
-        <X size={16} />
+        <X />
       </Button>
     </div>
   );

@@ -1,5 +1,6 @@
 import { AudioLines, ChevronDown, ChevronUp } from 'lucide-react';
 import { type CSSProperties, type RefObject } from 'react';
+import { Button } from '../../shared/ui/button';
 import { getInstrumentIcon } from '../classification/instrumentIcons';
 import { getTrackName } from '../classification/trackName';
 import {
@@ -66,31 +67,33 @@ const TrackSwitcher = ({
         color: track && `oklch(0.8 0.17 ${trackHue(track.color)})`,
       }}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         className="track-switcher__button"
         title="Track above"
         disabled={index <= 0}
         onClick={step('previous')}
       >
         <ChevronUp />
-      </button>
+      </Button>
       <span
         className="track-switcher__icon"
         role="img"
-        aria-label={track ? getTrackName(track) : 'The whole mix'}
+        aria-label={track ? getTrackName(track) : 'Whole mix'}
       >
         {track ? getInstrumentIcon(track.instrument) : <AudioLines />}
       </span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         className="track-switcher__button"
         title="Track below"
         disabled={index >= stops.length - 1}
         onClick={step('next')}
       >
         <ChevronDown />
-      </button>
+      </Button>
     </div>
   );
 };

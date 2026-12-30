@@ -20,7 +20,7 @@ test.describe('Audio file upload', () => {
 
     // Buttons start disabled
     await expect(page.getByTitle('Play')).toBeDisabled();
-    await expect(page.getByTitle('Show mixer')).toBeDisabled();
+    await expect(page.getByTitle('Mixer')).toBeDisabled();
 
     await uploadAudioFile(page, SHORT_AUDIO);
 
@@ -32,7 +32,7 @@ test.describe('Audio file upload', () => {
 
     // Buttons become enabled
     await expect(page.getByTitle('Play')).toBeEnabled();
-    await expect(page.getByTitle('Show mixer')).toBeEnabled();
+    await expect(page.getByTitle('Mixer')).toBeEnabled();
 
     // Upload a second file
     await uploadAudioFile(page, LONG_AUDIO);
@@ -132,7 +132,7 @@ test.describe('Mixer', () => {
     await expect(bottomSheet).toHaveCount(0);
 
     // Open mixer
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(bottomSheet).toBeVisible();
 
     // One track → one channel with controls
@@ -153,7 +153,7 @@ test.describe('Mixer', () => {
   test('mute/solo button cycles through on, mute, solo states', async ({
     page,
   }) => {
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
 
     // on → solo
     await page.getByTitle('On').click();
@@ -174,7 +174,7 @@ test.describe('Mixer', () => {
     await uploadAudioFile(page, LONG_AUDIO);
     await expectTracks(page, 2);
 
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
 
     const channelButtons = page.getByTitle('On');
     await channelButtons.first().click(); // on → solo
@@ -226,7 +226,7 @@ test.describe('Visual regression - audio states', () => {
     await page.getByTitle('Pause').click();
 
     // Mixer with one channel
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toBeVisible();
     await expect(page.locator('.bottom-sheet')).toHaveScreenshot(
       'mixer-one-channel.png',

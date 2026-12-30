@@ -127,7 +127,6 @@ type NoteEditingOptions = {
   track: Track;
   beats: readonly number[];
   isOnBeat: boolean;
-  isAlone: boolean;
   movedByHand: MovedByHand;
   /** Whether a finger can hold it, as in Edit. */
   isHoldable: boolean;
@@ -143,7 +142,6 @@ export function useNoteEditing({
   track,
   beats,
   isOnBeat,
-  isAlone,
   movedByHand,
   isHoldable,
   onGoTo,
@@ -265,7 +263,6 @@ export function useNoteEditing({
     landingRef.current = landing;
     if (isPart) pinTo(heard, landing);
     audition({
-      aloneTrackId: isAlone ? trackId : null,
       from: Math.max(0, span.start - LEAD_IN_BEATS * beat),
       to: Math.min(
         span.end + TAIL_BEATS * beat,
@@ -703,7 +700,6 @@ export function useNoteEditing({
     /** Of a part that is counted in beats, or null. */
     beatCount: part?.counted?.count ?? null,
     arranging,
-    listen: () => listen(current),
     remove: () => editClips(removeNotes(clips, spans, recording), getHome),
     restore: () => editClips(restoreNotes(clips, spans, recording), getHome),
     split,

@@ -28,7 +28,7 @@ import {
   COLOR_PALETTE,
   type ProjectState,
 } from '../project/projectPageReducer';
-import FloatingBackButton from '../project/FloatingBackButton';
+import { FloatingBackButton } from '../../shared/layout/BackButton';
 import LeaveRecordingDialog from './LeaveRecordingDialog';
 import ProjectLoading from '../project/ProjectLoading';
 import StorageUnavailable from '../project/StorageUnavailable';

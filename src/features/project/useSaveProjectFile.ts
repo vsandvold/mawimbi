@@ -49,7 +49,7 @@ export const useSaveProjectFile = (getState: () => ProjectState) => {
         message(`Saved ${fileName}`, { type: 'success', key: MESSAGE_KEY });
       } else {
         message(
-          `Saved ${fileName} without ${missing.join(', ')}, because there is no sound.`,
+          `Saved ${fileName} without ${missing.join(', ')}, because there is no sound`,
           {
             type: 'warning',
             key: `${MESSAGE_KEY}-${crypto.randomUUID()}`,
@@ -61,7 +61,7 @@ export const useSaveProjectFile = (getState: () => ProjectState) => {
     } catch (error) {
       console.warn('[project file] Could not save', error);
       if (isClosedRef.current) return;
-      message('Could not save the project file.', {
+      message('Could not save the project file', {
         type: 'error',
         key: MESSAGE_KEY,
       });

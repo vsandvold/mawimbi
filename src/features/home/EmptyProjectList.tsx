@@ -16,8 +16,8 @@ const EmptyProjectList = ({
       <span className="text-muted-foreground">
         No projects yet. Create one to get started.
       </span>
-      <Button size="lg" className="home__create-button" onClick={onCreate}>
-        Create Project
+      <Button className="home__create-button" onClick={onCreate}>
+        New project
       </Button>
       <Button variant="ghost" onClick={onOpenFile} disabled={isOpening}>
         Open project file

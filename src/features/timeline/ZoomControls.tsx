@@ -17,8 +17,7 @@ const ZoomControls = ({ style }: ZoomControlsProps) => {
     <div className="zoom-controls" style={style}>
       <Button
         variant="ghost"
-        size="icon-sm"
-        className="button zoom-controls__button"
+        size="icon"
         title="Zoom in"
         onClick={zoomIn}
         disabled={isMaxZoom || isRecording}
@@ -27,8 +26,7 @@ const ZoomControls = ({ style }: ZoomControlsProps) => {
       </Button>
       <Button
         variant="ghost"
-        size="icon-sm"
-        className="button zoom-controls__button"
+        size="icon"
         title="Zoom out"
         onClick={zoomOut}
         disabled={isMinZoom || isRecording}

@@ -139,7 +139,8 @@ What the app rests on:
 
 What the interface rests on (the owner, 2026-12-29):
 
-- **The same kind of element looks, behaves and is placed the same everywhere.** It is one shared component, configured in one place: `BottomSheet` for panels, `ui/slider` for sliders, `ui/sonner` for messages. If one place needs something different, change it for all or leave it.
+- **The same kind of element looks, behaves and is placed the same everywhere.** It is one shared component, configured in one place: `BottomSheet` for panels, `ui/button` for buttons, `ui/slider` for sliders, `ui/choice` for one of a few, `ui/sonner` for messages, `layout/BackButton` for the way back. If one place needs something different, change it for all or leave it.
+- **One thing has one name and one icon,** and an icon means one thing. A button that opens a panel has the panel's title. What is switched on says so by `aria-pressed`, which `ui/button` fills, not by another name. Only the first word of a label has a capital letter. A message of one sentence has no full stop.
 - **Interactive elements are native HTML or from a library, whenever reasonably practical.** They sit behind our own wrapper in `shared/ui/`, so that the base can be replaced.
 
 How state is kept:

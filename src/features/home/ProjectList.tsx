@@ -27,11 +27,7 @@ const ProjectList = ({ projects, onOpen, onDelete }: ProjectListProps) => {
     <div className="home__project-list">
       <ul className="home__project-items">
         {projects.map((project) => (
-          <li
-            key={project.id}
-            className="home__project-item"
-            onClick={() => onOpen(project.id)}
-          >
+          <li key={project.id} className="home__project-item">
             <div className="home__project-meta">
               <span className="home__project-title">{project.title}</span>
               <div className="home__project-info">
@@ -47,26 +43,23 @@ const ProjectList = ({ projects, onOpen, onDelete }: ProjectListProps) => {
             <div className="home__project-actions">
               <Button
                 variant="ghost"
-                size="icon-sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpen(project.id);
-                }}
-                aria-label="Open project"
+                size="icon"
+                className="home__project-open"
+                onClick={() => onOpen(project.id)}
+                title="Open project"
+                aria-label={`Open ${project.title}`}
               >
-                <FolderOpen size={16} />
+                <FolderOpen />
               </Button>
               <Button
                 variant="ghost"
-                size="icon-sm"
-                className="text-destructive hover:text-destructive"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDeleteTarget(project.id);
-                }}
-                aria-label="Delete project"
+                size="icon"
+                className="relative text-destructive hover:text-destructive"
+                onClick={() => setDeleteTarget(project.id)}
+                title="Delete project"
+                aria-label={`Delete ${project.title}`}
               >
-                <Trash2 size={16} />
+                <Trash2 />
               </Button>
             </div>
           </li>

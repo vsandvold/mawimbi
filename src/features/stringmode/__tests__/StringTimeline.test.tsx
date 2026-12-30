@@ -311,9 +311,7 @@ describe('right of the beam, with a drawer open', () => {
     mount({ sheet: 'edit' });
     expect(screen.getByRole('img', { name: 'track-1' })).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('Track above'));
-    expect(
-      screen.getByRole('img', { name: 'The whole mix' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Whole mix' })).toBeInTheDocument();
     expect(screen.getByTitle('Track above')).toBeDisabled();
   });
 

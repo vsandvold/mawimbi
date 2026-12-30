@@ -29,7 +29,7 @@ import {
 import { openEffects, openSheet } from './helpers/editSheet';
 
 const PROJECT = { id: 'drawer-gestures', title: 'Drawer gestures' };
-const DRAWERS = { effects: 'Show effects', edit: 'Edit notes' };
+const DRAWERS = { effects: 'Effects', edit: 'Edit' };
 /** At the newest track. */
 const OPEN = { effects: openEffects, edit: openSheet };
 const FULL_LIGHT = 0.9;
@@ -193,6 +193,8 @@ for (const drawer of ['effects', 'edit'] as const) {
     });
     await passFrames(page, 20);
 
+    // On a slow machine, the song would be over before the second tap.
+    await page.getByTitle('Loop').click();
     await touchTap(page, TAP_MS);
     await expect(page.getByTitle('Pause')).toBeVisible();
     await touchTap(page, TAP_MS);

@@ -1,0 +1,13 @@
+.back-button {
+  flex-shrink: 0;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.back-button--floating {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+}

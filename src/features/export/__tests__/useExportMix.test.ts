@@ -158,7 +158,7 @@ it('says so when no sound could be loaded', async () => {
   await act(() => result.current.exportMix());
   expect(renderMix).not.toHaveBeenCalled();
   expect(message).toHaveBeenLastCalledWith(
-    'There is nothing to export.',
+    'There is nothing to export',
     expect.anything(),
   );
 });
@@ -170,7 +170,7 @@ it('reports a failure, and can be used again', async () => {
   await act(() => result.current.exportMix());
   expect(saveFile).not.toHaveBeenCalled();
   expect(message).toHaveBeenLastCalledWith(
-    'Could not export the mix.',
+    'Could not export the mix',
     expect.objectContaining({ type: 'error' }),
   );
   await act(() => result.current.exportMix());

@@ -59,7 +59,6 @@ export function usePartPlayback({
     if (!span) return;
     onKeep(rest);
     audition({
-      aloneTrackId: null,
       from,
       to: span.end,
       landing: rest,

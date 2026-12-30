@@ -108,7 +108,7 @@ test.describe('Mixer channel reordering', () => {
 
     // Open the mixer and wait for the 300 ms slide-in animation to finish so
     // @dnd-kit can measure accurate droppable rects.
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toHaveCount(2);
     await page.waitForTimeout(MIXER_ANIMATION_MS);
   });
@@ -133,6 +133,29 @@ test.describe('Mixer channel reordering', () => {
       expect(colorAfter).not.toBe(colorBefore);
     }).toPass({ timeout: 2000 });
   });
+
+  test('a channel can be moved with the arrow keys', async ({ page }) => {
+    const channels = page.locator('.channel');
+    const getColor = () =>
+      channels
+        .first()
+        .evaluate((el) => (el as HTMLElement).style.backgroundColor);
+    const before = await getColor();
+
+    await page.locator('.channel__move').first().focus();
+    await page.keyboard.press('Enter');
+    // Its neighbour moves up once the first one is over it.
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.mixer__channel').last()).toHaveAttribute(
+        'style',
+        /translate3d\(0px, -\d/,
+        { timeout: 200 },
+      );
+    }).toPass({ timeout: 3000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(getColor).not.toBe(before);
+  });
 });
 
 test.describe('Mixer channel reordering – touch', () => {
@@ -153,7 +176,7 @@ test.describe('Mixer channel reordering – touch', () => {
     await uploadAudioFile(page, LONG_AUDIO);
     await expectTracks(page, 2);
 
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toHaveCount(2);
     await page.waitForTimeout(MIXER_ANIMATION_MS);
 

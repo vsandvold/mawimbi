@@ -9,7 +9,7 @@ test.describe('Project data persistence across page reload', () => {
   }) => {
     // Create a project from the home page
     await page.goto('/');
-    await page.getByRole('button', { name: 'Create Project' }).click();
+    await page.getByText('New project').click();
     await expect(page).toHaveURL(/\/project\//);
 
     // Upload a track
@@ -80,7 +80,7 @@ test.describe('Volume/mute/solo persistence across page reload', () => {
   const FRAME_MS = 16;
 
   async function openMixer(page: import('@playwright/test').Page) {
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toHaveCount(1);
     await page.waitForTimeout(MIXER_ANIMATION_MS);
   }

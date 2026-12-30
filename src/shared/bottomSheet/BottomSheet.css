@@ -37,7 +37,7 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 4px 12px 0 20px;
+  padding: 0 8px 0 20px;
 }
 
 .bottom-sheet__title {
@@ -55,27 +55,6 @@
 .bottom-sheet__history {
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
-  margin-right: 8px;
-}
-
-/* Big enough for a finger. Quick taps must not zoom the page. */
-.bottom-sheet__history button {
-  width: 44px;
-  height: 44px;
-  touch-action: manipulation;
-}
-
-.bottom-sheet__history svg {
-  width: 20px;
-  height: 20px;
-}
-
-.bottom-sheet__close {
-  flex-shrink: 0;
-  color: var(--foreground-muted);
-  border-radius: 50%;
-  background-color: var(--secondary);
 }
 
 .bottom-sheet__content {

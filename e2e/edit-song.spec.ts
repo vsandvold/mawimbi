@@ -91,7 +91,7 @@ test.describe('a part of the whole song', () => {
     await expectFrame(page, 0, PART_S);
 
     await select(page, 'Mix');
-    await expectSelected(page, 'Whole song');
+    await expectSelected(page, 'Whole mix');
     await expect(status(page)).toContainText('0:00.0 – 0:16.0');
     await expectFrame(page, 0, SECONDS);
     // It can neither be taken out of itself nor put elsewhere.

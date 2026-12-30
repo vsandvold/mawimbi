@@ -26,7 +26,7 @@ it('lists the tracks as the mixer does, with what can be changed', () => {
     describeProject(project.getState(), new TrackNames(), createKnowledge()),
   );
 
-  expect(title).toBe('New Project');
+  expect(title).toBe('New project');
   expect(tracksFromTopToBottom).toEqual([
     {
       track: 't1',

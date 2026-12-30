@@ -36,7 +36,7 @@ test.describe('Recording', () => {
   test('drawer opens from the mic button and closes via its own close control', async ({
     page,
   }) => {
-    await page.getByTitle('Show recording').click();
+    await page.getByTitle('Recording').click();
 
     const drawer = page.getByText('Recording', { exact: true });
     await expect(drawer).toBeVisible();
@@ -55,15 +55,15 @@ test.describe('Recording', () => {
     await uploadAudioFile(page, SHORT_AUDIO);
     await expectTracks(page);
 
-    await page.getByTitle('Show recording').click();
+    await page.getByTitle('Recording').click();
     await page.getByTitle('Record', { exact: true }).click();
 
     // Counting in: every other sheet toggle is disabled, including the
     // recording drawer's own toggle and close control (drawer stays open
     // through count-in and recording — spec 005 Decision 5).
     await expect(page.locator('.count-in')).toBeVisible({ timeout: 5000 });
-    await expect(page.getByTitle('Hide recording')).toBeDisabled();
-    await expect(page.getByTitle('Show lyrics')).toBeDisabled();
+    await expect(page.getByTitle('Recording')).toBeDisabled();
+    await expect(page.getByTitle('Lyrics')).toBeDisabled();
     await expect(page.getByTitle('Close')).toBeDisabled();
 
     await expect(page.locator('.count-in')).not.toBeVisible({
@@ -71,8 +71,8 @@ test.describe('Recording', () => {
     });
 
     // Still locked once active recording starts.
-    await expect(page.getByTitle('Hide recording')).toBeDisabled();
-    await expect(page.getByTitle('Show lyrics')).toBeDisabled();
+    await expect(page.getByTitle('Recording')).toBeDisabled();
+    await expect(page.getByTitle('Lyrics')).toBeDisabled();
     await expect(page.getByTitle('Close')).toBeDisabled();
 
     await page.getByTitle('Stop').click();
@@ -81,17 +81,17 @@ test.describe('Recording', () => {
     });
 
     // Idle again: toggles and the drawer's own close control are reachable.
-    await expect(page.getByTitle('Hide recording')).toBeEnabled();
-    await expect(page.getByTitle('Show lyrics')).toBeEnabled();
+    await expect(page.getByTitle('Recording')).toBeEnabled();
+    await expect(page.getByTitle('Lyrics')).toBeEnabled();
     await expect(page.getByTitle('Close')).toBeEnabled();
   });
 
   test('monitoring: toggle + slider present, enabling warns, cancelling recording keeps monitoring inert without erroring', async ({
     page,
   }) => {
-    await page.getByTitle('Show recording').click();
+    await page.getByTitle('Recording').click();
 
-    const monitorToggle = page.getByTitle('Enable monitoring');
+    const monitorToggle = page.getByTitle('Hear yourself');
     await expect(monitorToggle).toBeVisible();
     await expect(
       page.getByRole('slider', { name: 'Monitor volume' }),
@@ -100,15 +100,21 @@ test.describe('Recording', () => {
     await monitorToggle.click();
 
     await expect(
-      page.getByText('Monitoring enabled — watch for feedback'),
+      page.getByText('You hear yourself now. Use headphones against feedback.'),
     ).toBeVisible();
-    await expect(page.getByTitle('Disable monitoring')).toBeVisible();
+    await expect(page.getByTitle('Hear yourself')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     // Toggle + slider stay present through count-in/recording too (the
     // drawer's own controls, per spec 005 Decision 3/5).
     await page.getByTitle('Record', { exact: true }).click();
     await expect(page.locator('.count-in')).toBeVisible({ timeout: 5000 });
-    await expect(page.getByTitle('Disable monitoring')).toBeVisible();
+    await expect(page.getByTitle('Hear yourself')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(
       page.getByRole('slider', { name: 'Monitor volume' }),
     ).toBeVisible();
@@ -118,15 +124,21 @@ test.describe('Recording', () => {
   test('monitoring defaults to off each session (no persistence)', async ({
     page,
   }) => {
-    await page.getByTitle('Show recording').click();
-    await page.getByTitle('Enable monitoring').click();
-    await expect(page.getByTitle('Disable monitoring')).toBeVisible();
+    await page.getByTitle('Recording').click();
+    await page.getByTitle('Hear yourself').click();
+    await expect(page.getByTitle('Hear yourself')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     await page.reload();
     await ensureAudioContextRunning(page);
 
-    await page.getByTitle('Show recording').click();
-    await expect(page.getByTitle('Enable monitoring')).toBeVisible();
+    await page.getByTitle('Recording').click();
+    await expect(page.getByTitle('Hear yourself')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   test('recording creates a track with a ribbon, rewinds, and plays back', async ({
@@ -205,7 +217,7 @@ test.describe('Microphone level meter', () => {
     await installAudioContextSpy(page);
     await page.goto('/project/test-id');
     await ensureAudioContextRunning(page);
-    await page.getByTitle('Show recording').click();
+    await page.getByTitle('Recording').click();
     expect(await readMeter(page)).toBe(0);
 
     await page.getByTitle('Record', { exact: true }).click();

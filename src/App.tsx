@@ -2,6 +2,9 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import HomePage from './features/home/HomePage';
 import ProjectPage from './features/workstation/ProjectPage';
 import SettingsPage from './features/settings/SettingsPage';
+import { FloatingBackButton } from './shared/layout/BackButton';
+import { PageContent, PageLayout } from './shared/layout/PageLayout';
+import PageNotice from './shared/layout/PageNotice';
 
 const App = () => {
   return (
@@ -14,15 +17,18 @@ const App = () => {
   );
 };
 
-export const NoMatch = () => {
+const NoMatch = () => {
   const location = useLocation();
 
   return (
-    <div>
-      <h3>
-        No match for <code>{location.pathname}</code>
-      </h3>
-    </div>
+    <PageLayout>
+      <PageContent>
+        <PageNotice>
+          <p>There is no page at {location.pathname}</p>
+        </PageNotice>
+      </PageContent>
+      <FloatingBackButton />
+    </PageLayout>
   );
 };
 

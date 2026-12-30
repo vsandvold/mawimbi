@@ -663,7 +663,7 @@ it('uses track-relative time for played and active word styling', () => {
   expect(words[2]).not.toHaveClass('lyrics-bottom-sheet__word--active');
 });
 
-it('words have cursor pointer style', () => {
+it('words are buttons, with one stop for Tab', () => {
   mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
   mockGetTranscriptionState.mockReturnValue('done');
   mockGetTranscription.mockReturnValue({
@@ -687,9 +687,11 @@ it('words have cursor pointer style', () => {
 
   const word = container.querySelector('.lyrics-bottom-sheet__word');
 
-  expect(word?.tagName).toBe('SPAN');
-  // Word should be clickable — verify it has a click handler by checking role
-  expect(word).toHaveAttribute('role', 'button');
+  expect(word?.tagName).toBe('BUTTON');
+  expect(container.querySelector('[role="toolbar"]')).toHaveAttribute(
+    'tabindex',
+    '0',
+  );
 });
 
 // --- Track color on active word ---

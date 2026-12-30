@@ -69,7 +69,7 @@ export const useCountIn = (
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         console.warn(`[recording] Could not open the microphone: ${reason}`);
-        message('Microphone access failed', {
+        message('Could not use the microphone', {
           type: 'error',
           key: 'microphone',
         });
@@ -184,12 +184,12 @@ export const useToggleMonitoring = () => {
     recording.enableMonitoring();
     // Headphone detection on the web is unreliable, so warn unconditionally
     // rather than gating on device heuristics (spec 005 Decision 3).
-    message('Monitoring enabled — watch for feedback', {
+    message('You hear yourself now. Use headphones against feedback.', {
       type: 'warning',
       key: 'monitoring-feedback',
     });
     if (recording.shouldWarnMonitoringLatency()) {
-      message('Monitoring latency may be noticeable on this device', {
+      message('You may hear yourself late on this device', {
         type: 'warning',
         key: 'monitoring-latency',
       });
@@ -340,7 +340,7 @@ export const useMicrophone = (isRecording: boolean) => {
           key: 'microphone',
         });
       } catch {
-        message('Recording failed', { type: 'error', key: 'microphone' });
+        message('Could not record', { type: 'error', key: 'microphone' });
       }
     };
 
@@ -388,7 +388,7 @@ export const useMicrophone = (isRecording: boolean) => {
         console.warn('[recording] The take could not be kept', error);
         recording.stopRecording();
         playback.pause();
-        message('Recording failed', { type: 'error', key: 'microphone' });
+        message('Could not record', { type: 'error', key: 'microphone' });
       }
     };
 

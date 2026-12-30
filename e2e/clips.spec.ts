@@ -488,13 +488,20 @@ test.describe('in a project', () => {
         segments: [{ text: 'one two three four', start: 0, end: 8, words }],
       });
     }, TRACK);
-    await page.getByTitle('Show lyrics').click();
+    await page.getByTitle('Lyrics').click();
     const words = page.locator('.lyrics-bottom-sheet__word');
     await expect(words).toHaveText([/one/, /three/, /four/]);
     await words.last().click();
     expect(await getEngineTime(page)).toBeCloseTo(10.5, 2);
     await expect(page.locator('.lyrics-bottom-sheet__word--active')).toHaveText(
       /four/,
+    );
+    // With the keyboard as well.
+    await page.keyboard.press('ArrowLeft');
+    await expect(words.nth(1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.lyrics-bottom-sheet__word--active')).toHaveText(
+      /three/,
     );
   });
 

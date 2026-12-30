@@ -53,7 +53,7 @@ test.describe('Instrument persistence across page reload', () => {
   }
 
   async function openMixer(page: Page) {
-    await page.getByTitle('Show mixer').click();
+    await page.getByTitle('Mixer').click();
     await expect(page.locator('.channel')).toBeVisible();
   }
 
