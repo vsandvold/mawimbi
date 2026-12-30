@@ -6,11 +6,13 @@
 
 ## Summary
 
-In Edit, a button chooses what is changed: pitch, place, length, volume or a fade. Pressing, holding and dragging on the part then changes that one thing, as if the part were a slider. Delete and Clone are done with one tap. The second finger, which stretched a held part, goes away.
+In Edit, a button chooses what is changed: pitch, place, length, volume, a fade, or a copy of it. Pressing, holding and dragging on the part then changes that one thing, as if the part were a slider. Delete is done with one tap. The second finger, which stretched a held part, goes away.
 
 ## What the owner asked for (2026-12-30)
 
 "Simplify the gestures in edit. We keep the press and hold and drag for edit operations. The buttons row in the panel will hold action buttons for pitch shift, time shift/move, time stretch, fade in/out, delete, clone. Drag is the only gesture, we remove pinch. Dragging simply mimics a slider motion over the part itself. [...] It's kind of different edit modes on the press drag gesture."
+
+Later the same evening: "Delete is done with a tap. Clone is done with press hold and drag, making a copy of the part within the same track. It's not the same as a copy/duplicate feature, which would create a new track for the copied part."
 
 Read as follows, not confirmed:
 
@@ -29,13 +31,15 @@ This replaces decision 6 of spec 014 (up and down is pitch, sideways time, a pin
 | Volume | up, down | 1 dB per step, -24 to +9 dB |
 | Fade in | right is longer | from none to all of the part, from its beginning |
 | Fade out | left is longer | from none to all of the part, from its end |
-| Delete | none | today's Remove, and Restore on a part that is removed |
-| Clone | none | today's Repeat: a copy right after the part, selected, so that the next tap adds one more |
+| Clone | sideways | leaves the part where it is, and puts a copy in the same track where the finger lets go, in the steps of Move. The copy is then selected |
+| Delete | none, a tap | today's Remove, and Restore on a part that is removed |
 
 - One mode is always chosen, and shown as pressed. It stays when another part or track is selected, and as long as the project is open. It begins with Volume, the only one that also works on the whole mix.
-- The panel has two rows of five: the six modes, Delete, Clone, Alone and More. More keeps the rest (Split, Join, On beat, Copy to, Move to, Begin here, End here, sections). Fades move out of it.
+- The panel has two rows of five: the seven modes, Delete, Alone and More. More keeps the rest (Repeat, Split, Join, On beat, Copy to, Move to, Begin here, End here, sections). Fades move out of it.
 - A mode that the part does not have (the pitch of a drum hit, the length of the mix) says why, above the finger.
 - Movement across the direction of a mode is ignored. A second finger on a held part does nothing.
+- A clone reaches at least the length of the part either way, so that a copy can go right after it. Copy to, under More, goes farther. A clone takes the place of what is there, as Copy to does; a single note joins it. For a section of the mix, all tracks get the copy and time is put in for it.
+- A copy to a new track is another feature, and not part of this.
 - Fades get any length, instead of only all of the part. They are the ramps of spec 015.
 
 ## The question for the owner
