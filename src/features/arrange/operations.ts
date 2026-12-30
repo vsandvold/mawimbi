@@ -5,7 +5,6 @@
 import {
   type Clip,
   type ClipEffectId,
-  getPlacement,
   hasEffect,
   isRendered,
   joinClips,
@@ -226,13 +225,12 @@ export function limitMove(
   spans: readonly NoteSpan[],
   seconds: number,
 ): number {
+  const findSpans = createSpanFinder(spans);
   const starts = clips.flatMap((clip) =>
-    spans
+    findSpans(clip)
       .filter(
         (span) =>
-          isSamePlacement(getPlacement(clip), span) &&
-          clip.offset < span.to &&
-          clip.offset + clip.length > span.from,
+          clip.offset < span.to && clip.offset + clip.length > span.from,
       )
       .map((span) => toSongTime(span, Math.max(clip.offset, span.from))),
   );
@@ -240,14 +238,13 @@ export function limitMove(
 }
 
 function unique(spans: NoteSpan[]): NoteSpan[] {
-  return spans.filter(
-    (span, i) =>
-      !spans
-        .slice(0, i)
-        .some(
-          (other) => other.from === span.from && isSamePlacement(other, span),
-        ),
-  );
+  const known = new Map<number, NoteSpan[]>();
+  return spans.filter((span) => {
+    const others = known.get(span.from) ?? [];
+    if (others.some((other) => isSamePlacement(other, span))) return false;
+    known.set(span.from, [...others, span]);
+    return true;
+  });
 }
 
 function changeNotes(

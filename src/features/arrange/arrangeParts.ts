@@ -85,10 +85,11 @@ export function layOut(
   newId: NewId = createId,
 ): Clip[] {
   const joined = joinStretches(stretches);
+  const findCut = createCutFinder(part.notes, timing);
   const known = new Set<string>();
   return joined.flatMap((stretch, i) =>
     part.clips.flatMap((clip) => {
-      const piece = cutOut(part, clip, stretch, timing, {
+      const piece = cutOut(part, clip, stretch, timing.beat, findCut, {
         before: joined[i - 1],
         after: joined[i + 1],
       });
@@ -123,6 +124,19 @@ export function getCut(
   return Math.max(0, cut);
 }
 
+/** All clips are cut at the same few times, so each is looked for once. */
+function createCutFinder(
+  notes: readonly PlacedNote[],
+  timing: Timing,
+): (time: number) => number {
+  const known = new Map<number, number>();
+  return (time) => {
+    const cut = known.get(time) ?? getCut(notes, time, timing);
+    known.set(time, cut);
+    return cut;
+  };
+}
+
 /** As one, where one goes on where the one before it ends. */
 function joinStretches(stretches: readonly Stretch[]): Stretch[] {
   const joined: Stretch[] = [];
@@ -151,14 +165,13 @@ function cutOut(
   { notes }: Part,
   clip: Clip,
   { start, end, ringBeats = RING_BEATS }: Stretch,
-  timing: Timing,
+  beat: number,
+  findCut: (time: number) => number,
   { before, after }: Neighbours,
 ): Clip | null {
-  const { beat } = timing;
-  const cutAt = (time: number) => getCut(notes, time, timing);
-  const heldAt = (time: number) => findHeld(notes, clip, cutAt(time));
+  const heldAt = (time: number) => findHeld(notes, clip, findCut(time));
 
-  let from = start <= 0 ? 0 : cutAt(start);
+  let from = start <= 0 ? 0 : findCut(start);
   const heldBefore = start <= 0 ? null : heldAt(start);
   if (heldBefore && !(before && heldAt(before.end) === heldBefore)) {
     // It began before, so it stays there. What lasts longer than that is no
@@ -169,7 +182,7 @@ function cutOut(
     if (!isPad) from = Math.min(next, noteEnd + beat);
   }
 
-  let to = end === Infinity ? Infinity : cutAt(end);
+  let to = end === Infinity ? Infinity : findCut(end);
   if (from >= to) return null;
   let ring = 0;
   const heldAfter = end === Infinity ? null : heldAt(end);

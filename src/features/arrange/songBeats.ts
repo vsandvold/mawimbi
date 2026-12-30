@@ -50,7 +50,7 @@ export function getSongBeats(
 
 /** Around `time`, in seconds. */
 export function getBeatLength(beats: readonly number[], time: number): number {
-  const next = beats.findIndex((beat) => beat > time);
+  const next = findNext(beats, time);
   const last = next === -1 ? beats.length : next;
   const nearby = beats.slice(
     Math.max(0, last - NEARBY_BEATS),
@@ -61,7 +61,7 @@ export function getBeatLength(beats: readonly number[], time: number): number {
 
 /** The last beat that has begun at `time`, or the first if none has. */
 export function findBeatIndex(beats: readonly number[], time: number): number {
-  const next = beats.findIndex((beat) => beat > time + EARLY_S);
+  const next = findNext(beats, time + EARLY_S);
   return next === -1 ? beats.length - 1 : Math.max(0, next - 1);
 }
 
@@ -105,7 +105,7 @@ export function getBeatPosition(
   beats: readonly number[],
   time: number,
 ): number {
-  const next = beats.findIndex((beat) => beat > time);
+  const next = findNext(beats, time);
   const after = next === -1 ? beats.length - 1 : Math.max(1, next);
   const interval = beats[after] - beats[after - 1];
   return after - 1 + (time - beats[after - 1]) / interval;
@@ -138,6 +138,18 @@ export function getPeriod(
   const length = seconds / getBeatLength(beats, start);
   const steps = Math.ceil((length - LATE_SHARE) / stepBeats);
   return getMoveOnBeat(beats, start, 2 * stepBeats * Math.max(1, steps));
+}
+
+/** The first beat after `time`, or -1. */
+function findNext(beats: readonly number[], time: number): number {
+  let low = 0;
+  let high = beats.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (beats[middle] > time) high = middle;
+    else low = middle + 1;
+  }
+  return low === beats.length ? -1 : low;
 }
 
 function fillGaps(heard: readonly number[]): number[] {

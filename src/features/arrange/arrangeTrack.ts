@@ -179,7 +179,8 @@ function leave(part: Part, { notes, spans }: Selection, newId: NewId): Part {
   const clips = cutAtSpans(part.clips, spans, newId).filter(
     (clip) => !isPiece(clip),
   );
-  const isLeft = (note: PlacedNote) => !notes.includes(note);
+  const taken = new Set(notes);
+  const isLeft = (note: PlacedNote) => !taken.has(note);
   return { ...part, clips, notes: part.notes.filter(isLeft) };
 }
 
@@ -212,13 +213,13 @@ function getHeard({ clips, notes }: Part): Span {
 }
 
 function findNextNote({ notes }: Part, selection: Selection): number {
-  const selected = selection.notes.filter((note) => !note.isRemoved);
-  const last = Math.max(...selected.map(getNoteStart));
+  const selected = new Set(selection.notes.filter((note) => !note.isRemoved));
+  const last = Math.max(...[...selected].map(getNoteStart));
   const next = notes.find(
     (note) =>
-      !note.isRemoved && !selected.includes(note) && getNoteStart(note) > last,
+      !note.isRemoved && !selected.has(note) && getNoteStart(note) > last,
   );
-  return next && selected.length > 0 ? getNoteStart(next) : Infinity;
+  return next && selected.size > 0 ? getNoteStart(next) : Infinity;
 }
 
 function findFirst(clips: readonly Clip[]): Clip | null {

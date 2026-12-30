@@ -39,8 +39,8 @@ function findShiftAround(
 ): number | null {
   const first = notes.indexOf(selected[0]);
   const last = notes.indexOf(selected.at(-1)!);
-  const isHeard = (note: PlacedNote) =>
-    !note.isRemoved && !selected.includes(note);
+  const taken = new Set(selected);
+  const isHeard = (note: PlacedNote) => !note.isRemoved && !taken.has(note);
   const around = [
     ...notes.slice(0, first).filter(isHeard).slice(-NEIGHBOURS),
     ...notes
