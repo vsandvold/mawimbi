@@ -20,7 +20,6 @@ import {
   deleteRhythmData,
   saveTranscription,
   loadTranscription,
-  deleteTranscription,
   askToKeepStorage,
   getStorageEstimate,
   isStorageKept,
@@ -497,18 +496,12 @@ describe('ProjectStorageService', () => {
       expect(loaded?.language).toBe('fr');
     });
 
-    it('deletes transcription data', async () => {
-      await saveTranscription(createTranscriptionData('track-1'));
-      await deleteTranscription('track-1');
-
-      const loaded = await loadTranscription('track-1');
-      expect(loaded).toBeNull();
-    });
-
-    it('deleting non-existent transcription data does not throw', async () => {
-      await expect(
-        deleteTranscription('does-not-exist'),
-      ).resolves.toBeUndefined();
+    it('has none for lyrics of an earlier version', async () => {
+      // As it was stored before the whole recording was heard.
+      await restoreTrackData(
+        new Map([['transcriptions', createTranscriptionData('track-1')]]),
+      );
+      expect(await loadTranscription('track-1')).toBeNull();
     });
   });
 

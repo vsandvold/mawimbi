@@ -472,7 +472,8 @@ test.describe('in a project', () => {
   test('the lyrics follow, and a tap goes to where a word is heard', async ({
     page,
   }) => {
-    await open(page, RECORDING, { instrument: 'vocals', clips: EDITED });
+    // Not yet vocal, or its lyrics would be looked for before they are stored.
+    await open(page, RECORDING, { instrument: 'guitar', clips: EDITED });
     await page.evaluate(async (trackId) => {
       const modulePath = '/src/features/storage/ProjectStorageService.ts';
       const storage: typeof import('../src/features/storage/ProjectStorageService') =
@@ -487,6 +488,9 @@ test.describe('in a project', () => {
         language: 'en',
         segments: [{ text: 'one two three four', start: 0, end: 8, words }],
       });
+      window.__mawimbi!.project!.edit([
+        ['CHOOSE_INSTRUMENT', { trackId, instrument: 'vocals' }],
+      ]);
     }, TRACK);
     await page.getByTitle('Lyrics').click();
     const words = page.locator('.lyrics-bottom-sheet__word');
