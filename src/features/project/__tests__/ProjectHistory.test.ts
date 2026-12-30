@@ -6,6 +6,7 @@ import { type Clip } from '../../tracks/clips';
 import ProjectHistory from '../ProjectHistory';
 import {
   ADD_TRACK,
+  CHOOSE_INSTRUMENT,
   createInitialState,
   DELETE_TRACK,
   MOVE_TRACK,
@@ -320,6 +321,32 @@ describe('ProjectHistory', () => {
       history.redo();
 
       expect(history.getState()).toEqual(before);
+    });
+
+    it('take back an instrument that the user chose', () => {
+      const history = createOpenedProject('a');
+      history.dispatch([SET_INSTRUMENT, { trackId: 'a', instrument: 'bass' }]);
+
+      history.edit([
+        [CHOOSE_INSTRUMENT, { trackId: 'a', instrument: 'drums' }],
+      ]);
+      history.undo();
+      expect(history.getState().tracks[0].instrument).toBe('bass');
+
+      history.redo();
+      expect(history.getState().tracks[0].instrument).toBe('drums');
+    });
+
+    it('take back an instrument chosen before one was found', () => {
+      const history = createOpenedProject('a');
+
+      history.edit([
+        [CHOOSE_INSTRUMENT, { trackId: 'a', instrument: 'drums' }],
+      ]);
+      history.undo();
+
+      expect(history.getState().tracks[0].instrument).toBeUndefined();
+      expect(history.canUndo).toBe(false);
     });
 
     it('take the pitch back to a record without one', () => {

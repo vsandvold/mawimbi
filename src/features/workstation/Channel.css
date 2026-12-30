@@ -58,6 +58,7 @@
 }
 
 .channel__move {
+  cursor: grab;
   touch-action: none;
 }
 
