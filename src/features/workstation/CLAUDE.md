@@ -20,6 +20,10 @@ A part rests with its end at the beam, but 0.04 s before it (`getRest`), because
 
 `usePartChanges` works out each value from the clips as they were when the drag began (`plan`), and only the picture shows it, through `clipsPreview`. So whatever reads `track.clips` while a finger is down gets the old ones. Everything that ends a drag without a release has to end in `revert`, and so does any change of the song from elsewhere: that is what `basis` is for. What a tap does goes the same way without the preview. The slider always ends a drag with `onCommit` or `onCancel`, which Radix alone does not (below).
 
+## A panel is moved by a transform, so `position: fixed` in it is not fixed to the screen
+
+The panel becomes what `fixed` is measured from. The label above a slider's thumb was drawn 570 px too low, out of sight, once the panels moved to Base UI (#729). Whatever has to be placed on the screen from inside a panel goes to `document.body` by a portal. jsdom does not show it, so check the place in an e2e test.
+
 ## CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).

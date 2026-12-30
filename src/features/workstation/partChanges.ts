@@ -143,7 +143,8 @@ export function sayChange(
 }
 
 export function formatDb(db: number): string {
-  return `${formatSigned(db)} dB`;
+  // Pieces of a fade are between two steps.
+  return `${formatSigned(Math.round(db))} dB`;
 }
 
 export function formatLength(percent: number): string {

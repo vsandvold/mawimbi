@@ -18,14 +18,21 @@ import {
   type Timing,
 } from './arrangeParts';
 import { createId, type NewId, tidy } from './operations';
-import { getNoteStart } from './placedNotes';
 
 export type FadeKind = 'in' | 'out';
 
-const STEP_S = 0.25;
+/**
+ * A fade in steps cuts a track where the level has changed by this much, which
+ * nobody hears as a step. At every note, a fade over a whole song made a
+ * thousand clips of each track.
+ */
+const STEP_DB = 0.5;
+const STEP_SHARE = 1 - 10 ** (-STEP_DB / 20);
+const MIN_STEP_S = 0.25;
 /**
  * Of a fade in steps, this much at the silent end is one piece, which fades by
- * itself. Smaller ones would be softer than a clip can be.
+ * itself. Smaller ones would be softer than a clip can be. At the loud end it
+ * is one as well, so that a fade in and a fade out have the same pieces.
  */
 const SILENT_SHARE = 1 / 8;
 /** A piece that is this close to the edge of the span reaches it. */
@@ -45,7 +52,8 @@ export function fadeParts(
   return parts.map((part) => {
     const limited = fitToPart(part, span, songEnd, timing);
     const isWhole = canFadeAsOne(part, limited);
-    const pieces = cutForFade(part, limited, isWhole ? null : kind, newId);
+    const cuts = isWhole ? NO_CUTS : getStepCuts(part, limited);
+    const pieces = cutForFade(part, limited, cuts, newId);
     const faded = pieces.map((clip) => {
       if (!isInside(clip, limited)) return clip;
       const { fadeIn, fadeOut, ...rest } = clip;
@@ -89,7 +97,8 @@ export function unfadeParts(
         const db = isLonger ? 0 : -getRampDb(clip, limited, kind);
         return withoutEmpty(withGain({ ...rest, ...kept }, db));
       }
-      return isInside(clip, limited) && (clip.gainDb ?? 0) < 0
+      const isSofter = !isOver || (clip.gainDb ?? 0) < 0;
+      return isInside(clip, limited) && isSofter
         ? withGain(clip, -getRampDb(clip, limited, kind))
         : clip;
     });
@@ -141,7 +150,7 @@ function fitToPart(
 }
 
 function canFadeAsOne(part: Part, span: Span): boolean {
-  const pieces = cutForFade(part, span, null, () => '');
+  const pieces = cutForFade(part, span, NO_CUTS, () => '');
   const inside = pieces.filter((clip) => isInside(clip, span));
   return (
     inside.length === 1 &&
@@ -150,31 +159,56 @@ function canFadeAsOne(part: Part, span: Span): boolean {
   );
 }
 
+/** Where a fade in steps is cut inside its span, in seconds of the song. */
+type StepCuts = {
+  atNotes: readonly number[];
+  /** Where no note is near enough. */
+  between: readonly number[];
+};
+const NO_CUTS: StepCuts = { atNotes: [], between: [] };
+
+/**
+ * They depend on the span and the notes alone. So a second fade over the same
+ * span finds the pieces of the first, and either can be taken back.
+ */
+function getStepCuts({ notes }: Part, { start, end }: Span): StepCuts {
+  const seconds = end - start;
+  const silent = SILENT_SHARE * seconds;
+  const last = end - silent;
+  const beginnings = notes
+    .filter((note) => !note.isRemoved)
+    .map((note) => toSongTime(note, note.from))
+    .sort((a, b) => a - b);
+  const atNotes: number[] = [];
+  const between: number[] = [];
+  let after = start + silent / 2;
+  let target = start + silent;
+  while (after < last) {
+    const note = beginnings.findLast((time) => time <= target && time > after);
+    if (note === undefined) between.push(target);
+    else atNotes.push(note);
+    if (target >= last) break;
+    const time = note ?? target;
+    // The level of whichever fade is softer there.
+    const level = Math.min(time - start, end - time);
+    const step = Math.max(MIN_STEP_S, STEP_SHARE * level);
+    after = time + step / 2;
+    target = Math.min(last, time + step);
+  }
+  return { atNotes, between };
+}
+
 /** At the ends of the span, and inside it for a fade in steps. */
 function cutForFade(
-  { clips, notes }: Part,
+  { clips }: Part,
   { start, end }: Span,
-  stepsOf: FadeKind | null,
+  { atNotes, between }: StepCuts,
   newId: NewId,
 ): Clip[] {
-  const outer = [start, end];
-  const silent = SILENT_SHARE * (end - start);
-  const first = stepsOf === 'in' ? start + silent : start;
-  const last = stepsOf === 'out' ? end - silent : end;
-  const inside = (time: number) => time > first && time < last;
-  const atNotes = notes
-    .filter((note) => !note.isRemoved && inside(getNoteStart(note)))
-    .map((note) => toSongTime(note, note.from));
-  const count = Math.floor((end - start) / STEP_S);
-  const steps = Array.from(
-    { length: count },
-    (_, i) => start + (i + 1) * STEP_S,
-  ).filter(inside);
   return clips.flatMap((clip) => {
+    const cuts = [start, end, ...atNotes];
     // A new attack in the middle of a changed note would be heard.
-    const cuts = stepsOf
-      ? [...outer, ...atNotes, ...(isReshaped(clip) ? [] : steps)]
-      : outer;
+    if (!isReshaped(clip)) cuts.push(...between);
     return cutAtTimes(clip, cuts, newId);
   });
 }

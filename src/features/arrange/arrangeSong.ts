@@ -12,7 +12,13 @@ import {
 } from './arrangeParts';
 import { selectRange } from './arrangeTrack';
 import { getSpans } from './noteSelection';
-import { changeEffect, changeGain, getEffect, type NewId } from './operations';
+import {
+  changeEffect,
+  changeGain,
+  getEffect,
+  getGain,
+  type NewId,
+} from './operations';
 
 /** For each track in the order given, `null` for one that is as recorded. */
 export type ArrangedClips = (Clip[] | null)[];
@@ -108,11 +114,27 @@ export function changeSongGain(
 ): ArrangedClips {
   return parts.map((part) => {
     const { clips, recording } = part;
-    const spans = span
-      ? selectRange(part, span, timing).spans
-      : getSpans([], 'all', clips, recording);
+    const spans = getSongSpans(part, span, timing);
     return changeGain(clips, spans, changeDb, recording, newId);
   });
+}
+
+/** That of the loudest piece of any track there: what `changeSongGain` moves. */
+export function getSongGain(
+  parts: readonly Part[],
+  span: Span | null,
+  timing: Timing,
+): number {
+  const gains = parts.flatMap(
+    (part) => getGain(part.clips, getSongSpans(part, span, timing)) ?? [],
+  );
+  return gains.length === 0 ? 0 : Math.max(...gains);
+}
+
+function getSongSpans(part: Part, span: Span | null, timing: Timing) {
+  return span
+    ? selectRange(part, span, timing).spans
+    : getSpans([], 'all', part.clips, part.recording);
 }
 
 /** On top of what each note has there. */
@@ -138,7 +160,10 @@ export function getSongEffect(
   effectId: ClipEffectId,
   timing: Timing,
 ): number {
-  const amounts = parts.map((part) =>
+  const affected = parts.filter(({ clips }) =>
+    clips.some((clip) => clip[effectId]),
+  );
+  const amounts = affected.map((part) =>
     getEffect(part.clips, selectRange(part, span, timing).spans, effectId),
   );
   return Math.max(0, ...amounts);

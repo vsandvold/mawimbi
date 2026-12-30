@@ -7,11 +7,13 @@ import { findGaps } from './findGaps';
 import { numberSongPhrases } from './songPhrases';
 import {
   type Clip,
+  getClipEnd,
   getPlacement,
   MIN_CLIP_SECONDS,
   type Placement,
   toSongTime,
 } from '../tracks/clips';
+import { createOverlapFinder } from '../../shared/findOverlaps';
 
 export type PlacedNote = Placement & {
   event: NoteEvent;
@@ -53,9 +55,13 @@ export function placeNotes(
   homeShift: number,
 ): PlacedNote[] {
   const spans = findSpans(events, duration);
+  const findClips = createOverlapFinder(clips, ({ offset, length }) => ({
+    start: offset,
+    end: offset + length,
+  }));
   const heard = spans.map((span) => {
     const { start } = span.event;
-    return clips
+    return findClips({ start, end: start })
       .filter(
         (clip) =>
           clip.offset <= start &&
@@ -105,16 +111,31 @@ export function isSamePlacement(a: Placement, b: Placement): boolean {
   );
 }
 
+/** Which of the spans have something of a clip, at the same placement. */
+export function createSpanFinder(
+  spans: readonly NoteSpan[],
+): (clip: Clip) => NoteSpan[] {
+  const find = createOverlapFinder(spans, (span) => ({
+    start: toSongTime(span, span.from) - SAME_SHIFT_S,
+    end: toSongTime(span, span.to) + SAME_SHIFT_S,
+  }));
+  return (clip) => {
+    const placement = getPlacement(clip);
+    return find({ start: clip.start, end: getClipEnd(clip) }).filter((span) =>
+      isSamePlacement(placement, span),
+    );
+  };
+}
+
 /** Whether a clip is a piece of one of these. */
-export function isPieceOf(clip: Clip, spans: readonly NoteSpan[]): boolean {
-  const middle = clip.offset + clip.length / 2;
-  const placement = getPlacement(clip);
-  return spans.some(
-    (span) =>
-      isSamePlacement(placement, span) &&
-      middle >= span.from &&
-      middle < span.to,
-  );
+export function createPieceTest(
+  spans: readonly NoteSpan[],
+): (clip: Clip) => boolean {
+  const find = createSpanFinder(spans);
+  return (clip) => {
+    const middle = clip.offset + clip.length / 2;
+    return find(clip).some(({ from, to }) => middle >= from && middle < to);
+  };
 }
 
 function findSpans(events: readonly NoteEvent[], duration: number) {
@@ -162,9 +183,9 @@ function withoutCovered(notes: Omit<PlacedNote, 'phrase'>[]) {
   }
   const heard = notes.filter((note) => !note.isRemoved);
   // A note that was only moved may lie on top of one that is still missed.
-  const copies = heard.filter((note) =>
-    heard.some((other) => other !== note && other.index === note.index),
-  );
+  const times = new Map<number, number>();
+  for (const { index } of heard) times.set(index, (times.get(index) ?? 0) + 1);
+  const copies = heard.filter(({ index }) => times.get(index)! > 1);
   const isReplaced = (note: Omit<PlacedNote, 'phrase'>) =>
     note.isRemoved &&
     copies.some(

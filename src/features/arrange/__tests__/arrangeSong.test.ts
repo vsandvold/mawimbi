@@ -8,6 +8,7 @@ import {
   changeSongGain,
   copyTime,
   getSongEffect,
+  getSongGain,
   moveTime,
   removeTime,
   repeatTime,
@@ -54,6 +55,17 @@ describe('changing the volume of the song', () => {
       expect(gains(clips)).toEqual([[0, -3]]);
     }
   });
+});
+
+it('reads the volume of a section from its own notes', () => {
+  // The note comes a little late, so the piece before it reaches into the beat.
+  const parts = [makePart(ON_EACH(0.05)), makePart(ON_EACH())];
+  const span = { start: 4, end: 8 };
+  const arranged = changeSongGain(parts, span, -6, ON_BEAT);
+  const softer = parts.map((part, i) => ({ ...part, clips: arranged[i]! }));
+  expect(getSongGain(softer, span, ON_BEAT)).toBe(-6);
+  expect(getSongGain(softer, { start: 0, end: 4 }, ON_BEAT)).toBe(0);
+  expect(getSongGain(softer, null, ON_BEAT)).toBe(0);
 });
 
 describe('an effect on a section', () => {
@@ -392,6 +404,59 @@ describe('fades', () => {
       expect(back![0].gainDb).toBe(-3);
     },
   );
+});
+
+describe('fades over a whole song', () => {
+  const SECONDS = 240;
+  const all = { start: 0, end: SECONDS };
+  const recording = { duration: SECONDS, homeShift: 0 };
+  const events: NoteEvent[] = Array.from({ length: 960 }, (_, i) => ({
+    start: i / 4,
+    end: (i + 1) / 4,
+    pitches: [60],
+    phrase: Math.floor(i / 8),
+  }));
+  const makeLong = (clips: readonly Clip[]): Part => ({
+    clips,
+    notes: placeNotes(events, clips, SECONDS, 0),
+    recording,
+  });
+  // It has a cut, so it cannot fade as one.
+  const cut = makeLong([
+    { id: 'a', start: 0, offset: 0, length: 100, gainDb: 3 },
+    { id: 'b', start: 100, offset: 100, length: 140 },
+  ]);
+
+  it('need few clips, and go one by one without a trace', () => {
+    const fade = (part: Part, kind: 'in' | 'out', change = fadeParts) =>
+      makeLong(change([part], all, kind, ON_BEAT)[0]!);
+    const both = fade(fade(cut, 'in'), 'out');
+    expect(both.clips.length).toBeLessThan(80);
+    for (const time of [10, 40, 60, 90]) {
+      const wanted = (time / SECONDS) * (1 - time / SECONDS) * 10 ** (3 / 20);
+      expect(Math.abs(levelAt([...both.clips], time) - wanted)).toBeLessThan(
+        0.05,
+      );
+    }
+    const back = fade(fade(both, 'in', unfadeParts), 'out', unfadeParts);
+    expect(times([...back.clips])).toEqual(times([...cut.clips]));
+    expect(back.clips.map(({ gainDb }) => gainDb)).toEqual([3, undefined]);
+  });
+
+  it('do not make the panels wait, even with a thousand clips', () => {
+    const pieces = Array.from({ length: 960 }, (_, i) => ({
+      id: `${i}`,
+      start: i / 4,
+      offset: i / 4,
+      length: 1 / 4,
+      echo: 1 + (i % 9),
+    }));
+    const parts = Array.from({ length: 8 }, () => makeLong(pieces));
+    const startedAt = performance.now();
+    expect(getSongEffect(parts, all, 'echo', ON_BEAT)).toBe(9);
+    // Some 20 ms. It was seconds when each clip was compared with each note.
+    expect(performance.now() - startedAt).toBeLessThan(500);
+  });
 });
 
 it('fade together, also a track that ends before the others', () => {

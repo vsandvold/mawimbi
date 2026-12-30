@@ -365,8 +365,8 @@ export function useNoteEditing({
 
   const begin = selected[0] ? getNoteStart(selected[0]) : whole.start;
   const pieces: readonly Piece[] = width === 'all' ? clips : selected;
-  const [{ gainDb = 0, semitones: ownSemitones = 0, stretch = 1 } = NO_PIECE] =
-    pieces;
+  const [{ semitones: ownSemitones = 0, stretch = 1 } = NO_PIECE] = pieces;
+  const gains = getValues(pieces, ({ gainDb = 0 }) => gainDb);
   // Those of a whole track are not in its clips.
   const effects = useMemo(
     () => ({
@@ -381,7 +381,8 @@ export function useNoteEditing({
     ...effects,
     pitch: width === 'all' ? semitones : ownSemitones,
     length: 100 * stretch,
-    volume: gainDb,
+    // A fade gives each piece another one.
+    volume: gains.length > 0 ? Math.max(...gains) : 0,
     time: toTimeSteps(
       movedByHand.get(nameForHand(trackId, selected[0]), begin),
       isOnBeat,
@@ -685,7 +686,7 @@ export function useNoteEditing({
     unitLabel,
     changes,
     isRendering: !isHeard,
-    gains: getValues(pieces, ({ gainDb = 0 }) => gainDb),
+    gains,
     pitches:
       width === 'all'
         ? [semitones]

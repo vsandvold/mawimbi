@@ -13,9 +13,9 @@ import {
 import { selectBetween } from './noteSelection';
 import { createId, cutAtSpans, type NewId, tidy } from './operations';
 import {
+  createPieceTest,
   getNoteEnd,
   getNoteStart,
-  isPieceOf,
   type NoteSpan,
   type PlacedNote,
 } from './placedNotes';
@@ -168,15 +168,16 @@ export function trimEnd(
 
 /** The selection as a track of its own. */
 function take(part: Part, { notes, spans }: Selection, newId: NewId): Part {
-  const clips = cutAtSpans(part.clips, spans, newId).filter((clip) =>
-    isPieceOf(clip, spans),
+  const clips = cutAtSpans(part.clips, spans, newId).filter(
+    createPieceTest(spans),
   );
   return { ...part, clips, notes: notes.filter((note) => !note.isRemoved) };
 }
 
 function leave(part: Part, { notes, spans }: Selection, newId: NewId): Part {
+  const isPiece = createPieceTest(spans);
   const clips = cutAtSpans(part.clips, spans, newId).filter(
-    (clip) => !isPieceOf(clip, spans),
+    (clip) => !isPiece(clip),
   );
   const isLeft = (note: PlacedNote) => !notes.includes(note);
   return { ...part, clips, notes: part.notes.filter(isLeft) };

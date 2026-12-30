@@ -30,6 +30,7 @@ import {
   type Sound,
   tap,
 } from './helpers/editSheet';
+import { holdThumb, moveThumb } from './helpers/drawerSlider';
 import { touchTap } from './helpers/gestures';
 import { getEngineTime } from './helpers/mawimbiBridge';
 import { seedAnalysis } from './helpers/seedAnalysis';
@@ -228,6 +229,27 @@ test.describe('a part of the whole song', () => {
     expectSame(before, faded, 0, 11.9);
     await tap(page, 'Fade out');
     await expect.poll(() => getAllClips(page)).toEqual([undefined, undefined]);
+  });
+
+  test('says how much it changes, right above the finger', async ({ page }) => {
+    await openSong(page);
+    await selectPart(page, 1);
+    const volume = slider(page, 'Volume');
+    await holdThumb(page, volume);
+    await moveThumb(page, volume, -6);
+    const label = page.locator('[data-slot=slider-value]');
+    await expect(label).toHaveText('−6 dB');
+    const [above, thumb] = [
+      (await label.boundingBox())!,
+      (await volume.boundingBox())!,
+    ];
+    const gap = thumb.y - (above.y + above.height);
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThan(40);
+    const middle = above.x + above.width / 2;
+    expect(Math.abs(middle - thumb.x - thumb.width / 2)).toBeLessThan(2);
+    await page.mouse.up();
+    await expect(label).toHaveCount(0);
   });
 
   test('is softer in all tracks, and goes a beat later', async ({ page }) => {

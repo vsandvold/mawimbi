@@ -32,10 +32,25 @@ export function getEvents(
   track: Track,
   analysis: FoundInSound | undefined,
 ): NoteEvent[] | null {
+  const { melody, rhythm } = analysis ?? {};
   const sound = getSound(analysis);
-  if (!sound) return null;
-  return findEvents(sound, getMaterial(track, sound), track.boundaries);
+  if (!melody || !rhythm || !sound) return null;
+  const { unit, instrument, boundaries } = track;
+  const basis = [rhythm, unit, instrument, boundaries];
+  const known = found.get(melody);
+  if (known && basis.every((value, i) => value === known.basis[i])) {
+    return known.events;
+  }
+  const events = findEvents(sound, getMaterial(track, sound), boundaries);
+  found.set(melody, { basis, events });
+  return events;
 }
+
+/**
+ * The last ones of each recording. The mix needs those of all tracks at once,
+ * and finding them took seconds on a phone, every time a panel opened.
+ */
+const found = new WeakMap<object, { basis: unknown[]; events: NoteEvent[] }>();
 
 /** What one event is, or `null` while that is not known yet. */
 export function getEventUnit(
