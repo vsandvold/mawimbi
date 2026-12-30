@@ -508,6 +508,8 @@ test('says so when the account has no invitation, and the rest works', async ({
   await expect(page.getByText(/has no invitation/)).toBeVisible();
   await expect(page).toHaveURL(PROJECT_URL);
   await expect(inSheet(page, 'Sign in with Google')).toBeVisible();
+  // It stays until it is closed, and is over the buttons as long.
+  await page.getByLabel('Close toast').click();
   await page.getByTitle('Close').click();
   await page.getByTitle('Play').click();
   await expect(page.getByTitle('Pause')).toBeVisible();

@@ -42,7 +42,7 @@ async function leaveMix(page: Page): Promise<void> {
   const stop = await trackSwitcher(page).getAttribute('data-stop');
   if (stop !== 'mix') return;
   const tracks = await getTracks(page);
-  for (let i = 0; i < tracks.length; i++) await stepTrack(page, 'up');
+  for (let i = 0; i < tracks.length; i++) await stepTrack(page, 'down');
   await expectTrackInFocus(page, tracks.at(-1)!.trackId);
 }
 
@@ -192,10 +192,10 @@ export async function waitForRest(page: Page): Promise<void> {
   }).toPass();
 }
 
-/** The whole mix is below the oldest track. */
+/** The whole mix is above the oldest track. */
 export async function goToMix(page: Page): Promise<void> {
   const { length } = await getTracks(page);
-  for (let i = 0; i < length; i++) await stepTrack(page, 'down');
+  for (let i = 0; i < length; i++) await stepTrack(page, 'up');
   await expectTrackInFocus(page, 'mix');
 }
 

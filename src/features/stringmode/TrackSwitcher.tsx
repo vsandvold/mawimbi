@@ -15,7 +15,7 @@ type PointerHandler = (event: React.PointerEvent) => void;
 
 type TrackSwitcherProps = {
   tracks: Track[];
-  /** What one can go to, from the bottom to the top. */
+  /** What one can go to, from the top to the bottom. */
   stops: readonly FocusStop[];
   stopInFocus: FocusStop;
   onStep: (step: TrackStep) => void;
@@ -30,7 +30,9 @@ type TrackSwitcherProps = {
 /**
  * Right of the beam, while a drawer is open: the icon of the track in focus,
  * between two buttons that go to the others (spec 014, goal 6). Everywhere else
- * touches go through to the timeline, where a swipe does the same.
+ * touches go through to the timeline, where a swipe does the same. As when one
+ * scrolls, a finger that moves up brings what is below, so it goes the way of
+ * the lower button.
  */
 const TrackSwitcher = ({
   tracks,
@@ -68,8 +70,8 @@ const TrackSwitcher = ({
         type="button"
         className="track-switcher__button"
         title="Track above"
-        disabled={index >= stops.length - 1}
-        onClick={step('next')}
+        disabled={index <= 0}
+        onClick={step('previous')}
       >
         <ChevronUp />
       </button>
@@ -84,8 +86,8 @@ const TrackSwitcher = ({
         type="button"
         className="track-switcher__button"
         title="Track below"
-        disabled={index <= 0}
-        onClick={step('previous')}
+        disabled={index >= stops.length - 1}
+        onClick={step('next')}
       >
         <ChevronDown />
       </button>

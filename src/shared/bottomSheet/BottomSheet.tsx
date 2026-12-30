@@ -17,7 +17,8 @@ const HEADER_HEIGHT = 56;
 // Default snap point heights (px)
 const SNAP_POINT_PX = 280;
 const SNAP_POINT_SMALL_PX = 160;
-const SMALL_SCREEN_BREAKPOINT = 425;
+// Also for the largest phones held sideways. PartDrawer.css has the same limit.
+const SMALL_SCREEN_BREAKPOINT = 481;
 
 // Near-top snap point (fraction of viewport)
 const TOP_SNAP_RATIO = 0.85;

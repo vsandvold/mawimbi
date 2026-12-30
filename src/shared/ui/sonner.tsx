@@ -9,6 +9,19 @@ import {
 } from 'lucide-react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
+// To either side, as on a phone. Sonner's own choice for the bottom right corner
+// leaves out the left.
+const SWIPE_DIRECTIONS: ToasterProps['swipeDirections'] = [
+  'left',
+  'right',
+  'bottom',
+];
+
+// Sonner drops a swipe with the mouse once it has selected some of the text.
+const TOAST_OPTIONS: ToasterProps['toastOptions'] = {
+  className: 'select-none',
+};
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const host = useFullscreenHost();
 
@@ -16,6 +29,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="system"
       className="toaster group"
+      closeButton
+      toastOptions={TOAST_OPTIONS}
+      swipeDirections={SWIPE_DIRECTIONS}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

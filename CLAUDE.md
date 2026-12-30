@@ -137,6 +137,11 @@ What the app rests on:
 - **Features depend on each other in one direction.** The layers are listed in `eslint.config.js` (`FEATURE_LAYERS`), and lint enforces them: shared code, then sound, analysis and storage, then notes, arranging and selection, then the project and its export, then timeline, picture and agent, then the pages with the workstation. A feature may use its own layer and those below. If something is needed from above, move what both need down, or pass it in. Do not add an exception. Tests are free to combine features.
 - **A fallback says that it was taken,** in the console, and to the user where it changes what they can do.
 
+What the interface rests on (the owner, 2026-12-29):
+
+- **The same kind of element looks, behaves and is placed the same everywhere.** It is one shared component, configured in one place: `BottomSheet` for panels, `ui/slider` for sliders, `ui/sonner` for messages. If one place needs something different, change it for all or leave it.
+- **Interactive elements are native HTML or from a library, whenever reasonably practical.** They sit behind our own wrapper in `shared/ui/`, so that the base can be replaced.
+
 How state is kept:
 
 - **Signal ownership.** Every signal has exactly one owning service or module. Only the owner writes to it. Signals are private (one exception: `TrackService.getSignals()` hands out the writable per-track signals, which `useChannelControls` and `useEffectControls` write for live feedback, and `useTrackControlsSync` after undo/redo); consumers use one of two channels:

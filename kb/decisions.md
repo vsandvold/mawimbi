@@ -4,6 +4,19 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-29 — The mix is at the top of what one swipes through
+
+**Decision (the owner):** Right of the beam, the whole mix is at the top, then the oldest track, and the newest is at the bottom. The lower button goes on from the mix to the first track, as a finger that moves up does. The swipe itself did not change.
+**Good to know:** The mixer lists the tracks the other way round, newest first.
+**Low screens:** The song strip ends at the beam where the screen is up to 600 px high, because the buttons need the space right of it.
+**Source:** Owner in the project chat, 2026-12-29.
+
+## 2026-12-29 — All messages are the same
+
+**Decision (the owner):** Every message shows at the bottom, near what one touches, has a close button and can be swiped away to either side. This is set once, in `shared/ui/sonner.tsx`. Covering something there is fine, because a message closes by itself after 4 s.
+**Exceptions:** A warning that must be read stays until it is closed (`isLasting`), and a message about work in progress until the work is done. Sonner gives the latter neither a close button nor a swipe.
+**Source:** Owner in the project chat, 2026-12-29.
+
 ## 2026-12-29 — A pinch settles on the whole selected part
 
 **Decision (the owner):** With Edit or Effects open, the zoom snaps to show the entire selected part once a pinch ends. Before, it stayed where the fingers left it (spec 014, decision 2). Without a panel, it still does.
@@ -41,8 +54,8 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 ## 2026-12-29 — Every panel has the same header, and nothing but it
 
-**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a short screen, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.
-**Why:** The owner asked for each of these. Messages about a drawer show at the top (`isAtTop`), because at the bottom they would cover the sliders. While recording, the header's buttons are disabled instead of gone, so that it looks the same everywhere.
+**Decision:** All panels are `shared/bottomSheet/BottomSheet`, whose header is the title, undo, redo and close. It takes a string and no other content. All have the heights that Mixer and Lyrics had (280 px, 160 px on a screen up to 480 px high, up to 85 % of the screen), so a panel has no height of its own any more. What is selected in Edit and Effects stands in the timeline, beside the transport buttons (`EditStatus`, through a slot in `ToolbarBottomSheet`). The track is named only by its icon and colour. A slider that cannot be used stays, disabled, and says why in a message when one tries to drag it.
+**Why:** The owner asked for each of these. All messages show at the bottom, also those about a slider there (owner, 2026-12-29 23:51 UTC). While recording, the header's buttons are disabled instead of gone, so that it looks the same everywhere.
 **Source:** Owner in the project chat, 2026-12-29.
 
 ## 2026-12-29 — Edit and Effects are two panels, and the mix comes first

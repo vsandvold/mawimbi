@@ -144,7 +144,7 @@ test.describe('The whole mix', () => {
     await dragEffect(page, 'Echo', 50);
     const echo = await readEffect(page, 'Echo');
 
-    await stepTrack(page, 'up');
+    await stepTrack(page, 'down');
     expect(await readEffect(page, 'Echo')).toBe(0);
     await goToMix(page);
     expect(await readEffect(page, 'Echo')).toBe(echo);

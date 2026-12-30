@@ -95,7 +95,8 @@ test.describe('When storage is full', () => {
     await expect(messages(page, 'success')).toHaveCount(0);
     await expect(messages(page, 'loading')).toHaveCount(0);
 
-    await page.getByTitle('Play').click();
+    // Until it is closed, the warning is over the button.
+    await page.keyboard.press('Space');
     await expect
       .poll(() => getOutputLevel(page, TONE_HZ), { timeout: 10_000 })
       .toBeGreaterThan(AUDIBLE);

@@ -535,14 +535,14 @@ test.describe('changing tracks right of the beam', () => {
     await swipeTimeline(page, -0.4 * height, { side: 'left' });
     await expectTrackInFocus(page, MELODY);
 
-    await stepTrack(page, 'down');
+    await stepTrack(page, 'up');
     await expectTrackInFocus(page, PAD);
-    await stepTrack(page, 'down');
+    await stepTrack(page, 'up');
     await expectTrackInFocus(page, 'mix');
-    await expect(page.getByTitle('Track below')).toBeDisabled();
-    await stepTrack(page, 'up');
+    await expect(page.getByTitle('Track above')).toBeDisabled();
+    await stepTrack(page, 'down');
     await expectTrackInFocus(page, PAD);
-    await stepTrack(page, 'up');
+    await stepTrack(page, 'down');
     await expectTrackInFocus(page, MELODY);
     expect(await getEngineTime(page)).toBe(time);
     expect(await isPlaying(page)).toBe(false);
