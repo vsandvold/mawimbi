@@ -1,9 +1,30 @@
 .home {
+  --header: white;
+  --header-text: hsl(0 0% 7%);
+  --header-glow: white;
+  --header-button: rgba(255, 255, 255, 0.88);
+  --header-shade: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.45) 0%,
+    transparent 60%
+  );
   flex: 1;
   display: flex;
   flex-direction: column;
   position: relative;
-  background: black;
+  background: var(--header);
+}
+
+.dark .home {
+  --header: black;
+  --header-text: white;
+  --header-glow: rgba(255, 255, 255, 0.5);
+  --header-button: rgba(0, 0, 0, 0.25);
+  --header-shade: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.8) 0%,
+    transparent 55%
+  );
 }
 
 .home::before {
@@ -14,7 +35,7 @@
   right: 0;
   height: 300px;
   background:
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.8) 0%, transparent 55%),
+    var(--header-shade),
     linear-gradient(
       to right,
       hsl(0, 100%, 55%),
@@ -67,16 +88,16 @@
 
 .home__header-actions [data-slot='button'] {
   border-radius: 50%;
-  background-color: rgba(0, 0, 0, 0.25);
-  color: white;
+  background-color: var(--header-button);
+  color: var(--header-text);
 }
 
 .home__title {
   font-size: 28px;
   font-weight: 700;
-  color: white;
+  color: var(--header-text);
   margin: 0;
-  text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+  text-shadow: 0 0 20px var(--header-glow);
 }
 
 .home__body {
@@ -94,6 +115,7 @@
   display: flex;
   flex-direction: column;
   background-color: var(--card);
+  box-shadow: var(--lift);
   border-radius: 24px 24px 0 0;
 }
 

@@ -149,12 +149,14 @@ What the interface rests on (the owner, 2026-12-29):
 How colour is used, so that both themes can be read (the owner asked for these rules on 2026-12-30; why: `kb/decisions.md`):
 
 - **Design and check every change in both themes.** `e2e/themes.spec.ts` measures the contrast on every page and panel: 4.5 for text, 3 for icons and for what is filled in a slider, 1.4 for the part that is not. A new page, panel or state gets a line there.
-- **Take colours from the variables in `index.css`,** which has one set for each theme. No fixed colour in a component, except on the picture and on the header of the home page, which are dark in both themes. Something new gets its variable in both sets.
+- **Take colours from the variables in `index.css`,** which has one set for each theme. No fixed colour in a component. What lies on the picture takes the `--picture` variables. Something new gets its variable in both sets.
+- **The picture is the same in both themes** (the owner, 2026-12-30). The renderer works it out once, as light, and only the last lines of its shader turn that into ink on paper. Never ask for the theme anywhere before that. What does differ is in `stringmode/stagePalette.ts`. A test compares the two pictures.
 - **From back to front:** the page (`--background`), panels, menus and dialogs (`--surface`, `--popover`: white, or nearly black), and on them what can be pressed (`--secondary`) or is a row (`--row`). Each has to be told from the one behind it.
 - **The empty part of a slider or meter is `--rail`,** never `--muted`.
 - **Red has two variables.** `--destructive` is a ground for white text, `--error` is for red text and icons. One red cannot do both in both themes. `--warning` is for yellow text.
 - **On a track's colour, black or white is chosen by that colour** (`inkOn` in `shared/ink.ts`), never by the theme or the volume alone. Tracks are bright yellow as well as deep blue.
 - **Text in a track's colour needs a ground of its own:** near-black or white, whichever `inkOn` says, with a border in the same colour, as the current word of the lyrics has. Without text, as a dot or a filled row, the colour stands alone.
+- **White on white is lifted by `--lift`,** a shadow that the dark theme does not need.
 - **What lies over anything, such as the count-in, brings its own ground.**
 - **`dark:` in Tailwind means the theme of the app** (`@custom-variant` in `index.css`), not that of the phone. Prefer a variable.
 - **The theme is set before the first paint,** in `index.html`, by the same rule as in `useTheme.tsx`. Change both.

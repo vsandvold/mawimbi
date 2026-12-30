@@ -7,6 +7,7 @@ import {
 } from './flowLine';
 import { type FlowParams } from './flowParams';
 import { type FlowLayer } from './flowRenderer';
+import { type StagePalette } from './stagePalette';
 
 type Sound = Pick<FlowLayer, 'line' | 'startTime' | 'gain' | 'kind'>;
 type Size = { width: number; height: number };
@@ -103,6 +104,7 @@ export function* paintOverview(
   layers: readonly FlowLayer[],
   totalTime: number,
   look: Look,
+  { strip, isPaper }: StagePalette,
 ): Generator<void> {
   const { width, height } = context.canvas;
   if (totalTime <= 0 || width === 0) return;
@@ -116,12 +118,12 @@ export function* paintOverview(
     light.forEach((value, i) => (pixels.data[i * 4 + 3] = 255 * value));
     stencil.putImageData(pixels, 0, 0);
     stencil.globalCompositeOperation = 'source-in';
-    stencil.fillStyle = `oklch(0.8 0.17 ${layer.hue})`;
+    stencil.fillStyle = `oklch(${strip.lightness} ${strip.chroma} ${layer.hue})`;
     stencil.fillRect(0, 0, width, height);
     stencil.globalCompositeOperation = 'source-over';
     context.globalAlpha = layer.opacity;
-    // Light adds up, as on the stage.
-    context.globalCompositeOperation = 'screen';
+    // Light adds up, and ink takes it away, as on the stage.
+    context.globalCompositeOperation = isPaper ? 'multiply' : 'screen';
     context.drawImage(canvas, 0, 0);
     yield;
   }

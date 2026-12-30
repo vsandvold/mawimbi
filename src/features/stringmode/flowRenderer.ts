@@ -9,6 +9,10 @@
 // length of the song. Each frame sends uniforms and draws once. The picture is
 // a pure function of (features, T, params): no state survives a frame, so seek,
 // scrub and dropped frames are safe.
+//
+// Both themes show the same picture. It is worked out as light, and only the
+// last lines of the fragment shader turn that into ink on paper. Whatever
+// changes the picture belongs above them, so that it changes in both.
 
 import { beatLight } from './beatLight';
 import {
@@ -20,6 +24,7 @@ import {
   smoothstep,
 } from './flowLine';
 import { type FlowParams, historyOf } from './flowParams';
+import { type Rgb, type StagePalette } from './stagePalette';
 
 export type FlowLayer = {
   line: FlowLine;
@@ -104,6 +109,7 @@ flat out float vKind;
 out float vThread;
 out vec3 vColor;
 out vec3 vCore;
+out vec3 vInk;              // colour of the track on paper
 
 const float LOW = ${AXIS_LOW_MIDI}.0, HIGH = ${AXIS_HIGH_MIDI}.0;
 
@@ -256,6 +262,9 @@ void finish(float kind, float sharp, float loud, float focus, vec2 timbre) {
   vTimbre = timbre;
   // Lightness = sharpness. Chroma = loudness. Hue = who.
   float light = mix(uTone.x, uTone.y, smoothstep(0.05, 0.95, sharp));
+  // Yellow is only yellow while it is light.
+  float yellow = (aTrack.x - 105.0) / 32.0;
+  vInk = kind > 4.5 ? vec3(0.4) : oklch(0.52 + 0.2 * light + 0.12 * exp(-yellow * yellow), 0.27, aTrack.x);
   float chroma = uTone.z * mix(0.45, 1.0, sqrt(loud));
   float burn = focus * uTone.w * sqrt(loud);
   vColor = oklch(light, chroma, aTrack.x);
@@ -415,10 +424,11 @@ precision highp float;
 uniform vec3 uTexture; // beam, surface, edge
 uniform vec4 uFill;   // body, contour, haze, grain
 uniform vec3 uLight;  // glow, flare, weld
+uniform float uPaper; // 1 in the light theme
 uniform float uBeat;  // light of the beat, at the beam only
 uniform float uScale, uHeight, uPitch, uClock; // texture px, texture steps
 in vec3 vPosition; in vec4 vSound; in vec2 vTimbre;
-in vec4 vFade; flat in float vKind; in float vThread; in vec3 vColor; in vec3 vCore;
+in vec4 vFade; flat in float vKind; in float vThread; in vec3 vColor; in vec3 vCore; in vec3 vInk;
 out vec4 color;
 
 // Integer hash: the same on every GPU, with no stripes at large values.
@@ -546,6 +556,16 @@ void main() {
     light *= mix(0.6, 1.0, vFade.w) * mix(0.18, 1.0, min(energy, 1.6)) * seen * (1.0 + 0.55 * focus * loud);
     light = max(light, thread * vThread);
   }
+  light = clamp(light, 0.0, 1.0);
+  if (uPaper > 0.5) {
+    // As strong as the light is, there is ink. The curve keeps a ribbon as wide
+    // to the eye as in the dark (themes.spec.ts measures it). Where the light turns white, the
+    // ink is deeper: at the beam, in a brilliant core, on what is selected.
+    float strong = max(light.r, max(light.g, light.b));
+    float white = min(light.r, min(light.g, light.b)) / max(strong, 1e-4);
+    vec3 pigment = max(mix(vInk, vInk * vInk, white), vec3(0.015));
+    light = 1.0 - pow(pigment, vec3(pow(strong, 1.6)));
+  }
   float dither = (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   color = vec4(clamp(light + dither, 0.0, 1.0), 1.0);
 }`;
@@ -566,19 +586,16 @@ export type FlowRenderer = {
     beats: readonly number[],
     selection: FlowSelection | null,
     backdrop: Backdrop | null,
+    palette: StagePalette,
   ): void;
   dispose(): void;
 };
 
-export type Rgb = [number, number, number];
-/** Each part 0 to 1. */
 export type Backdrop = {
   /** Left of the beam, and right of it. */
   left: Rgb;
   right: Rgb;
 };
-/** The background without a tint. */
-export const DARK: Readonly<Rgb> = [0.027, 0.03, 0.043];
 
 export function createFlowRenderer(
   canvas: HTMLCanvasElement,
@@ -775,7 +792,7 @@ export function createFlowRenderer(
     refresh(layer) {
       loaded.fill(-1, firstRows[layer], firstRows[layer + 1]);
     },
-    render(T, p, view, beats, selection, backdrop) {
+    render(T, p, view, beats, selection, backdrop, palette) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);
       if (canvas.width !== width || canvas.height !== height) {
@@ -783,7 +800,7 @@ export function createFlowRenderer(
         canvas.height = height;
       }
       gl.viewport(0, 0, width, height);
-      clearTo(backdrop?.left ?? DARK);
+      clearTo(backdrop?.left ?? palette.ground);
       if (backdrop) {
         const beam = Math.round(p.now * width);
         gl.enable(gl.SCISSOR_TEST);
@@ -792,8 +809,9 @@ export function createFlowRenderer(
         gl.disable(gl.SCISSOR_TEST);
       }
       gl.enable(gl.BLEND);
-      // Screen: 1 - (1 - a)(1 - b). Light adds and cannot overflow.
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+      // Screen: 1 - (1 - a)(1 - b). Light adds and cannot overflow. Ink is the
+      // same without the light: each lets through what the others have left.
+      gl.blendFunc(palette.isPaper ? gl.ZERO : gl.ONE, gl.ONE_MINUS_SRC_COLOR);
       gl.activeTexture(gl.TEXTURE0);
 
       if (count > 0) {
@@ -839,6 +857,7 @@ export function createFlowRenderer(
         );
         gl.uniform3f(at.uPast, p.lookingBack, level, p.lookingBack * perColumn);
         gl.uniform1f(at.uWire, p.wire);
+        gl.uniform1f(at.uPaper, palette.isPaper ? 1 : 0);
         gl.uniform4f(at.uMotion, p.damping, p.dispersion, p.pulse, p.focus);
         gl.uniform4f(
           at.uPlace,

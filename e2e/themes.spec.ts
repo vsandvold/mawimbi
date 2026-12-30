@@ -8,7 +8,14 @@ import {
 } from './fixtures';
 import { findLowContrast } from './helpers/contrast';
 import { seedProject } from './helpers/seedProject';
-import { expectTracks } from './helpers/stringMode';
+import {
+  expectTracks,
+  passFrames,
+  seekAndDraw,
+  waitForRibbons,
+} from './helpers/stringMode';
+import { perceptsOf } from './helpers/percepts';
+import { seedSong } from './helpers/seedSong';
 
 type Theme = 'light' | 'dark';
 const THEMES: Theme[] = ['light', 'dark'];
@@ -182,4 +189,116 @@ test('the count-in is above the panel, on a ground of its own', async ({
   const overlay = (await page.locator('.count-in').boundingBox())!;
   const panel = (await page.locator('.bottom-sheet').boundingBox())!;
   expect(overlay.y + overlay.height).toBeLessThanOrEqual(panel.y + 1);
+});
+
+/** A mark that one sees at a glance, as a part of the strongest. */
+const VISIBLE = 0.25;
+
+/**
+ * How far each pixel is from the ground, as the eye sees it (OKLab). 1 is the
+ * strongest in the picture, because white leaves less room for it than black.
+ */
+async function readMarks(page: Page): Promise<number[]> {
+  await passFrames(page, 3);
+  return page.locator('.string-mode__canvas').evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    const { width, height } = canvas;
+    const copy = new OffscreenCanvas(width, height).getContext('2d')!;
+    copy.drawImage(canvas, 0, 0);
+    const { data } = copy.getImageData(0, 0, width, height);
+    const linear = Array.from({ length: 256 }, (_, value) =>
+      value <= 10
+        ? value / 255 / 12.92
+        : ((value / 255 + 0.055) / 1.055) ** 2.4,
+    );
+    const toLab = (r: number, g: number, b: number) => {
+      const [x, y, z] = [linear[r], linear[g], linear[b]];
+      const l = Math.cbrt(
+        0.4122214708 * x + 0.5363325363 * y + 0.0514459929 * z,
+      );
+      const m = Math.cbrt(
+        0.2119034982 * x + 0.6806995451 * y + 0.1073969566 * z,
+      );
+      const n = Math.cbrt(
+        0.0883024619 * x + 0.2817188376 * y + 0.6299787005 * z,
+      );
+      return [
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * n,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * n,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * n,
+      ];
+    };
+    const ground = data[0] > 127 ? toLab(252, 252, 251) : toLab(7, 8, 11);
+    const marks: number[] = [];
+    for (let i = 0; i < data.length; i += 4) {
+      const lab = toLab(data[i], data[i + 1], data[i + 2]);
+      marks.push(Math.hypot(...lab.map((part, k) => part - ground[k])));
+    }
+    const strongest = marks.reduce((a, b) => Math.max(a, b), 0);
+    return marks.map((mark) => mark / strongest);
+  });
+}
+
+function correlation(a: number[], b: number[]): number {
+  const mean = (values: number[]) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const [middleA, middleB] = [mean(a), mean(b)];
+  let both = 0;
+  let squaresA = 0;
+  let squaresB = 0;
+  a.forEach((value, i) => {
+    both += (value - middleA) * (b[i] - middleB);
+    squaresA += (value - middleA) ** 2;
+    squaresB += (b[i] - middleB) ** 2;
+  });
+  return both / Math.sqrt(squaresA * squaresB);
+}
+
+test('the picture is the same in both themes, and follows the phone', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('mawimbi-theme', 'system'),
+  );
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await seedSong(page, 'song', [
+    {
+      percepts: perceptsOf(12, (time) => ({
+        midi: 60 + 6 * Math.sin(3 * time),
+        sharpness: 0.3,
+      })),
+    },
+    {
+      percepts: perceptsOf(12, (time) => ({
+        midi: time % 2 < 1 ? 74 : 79,
+        sharpness: 0.7,
+      })),
+    },
+  ]);
+  await page.goto('/project/song');
+  await waitForRibbons(page, 2);
+
+  for (const time of [2.1, 5.05, 8.7]) {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await seekAndDraw(page, time);
+    await expect(page.locator('.string-mode')).toHaveCSS(
+      'background-color',
+      'rgb(7, 8, 11)',
+    );
+    const dark = await readMarks(page);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('.string-mode')).toHaveCSS(
+      'background-color',
+      'rgb(252, 252, 251)',
+    );
+    const paper = await readMarks(page);
+
+    expect(paper.length).toBe(dark.length);
+    expect(correlation(dark, paper)).toBeGreaterThan(0.97);
+    const seen = (marks: number[]) =>
+      marks.filter((mark) => mark > VISIBLE).length;
+    expect(seen(dark)).toBeGreaterThan(1000);
+    expect(seen(paper) / seen(dark)).toBeGreaterThan(0.85);
+    expect(seen(paper) / seen(dark)).toBeLessThan(1.15);
+  }
 });

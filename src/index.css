@@ -80,6 +80,15 @@
    */
   --screen-bottom: env(safe-area-inset-bottom, 0px);
   --success: #52c41a;
+  /* The picture and what lies on it. Its own colours are in `stagePalette.ts`. */
+  --picture: #fcfcfb;
+  --picture-text: rgba(0, 0, 0, 0.72);
+  --picture-strong: hsl(0 0% 7%);
+  --picture-shade: rgba(0, 0, 0, 0.08);
+  --picture-cover: rgba(255, 255, 255, 0.85);
+  --picture-track: 0.5 0.2; /* OKLCH, without the hue */
+  /* White on white needs a shadow to be seen as lying above it. */
+  --lift: 0 0 14px rgba(0, 0, 0, 0.12);
   --error: hsl(0 72% 45%);
   --warning: hsl(32 95% 33%);
   --surface: hsl(0 0% 100%);
@@ -113,6 +122,13 @@
   --input: hsl(0 0% 15%);
   --ring: hsl(0 0% 83.1%);
   --success: #52c41a;
+  --picture: #07080b;
+  --picture-text: rgba(255, 255, 255, 0.8);
+  --picture-strong: white;
+  --picture-shade: rgba(255, 255, 255, 0.14);
+  --picture-cover: rgba(7, 8, 11, 0.78);
+  --picture-track: 0.8 0.17;
+  --lift: none;
   --error: #ff6b6d;
   --warning: #faad14;
   --surface: hsl(0 0% 8%);
@@ -207,6 +223,7 @@ body {
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
+  box-shadow: var(--lift);
 }
 
 .floating-button-group [data-slot='button'] {

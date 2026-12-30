@@ -209,7 +209,7 @@ Scroll-driven animations run off the main thread only while the _user_ scrolls. 
 
 Hue = track. Lightness = sharpness (perceived brightness of the sound). Chroma = loudness. This closes 009's open question 11: high notes already sound sharper, so pitch still brightens the ribbon without its own claim on the channel. Out-of-gamut colours lose chroma, never lightness. Tracks blend with `screen`, so light adds and cannot overflow.
 
-**The stage is always dark,** in the light theme too, because `screen` needs a dark ground. Only the canvas is exempt: the toolbar, drawers and dialogs around it follow the theme. `kb/product.md` records the exception.
+_(Superseded 2026-12-30: in the light theme the stage is white, see `kb/decisions.md`.)_ **The stage is always dark,** in the light theme too, because `screen` needs a dark ground. Only the canvas is exempt: the toolbar, drawers and dialogs around it follow the theme. `kb/product.md` records the exception.
 
 Hue alone is not a safe identity cue. With lightness given to timbre, today's five hues are 0.040 apart in OKLab at worst (green/yellow, deuteranopia), and the best possible five reach only 0.057. Changing the palette does not solve it. Identity must also come from pitch position, from focusing a track (mixer focus and edit mode) and from lanes. A tap on the stage never focuses: it plays and pauses.
 

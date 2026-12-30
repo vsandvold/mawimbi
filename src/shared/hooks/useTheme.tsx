@@ -13,9 +13,13 @@ export type Theme = 'light' | 'dark' | 'system';
 type ThemeContextValue = {
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  isDark: boolean;
 };
 
 const STORAGE_KEY = 'mawimbi-theme';
+/** Of the phone's status bar, above the page. */
+const DARK_BAR = '#000000';
+const LIGHT_BAR = '#ffffff';
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -39,6 +43,9 @@ function applyTheme(theme: Theme) {
   } else {
     document.documentElement.classList.remove('dark');
   }
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', isDark ? DARK_BAR : LIGHT_BAR);
 }
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
@@ -65,12 +72,17 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [systemPrefersDark]);
 
+  const isDark = theme === 'dark' || (theme === 'system' && systemPrefersDark);
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, isDark }}>
       {children}
     </ThemeContext.Provider>
   );
 };
+
+/** What is shown, whoever chose it. Without a provider, it is the default. */
+export const useIsDark = (): boolean =>
+  useContext(ThemeContext)?.isDark ?? true;
 
 export const useTheme = (): ThemeContextValue => {
   const context = useContext(ThemeContext);

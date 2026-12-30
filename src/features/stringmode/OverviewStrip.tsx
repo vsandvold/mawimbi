@@ -72,7 +72,13 @@ const OverviewStrip = (props: OverviewStripProps) => {
         const context = canvasToCome.getContext('2d');
         const layers = scene.getLayersAtRest();
         painting = context
-          ? paintOverview(context, layers, totalTime, STRING_MODE)
+          ? paintOverview(
+              context,
+              layers,
+              totalTime,
+              STRING_MODE,
+              scene.palette,
+            )
           : null;
       }
       const startedAt = performance.now();

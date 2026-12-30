@@ -64,7 +64,7 @@ const TrackSwitcher = ({
       style={{
         ...style,
         left: `${100 * STRING_MODE.now}%`,
-        color: track && `oklch(0.8 0.17 ${trackHue(track.color)})`,
+        color: track && `oklch(var(--picture-track) ${trackHue(track.color)})`,
       }}
     >
       <Button

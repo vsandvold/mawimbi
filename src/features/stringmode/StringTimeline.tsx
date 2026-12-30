@@ -10,6 +10,7 @@ import {
   useRef,
 } from 'react';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
+import { useIsDark } from '../../shared/hooks/useTheme';
 import { useDragScroll } from '../timeline/useDragScroll';
 import { useTimelineZoom } from '../timeline/useTimelineZoom';
 import { usePlaybackService } from '../playback/usePlaybackService';
@@ -40,6 +41,7 @@ import LiftedPart, { type LiftedPartHandle } from './LiftedPart';
 import LiveTrack from './LiveTrack';
 import OverviewStrip from './OverviewStrip';
 import RemovedNote from './RemovedNote';
+import { DARK_STAGE, PAPER_STAGE } from './stagePalette';
 import StringStage from './StringStage';
 import StringTrack from './StringTrack';
 import TrackSwitcher from './TrackSwitcher';
@@ -90,6 +92,11 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const isReduced = useMediaQuery(REDUCED_MOTION_QUERY);
     const engine = useFlowEngine();
     useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
+    const isDark = useIsDark();
+    useLayoutEffect(
+      () => engine.scene.setPalette(isDark ? DARK_STAGE : PAPER_STAGE),
+      [engine, isDark],
+    );
     // One object until one of them changes: the stage compares by reference.
     const params = useMemo(
       () => getZoomedParams(pixelsPerSecond, isReduced),

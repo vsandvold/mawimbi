@@ -68,8 +68,9 @@ const phantom = (page: Page) => page.locator('.scrubber__phantom');
 const playButton = (page: Page) => page.getByTitle('Play');
 const pauseButton = (page: Page) => page.getByTitle('Pause');
 const drawnTime = async (page: Page) => (await readStage(page)).time;
+/** Rounded, because a fade that is over can end at 0.9000000000000001. */
 const opacities = async (page: Page) =>
-  (await readTracks(page)).map(({ opacity }) => opacity);
+  (await readTracks(page)).map(({ opacity }) => Number(opacity.toFixed(6)));
 
 async function openWith(page: Page, ...files: string[]): Promise<void> {
   await page.goto(STRING_PROJECT);

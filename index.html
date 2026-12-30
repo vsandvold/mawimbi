@@ -20,6 +20,9 @@
           (theme === 'system' &&
             !matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', !isLight);
+        document.querySelector('meta[name="theme-color"]').content = isLight
+          ? '#ffffff'
+          : '#000000';
       } catch {
         // Without storage it stays dark.
       }

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 /**
  * What can hardly be told from the ground it is on, as "ratio kind text". Reads
  * the colours that the browser worked out, so it knows nothing of pixels: what
- * lies on the picture is compared with the picture's own dark.
+ * lies on the picture is compared with the picture's own ground.
  *
  * What cannot be used is left out, as in WCAG 2.
  */
@@ -11,7 +11,6 @@ export function findLowContrast(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     type Rgba = [number, number, number, number];
     const MIN = { text: 4.5, icon: 3, slider: 3, rail: 1.4, button: 1.15 };
-    const PICTURE: Rgba = [7, 8, 11, 1];
     const ON_PICTURE = '.string-mode, .edit-status, .zoom-controls';
     const OFF = ':disabled, [data-disabled], [aria-disabled="true"], [inert]';
     const FILLED = ['default', 'destructive', 'secondary'];
@@ -32,6 +31,9 @@ export function findLowContrast(page: Page): Promise<string[]> {
       const mix = (i: number) => top[i] * top[3] + ground[i] * (1 - top[3]);
       return [mix(0), mix(1), mix(2), 1];
     };
+    const picture = read(
+      getComputedStyle(document.documentElement).getPropertyValue('--picture'),
+    );
     const luminance = (color: Rgba) => {
       const [r, g, b] = color.map((channel) => {
         const c = channel / 255;
@@ -43,7 +45,7 @@ export function findLowContrast(page: Page): Promise<string[]> {
       if (!element) return [255, 255, 255, 1];
       const own = read(getComputedStyle(element).backgroundColor);
       if (own[3] === 1) return own;
-      if (element.matches(ON_PICTURE)) return over(own, PICTURE);
+      if (element.matches(ON_PICTURE)) return over(own, picture);
       return over(own, groundOf(element.parentElement));
     };
     const contrast = (color: string, ground: Rgba) => {

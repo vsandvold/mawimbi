@@ -109,8 +109,16 @@ export class FlowStage {
     const time = this.options.getTime();
     const params = this.options.getParams();
     this.syncLayers(this.renderer);
-    const { beats, selection, backdrop } = this.options.scene;
-    this.renderer.render(time, params, this.view, beats, selection, backdrop);
+    const { beats, selection, backdrop, palette } = this.options.scene;
+    this.renderer.render(
+      time,
+      params,
+      this.view,
+      beats,
+      selection,
+      backdrop,
+      palette,
+    );
     this.last.time = time;
     this.lastParams = params;
     this.isStale = false;
