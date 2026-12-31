@@ -363,13 +363,18 @@ test.describe('in a project', () => {
   });
 
   test('undo, redo and a reload each sound right', async ({ page }) => {
-    test.setTimeout(60_000);
+    // 21 s on a free machine, and three times that on a slow one.
+    test.setTimeout(120_000);
     await openProject(page, LONG_TONE);
     await setPitch(page, 1);
     await setPitch(page, 4);
     await play(page);
     await expectOnly(page, 4, [0, 1, 4]);
 
+    // Open for all of them: opening and closing it for each took most of the
+    // test, which then ran out of time on a slow machine.
+    await page.getByTitle('Recording', { exact: true }).click();
+    await page.locator('.bottom-sheet').waitFor();
     await undo(page);
     await expectOnly(page, 1, [0, 1, 4]);
     await undo(page);
