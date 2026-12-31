@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAudioService } from '../audio/useAudioService';
 import { useClassificationService } from '../classification/useClassificationService';
+import { useVocalTracks } from '../classification/useVocalTracks';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { planCountIn } from '../rhythm/planCountIn';
@@ -247,6 +248,23 @@ export const useClassificationSync = (tracks: Track[]) => {
     }
     // dispatch is stable across renders
   });
+};
+
+/** Lyrics are found as soon as a track is known to be vocal. */
+export const useAutomaticLyrics = (tracks: Track[]) => {
+  const { trackService, transcriptionService } = useAudioService();
+  const vocalTracks = useVocalTracks(tracks);
+
+  useEffect(() => {
+    for (const { trackId } of vocalTracks) {
+      // After a failure, the user decides (`Retry` in the lyrics).
+      if (transcriptionService.getTranscriptionState(trackId) !== 'idle')
+        continue;
+      const audioBuffer = trackService.retrieveAudioBuffer(trackId);
+      if (audioBuffer)
+        void transcriptionService.transcribe(trackId, audioBuffer);
+    }
+  }, [vocalTracks, trackService, transcriptionService]);
 };
 
 // Copies each track's rhythm-analysis tempo scalars onto its track record

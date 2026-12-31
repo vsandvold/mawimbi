@@ -1,37 +1,24 @@
-import {
-  Fragment,
-  memo,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { Toolbar } from 'radix-ui';
-import { arrangeLyrics } from '../arrange/arrangeTimes';
-import { useClassificationService } from '../classification/useClassificationService';
-import { resolveInstrument } from '../classification/resolveInstrument';
-import { usePlaybackService } from '../playback/usePlaybackService';
-import { useClips } from '../tracks/useClips';
+import { interleaveLyrics, type SungLine } from '../arrange/interleaveLyrics';
+import { useVocalTracks } from '../classification/useVocalTracks';
+import { usePlaybackPosition } from '../playback/usePlaybackPosition';
+import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
-import { useTranscriptionService } from '../transcription/useTranscriptionService';
-import { type Track, type TrackId } from '../tracks/types';
-import type {
-  TranscriptionSegment,
-  TranscriptionWord,
-} from '../transcription/types';
 import type { TranscriptionState } from '../transcription/TranscriptionService';
-import type { TrackColor } from '../tracks/types';
-import { inkOn } from '../../shared/ink';
-import { Button } from '../../shared/ui/button';
-import { Progress } from '../../shared/ui/progress';
+import type { TranscriptionWord } from '../transcription/types';
+import { useTranscriptionService } from '../transcription/useTranscriptionService';
 import BottomSheet, {
   type HistoryControls,
 } from '../../shared/bottomSheet/BottomSheet';
+import { inkOn } from '../../shared/ink';
+import { Button } from '../../shared/ui/button';
+import { Progress } from '../../shared/ui/progress';
 import './LyricsBottomSheet.css';
 
-const VOCALS_LABEL = 'vocals';
+/** Without anybody singing. A verse ends there, and a gap shows it. */
+const VERSE_PAUSE_S = 1;
 
 type LyricsBottomSheetProps = {
   isOpen: boolean;
@@ -43,383 +30,255 @@ type LyricsBottomSheetProps = {
 };
 
 const LyricsBottomSheet = ({
-  isOpen,
-  onOpenChange,
-  onHeightChange,
-  history,
   onSeekTo,
   tracks,
-}: LyricsBottomSheetProps) => {
-  const classification = useClassificationService();
-  const playback = usePlaybackService();
-  const trackService = useTrackService();
-  const transcription = useTranscriptionService();
-  const vocalTracks = tracks.filter(
-    (track) =>
-      resolveInstrument(
-        track,
-        classification.getClassification(track.trackId),
-      ) === VOCALS_LABEL,
-  );
-  const vocalTrackIds = vocalTracks.map((track) => track.trackId).join(',');
+  ...sheetProps
+}: LyricsBottomSheetProps) => (
+  <BottomSheet title="Lyrics" {...sheetProps}>
+    <Lyrics tracks={tracks} onSeekTo={onSeekTo} />
+  </BottomSheet>
+);
 
-  const handleTranscribe = useCallback(
-    (trackId: TrackId) => {
-      const audioBuffer = trackService.retrieveAudioBuffer(trackId);
-      if (!audioBuffer) return;
-      // Fire-and-forget — state is tracked via signals
-      transcription.transcribe(trackId, audioBuffer);
-    },
-    // trackService and transcription are stable refs from context
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+type LyricsProps = Pick<LyricsBottomSheetProps, 'onSeekTo' | 'tracks'>;
 
-  // Load cached transcriptions from IndexedDB for the tracks on screen.
-  //
-  // Keyed on which tracks are vocal, not just on `isOpen`: a track becomes
-  // vocal the moment its classification lands, which on a fresh load routinely
-  // happens *after* the sheet was opened. Loading only on open left those
-  // tracks showing a Transcribe button with their persisted lyrics still in
-  // IndexedDB. `vocalTrackIds` is a joined string so the dep is stable across
-  // the renders where the set hasn't changed.
-  useEffect(() => {
-    if (!isOpen) return;
-    for (const track of vocalTracks) {
-      if (transcription.getTranscriptionState(track.trackId) === 'idle') {
-        transcription.loadCachedTranscription(track.trackId);
-      }
-    }
-    // vocalTracks is derived from vocalTrackIds; transcription is a stable ref
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, vocalTrackIds]);
-
-  return (
-    <BottomSheet
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      onHeightChange={onHeightChange}
-      title="Lyrics"
-      history={history}
-    >
-      {vocalTracks.length === 0 ? (
-        <p className="lyrics-bottom-sheet__empty">No vocal tracks detected</p>
-      ) : (
-        <ul className="lyrics-bottom-sheet__list">
-          {vocalTracks.map((track) => (
-            <TrackTranscription
-              key={track.trackId}
-              track={track}
-              state={transcription.getTranscriptionState(track.trackId)}
-              segments={transcription.getTranscription(track.trackId)?.segments}
-              downloadProgress={transcription.downloadProgress}
-              transportTime={playback.transportTime}
-              onTranscribe={handleTranscribe}
-              onSeekTo={onSeekTo}
-            />
-          ))}
-        </ul>
-      )}
-    </BottomSheet>
-  );
-};
-
-// --- Per-track transcription row ---
-
-type TrackTranscriptionProps = {
-  track: Track;
-  state: TranscriptionState;
-  segments: TranscriptionSegment[] | undefined;
-  downloadProgress: number | null;
-  transportTime: number;
-  onTranscribe: (trackId: TrackId) => void;
-  onSeekTo: (time: number) => void;
-};
-
-const TrackTranscription = ({
-  track,
-  state,
-  segments,
-  downloadProgress,
-  transportTime,
-  onTranscribe,
-  onSeekTo,
-}: TrackTranscriptionProps) => {
-  const handleClick = useCallback(() => {
-    onTranscribe(track.trackId);
-  }, [onTranscribe, track.trackId]);
-
-  const clips = useClips(track);
+const Lyrics = ({ tracks, onSeekTo }: LyricsProps) => {
+  const { transcriptions, downloadProgress, transcribe } =
+    useTranscriptionService();
+  const { retrieveAudioBuffer } = useTrackService();
+  const vocalTracks = useVocalTracks(tracks);
   const lines = useMemo(
-    () => segments && arrangeLyrics(segments, clips, track.duration),
-    [segments, clips, track.duration],
+    () =>
+      interleaveLyrics(
+        vocalTracks.map((track) => ({
+          track,
+          segments: transcriptions.get(track.trackId)?.result?.segments ?? [],
+        })),
+      ),
+    [vocalTracks, transcriptions],
   );
 
+  if (vocalTracks.length === 0)
+    return (
+      <p className="lyrics-bottom-sheet__empty">No vocal tracks detected</p>
+    );
+
+  const voices = vocalTracks.map((track) => {
+    const { state = 'idle', result } = transcriptions.get(track.trackId) ?? {};
+    const isHeard = lines.some((line) => line.track === track);
+    const hasSpeech = result !== undefined && result.segments.length > 0;
+    return { track, state, isHeard, hasSpeech };
+  });
+  const isTranscribing = voices.some(({ state }) => state === 'transcribing');
+  const retry = ({ trackId }: Track) => {
+    const audioBuffer = retrieveAudioBuffer(trackId);
+    if (audioBuffer) void transcribe(trackId, audioBuffer);
+  };
+
   return (
-    <li className="lyrics-bottom-sheet__item">
-      <div className="lyrics-bottom-sheet__header">
-        <span
-          className="lyrics-bottom-sheet__color"
-          style={{
-            backgroundColor: `rgb(${track.color.r},${track.color.g},${track.color.b})`,
-          }}
-        />
-        <span className="lyrics-bottom-sheet__filename">{track.fileName}</span>
-        <TrackAction state={state} onClick={handleClick} />
-      </div>
-      <TrackContent
-        state={state}
-        hasSpeech={segments !== undefined && segments.length > 0}
+    <>
+      <ul className="lyrics-bottom-sheet__voices">
+        {voices.map((voice) => (
+          <Voice key={voice.track.trackId} {...voice} onRetry={retry} />
+        ))}
+      </ul>
+      {isTranscribing && <TranscriptionProgress download={downloadProgress} />}
+      <Lines
         lines={lines}
-        downloadProgress={downloadProgress}
-        transportTime={transportTime}
-        trackColor={track.color}
+        hasManyVoices={vocalTracks.length > 1}
         onSeekTo={onSeekTo}
       />
-    </li>
+    </>
   );
 };
 
-// --- Action button per state ---
-
-type TrackActionProps = {
+type VoiceProps = {
+  track: Track;
   state: TranscriptionState;
-  onClick: () => void;
+  /** Whether any of its words are in the song. */
+  isHeard: boolean;
+  /** Whether there are any in the recording. */
+  hasSpeech: boolean;
+  onRetry: (track: Track) => void;
 };
 
-const TrackAction = ({ state, onClick }: TrackActionProps) => {
-  if (state === 'transcribing') {
-    return (
+const Voice = ({ track, state, isHeard, hasSpeech, onRetry }: VoiceProps) => (
+  <li className="lyrics-bottom-sheet__voice">
+    <VoiceColor color={track.color} />
+    <span className="lyrics-bottom-sheet__filename">{track.fileName}</span>
+    {state === 'transcribing' && (
       <LoaderCircle
         className="lyrics-bottom-sheet__spinner"
         size={16}
         aria-label="Transcribing"
       />
-    );
-  }
+    )}
+    {state === 'done' && !isHeard && (
+      <span className="lyrics-bottom-sheet__note">
+        {hasSpeech ? 'All words are cut out' : 'No words found'}
+      </span>
+    )}
+    {state === 'error' && (
+      <>
+        <span className="lyrics-bottom-sheet__error">Transcription failed</span>
+        <Button variant="secondary" onClick={() => onRetry(track)}>
+          Retry
+        </Button>
+      </>
+    )}
+  </li>
+);
 
-  if (state === 'error') {
-    return (
-      <Button variant="secondary" onClick={onClick}>
-        Retry
-      </Button>
-    );
-  }
+const VoiceColor = ({
+  color,
+  label,
+}: {
+  color: TrackColor;
+  label?: string;
+}) => (
+  <span
+    className="lyrics-bottom-sheet__color"
+    style={{ backgroundColor: toCss(color) }}
+    role={label && 'img'}
+    aria-label={label}
+  />
+);
 
-  if (state === 'done') {
-    return null;
-  }
+const TranscriptionProgress = ({ download }: { download: number | null }) => (
+  <div className="lyrics-bottom-sheet__status">
+    {download === null ? (
+      'Transcribing…'
+    ) : (
+      <>
+        Downloading model… {download}%
+        <Progress value={download} />
+      </>
+    )}
+  </div>
+);
 
-  // idle
-  return (
-    <Button variant="secondary" onClick={onClick}>
-      Transcribe
-    </Button>
-  );
-};
-
-// --- Content area per state ---
-
-type TrackContentProps = {
-  state: TranscriptionState;
-  /** In the recording, whether or not it is still played. */
-  hasSpeech: boolean;
-  /** What is sung, in seconds of the song. */
-  lines: TranscriptionSegment[] | undefined;
-  downloadProgress: number | null;
-  transportTime: number;
-  trackColor: TrackColor;
+type LinesProps = {
+  lines: readonly SungLine[];
+  hasManyVoices: boolean;
   onSeekTo: (time: number) => void;
 };
 
-const TrackContent = ({
-  state,
-  hasSpeech,
-  lines,
-  downloadProgress,
-  transportTime,
-  trackColor,
-  onSeekTo,
-}: TrackContentProps) => {
-  if (state === 'transcribing') {
-    const showProgress = downloadProgress !== null;
-    return (
-      <div className="lyrics-bottom-sheet__status">
-        {showProgress ? (
-          <>
-            <span className="lyrics-bottom-sheet__status-text">
-              Downloading model… {Math.round(downloadProgress)}%
-            </span>
-            <Progress value={downloadProgress} />
-          </>
-        ) : (
-          <span className="lyrics-bottom-sheet__status-text">
-            Transcribing…
-          </span>
-        )}
-      </div>
-    );
-  }
+const Lines = ({ lines, hasManyVoices, onSeekTo }: LinesProps) => {
+  const currentRef = useRef<HTMLDivElement>(null);
+  const current = usePlaybackPosition(
+    useCallback((time: number) => countBegun(lines, time) - 1, [lines]),
+  );
+  const verseStarts = useMemo(() => findVerseStarts(lines), [lines]);
 
-  if (state === 'error') {
-    return (
-      <p className="lyrics-bottom-sheet__error">
-        Transcription failed. Click Retry to try again.
-      </p>
-    );
-  }
+  useEffect(() => {
+    currentRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  }, [current]);
 
-  if (state === 'done' && lines) {
-    if (lines.length === 0) {
-      return (
-        <p className="lyrics-bottom-sheet__no-speech">
-          {hasSpeech ? 'All words are cut out' : 'No speech detected'}
-        </p>
-      );
-    }
-    return (
-      // One stop for Tab. The arrow keys go from word to word.
-      <Toolbar.Root
-        className="lyrics-bottom-sheet__segments"
-        aria-label="Words"
-      >
-        {lines.map((segment, index) => (
-          <SegmentPhrases
-            key={index}
-            segment={segment}
-            transportTime={transportTime}
-            trackColor={trackColor}
+  if (lines.length === 0) return null;
+  return (
+    // One stop for Tab. The arrow keys go from word to word.
+    <Toolbar.Root className="lyrics-bottom-sheet__lines" aria-label="Words">
+      {lines.map((line, index) => (
+        <div
+          key={index}
+          ref={index === current ? currentRef : undefined}
+          className="lyrics-bottom-sheet__line"
+          data-verse-start={verseStarts.has(index) || undefined}
+        >
+          {hasManyVoices && (
+            <VoiceColor color={line.track.color} label={line.track.fileName} />
+          )}
+          <Line line={line} onSeekTo={onSeekTo} />
+        </div>
+      ))}
+    </Toolbar.Root>
+  );
+};
+
+type LineProps = { line: SungLine; onSeekTo: (time: number) => void };
+
+const Line = memo(({ line, onSeekTo }: LineProps) => {
+  const { words, text, track } = line;
+  // Two numbers in one, because the position gives plain values only.
+  const progress = usePlaybackPosition(
+    useCallback((time: number) => getProgress(words, time), [words]),
+  );
+  const begun = Math.floor(progress / 2);
+  const isActive = progress % 2 === 1;
+
+  // Whisper may have no times for the words.
+  if (words.length === 0) return <p>{text}</p>;
+  return (
+    <p>
+      {words.map((word, index) => (
+        <Fragment key={index}>
+          {index > 0 && ' '}
+          <Word
+            word={word}
+            state={
+              index >= begun
+                ? 'ahead'
+                : isActive && index === begun - 1
+                  ? 'active'
+                  : 'played'
+            }
+            activeColor={track.color}
             onSeekTo={onSeekTo}
           />
-        ))}
-      </Toolbar.Root>
-    );
-  }
-
-  // idle
-  return null;
-};
-
-// --- Segment with phrase line breaks ---
-
-// Gap between words (in seconds) that indicates a new phrase
-const PHRASE_GAP_THRESHOLD_SECONDS = 0.3;
-
-function groupWordsIntoPhrases(
-  words: TranscriptionWord[],
-): TranscriptionWord[][] {
-  if (words.length === 0) return [];
-
-  const phrases: TranscriptionWord[][] = [];
-  let currentPhrase: TranscriptionWord[] = [words[0]];
-
-  for (let i = 1; i < words.length; i++) {
-    const gap = words[i].start - words[i - 1].end;
-
-    if (gap >= PHRASE_GAP_THRESHOLD_SECONDS) {
-      phrases.push(currentPhrase);
-      currentPhrase = [];
-    }
-
-    currentPhrase.push(words[i]);
-  }
-
-  if (currentPhrase.length > 0) {
-    phrases.push(currentPhrase);
-  }
-
-  return phrases;
-}
-
-type WordState = 'ahead' | 'active' | 'played';
-
-function getWordState(
-  { start, end }: TranscriptionWord,
-  transportTime: number,
-): WordState {
-  if (transportTime >= start && transportTime < end) return 'active';
-  return transportTime > start ? 'played' : 'ahead';
-}
-
-type SegmentPhrasesProps = {
-  segment: TranscriptionSegment;
-  transportTime: number;
-  trackColor: TrackColor;
-  onSeekTo: (time: number) => void;
-};
-
-const SegmentPhrases = ({
-  segment,
-  transportTime,
-  trackColor,
-  onSeekTo,
-}: SegmentPhrasesProps) => {
-  const activeWordRef = useRef<HTMLButtonElement>(null);
-
-  // Auto-scroll to keep the active word centered in the bottom sheet
-  useEffect(() => {
-    if (activeWordRef.current?.scrollIntoView) {
-      activeWordRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }
-  }, [transportTime]);
-
-  // Fall back to full text when word-level timestamps are unavailable
-  if (segment.words.length === 0) {
-    return <p className="lyrics-bottom-sheet__segment">{segment.text}</p>;
-  }
-
-  const phrases = groupWordsIntoPhrases(segment.words);
-
-  return (
-    <div className="lyrics-bottom-sheet__segment">
-      {phrases.map((phrase, phraseIndex) => (
-        <p key={phraseIndex} className="lyrics-bottom-sheet__phrase">
-          {phrase.map((word, wordIndex) => (
-            <Fragment key={wordIndex}>
-              {wordIndex > 0 && ' '}
-              <Word
-                word={word}
-                state={getWordState(word, transportTime)}
-                activeRef={activeWordRef}
-                activeColor={trackColor}
-                onSeekTo={onSeekTo}
-              />
-            </Fragment>
-          ))}
-        </p>
+        </Fragment>
       ))}
-    </div>
+    </p>
   );
-};
+});
 
 type WordProps = {
   word: TranscriptionWord;
-  state: WordState;
-  activeRef: RefObject<HTMLButtonElement | null>;
+  state: 'ahead' | 'active' | 'played';
   activeColor: TrackColor;
   onSeekTo: (time: number) => void;
 };
 
-/** Memoized, because a song has hundreds, and time goes on all the time. */
-const Word = memo(
-  ({ word, state, activeRef, activeColor, onSeekTo }: WordProps) => {
-    const isActive = state === 'active';
-    const { r, g, b } = activeColor;
-    return (
-      <Toolbar.Button
-        ref={isActive ? activeRef : undefined}
-        className={`lyrics-bottom-sheet__word lyrics-bottom-sheet__word--${state}`}
-        data-ground={isActive ? inkOn(activeColor) : undefined}
-        style={isActive ? { color: `rgb(${r},${g},${b})` } : undefined}
-        onClick={() => onSeekTo(word.start)}
-      >
-        {word.text.trim()}
-      </Toolbar.Button>
-    );
-  },
-);
+const Word = memo(({ word, state, activeColor, onSeekTo }: WordProps) => {
+  const isActive = state === 'active';
+  return (
+    <Toolbar.Button
+      className={`lyrics-bottom-sheet__word lyrics-bottom-sheet__word--${state}`}
+      data-ground={isActive ? inkOn(activeColor) : undefined}
+      style={isActive ? { color: toCss(activeColor) } : undefined}
+      onClick={() => onSeekTo(word.start)}
+    >
+      {word.text.trim()}
+    </Toolbar.Button>
+  );
+});
+
+/** They are in the order in which they begin. */
+function countBegun(items: readonly { start: number }[], time: number): number {
+  const ahead = items.findIndex(({ start }) => start > time);
+  return ahead < 0 ? items.length : ahead;
+}
+
+/** Twice the number of words that have begun, and one more while the last goes on. */
+function getProgress(words: readonly TranscriptionWord[], time: number) {
+  const begun = countBegun(words, time);
+  const isActive = begun > 0 && time < words[begun - 1].end;
+  return begun * 2 + (isActive ? 1 : 0);
+}
+
+function findVerseStarts(lines: readonly SungLine[]): Set<number> {
+  const starts = new Set<number>();
+  let end = Infinity;
+  for (const [index, line] of lines.entries()) {
+    if (line.start - end >= VERSE_PAUSE_S) starts.add(index);
+    end = index === 0 ? line.end : Math.max(end, line.end);
+  }
+  return starts;
+}
+
+function toCss({ r, g, b }: TrackColor): string {
+  return `rgb(${r},${g},${b})`;
+}
 
 export default LyricsBottomSheet;
