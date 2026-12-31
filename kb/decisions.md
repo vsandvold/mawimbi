@@ -16,6 +16,16 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **A project without tracks** has only the panel Recording, so a removed upload is redone there.
   **Source:** the owner in the project thread "Refine track swiping and panel motion".
 
+## 2026-12-30 — Lyrics are found without a tap, and several voices take turns
+
+**Decision (the owner):** The lyrics of a track are transcribed as soon as it is known to be vocal. Those of several vocal tracks are one text, line for line, in the order in which the lines begin. With more than one voice, each line has the colour of its track in front.
+**What was wrong before:** Whisper hears 30 s at a time and the rest was dropped, so only the beginning of a song had lyrics. And every language was taken for English. Neither showed in a test, because none runs the model.
+**How:** The worker finds the parts where somebody sings (at most 29 s, cut at the quietest point), asks the model for the language of the three longest, and then hears one part after the other. What is found so far is shown. A recording holds the queue between two parts. A line is what Whisper puts between two of its time marks. Pauses alone gave lines of 20 words, because singers hold the last word until the next line.
+**Gone:** The way out to the main thread when the worker failed. Whisper there would freeze the page for minutes, now without anybody having asked for it.
+**Measured** (desktop, one thread, two at once): 129 s for a French song of 209 s. Its language and an English one's were found, also with a band around the voice. The words of a sung text are often wrong: whisper-base is a small model, made for speech.
+**Costs:** The first vocal track downloads 77 MB.
+**Source:** Owner in the project chat, 2026-12-30.
+
 ## 2026-12-30 — A fade is a curve: of a part before the effects, of a track or the mix after them
 
 **Decision (the owner):** Fades are stored as ramps on a setting (`Curves`, spec 015), not as clips in steps. `partVolume` is for a note, phrase or section, and sits before the effects of its track. `volume` is for a whole track or the mix, and sits after them. A fade inside a part that is moved goes along, a longer one stays and gets shorter or longer with the song.

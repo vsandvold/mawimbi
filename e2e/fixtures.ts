@@ -9,7 +9,8 @@
  *   requests and returns an empty 200 response. This prevents every test that
  *   uploads audio from downloading ~50 MB of ONNX classification models from
  *   essentia.upf.edu, which would otherwise happen because AudioService
- *   fires classification on every track creation.
+ *   fires classification on every track creation. The lyrics model (77 MB from
+ *   huggingface.co) is blocked as well, because every vocal track asks for it.
  *
  * Also re-exports the shared touch-gesture helpers and the playback flap
  * tracer (`./helpers/gestures`, `./helpers/flapTracer`) so specs only need
@@ -71,6 +72,7 @@ export const test = base.extend<{ blockModelRequests: void }>({
       await page.route('**/models/**/*.onnx', (route) =>
         route.fulfill({ status: 200, body: '' }),
       );
+      await page.route('https://huggingface.co/**', (route) => route.abort());
       await use();
     },
     { auto: true },

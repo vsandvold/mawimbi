@@ -118,6 +118,7 @@ function mockWorkstationEffects() {
     useCountIn: vi.fn(() => null),
     useSpacebarPlaybackToggle: vi.fn(),
     useTempoSync: vi.fn(),
+    useAutomaticLyrics: vi.fn(),
     useTotalTime: vi.fn(),
     useMicrophone: vi.fn(),
     useToggleMonitoring: vi.fn(() => vi.fn()),

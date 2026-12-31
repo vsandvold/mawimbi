@@ -25,6 +25,7 @@ import {
   useCountIn,
   useMicrophone,
   useSpacebarPlaybackToggle,
+  useAutomaticLyrics,
   useTempoSync,
   useToggleMonitoring,
   useTotalTime,
@@ -108,6 +109,7 @@ const Workstation = (props: WorkstationProps) => {
 
   useSpacebarPlaybackToggle();
   useClassificationSync(tracks);
+  useAutomaticLyrics(tracks);
   useTempoSync(tracks);
   useTotalTime(tracks);
   useKeepTrackInFocus(tracks);

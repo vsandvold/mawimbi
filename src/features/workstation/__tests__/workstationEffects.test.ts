@@ -5,6 +5,7 @@ import * as Tone from 'tone';
 import AudioService from '../../audio/AudioService';
 import { mockTrack } from '../../../testUtils';
 import {
+  useAutomaticLyrics,
   useClassificationSync,
   useSpacebarPlaybackToggle,
   useMicrophone,
@@ -477,5 +478,43 @@ describe('useTempoSync', () => {
     // track-2's dispatch is the positive control: without it, "no dispatch
     // for track-1" would also pass if nothing were listening at all.
     expect(tempoCalls().map((call) => call[0][1].trackId)).toEqual(['track-2']);
+  });
+});
+
+describe('useAutomaticLyrics', () => {
+  const audioBuffer = {} as AudioBuffer;
+  const vocals = mockTrack({ trackId: 'vocals', instrument: 'vocals' });
+  const guitar = mockTrack({ trackId: 'guitar', instrument: 'guitar' });
+  const { transcriptionService } = audioService;
+
+  it('transcribes a track as soon as it is vocal', () => {
+    vi.spyOn(trackService, 'retrieveAudioBuffer').mockReturnValue(audioBuffer);
+    const transcribe = vi
+      .spyOn(transcriptionService, 'transcribe')
+      .mockResolvedValue();
+    const { rerender } = renderHook((tracks) => useAutomaticLyrics(tracks), {
+      initialProps: [guitar],
+    });
+    expect(transcribe).not.toHaveBeenCalled();
+    rerender([guitar, vocals]);
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect(transcribe).toHaveBeenCalledWith('vocals', audioBuffer);
+  });
+
+  it('leaves a failed track to the user', () => {
+    vi.spyOn(trackService, 'retrieveAudioBuffer').mockReturnValue(audioBuffer);
+    vi.spyOn(transcriptionService, 'getTranscriptionState').mockReturnValue(
+      'error',
+    );
+    const transcribe = vi.spyOn(transcriptionService, 'transcribe');
+    renderHook(() => useAutomaticLyrics([vocals]));
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it('waits for a track without sound', () => {
+    vi.spyOn(trackService, 'retrieveAudioBuffer').mockReturnValue(undefined);
+    const transcribe = vi.spyOn(transcriptionService, 'transcribe');
+    renderHook(() => useAutomaticLyrics([vocals]));
+    expect(transcribe).not.toHaveBeenCalled();
   });
 });
