@@ -1,25 +1,17 @@
-import {
-  Copy,
-  Magnet,
-  MoveHorizontal,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react';
-import { useState } from 'react';
+import { Magnet } from 'lucide-react';
 import { type Track } from '../tracks/types';
-import DrawerActions from './DrawerActions';
-import { ActionButton, ToggleButton } from './EditButtons';
+import { type Clipboard } from './clipboard';
+import EditActions from './EditActions';
+import { ToggleButton } from './EditButtons';
 import { MixEffectSliders, PartEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
 import { formatPosition } from '../../shared/formatPosition';
+import ModeSlider from './ModeSlider';
 import { type MovedByHand } from './MovedByHand';
-import { CHANGING } from './partChanges';
+import { CHANGING, type EditMode } from './partChanges';
 import PartDrawer, { type DrawerName } from './PartDrawer';
-import PartSliders from './PartSliders';
-import PlaceStepper from './PlaceStepper';
-import PlacingControls from './PlacingControls';
 import SectionShift from './SectionShift';
-import { type SongPlacing, useSongEditing } from './useSongEditing';
+import { useSongEditing } from './useSongEditing';
 
 type SongControlsProps = {
   tracks: Track[];
@@ -29,9 +21,12 @@ type SongControlsProps = {
   /** Whether one was found. `beats` are even ones otherwise. */
   hasBeat: boolean;
   movedByHand: MovedByHand;
+  clipboard: Clipboard;
   onGoTo: (time: number) => void;
   drawer: DrawerName;
   statusSlot: StatusSlot;
+  mode: EditMode;
+  onModeChange: (mode: EditMode) => void;
   isMoreOpen: boolean;
   onMoreChange: (isOpen: boolean) => void;
 };
@@ -44,47 +39,43 @@ const SongControls = ({
   onOnBeatChange,
   hasBeat,
   movedByHand,
+  clipboard,
   onGoTo,
   drawer,
   statusSlot,
+  mode,
+  onModeChange,
   isMoreOpen,
   onMoreChange,
 }: SongControlsProps) => {
-  const [asked, setAsked] = useState<SongPlacing | null>(null);
   const editing = useSongEditing({
     tracks,
     beats,
     isOnBeat,
     movedByHand,
     isHoldable: drawer === 'edit',
-    placing: asked,
-    onPlacingChange: setAsked,
+    mode,
+    clipboard,
     onGoTo,
   });
-  const { part, placing, isAll } = editing;
+  const { part, isAll } = editing;
   const isEffects = drawer === 'effects';
   const isEmpty = part.end <= part.start;
-  const common = {
-    isOnBeat,
-    onOnBeatChange,
-    hasBeat,
-  };
 
   return (
     <PartDrawer
       drawer={drawer}
       actions={
-        isEffects ? undefined : placing ? (
-          <PlaceStepper
-            stepName={isOnBeat ? 'beat' : 'moment'}
-            onStep={editing.stepPlace}
-          />
-        ) : (
-          <DrawerActions
-            canRemove={!isEmpty && !isAll}
-            onRemove={editing.remove}
-            canRepeat={!isEmpty}
-            onRepeat={editing.repeat}
+        isEffects ? undefined : (
+          <EditActions
+            mode={mode}
+            onModeChange={onModeChange}
+            onCopy={editing.copy}
+            canCopy={!isEmpty}
+            onPaste={editing.paste}
+            canPaste={!isEmpty && editing.canPaste}
+            onDelete={editing.remove}
+            canDelete={!isEmpty && !isAll}
             isMoreOpen={isMoreOpen}
             onMoreChange={onMoreChange}
           />
@@ -93,18 +84,8 @@ const SongControls = ({
     >
       <EditStatus
         slot={statusSlot}
-        name={
-          placing
-            ? `To ${formatPosition(editing.placeTime)}`
-            : isAll
-              ? 'Whole mix'
-              : `Section ${editing.sectionNumber}`
-        }
-        detail={
-          placing
-            ? ''
-            : `${formatPosition(part.start)} – ${formatPosition(part.end)} · ${describeLength(part, isOnBeat, editing.isRendering)}`
-        }
+        name={isAll ? 'Whole mix' : `Section ${editing.sectionNumber}`}
+        detail={`${formatPosition(part.start)} – ${formatPosition(part.end)} · ${describeLength(part, isOnBeat, editing.isRendering)}`}
       />
       {isEffects ? (
         isAll ? (
@@ -112,29 +93,8 @@ const SongControls = ({
         ) : (
           <PartEffectSliders changes={editing.changes} />
         )
-      ) : placing ? (
-        <PlacingControls
-          {...common}
-          isCopy={placing.isCopy}
-          onPlace={editing.place}
-          onCancel={editing.cancelPlacing}
-        />
       ) : isMoreOpen ? (
         <div className="part-drawer__more">
-          <ToggleButton
-            label="Fade in"
-            icon={<TrendingUp />}
-            isOn={editing.isFadedIn}
-            onClick={() => editing.toggleFade('in')}
-            disabled={isEmpty}
-          />
-          <ToggleButton
-            label="Fade out"
-            icon={<TrendingDown />}
-            isOn={editing.isFadedOut}
-            onClick={() => editing.toggleFade('out')}
-            disabled={isEmpty}
-          />
           <ToggleButton
             label="On beat"
             icon={<Magnet />}
@@ -145,26 +105,16 @@ const SongControls = ({
             }}
             disabled={!hasBeat}
           />
-          <ActionButton
-            label="Copy to"
-            icon={<Copy />}
-            onClick={() => editing.startPlacing(true)}
-            disabled={isEmpty || isAll}
-          />
-          <ActionButton
-            label="Move to"
-            icon={<MoveHorizontal />}
-            onClick={() => editing.startPlacing(false)}
-            disabled={isEmpty || isAll}
-          />
-          <SectionShift
-            unit={isOnBeat ? 'beat' : 'moment'}
-            canShift={editing.canShiftSection}
-            onShift={editing.shiftSection}
-          />
+          {!isAll && (
+            <SectionShift
+              unit={isOnBeat ? 'beat' : 'moment'}
+              canShift={editing.canShiftSection}
+              onShift={editing.shiftSection}
+            />
+          )}
         </div>
       ) : (
-        <PartSliders changes={editing.changes} />
+        <ModeSlider changes={editing.changes} />
       )}
     </PartDrawer>
   );

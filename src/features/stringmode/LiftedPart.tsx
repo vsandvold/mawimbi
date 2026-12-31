@@ -4,14 +4,14 @@ import {
   useImperativeHandle,
   useRef,
 } from 'react';
-import { getPartEditor, type HeldChange } from '../selection/partEditor';
+import { getPartEditor } from '../selection/partEditor';
 
 type Point = { x: number; y: number };
 
 export type LiftedPartHandle = {
   /** `at` is where the finger is on the page. */
   lift: (at: Point) => void;
-  drag: (kind: HeldChange, amount: number, at: Point) => void;
+  drag: (distance: number, at: Point) => void;
   letGo: (isReleased: boolean) => void;
 };
 
@@ -53,9 +53,9 @@ const LiftedPart = forwardRef<LiftedPartHandle, { style?: CSSProperties }>(
         navigator.vibrate?.(HAPTIC_MS);
         show(name, at);
       },
-      drag: (kind, amount, at) => {
+      drag: (distance, at) => {
         const editor = getPartEditor();
-        if (editor) show(editor.change(kind, amount), at);
+        if (editor) show(editor.change(distance), at);
       },
       letGo: (isReleased) => {
         markRef.current!.hidden = true;

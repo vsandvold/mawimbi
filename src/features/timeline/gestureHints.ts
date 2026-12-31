@@ -12,7 +12,7 @@ const HINTS: readonly { gesture: HintedGesture; text: string }[] = [
   { gesture: 'pinch', text: 'Pinch to select more or less' },
   { gesture: 'track', text: 'Swipe up or down at the right to change track' },
   { gesture: 'swipe', text: 'Swipe sideways for the next part' },
-  { gesture: 'hold', text: 'Hold, then drag or pinch to change it' },
+  { gesture: 'hold', text: 'Hold a part, then drag to change it' },
 ];
 const HINTED: Record<NonNullable<FocusSheet>, readonly HintedGesture[]> = {
   edit: ['pinch', 'track', 'swipe', 'hold'],

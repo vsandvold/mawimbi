@@ -6,21 +6,12 @@ type ButtonProps = {
   disabled?: boolean;
 };
 
-type IconButtonProps = ButtonProps & {
-  title: string;
-  'aria-pressed'?: boolean;
-  children: ReactNode;
-};
-
-export const IconButton = (props: IconButtonProps) => (
-  <Button variant="secondary" size="bar" aria-label={props.title} {...props} />
-);
-
 type ActionButtonProps = ButtonProps & {
   label: string;
   icon?: ReactNode;
   title?: string;
   'aria-pressed'?: boolean;
+  'aria-expanded'?: boolean;
 };
 
 export const ActionButton = ({ label, icon, ...props }: ActionButtonProps) => (

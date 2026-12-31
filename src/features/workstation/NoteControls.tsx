@@ -1,13 +1,9 @@
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
-  Copy,
   Magnet,
   Merge,
-  MoveHorizontal,
   Split,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { type PlacedNote } from '../arrange/placedNotes';
@@ -15,18 +11,22 @@ import { getPitchName } from '../notes/pitchName';
 import { formatBpm, selectConfidentTempo } from '../rhythm/tempo';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track } from '../tracks/types';
-import DrawerActions from './DrawerActions';
+import { type Clipboard } from './clipboard';
+import EditActions from './EditActions';
 import { ActionButton, ToggleButton } from './EditButtons';
 import EchoSyncButton from './EchoSyncButton';
 import { PartEffectSliders, TrackEffectSliders } from './EffectSliders';
 import EditStatus, { type StatusSlot } from './EditStatus';
-import { formatPosition } from '../../shared/formatPosition';
+import ModeSlider from './ModeSlider';
 import { type MovedByHand } from './MovedByHand';
-import { CHANGING, formatDb, formatLength, formatSigned } from './partChanges';
+import {
+  CHANGING,
+  type EditMode,
+  formatDb,
+  formatLength,
+  formatSigned,
+} from './partChanges';
 import PartDrawer, { type DrawerName } from './PartDrawer';
-import PartSliders from './PartSliders';
-import PlaceStepper from './PlaceStepper';
-import PlacingControls from './PlacingControls';
 import SectionShift from './SectionShift';
 import { useAlone } from './useAlone';
 import { useNoteEditing } from './useNoteEditing';
@@ -37,12 +37,16 @@ const MAX_PITCH_NAMES = 3;
 /** What stays when another track comes into focus. */
 export type NoteSettings = {
   isAlone: boolean;
-  /** Whether the other things one can do take the place of the sliders. */
+  /** What a drag changes. */
+  mode: EditMode;
+  /** Whether the other things one can do take the place of the slider. */
   isMoreOpen: boolean;
 };
 
 export const DEFAULT_NOTE_SETTINGS: NoteSettings = {
   isAlone: false,
+  // The only one that also works for the whole mix.
+  mode: 'volume',
   isMoreOpen: false,
 };
 
@@ -52,6 +56,7 @@ type NoteControlsProps = {
   isOnBeat: boolean;
   onOnBeatChange: (isOnBeat: boolean) => void;
   movedByHand: MovedByHand;
+  clipboard: Clipboard;
   onGoTo: (time: number) => void;
   drawer: DrawerName;
   statusSlot: StatusSlot;
@@ -66,6 +71,7 @@ const NoteControls = ({
   isOnBeat,
   onOnBeatChange,
   movedByHand,
+  clipboard,
   onGoTo,
   drawer,
   statusSlot,
@@ -74,20 +80,21 @@ const NoteControls = ({
 }: NoteControlsProps) => {
   const onChange = (change: Partial<NoteSettings>) =>
     onSettingsChange({ ...settings, ...change });
-  const { isAlone, isMoreOpen } = settings;
+  const { isAlone, isMoreOpen, mode } = settings;
   const editing = useNoteEditing({
     track,
     beats,
     isOnBeat,
     movedByHand,
     isHoldable: drawer === 'edit',
+    mode,
+    clipboard,
     onGoTo,
   });
-  const { isRemoved, isEditable, arranging } = editing;
+  const { isRemoved, isEditable } = editing;
   // Only Edit has the button, so only there can one see why the rest is silent.
   useAlone(track.trackId, isAlone && drawer === 'edit');
   const { width } = editing.extent;
-  const { placing } = arranging;
   const isEffects = drawer === 'effects';
   const hasBeat = beats.length > 1;
 
@@ -95,21 +102,20 @@ const NoteControls = ({
     <PartDrawer
       drawer={drawer}
       actions={
-        isEffects ? undefined : placing ? (
-          <PlaceStepper
-            stepName={isOnBeat ? 'beat' : 'moment'}
-            onStep={arranging.stepPlace}
-          />
-        ) : (
-          <DrawerActions
+        isEffects ? undefined : (
+          <EditActions
+            mode={mode}
+            onModeChange={(mode) => onChange({ mode, isMoreOpen: false })}
+            onCopy={editing.copy}
+            canCopy={isEditable && !isRemoved}
+            onPaste={editing.paste}
+            canPaste={isEditable && editing.canPaste}
+            isDeleted={isRemoved}
+            onDelete={editing.remove}
+            onRestore={editing.restore}
+            canDelete={isEditable}
             isAlone={isAlone}
             onAloneChange={(isAlone) => onChange({ isAlone })}
-            isRemoved={isRemoved}
-            canRemove={isEditable}
-            onRemove={editing.remove}
-            onRestore={editing.restore}
-            canRepeat={isEditable && !isRemoved}
-            onRepeat={arranging.repeat}
             isMoreOpen={isMoreOpen}
             onMoreChange={(isMoreOpen) => onChange({ isMoreOpen })}
           />
@@ -118,19 +124,13 @@ const NoteControls = ({
     >
       <EditStatus
         slot={statusSlot}
-        name={
-          placing
-            ? `To ${formatPosition(placing.span.start)}`
-            : describeSelection(editing)
-        }
+        name={describeSelection(editing)}
         detail={
           isEffects
             ? editing.isRendering
               ? CHANGING
               : showTempo(track)
-            : placing
-              ? ''
-              : describeState(editing, track)
+            : describeState(editing, track)
         }
       />
       {isEffects ? (
@@ -142,15 +142,6 @@ const NoteControls = ({
             echoControl={<EchoSyncButton track={track} />}
           />
         )
-      ) : placing ? (
-        <PlacingControls
-          isCopy={placing.isCopy}
-          onPlace={arranging.place}
-          onCancel={arranging.cancelPlacing}
-          isOnBeat={isOnBeat}
-          onOnBeatChange={onOnBeatChange}
-          hasBeat={hasBeat}
-        />
       ) : isMoreOpen ? (
         <MoreActions
           editing={editing}
@@ -159,7 +150,7 @@ const NoteControls = ({
           hasBeat={hasBeat}
         />
       ) : (
-        <PartSliders changes={editing.changes} />
+        <ModeSlider changes={editing.changes} />
       )}
     </PartDrawer>
   );
@@ -183,45 +174,17 @@ type MoreActionsProps = {
   hasBeat: boolean;
 };
 
-/** In the same places, but where a whole track begins and ends, a section does. */
+/** What is used less, and only what applies to this kind of part. */
 const MoreActions = ({
   editing,
   isOnBeat,
   onOnBeatChange,
   hasBeat,
 }: MoreActionsProps) => {
-  const { arranging, isRemoved, isEditable, extent } = editing;
+  const { isRemoved, isEditable, extent } = editing;
   const canChange = isEditable && !isRemoved;
-  const isNote = extent.width === 'note';
-  const isAll = extent.width === 'all';
   return (
     <div className="part-drawer__more">
-      <ActionButton
-        label="Split"
-        icon={<Split />}
-        onClick={editing.split}
-        disabled={!isEditable || !isNote}
-      />
-      <ActionButton
-        label="Join"
-        icon={<Merge />}
-        onClick={editing.join}
-        disabled={!isEditable || !isNote}
-      />
-      <ToggleButton
-        label="Fade in"
-        icon={<TrendingUp />}
-        isOn={arranging.isFadedIn}
-        onClick={() => arranging.toggleFade('in')}
-        disabled={!canChange}
-      />
-      <ToggleButton
-        label="Fade out"
-        icon={<TrendingDown />}
-        isOn={arranging.isFadedOut}
-        onClick={() => arranging.toggleFade('out')}
-        disabled={!canChange}
-      />
       <ToggleButton
         label="On beat"
         icon={<Magnet />}
@@ -229,37 +192,42 @@ const MoreActions = ({
         onClick={() => onOnBeatChange(!isOnBeat)}
         disabled={!hasBeat}
       />
-      <ActionButton
-        label="Copy to"
-        icon={<Copy />}
-        onClick={() => arranging.startPlacing(true)}
-        disabled={!canChange || isAll}
-      />
-      <ActionButton
-        label="Move to"
-        icon={<MoveHorizontal />}
-        onClick={() => arranging.startPlacing(false)}
-        disabled={!canChange || isAll}
-      />
-      {extent.width === 'section' ? (
+      {extent.width === 'note' && (
+        <>
+          <ActionButton
+            label="Split"
+            icon={<Split />}
+            onClick={editing.split}
+            disabled={!isEditable}
+          />
+          <ActionButton
+            label="Join"
+            icon={<Merge />}
+            onClick={editing.join}
+            disabled={!isEditable}
+          />
+        </>
+      )}
+      {extent.width === 'section' && (
         <SectionShift
           unit={editing.shiftUnit}
           canShift={editing.canShiftSection}
           onShift={editing.shiftSection}
         />
-      ) : (
+      )}
+      {extent.width === 'all' && (
         <>
           <ActionButton
             label="Begin here"
             icon={<ArrowLeftToLine />}
-            onClick={arranging.startHere}
-            disabled={!canChange || !isAll}
+            onClick={editing.startHere}
+            disabled={!canChange}
           />
           <ActionButton
             label="End here"
             icon={<ArrowRightToLine />}
-            onClick={arranging.endHere}
-            disabled={!canChange || !isAll}
+            onClick={editing.endHere}
+            disabled={!canChange}
           />
         </>
       )}
@@ -292,7 +260,7 @@ function describeState(editing: Editing, track: Track): string {
     : `${selected.length} ${(unit ?? 'note').toLowerCase()}s`;
   const parts = selected.length > 0 ? [what] : [];
   if (isSearching && current) parts.push('looking closer…');
-  if (isRemoved && (current || selected.length === 0)) parts.push('removed');
+  if (isRemoved && (current || selected.length === 0)) parts.push('deleted');
   else parts.push(...describeChanges(editing));
   if (editing.isRendering) parts.push(CHANGING);
   return parts.filter(Boolean).join(' · ');

@@ -13,13 +13,15 @@ import {
   clearFades,
   copyTimeOfCurves,
   getMixFadeSpan,
-  hasFade,
+  getFadeSeconds,
   moveTimeOfCurves,
   placeCurves,
-  removeFade,
+  pasteCurves,
+  pasteTimeOfCurves,
   removeTimeOfCurves,
   repeatCurves,
   repeatTimeOfCurves,
+  setFade,
   stretchCurves,
   trimCurves,
 } from '../curves';
@@ -40,18 +42,27 @@ describe('a fade', () => {
   const part = span(8, 16);
 
   it('comes and goes without a trace, in both directions at once', () => {
-    const fadeIn = addFade(undefined, 'volume', part, 'in');
-    const both = addFade(fadeIn, 'volume', part, 'out');
+    const fadeIn = setFade(undefined, 'volume', part, 'in', 2);
+    const both = setFade(fadeIn, 'volume', part, 'out', 8);
     expect(times(both)).toEqual([
-      [8, 16],
+      [8, 10],
       [8, 16],
     ]);
-    expect(hasFade(both, 'volume', part, 'in')).toBe(true);
-    expect(hasFade(fadeIn, 'volume', part, 'out')).toBe(false);
-    expect(hasFade(both, 'partVolume', part, 'in')).toBe(false);
-    const rest = removeFade(both, 'volume', part, 'out');
+    const seconds = (curves: Curves | null, kind: 'in' | 'out') =>
+      getFadeSeconds(curves, 'volume', part, kind);
+    expect(seconds(both, 'in')).toBe(2);
+    expect(seconds(both, 'out')).toBe(8);
+    expect(seconds(fadeIn, 'out')).toBe(0);
+    expect(getFadeSeconds(both, 'partVolume', part, 'in')).toBe(0);
+    const rest = setFade(both, 'volume', part, 'out', 0);
     expect(rest).toEqual(fadeIn);
-    expect(removeFade(rest, 'volume', part, 'in')).toBeNull();
+    expect(setFade(rest, 'volume', part, 'in', 0)).toBeNull();
+  });
+
+  it('that goes on beyond a part is not that of the part', () => {
+    const long = addFade(undefined, 'volume', span(0, 16), 'out');
+    expect(getFadeSeconds(long, 'volume', part, 'out')).toBe(0);
+    expect(getFadeSeconds(long, 'volume', span(0, 16), 'out')).toBe(16);
   });
 
   it('takes the place of one that is silent at the same time', () => {
@@ -139,6 +150,34 @@ describe('when the song is rearranged', () => {
       [20.009999999999998, 21],
     ]);
     expect(moveTimeOfCurves(curves, part, 10)).toBe(curves);
+  });
+});
+
+describe('when something is pasted', () => {
+  const part = span(8, 12);
+  const copied = volume(ramp(8, 12));
+
+  it('brings the fades that it had when it was copied', () => {
+    expect(times(pasteTimeOfCurves(null, copied, part, 20))).toEqual([
+      [20, 24],
+    ]);
+    const there = volume(ramp(20, 24, 1, 0), ramp(30, 34, 1, 0));
+    expect(times(pasteTimeOfCurves(there, copied, part, 20))).toEqual([
+      [20, 24],
+      [24, 28],
+      [34, 38],
+    ]);
+    const place = { shift: 12, isAdded: false };
+    expect(times(pasteCurves(there, copied, part, place))).toEqual([
+      [20, 24],
+      [30, 34],
+    ]);
+  });
+
+  it('stores nothing if there is no fade', () => {
+    expect(pasteTimeOfCurves(null, null, part, 20)).toBeNull();
+    const place = { shift: 12, isAdded: false };
+    expect(pasteCurves(undefined, null, part, place)).toBeNull();
   });
 });
 

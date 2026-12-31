@@ -77,40 +77,54 @@ export function addFade(
   newId: NewId = createId,
 ): Curves | null {
   if (end - start < MIN_RAMP_S) return curves ?? null;
+  return setFade(curves, setting, { start, end }, kind, end - start, newId);
+}
+
+/** From the beginning of a part, or up to its end. With 0 s, there is none. */
+export function setFade(
+  curves: Curves | null | undefined,
+  setting: Setting,
+  { start, end }: Span,
+  kind: FadeKind,
+  seconds: number,
+  newId: NewId = createId,
+): Curves | null {
+  const isIn = kind === 'in';
   const others = (curves?.[setting] ?? []).filter(
-    (ramp) =>
-      !isFade(ramp, kind) ||
-      (kind === 'in'
-        ? !isNear(ramp.start, start, { start, end })
-        : !isNear(ramp.end, end, { start, end })),
+    (ramp) => !isFadeAtEdge(ramp, { start, end }, kind),
   );
-  const levels = kind === 'in' ? { from: 0, to: 1 } : { from: 1, to: 0 };
+  const levels = isIn ? { from: 0, to: 1 } : { from: 1, to: 0 };
+  // Exactly the part if it is all of it, and not off by a rounding error.
+  const isAll = seconds >= end - start;
+  const span = {
+    start: isIn || isAll ? start : end - seconds,
+    end: !isIn || isAll ? end : start + seconds,
+  };
   return withRamps(curves, setting, [
     ...others,
-    { id: newId(), start, end, ...levels },
+    { id: newId(), ...span, ...levels },
   ]);
 }
 
-/** Takes away those that go from one end of the span to the other. */
-export function removeFade(
+/**
+ * In seconds. One that goes on beyond the part is not its own, and counts as
+ * none.
+ */
+export function getFadeSeconds(
   curves: Curves | null | undefined,
   setting: Setting,
   span: Span,
   kind: FadeKind,
-): Curves | null {
-  const ramps = (curves?.[setting] ?? []).filter(
-    (ramp) => !isFadeOf(ramp, span, kind),
+): number {
+  const near = getNear(span);
+  const own = (curves?.[setting] ?? []).filter(
+    (ramp) =>
+      isFadeAtEdge(ramp, span, kind) &&
+      ramp.start >= span.start - near &&
+      ramp.end <= span.end + near,
   );
-  return withRamps(curves, setting, ramps);
-}
-
-export function hasFade(
-  curves: Curves | null | undefined,
-  setting: Setting,
-  span: Span,
-  kind: FadeKind,
-): boolean {
-  return (curves?.[setting] ?? []).some((ramp) => isFadeOf(ramp, span, kind));
+  const lengths = own.map(({ start, end }) => end - start);
+  return Math.min(span.end - span.start, Math.max(0, ...lengths));
 }
 
 /** Of one kind or both, whatever lies in the span or reaches over all of it. */
@@ -169,9 +183,20 @@ export function copyTimeOfCurves(
   to: number,
   newId: NewId = createId,
 ): Curves | null {
-  return mapRamps(curves, (ramps) => [
+  return pasteTimeOfCurves(curves, curves, span, to, newId);
+}
+
+/** `copied` are those of the song as it was when the span was copied. */
+export function pasteTimeOfCurves(
+  curves: Curves | null | undefined,
+  copied: Curves | null | undefined,
+  span: Span,
+  to: number,
+  newId: NewId = createId,
+): Curves | null {
+  return mapRamps(curves ?? {}, (ramps, setting) => [
     ...ramps.map((ramp) => makeRoom(ramp, to, span.end - span.start)),
-    ...copyInside(ramps, span, [to - span.start], newId),
+    ...copyInside(copied?.[setting] ?? [], span, [to - span.start], newId),
   ]);
 }
 
@@ -226,6 +251,21 @@ export function placeCurves(
           .map((ramp) => shiftRamp(ramp, shift));
     return [...rest, ...placed];
   });
+}
+
+/** Of a part that was copied, with the fades that it had then. */
+export function pasteCurves(
+  curves: Curves | null | undefined,
+  copied: Curves | null | undefined,
+  span: Span,
+  { shift, isAdded }: Omit<PlaceOptions, 'isCopy'>,
+  newId: NewId = createId,
+): Curves | null {
+  const target = { start: span.start + shift, end: span.end + shift };
+  return mapRamps(curves ?? {}, (ramps, setting) => [
+    ...ramps.filter((ramp) => isAdded || !isInside(ramp, target)),
+    ...copyInside(copied?.[setting] ?? [], span, [shift], newId),
+  ]);
 }
 
 /** Copies follow the span, in place of what is there. */
@@ -310,12 +350,17 @@ function getClipsEnd(clips: readonly Clip[]): number {
 
 function mapRamps(
   curves: Curves | null | undefined,
-  change: (ramps: readonly Ramp[]) => Ramp[],
+  change: (ramps: readonly Ramp[], setting: Setting) => Ramp[],
 ): Curves | null {
   if (!curves) return null;
   const { volume = [], partVolume = [] } = curves;
-  const changed = withRamps(curves, 'volume', change(volume));
-  return withRamps(changed, 'partVolume', change(partVolume));
+  const changed = withRamps(curves, 'volume', change(volume, 'volume'));
+  const both = withRamps(
+    changed,
+    'partVolume',
+    change(partVolume, 'partVolume'),
+  );
+  return both && Object.keys(both).length > 0 ? both : null;
 }
 
 /** The same object if they are, so that nothing has to be stored. */
@@ -342,12 +387,12 @@ function isFade({ from, to }: Ramp, kind: FadeKind): boolean {
   return kind === 'in' ? from < to : from > to;
 }
 
-function isFadeOf(ramp: Ramp, span: Span, kind: FadeKind): boolean {
-  return (
-    isFade(ramp, kind) &&
-    isNear(ramp.start, span.start, span) &&
-    isNear(ramp.end, span.end, span)
-  );
+/** Silent where the span begins, or where it ends. */
+function isFadeAtEdge(ramp: Ramp, span: Span, kind: FadeKind): boolean {
+  if (!isFade(ramp, kind)) return false;
+  return kind === 'in'
+    ? isNear(ramp.start, span.start, span)
+    : isNear(ramp.end, span.end, span);
 }
 
 function getNear({ start, end }: Span): number {

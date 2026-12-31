@@ -41,6 +41,7 @@ import OverviewStrip from './OverviewStrip';
 import RemovedNote from './RemovedNote';
 import { DARK_STAGE, PAPER_STAGE } from './stagePalette';
 import StringStage from './StringStage';
+import { useCurvesPreview } from '../selection/useClipsPreview';
 import { useMixCurves } from '../project/useMixCurves';
 import { getCurvePoints } from '../tracks/curves';
 import { getSongEnd } from '../arrange/getSongGrid';
@@ -120,8 +121,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
       useTrackSwitch(stops, engine, phantomRef, tintRef, sheet, isReduced, {
         onLift: (at) => liftedPartRef.current?.lift(at),
-        onDrag: (kind, amount, at) =>
-          liftedPartRef.current?.drag(kind, amount, at),
+        onDrag: (distance, at) => liftedPartRef.current?.drag(distance, at),
         onLetGo: (isReleased) => liftedPartRef.current?.letGo(isReleased),
       });
     const { isPinchingRef } = useTimelineZoom(phantomRef, isClaimedRef, {
@@ -193,7 +193,10 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     useImperativeHandle(ref, () => ({ syncScrollToTime, glideTo }));
     // While a take is being recorded it is one track more.
     const { isRecording } = recording;
-    const mixCurves = useMixCurves();
+    const storedMixCurves = useMixCurves();
+    const mixCurvesPreview = useCurvesPreview(WHOLE_MIX);
+    const mixCurves =
+      mixCurvesPreview === undefined ? storedMixCurves : mixCurvesPreview;
     const songEnd = getSongEnd(tracks);
     const mixCurve = useMemo(
       () => getCurvePoints(mixCurves?.volume ?? [], songEnd),

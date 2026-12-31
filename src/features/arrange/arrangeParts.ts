@@ -67,7 +67,16 @@ export function arrangeParts(
   timing: Timing,
   newId: NewId = createId,
 ): (Clip[] | null)[] {
-  const arranged = parts.map((part) => layOut(part, stretches, timing, newId));
+  return moveToStart(
+    parts,
+    parts.map((part) => layOut(part, stretches, timing, newId)),
+  );
+}
+
+export function moveToStart(
+  parts: readonly Part[],
+  arranged: readonly Clip[][],
+): (Clip[] | null)[] {
   const earliest = Math.min(0, ...arranged.flat().map(({ start }) => start));
   return arranged.map((clips, i) =>
     tidy(

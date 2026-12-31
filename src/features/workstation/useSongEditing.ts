@@ -8,19 +8,18 @@ import {
   getSongEffect,
   getSongGain,
   moveTime,
+  pasteTime,
   removeTime,
-  repeatTime,
 } from '../arrange/arrangeSong';
 import {
-  addFade,
   copyTimeOfCurves,
   type FadeKind,
+  getFadeSeconds,
   getMixFadeSpan,
-  hasFade,
   moveTimeOfCurves,
-  removeFade,
+  pasteTimeOfCurves,
   removeTimeOfCurves,
-  repeatTimeOfCurves,
+  setFade,
 } from '../arrange/curves';
 import { getSongEnd } from '../arrange/getSongGrid';
 import { getPart } from '../arrange/getPart';
@@ -43,7 +42,7 @@ import { useMixCurves } from '../project/useMixCurves';
 import useProjectEdit from '../project/useProjectEdit';
 import { type Clip, type ClipEffectId, getClips } from '../tracks/clips';
 import { type Curves } from '../tracks/curves';
-import { type Track } from '../tracks/types';
+import { type Track, type TrackId } from '../tracks/types';
 import useMessage from '../../shared/message';
 import { keepSelection } from '../selection/keptSelection';
 import {
@@ -62,30 +61,41 @@ import {
 import { getSettledHistory, isChosenFor } from '../selection/extent';
 import { useExtent } from '../selection/useExtent';
 import { usePartFinder } from '../selection/usePartFinder';
+import { WHOLE_MIX } from '../selection/trackInFocus';
 import {
   type SelectedNotes,
   setSelectedNotes,
 } from '../selection/selectedNotes';
+import { type Clipboard } from './clipboard';
 import { type MovedByHand } from './MovedByHand';
 import {
+  type ChangeKind,
+  type EditMode,
   FINE_MOVE_S,
   getScale,
   limitTo,
+  type Measure,
   type PartValues,
   toTimeSteps,
 } from './partChanges';
 import { useIsHeard } from './useIsHeard';
 import { type Outcome, usePartChanges } from './usePartChanges';
 import { useListening, usePartPlayback } from './usePartPlayback';
-import { FINE_STEP_S } from './useTrackArranging';
 
 const LEAD_IN_BEATS = 2;
 /** Enough to hear how it goes on after a cut. */
 const AFTER_CUT_BEATS = 4;
 const MESSAGE_KEY = 'edit-song';
 const ROUNDING = 1e-6;
+/** Off the beat, sections begin this much earlier or later. */
+const FINE_STEP_S = 0.1;
+/** The beam rests a little before the end of what it is about. */
+const NEAR_END_S = 0.05;
 /** What becomes of the fades of a track, or of the mix. */
-type ChangeCurves = (curves: Curves | null) => Curves | null;
+type ChangeCurves = (
+  curves: Curves | null,
+  whose: TrackId | typeof WHOLE_MIX,
+) => Curves | null;
 const keepCurves: ChangeCurves = (curves) => curves;
 
 /** What `MovedByHand` knows a section of all tracks by. */
@@ -103,13 +113,11 @@ type SongEditingOptions = {
   movedByHand: MovedByHand;
   /** Whether a finger can hold it, as in Edit. */
   isHoldable: boolean;
-  /** What is about to be moved or copied, if anything is. */
-  placing: SongPlacing | null;
-  onPlacingChange: (placing: SongPlacing | null) => void;
+  /** What a finger then changes. */
+  mode: EditMode;
+  clipboard: Clipboard;
   onGoTo: (time: number) => void;
 };
-
-export type SongPlacing = Span & { isCopy: boolean; tracks: Track[] };
 
 /** What the edit sheet does to all tracks at once (spec 013, goals 6 to 9). */
 export function useSongEditing({
@@ -118,8 +126,8 @@ export function useSongEditing({
   isOnBeat,
   movedByHand,
   isHoldable,
-  placing: asked,
-  onPlacingChange,
+  mode,
+  clipboard,
   onGoTo,
 }: SongEditingOptions) {
   const playback = usePlaybackService();
@@ -131,9 +139,6 @@ export function useSongEditing({
   const { isAuditioning, isLooping, audition, cancel } = listening;
   const { extent, sectionShift, setExtent, shiftSections } = useExtent();
   const isAll = extent.width === 'all';
-  // An edit or an undo takes away what was to be placed.
-  const placing =
-    asked && isSameArrangement(asked.tracks, tracks) ? asked : null;
 
   const grid = useMemo<Grid>(
     () => ({
@@ -159,14 +164,6 @@ export function useSongEditing({
   const { start, end } = part;
   const isEmpty = end <= start;
   const all = { start: 0, end: playback.totalTime };
-  // Exact only at rest, or everything would be drawn anew for each frame.
-  const placeTime = usePlaybackPosition((time) => {
-    if (!placing) return 0;
-    if (isOnBeat) return getBeatSpan(beats, time, 1).start;
-    return playback.isPlaying
-      ? Math.floor(time / FINE_STEP_S) * FINE_STEP_S
-      : time;
-  });
   const beat = getBeatLength(beats, start);
   const timing = getTiming(beat, isOnBeat);
 
@@ -212,10 +209,9 @@ export function useSongEditing({
     listenRef.current({ start: hear, end }, shown && getRest(shown));
   }, [tracks, mixCurves, isHeard, start, beat, parts, isAll, isLooping]);
 
-  const kept = placing ?? part;
   useLayoutEffect(
-    () => keepSelection({ kind: 'song', start: kept.start, end: kept.end }),
-    [kept.start, kept.end],
+    () => keepSelection({ kind: 'song', start, end }),
+    [start, end],
   );
 
   const isLoading = tracks.some(({ duration }) => duration === undefined);
@@ -247,9 +243,12 @@ export function useSongEditing({
   ) => {
     const ofTracks = tracks.flatMap(({ trackId, curves }, i): EditCommand[] => [
       [SET_TRACK_CLIPS, { trackId, clips: arranged[i] }],
-      [SET_TRACK_CURVES, { trackId, curves: changeCurves(curves ?? null) }],
+      [
+        SET_TRACK_CURVES,
+        { trackId, curves: changeCurves(curves ?? null, trackId) },
+      ],
     ]);
-    const ofMix = changeCurves(mixCurves ?? null);
+    const ofMix = changeCurves(mixCurves ?? null, WHOLE_MIX);
     commit([...ofTracks, [SET_MIX_CURVES, { curves: ofMix }]], cut);
   };
 
@@ -271,50 +270,61 @@ export function useSongEditing({
     );
   };
 
-  /** So that what was placed there is a part again. */
+  /** So that what was put there is a part again. */
   const beginSectionAt = (time: number) =>
     shiftSections(getBeatPosition(beats, time));
 
-  const place = () => {
-    if (!placing) return;
-    const { isCopy } = placing;
-    const seconds = placing.end - placing.start;
-    onPlacingChange(null);
-    if (isCopy) {
-      beginSectionAt(placeTime);
-      apply(
-        (parts) => copyTime(parts, placing, placeTime, timing),
-        (curves) => copyTimeOfCurves(curves, placing, placeTime),
-        at(placeTime),
-      );
-      return;
-    }
-    if (placeTime >= placing.start && placeTime <= placing.end) {
-      message('It is there already', { type: 'info', key: MESSAGE_KEY });
-      return;
-    }
-    const isLater = placeTime > placing.start;
-    const begin = isLater ? placeTime - seconds : placeTime;
-    beginSectionAt(begin);
-    apply(
-      (parts) => moveTime(parts, placing, placeTime, timing),
-      (curves) => moveTimeOfCurves(curves, placing, placeTime),
-      at(begin),
-    );
+  const copy = () => {
+    if (refuseWhileLoading()) return;
+    const parts = getParts(tracks);
+    clipboard.onCopy({
+      kind: 'mix',
+      span: { start, end },
+      parts: new Map(
+        tracks.map(({ trackId, curves = null }, i) => [
+          trackId,
+          { part: parts[i], curves },
+        ]),
+      ),
+      mixCurves: mixCurves ?? null,
+    });
   };
 
-  const stepPlace = (direction: -1 | 1) => {
-    playback.pause();
-    const position = getBeatPosition(beats, placeTime) + direction;
-    const target = isOnBeat
-      ? beats[Math.round(position)]
-      : Math.max(0, placeTime + direction * FINE_STEP_S);
-    if (target !== undefined) onGoTo(target);
+  /** After the section, or where the beam is in all of the mix. */
+  const paste = () => {
+    const { copy } = clipboard;
+    if (copy?.kind !== 'mix') {
+      message('This was copied from a track, and can only be pasted there', {
+        type: 'info',
+        key: MESSAGE_KEY,
+      });
+      return;
+    }
+    const time = getRestingTime();
+    const isAfter = !isAll || time > end - NEAR_END_S;
+    const here = isOnBeat ? getBeatSpan(beats, time, 1).start : time;
+    const to = isAfter ? end : here;
+    const { span, parts: copied } = copy;
+    if (!isAll) beginSectionAt(to);
+    apply(
+      (parts) => {
+        const inOrder = tracks.map(
+          ({ trackId }) => copied.get(trackId)?.part ?? null,
+        );
+        return pasteTime(parts, inOrder, span, { to, isAfter }, timing);
+      },
+      (curves, whose) => {
+        const before =
+          whose === WHOLE_MIX ? copy.mixCurves : copied.get(whose)?.curves;
+        return pasteTimeOfCurves(curves, before, span, to);
+      },
+      at(to),
+    );
   };
 
   /** Where the section begins a step earlier or later, counted in beats. */
   const findBegin = (direction: -1 | 1): number | null => {
-    if (isAll || placing) return null;
+    if (isAll) return null;
     const step = isOnBeat ? 1 : FINE_STEP_S / beat;
     const begin = getBeatPosition(beats, start) + direction * step;
     const isInside = begin > -ROUNDING && begin < beats.length - 1;
@@ -339,7 +349,7 @@ export function useSongEditing({
   };
 
   const alignToBeat = () => {
-    if (isAll || placing || playback.isPlaying) return;
+    if (isAll || playback.isPlaying) return;
     moveBegin(Math.round(getBeatPosition(beats, start)));
   };
 
@@ -373,8 +383,12 @@ export function useSongEditing({
 
   const songEnd = useMemo(() => getSongEnd(tracks), [tracks]);
   const fadeSpan = getMixFadeSpan(part, songEnd);
-  const isFaded = (kind: FadeKind) =>
-    hasFade(mixCurves, 'volume', fadeSpan, kind);
+  const measure: Measure = {
+    isOnBeat,
+    beat,
+    seconds: fadeSpan.end - fadeSpan.start,
+    reach: isAll ? 0 : end - start,
+  };
 
   const values: PartValues = {
     ...effects,
@@ -382,6 +396,9 @@ export function useSongEditing({
     length: 100,
     volume,
     time: toTimeSteps(movedByHand.get(MIX, start), isOnBeat, beat),
+    fadeIn: getFadeSeconds(mixCurves, 'volume', fadeSpan, 'in'),
+    fadeOut: getFadeSeconds(mixCurves, 'volume', fadeSpan, 'out'),
+    clone: 0,
   };
 
   const planVolume = (value: number): Outcome => {
@@ -396,7 +413,7 @@ export function useSongEditing({
     const hear = time < all.end ? time : start;
     const cut = isAll ? { hear, show: start } : at(start);
     return {
-      value: limitTo(getScale('volume', isOnBeat), value),
+      value: limitTo(getScale('volume', measure), value),
       clips: toPreview(tracks, clips),
       span: part,
       store: () => store(clips, cut),
@@ -420,12 +437,17 @@ export function useSongEditing({
     };
 
   /** All tracks go together, so on the beat that is by whole ones. */
+  const toBeats = (steps: number) =>
+    isOnBeat
+      ? Math.sign(steps) * Math.ceil(Math.abs(steps) / 2)
+      : (steps * FINE_MOVE_S) / beat;
+  const toSteps = (count: number) =>
+    isOnBeat ? 2 * count : (count * beat) / FINE_MOVE_S;
+
   const planTime = (value: number): Outcome => {
     const steps = value - values.time;
     const isLater = steps > 0;
-    const wanted = isOnBeat
-      ? Math.sign(steps) * Math.ceil(Math.abs(steps) / 2)
-      : (steps * FINE_MOVE_S) / beat;
+    const wanted = toBeats(steps);
     const edge = getBeatPosition(beats, isLater ? end : start);
     const to = Math.max(0, Math.min(beats.length - 1, edge + wanted));
     const target = getTimeAt(beats, to);
@@ -440,11 +462,8 @@ export function useSongEditing({
     }
     const clips = moveTime(getParts(tracks), part, target, timing);
     const begin = isLater ? target - (end - start) : target;
-    const reached = isOnBeat
-      ? 2 * (to - edge)
-      : ((to - edge) * beat) / FINE_MOVE_S;
     return {
-      value: values.time + reached,
+      value: values.time + toSteps(to - edge),
       clips: toPreview(tracks, clips),
       span: toPlaced(part, begin),
       store: () => {
@@ -457,12 +476,64 @@ export function useSongEditing({
     };
   };
 
-  const plans = {
+  /**
+   * Time is put in for the copy, so within the part there is no place for it:
+   * the nearest is right after the part, or right before it.
+   */
+  const planClone = (value: number): Outcome => {
+    const [first, last] = [start, end].map((time) =>
+      getBeatPosition(beats, time),
+    );
+    const wanted = first + toBeats(value);
+    const to =
+      value > 0
+        ? Math.min(beats.length - 1, Math.max(last, wanted))
+        : Math.max(0, Math.min(first, wanted));
+    if (value === 0) {
+      return { value, clips: new Map(), span: part, store: () => {} };
+    }
+    const target = getTimeAt(beats, to);
+    const clips = copyTime(getParts(tracks), part, target, timing);
+    return {
+      value: toSteps(to - first),
+      clips: toPreview(tracks, clips),
+      span: toPlaced(part, target),
+      store: () => {
+        beginSectionAt(target);
+        store(clips, at(target), (curves) =>
+          copyTimeOfCurves(curves, part, target),
+        );
+      },
+    };
+  };
+
+  const planFade =
+    (kind: FadeKind) =>
+    (value: number): Outcome => {
+      const curves = setFade(mixCurves, 'volume', fadeSpan, kind, value);
+      const isAtEnd = kind === 'out';
+      const hear = isAtEnd
+        ? Math.max(start, end - AFTER_CUT_BEATS * beat)
+        : start;
+      return {
+        value,
+        clips: new Map(),
+        curves: new Map([[WHOLE_MIX, curves]]),
+        span: part,
+        store: () =>
+          commit([[SET_MIX_CURVES, { curves }]], { hear, show: start }),
+      };
+    };
+
+  const plans: Record<ChangeKind, (value: number) => Outcome> = {
     // Neither can be asked for, see `reasons`.
     pitch: planVolume,
     length: planVolume,
     volume: planVolume,
     time: planTime,
+    clone: planClone,
+    fadeIn: planFade('in'),
+    fadeOut: planFade('out'),
     crush: planEffect('crush'),
     tone: planEffect('tone'),
     echo: planEffect('echo'),
@@ -471,8 +542,7 @@ export function useSongEditing({
 
   usePartPlayback({
     listening,
-    // With something to place, the beam says where.
-    span: isEmpty || placing ? null : isAll ? all : part,
+    span: isEmpty ? null : isAll ? all : part,
     isWhole: isAll,
     rest: isAll ? all.end : getRest(part),
     onKeep: (time) => {
@@ -480,16 +550,10 @@ export function useSongEditing({
     },
     onGoTo,
   });
-  const why = placing
-    ? 'Place it first'
-    : isLoading
-      ? 'Still loading'
-      : isEmpty
-        ? 'Nothing here yet'
-        : null;
+  const why = isLoading ? 'Still loading' : isEmpty ? 'Nothing here yet' : null;
   const changes = usePartChanges({
     name:
-      placing || isEmpty || !isHoldable
+      isEmpty || !isHoldable
         ? null
         : isAll
           ? 'The mix'
@@ -500,12 +564,16 @@ export function useSongEditing({
       length: why ?? 'Not for the mix yet',
       volume: why,
       time: why ?? (isAll ? 'Only for a section' : null),
+      clone: why ?? (isAll ? 'Only for a section' : null),
+      fadeIn: why,
+      fadeOut: why,
       crush: why,
       tone: why,
       echo: why,
       space: why,
     },
-    isOnBeat,
+    measure,
+    mode,
     plan: (kind) => plans[kind],
     onHold: () => {
       if (isAuditioning) cancel();
@@ -514,9 +582,7 @@ export function useSongEditing({
     basis: tracks,
   });
 
-  useSelectedPart(
-    placing ? toPlaced(placing, placeTime) : (changes.span ?? part),
-  );
+  useSelectedPart(changes.span ?? part);
 
   const getViews = () =>
     withSettled(
@@ -530,11 +596,11 @@ export function useSongEditing({
 
   usePartFinder({
     findRest: (time) => {
-      if (isAll || placing) return null;
+      if (isAll) return null;
       return getRest(findNearestPart(parts, time, ({ end }) => end)!);
     },
     findView: () => {
-      if (isEmpty || placing) return null;
+      if (isEmpty) return null;
       const shown = isAll ? all : part;
       return {
         time: isAll ? all.end : getRest(part),
@@ -550,46 +616,20 @@ export function useSongEditing({
     onZoom: (history) => setExtent(chooseExtent(getViews(), history), history),
   });
 
-  const toggleFade = (kind: FadeKind) => {
-    if (refuseWhileLoading()) return;
-    const change = isFaded(kind) ? removeFade : addFade;
-    const curves = change(mixCurves, 'volume', fadeSpan, kind);
-    const isAtEnd = kind === 'out';
-    commit([[SET_MIX_CURVES, { curves }]], {
-      hear: isAtEnd ? Math.max(start, end - AFTER_CUT_BEATS * beat) : start,
-      show: start,
-    });
-  };
-
   return {
     part,
     beat,
-    placing,
-    placeTime,
     isAll,
     sectionNumber,
     changes,
     isRendering: !isHeard,
-    stepPlace,
     alignToBeat,
     canShiftSection: (direction: -1 | 1) => findBegin(direction) !== null,
     shiftSection,
     remove,
-    repeat: () => {
-      if (!isAll) beginSectionAt(end);
-      apply(
-        (parts) => repeatTime(parts, part, 1, timing),
-        (curves) => repeatTimeOfCurves(curves, part, 1),
-        at(end),
-      );
-    },
-    startPlacing: (isCopy: boolean) =>
-      onPlacingChange({ start, end, isCopy, tracks }),
-    cancelPlacing: () => onPlacingChange(null),
-    place,
-    isFadedIn: isFaded('in'),
-    isFadedOut: isFaded('out'),
-    toggleFade,
+    copy,
+    canPaste: clipboard.copy !== null,
+    paste,
   };
 }
 

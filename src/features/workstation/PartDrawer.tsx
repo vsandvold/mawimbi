@@ -8,7 +8,7 @@ type PartDrawerProps = {
   drawer: DrawerName;
   /** What one can do beside the sliders. */
   actions?: ReactNode;
-  /** Four sliders. */
+  /** Sliders, or what takes their place. */
   children: ReactNode;
 };
 
@@ -22,7 +22,7 @@ const PartDrawer = ({ drawer, actions, children }: PartDrawerProps) => (
   </div>
 );
 
-/** Two by two, or side by side on a short screen. */
+/** Below each other, or two by two on a short screen. */
 export const SliderGrid = ({ children }: { children: ReactNode }) => (
   <div className="part-drawer__sliders">{children}</div>
 );

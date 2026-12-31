@@ -19,6 +19,7 @@ import {
   getSongEffect,
   getSongGain,
   moveTime,
+  pasteTime,
   removeTime,
   repeatTime,
 } from '../arrangeSong';
@@ -27,6 +28,7 @@ import { interleaveLyrics } from '../interleaveLyrics';
 import { arrangeLyrics, arrangeNotes, arrangeTimes } from '../arrangeTimes';
 import {
   joinAt,
+  pasteSelection,
   placeSelection,
   repeatNotes,
   selectRange,
@@ -35,7 +37,9 @@ import {
 } from '../arrangeTrack';
 import {
   addFade,
+  getFadeSeconds,
   getTrackFadeSpan,
+  pasteTimeOfCurves,
   moveTimeOfCurves,
   removeTimeOfCurves,
   repeatTimeOfCurves,
@@ -87,6 +91,8 @@ const OPERATIONS: Record<string, (song: Song) => unknown> = {
   removeTime: (song) => removeTime([song], song.middle, TIMING),
   repeatTime: (song) => repeatTime([song], song.middle, 1, TIMING),
   copyTime: (song) => copyTime([song], song.middle, 0, TIMING),
+  pasteTime: (song) =>
+    pasteTime([song], [song], song.middle, { to: 0, isAfter: false }, TIMING),
   moveTime: (song) => moveTime([song], song.middle, 0, TIMING),
   changeSongGain: (song) => changeSongGain([song], song.all, -1, TIMING),
   'changeSongGain of everything': (song) =>
@@ -98,6 +104,10 @@ const OPERATIONS: Record<string, (song: Song) => unknown> = {
   getTrackFadeSpan: (song) => getTrackFadeSpan(song, song.all, TIMING),
   getCurvePoints: ({ ramps, seconds }) => getCurvePoints(ramps, seconds),
   addFade: ({ ramps, all }) => addFade({ volume: ramps }, 'volume', all, 'in'),
+  getFadeSeconds: ({ ramps, all }) =>
+    getFadeSeconds({ volume: ramps }, 'volume', all, 'in'),
+  pasteTimeOfCurves: ({ ramps, middle }) =>
+    pasteTimeOfCurves({ volume: ramps }, { volume: ramps }, middle, 0),
   removeTimeOfCurves: ({ ramps, middle }) =>
     removeTimeOfCurves({ volume: ramps }, middle),
   repeatTimeOfCurves: ({ ramps, middle }) =>
@@ -137,6 +147,13 @@ const OPERATIONS: Record<string, (song: Song) => unknown> = {
       song,
       selectRange(song, song.middle, TIMING),
       { shift: 1, isCopy: false, isAdded: false },
+      TIMING,
+    ),
+  pasteSelection: (song) =>
+    pasteSelection(
+      song,
+      { part: song, selection: selectRange(song, song.middle, TIMING) },
+      { shift: 1, isAdded: false },
       TIMING,
     ),
   joinAt: (song) => joinAt(song, song, song.middle.start, TIMING),

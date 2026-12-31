@@ -4,6 +4,8 @@
 import { type Clip, type ClipEffectId } from '../tracks/clips';
 import {
   arrangeParts,
+  layOut,
+  moveToStart,
   type Part,
   type Span,
   type Stretch,
@@ -16,6 +18,7 @@ import {
   changeEffect,
   changeGain,
   getEffect,
+  createId,
   getGain,
   type NewId,
 } from './operations';
@@ -71,6 +74,40 @@ export function copyTime(
     { start: to, end: Infinity, at: to + span.end - span.start },
   ];
   return arrangeParts(parts, stretches, timing, newId);
+}
+
+/**
+ * As `copyTime`, but of the song as it was when `span` was copied. `copied` has
+ * its parts in the same order, and none for a track that was not there. With
+ * `isAfter`, what ends at `to` is a part of its own.
+ */
+export function pasteTime(
+  parts: readonly Part[],
+  copied: readonly (Part | null)[],
+  span: Span,
+  { to, isAfter }: { to: number; isAfter: boolean },
+  timing: Timing,
+  newId: NewId = createId,
+): ArrangedClips {
+  const rest: Stretch[] = [
+    // The last note of a part rings on into what comes after it.
+    {
+      start: 0,
+      end: to,
+      at: 0,
+      ringBeats: isAfter ? WHOLE_NOTE_BEATS : undefined,
+    },
+    { start: to, end: Infinity, at: to + span.end - span.start },
+  ];
+  const arranged = parts.map((part, i) => {
+    const from = copied[i];
+    const pasted = from ? layOut(from, [take(span, to)], timing, newId) : [];
+    return [
+      ...layOut(part, rest, timing, newId),
+      ...pasted.map((clip) => ({ ...clip, id: newId() })),
+    ];
+  });
+  return moveToStart(parts, arranged);
 }
 
 /**

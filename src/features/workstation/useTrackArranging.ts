@@ -1,21 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { getTiming, type Part, type Span } from '../arrange/arrangeParts';
 import {
-  placeSelection,
-  repeatNotes,
+  pasteSelection,
   type Selection,
   trimEnd,
   trimStart,
 } from '../arrange/arrangeTrack';
 import {
-  addFade,
   type FadeKind,
   getClipsSpan,
+  getFadeSeconds,
   getTrackFadeSpan,
-  hasFade,
-  placeCurves,
-  removeFade,
-  repeatCurves,
+  pasteCurves,
+  setFade,
   trimCurves,
 } from '../arrange/curves';
 import { type TrackWidth } from '../arrange/noteSelection';
@@ -25,13 +22,13 @@ import {
   getBeatLength,
   getPeriod,
 } from '../arrange/songBeats';
-import { usePlaybackPosition } from '../playback/usePlaybackPosition';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { type Clip, getClips } from '../tracks/clips';
 import { type Curves } from '../tracks/curves';
+import { type CopiedPart } from './clipboard';
 
-/** Off the beat, ‹ and › move by this much. */
-export const FINE_STEP_S = 0.1;
+/** The beam rests a little before the end of what it is about. */
+const NEAR_END_S = 0.05;
 
 /** What is left out stays. `null` is as recorded, or without fades. */
 export type TrackEdit = { clips?: Clip[] | null; curves?: Curves | null };
@@ -50,19 +47,11 @@ type TrackArrangingOptions = {
   isOnBeat: boolean;
   /** Stores it. The selection is then `shift` later than it was. */
   onEdit: (edit: TrackEdit, shift: number, selection: Selection) => void;
-  onSeekTo: (time: number) => void;
+  /** Where the beam is, or comes back to. */
+  getRestingTime: () => number;
 };
 
-/** What is about to be moved or copied. It stays while the beam moves on. */
-type Placing = {
-  isCopy: boolean;
-  selection: Selection;
-  span: Span;
-  width: TrackWidth;
-  clips: readonly Clip[];
-};
-
-/** Repeats, places, trims and fades what is selected in a track. */
+/** Pastes, trims and fades what is selected in a track. */
 export function useTrackArranging({
   part,
   curves,
@@ -73,24 +62,13 @@ export function useTrackArranging({
   beats,
   isOnBeat,
   onEdit,
-  onSeekTo,
+  getRestingTime,
 }: TrackArrangingOptions) {
   const playback = usePlaybackService();
-  const [asked, setAsked] = useState<Placing | null>(null);
-  // An undo takes away what was to be placed.
-  const placing = asked?.clips === part.clips ? asked : null;
   const timing = getTiming(getBeatLength(beats, span.start), isOnBeat);
 
-  const placeStart = placing?.span.start ?? 0;
-  const shift = usePlaybackPosition((time) => {
-    if (!placing) return 0;
-    const target = isOnBeat ? beats[findBeatIndex(beats, time)] : time;
-    // It keeps its place within the beat.
-    const anchor = isOnBeat ? findNearestBeat(beats, placeStart)! : placeStart;
-    return Math.max(target - anchor, -placeStart);
-  });
-
-  const getRepeatPeriod = () => {
+  /** After how long it can come again, in time. */
+  const getOwnPeriod = () => {
     const { start, end } = counted ?? span;
     const isExact = counted !== null || !isOnBeat;
     const stepBeats = width === 'note' ? 0.5 : 1;
@@ -100,34 +78,44 @@ export function useTrackArranging({
     return { start, length };
   };
 
-  const repeat = () => {
-    const period = getRepeatPeriod();
-    const clips = repeatNotes(part, selection, period, 1, timing);
-    // On to the copy, so that the next tap adds one more.
-    const { start, length } = period;
-    const repeated = { start, end: start + length };
-    onEdit(
-      { clips, curves: repeatCurves(curves, repeated, length, 1) },
-      length,
-      selection,
-    );
+  const paste = (copy: CopiedPart) => {
+    const isAtEnd = width === 'all' && getRestingTime() > span.end - NEAR_END_S;
+    const isPart = width === 'phrase' || width === 'section';
+    const isSame = isCopyOf(selection, copy.selection);
+    if (isPart || isAtEnd || isSame) pasteAfter(copy, isSame);
+    else pasteAtBeam(copy);
   };
 
-  const place = () => {
-    if (!placing) return;
-    const { isCopy, selection } = placing;
-    const isAdded = placing.width === 'note';
-    const options = { shift, isCopy, isAdded };
-    const clips = placeSelection(part, selection, options, timing);
-    setAsked(null);
-    const placed = placeCurves(curves, placing.span, options);
-    onEdit({ clips, curves: placed }, shift, selection);
+  /** Each further tap adds one more, because what was pasted is selected. */
+  const pasteAfter = (copy: CopiedPart, isSame: boolean) => {
+    const own = getOwnPeriod();
+    const end = own.start + own.length;
+    const { start, length } = copy.period;
+    const shift = isSame ? end - start : getShift(start, end);
+    const after = { selection, start: end, end: start + length + shift };
+    const place = { shift, isAdded: false };
+    const clips = pasteSelection(part, copy, { ...place, after }, timing);
+    const copied = { start, end: start + length };
+    const pasted = pasteCurves(curves, copy.curves, copied, place);
+    onEdit({ clips, curves: pasted }, shift, copy.selection);
   };
 
-  const getTimeHere = () => {
-    const { transportTime: time } = playback;
-    return isOnBeat ? findNearestBeat(beats, time)! : time;
+  const pasteAtBeam = (copy: CopiedPart) => {
+    const time = getRestingTime();
+    const { start } = copy.span;
+    const target = isOnBeat ? beats[findBeatIndex(beats, time)] : time;
+    const shift = Math.max(getShift(start, target), -start);
+    const place = { shift, isAdded: copy.width === 'note' };
+    const clips = pasteSelection(part, copy, place, timing);
+    const pasted = pasteCurves(curves, copy.curves, copy.span, place);
+    onEdit({ clips, curves: pasted }, shift, copy.selection);
   };
+
+  /** What begins at `from` keeps its place within the beat. */
+  const getShift = (from: number, to: number) =>
+    isOnBeat
+      ? findNearestBeat(beats, to)! - findNearestBeat(beats, from)!
+      : to - from;
 
   const setting = width === 'all' ? 'volume' : 'partVolume';
   const fadeSpan = useMemo(
@@ -136,10 +124,10 @@ export function useTrackArranging({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [part.clips, part.notes, span.start, span.end, timing.beat, timing.snap],
   );
-  const isFaded = (kind: FadeKind) => hasFade(curves, setting, fadeSpan, kind);
-  const toggleFade = (kind: FadeKind) => {
-    const change = isFaded(kind) ? removeFade : addFade;
-    onEdit({ curves: change(curves, setting, fadeSpan, kind) }, 0, selection);
+
+  const getTimeHere = () => {
+    const { transportTime: time } = playback;
+    return isOnBeat ? findNearestBeat(beats, time)! : time;
   };
 
   const trim = (clips: Clip[] | null) => {
@@ -153,28 +141,33 @@ export function useTrackArranging({
   };
 
   return {
-    placing: placing && {
-      isCopy: placing.isCopy,
-      span: { start: placeStart + shift, end: placing.span.end + shift },
-    },
-    startPlacing: (isCopy: boolean) =>
-      setAsked({ isCopy, selection, span, width, clips: part.clips }),
-    cancelPlacing: () => setAsked(null),
-    place,
-    /** To the beat before or after, while something is to be placed. */
-    stepPlace: (direction: -1 | 1) => {
-      const { transportTime: time } = playback;
-      const index = findBeatIndex(beats, time) + direction;
-      const target = isOnBeat ? beats[index] : time + direction * FINE_STEP_S;
-      if (target === undefined) return;
-      playback.pause();
-      onSeekTo(Math.max(0, target));
-    },
-    repeat,
-    isFadedIn: isFaded('in'),
-    isFadedOut: isFaded('out'),
-    toggleFade,
+    copy: () => ({
+      part,
+      curves,
+      selection,
+      span,
+      width,
+      period: getOwnPeriod(),
+    }),
+    paste,
+    /** How far a copy has to go to come right after it. */
+    copyLength: getOwnPeriod().length,
+    /** How long a fade of the selection can be. */
+    fadeSeconds: fadeSpan.end - fadeSpan.start,
+    getFade: (kind: FadeKind) =>
+      getFadeSeconds(curves, setting, fadeSpan, kind),
+    fade: (kind: FadeKind, seconds: number) =>
+      setFade(curves, setting, fadeSpan, kind, seconds),
     startHere: () => trim(trimStart(part, getTimeHere(), timing)),
     endHere: () => trim(trimEnd(part, getTimeHere(), timing)),
   };
+}
+
+/** Whether they are the same notes of the recording, wherever they are. */
+function isCopyOf({ notes: a }: Selection, { notes: b }: Selection): boolean {
+  return (
+    a.length > 0 &&
+    a.length === b.length &&
+    a.every((note, i) => note.event.start === b[i].event.start)
+  );
 }

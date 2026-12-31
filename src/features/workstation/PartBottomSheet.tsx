@@ -5,6 +5,7 @@ import { type Track } from '../tracks/types';
 import BottomSheet, {
   type HistoryControls,
 } from '../../shared/bottomSheet/BottomSheet';
+import { type Copy } from './clipboard';
 import NoteControls, { DEFAULT_NOTE_SETTINGS } from './NoteControls';
 import { type StatusSlot } from './EditStatus';
 import { MovedByHand } from './MovedByHand';
@@ -48,6 +49,7 @@ const PartBottomSheet = ({
   const [isOnBeatWanted, setIsOnBeatWanted] = useState(true);
   // For as long as the project is open, also while the sheet is not.
   const [movedByHand] = useState(() => new MovedByHand());
+  const [copy, setCopy] = useState<Copy | null>(null);
   const track = tracks.find(({ trackId }) => trackId === trackInFocus);
   const hasBeat = beats.length > 1;
   const mixBeats = useMemo(
@@ -59,6 +61,7 @@ const PartBottomSheet = ({
     isOnBeat: hasBeat && isOnBeatWanted,
     onOnBeatChange: setIsOnBeatWanted,
     movedByHand,
+    clipboard: { copy, onCopy: setCopy },
     onGoTo,
     statusSlot,
   };
@@ -80,6 +83,10 @@ const PartBottomSheet = ({
             tracks={tracks}
             beats={mixBeats}
             hasBeat={hasBeat}
+            mode={noteSettings.mode}
+            onModeChange={(mode) =>
+              setNoteSettings({ ...noteSettings, mode, isMoreOpen: false })
+            }
             isMoreOpen={noteSettings.isMoreOpen}
             onMoreChange={(isMoreOpen) =>
               setNoteSettings({ ...noteSettings, isMoreOpen })

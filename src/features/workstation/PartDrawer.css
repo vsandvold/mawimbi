@@ -9,14 +9,7 @@
 
 .part-drawer__actions {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(44px, 96px);
-  gap: var(--gap);
-}
-
-.part-drawer__more,
-.part-drawer__placing {
-  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--gap);
 }
 
@@ -39,20 +32,9 @@
 }
 
 .part-drawer__more {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.part-drawer__placing {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.part-drawer__placing-hint {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 12px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--muted-foreground);
+  gap: var(--gap);
 }
 
 /* A phone that is turned: wide and low. */
@@ -65,27 +47,5 @@
 
   .part-drawer__sliders {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .part-drawer__more {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .part-drawer__more [data-slot='button'] {
-    min-width: 44px;
-    font-size: 10.5px;
-    letter-spacing: -0.02em;
-  }
-
-  .part-drawer__placing {
-    grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr));
-  }
-
-  .part-drawer__placing-hint {
-    grid-column: auto;
-    align-self: center;
-    padding: 0;
-    font-size: 12px;
   }
 }

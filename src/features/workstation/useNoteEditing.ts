@@ -21,12 +21,19 @@ import {
   removeNotes,
   restoreNotes,
 } from '../arrange/operations';
+import { placeSelection } from '../arrange/arrangeTrack';
+import { getTiming, type Part } from '../arrange/arrangeParts';
 import {
   getNoteStart,
   type PlacedNote,
   placeNotes,
 } from '../arrange/placedNotes';
-import { clearCurves, placeCurves, stretchCurves } from '../arrange/curves';
+import {
+  clearCurves,
+  type FadeKind,
+  placeCurves,
+  stretchCurves,
+} from '../arrange/curves';
 import { getBeatLength, getMoveOnBeat } from '../arrange/songBeats';
 import {
   type Boundaries,
@@ -81,12 +88,15 @@ import { setSelectedNotes } from '../selection/selectedNotes';
 import { getSettledHistory } from '../selection/extent';
 import { useExtent } from '../selection/useExtent';
 import { usePartFinder } from '../selection/usePartFinder';
+import { type Clipboard } from './clipboard';
 import { type MovedByHand } from './MovedByHand';
 import {
   type ChangeKind,
+  type EditMode,
   FINE_MOVE_S,
   getScale,
   limitTo,
+  type Measure,
   type PartValues,
   toTimeSteps,
 } from './partChanges';
@@ -133,6 +143,9 @@ type NoteEditingOptions = {
   movedByHand: MovedByHand;
   /** Whether a finger can hold it, as in Edit. */
   isHoldable: boolean;
+  /** What a finger then changes. */
+  mode: EditMode;
+  clipboard: Clipboard;
   onGoTo: (time: number) => void;
 };
 
@@ -147,6 +160,8 @@ export function useNoteEditing({
   isOnBeat,
   movedByHand,
   isHoldable,
+  mode,
+  clipboard,
   onGoTo,
 }: NoteEditingOptions) {
   const { trackId, startTime: homeShift, duration = 0 } = track;
@@ -348,10 +363,12 @@ export function useNoteEditing({
     width === 'all' || selected.length === 0
       ? whole
       : getSelectionSpan(selected);
+  const trackPart: Part = { clips, notes, recording };
+  const selection = { notes: selected, spans };
   const arranging = useTrackArranging({
-    part: { clips, notes, recording },
+    part: trackPart,
     curves,
-    selection: { notes: selected, spans },
+    selection,
     span,
     width,
     counted: part?.counted ?? null,
@@ -359,9 +376,8 @@ export function useNoteEditing({
     isOnBeat,
     onEdit: (next, shift, { notes: edited }) =>
       store(next, (note) => getNoteStart(note) + shift, edited),
-    onSeekTo: onGoTo,
+    getRestingTime,
   });
-  const { placing } = arranging;
 
   useLayoutEffect(() => {
     if (width === 'all') keepSelection({ kind: 'track', trackId });
@@ -399,6 +415,14 @@ export function useNoteEditing({
     }),
     [clips, selected],
   );
+  const beat = getBeatLength(beats, begin);
+  const measure: Measure = {
+    isOnBeat,
+    beat,
+    seconds: arranging.fadeSeconds,
+    // All of it stays near where it was.
+    reach: width === 'all' ? 0 : arranging.copyLength,
+  };
   const values: PartValues = {
     ...effects,
     pitch: width === 'all' ? semitones : ownSemitones,
@@ -408,14 +432,17 @@ export function useNoteEditing({
     time: toTimeSteps(
       movedByHand.get(nameForHand(trackId, selected[0]), begin),
       isOnBeat,
-      getBeatLength(beats, begin),
+      beat,
     ),
+    fadeIn: arranging.getFade('in'),
+    fadeOut: arranging.getFade('out'),
+    clone: 0,
   };
 
   const planPitch = (value: number): Outcome => {
     const change = value - values.pitch;
     const next = changePitch(clips, spans, change, recording);
-    const limited = limitTo(getScale('pitch', isOnBeat), value);
+    const limited = limitTo(getScale('pitch', measure), value);
     // One render for all of it, and it stays apart from what the notes have.
     const storeAll = () => {
       const result = edit([[SET_TRACK_PITCH, { trackId, semitones: limited }]]);
@@ -434,7 +461,7 @@ export function useNoteEditing({
   const planVolume = (value: number): Outcome => {
     const next = changeGain(clips, spans, value - values.volume, recording);
     return {
-      value: limitTo(getScale('volume', isOnBeat), value),
+      value: limitTo(getScale('volume', measure), value),
       clips: toPreview(next),
       span,
       store: () => editClips(next),
@@ -457,7 +484,7 @@ export function useNoteEditing({
 
   const cuts = notes.map(({ from }) => from);
   const planLength = (value: number): Outcome => {
-    const limited = limitTo(getScale('length', isOnBeat), value);
+    const limited = limitTo(getScale('length', measure), value);
     const ratio = limited / values.length;
     const next = changeLength(clips, spans, ratio, recording, cuts);
     return {
@@ -473,12 +500,17 @@ export function useNoteEditing({
     };
   };
 
-  const planTime = (value: number): Outcome => {
-    const steps = value - values.time;
+  /** So many steps, but not to before the song. */
+  const getMove = (steps: number) => {
     const wanted = isOnBeat
       ? getMoveOnBeat(beats, begin, steps)
       : steps * FINE_MOVE_S;
     const moved = limitMove(clips, spans, wanted);
+    return { moved, reached: wanted === 0 ? steps : steps * (moved / wanted) };
+  };
+
+  const planTime = (value: number): Outcome => {
+    const { moved, reached } = getMove(value - values.time);
     const next = moveNotes(clips, spans, moved, recording);
     const store = () => {
       if (moved === 0) {
@@ -501,29 +533,71 @@ export function useNoteEditing({
       }
     };
     return {
-      value: wanted === 0 ? value : values.time + steps * (moved / wanted),
+      value: values.time + reached,
       clips: toPreview(next),
       span: { start: span.start + moved, end: span.end + moved },
       store,
     };
   };
 
-  const plans = {
+  const planClone = (value: number): Outcome => {
+    const { moved, reached } = getMove(value);
+    const place = { shift: moved, isCopy: true, isAdded: width === 'note' };
+    const timing = getTiming(beat, isOnBeat);
+    const next =
+      moved === 0 ? clips : placeSelection(trackPart, selection, place, timing);
+    return {
+      value: reached,
+      clips: toPreview(next),
+      span: { start: span.start + moved, end: span.end + moved },
+      store: () => {
+        // On top of itself, it would only be louder.
+        if (moved === 0) return;
+        editClips(
+          next,
+          (note) => getNoteStart(note) + moved,
+          placeCurves(curves, span, place),
+        );
+      },
+    };
+  };
+
+  const planFade =
+    (kind: FadeKind) =>
+    (value: number): Outcome => {
+      const next = arranging.fade(kind, value);
+      return {
+        value,
+        clips: new Map(),
+        curves: new Map([[trackId, next]]),
+        span,
+        store: () => store({ curves: next }),
+      };
+    };
+
+  const plans: Record<ChangeKind, (value: number) => Outcome> = {
     pitch: planPitch,
     length: planLength,
     volume: planVolume,
     time: planTime,
+    clone: planClone,
+    fadeIn: planFade('in'),
+    fadeOut: planFade('out'),
     crush: planEffect('crush'),
     tone: planEffect('tone'),
     echo: planEffect('echo'),
     space: planEffect('space'),
   };
 
-  const toPreview = (next: Clip[] | null) =>
+  const toPreview = (next: readonly Clip[] | null) =>
     new Map([
       [
         trackId,
-        getClips({ startTime: homeShift, duration, clips: next ?? undefined }),
+        getClips({
+          startTime: homeShift,
+          duration,
+          clips: next ? [...next] : undefined,
+        }),
       ],
     ]);
 
@@ -533,8 +607,7 @@ export function useNoteEditing({
     : null;
   usePartPlayback({
     listening,
-    // With something to place, the beam says where.
-    span: isEditable && !placing ? span : null,
+    span: isEditable ? span : null,
     loop:
       width === 'all' || !isOnBeat || beats.length < 2
         ? span
@@ -576,7 +649,7 @@ export function useNoteEditing({
   );
 
   const findShift = (direction: -1 | 1) =>
-    width === 'section' && part && !placing
+    width === 'section' && part
       ? findSectionShift(part, phrases, beats, direction)
       : null;
 
@@ -608,7 +681,7 @@ export function useNoteEditing({
 
   usePartFinder({
     findRest: (time) => {
-      if (width === 'all' || placing) return null;
+      if (width === 'all') return null;
       const target = findNearestPart(parts, time, (part) =>
         width === 'note' && !isNoteShownWhole() ? part.start : part.end,
       );
@@ -619,7 +692,7 @@ export function useNoteEditing({
     },
     findView: () => {
       // While notes are being found, all of the track is only a stand-in.
-      if (!isEditable || isSearching || placing) return null;
+      if (!isEditable || isSearching) return null;
       if (width === 'all') {
         return { time: whole.end, seconds: getSecondsToShow(whole) };
       }
@@ -634,6 +707,19 @@ export function useNoteEditing({
     onOpen: selectShown,
     onZoom: selectShown,
   });
+
+  const paste = () => {
+    const { copy } = clipboard;
+    if (copy?.kind === 'track' && copy.trackId === trackId) {
+      arranging.paste(copy);
+      return;
+    }
+    const from = copy?.kind === 'mix' ? 'the whole mix' : 'another track';
+    message(`This was copied from ${from}, and can only be pasted there`, {
+      type: 'info',
+      key: MESSAGE_KEY,
+    });
+  };
 
   const beginnings = (events ?? []).map(({ start }) => start);
   const corrections = track.boundaries ?? NO_CORRECTIONS;
@@ -666,7 +752,7 @@ export function useNoteEditing({
   const unitLabel = UNIT_LABELS[unit ?? 'note'];
   const changes = usePartChanges({
     name:
-      placing || !isEditable || !isHoldable
+      !isEditable || !isHoldable
         ? null
         : namePart(extent.width, unitLabel, place),
     values,
@@ -674,11 +760,11 @@ export function useNoteEditing({
       isEditable,
       isSearching,
       isRemoved,
-      isPlacing: placing !== null,
       isAll: width === 'all',
       unit,
     }),
-    isOnBeat,
+    measure,
+    mode,
     plan: (kind) => plans[kind],
     onHold: hold,
     onChange: (kind, value) => {
@@ -700,8 +786,7 @@ export function useNoteEditing({
   useSelectedNotes({
     trackId,
     selected,
-    // To show where it would go.
-    whole: placing?.span ?? (width === 'all' ? (changes.span ?? whole) : null),
+    whole: width === 'all' ? (changes.span ?? whole) : null,
     changed: changes.span,
     isLit: isKept || !playback.isPlaying,
     semitones,
@@ -731,7 +816,12 @@ export function useNoteEditing({
     phraseCount: phrases.length,
     /** Of a part that is counted in beats, or null. */
     beatCount: part?.counted?.count ?? null,
-    arranging,
+    copy: () =>
+      clipboard.onCopy({ kind: 'track', trackId, ...arranging.copy() }),
+    canPaste: clipboard.copy !== null,
+    paste,
+    startHere: arranging.startHere,
+    endHere: arranging.endHere,
     remove: () =>
       editClips(
         removeNotes(clips, spans, recording),
@@ -829,7 +919,6 @@ type Situation = {
   isEditable: boolean;
   isSearching: boolean;
   isRemoved: boolean;
-  isPlacing: boolean;
   isAll: boolean;
   unit: EventUnit | null;
 };
@@ -839,19 +928,16 @@ function getReasons({
   isEditable,
   isSearching,
   isRemoved,
-  isPlacing,
   isAll,
   unit,
 }: Situation): Record<ChangeKind, string | null> {
-  const why = isPlacing
-    ? 'Place it first'
-    : !isEditable
-      ? isSearching
-        ? 'Finding the notes…'
-        : 'No notes found'
-      : isRemoved
-        ? 'It is removed'
-        : null;
+  const why = !isEditable
+    ? isSearching
+      ? 'Finding the notes…'
+      : 'No notes found'
+    : isRemoved
+      ? 'It is deleted'
+      : null;
   const isHit = unit === 'hit';
   return {
     // All of a track can be shifted, whatever is on it.
@@ -861,6 +947,9 @@ function getReasons({
       (isAll ? 'Not for a whole track yet' : isHit ? 'Not for hits' : null),
     volume: why,
     time: why,
+    fadeIn: why,
+    fadeOut: why,
+    clone: why ?? (isAll ? 'Not for a whole track' : null),
     crush: why,
     tone: why,
     echo: why,

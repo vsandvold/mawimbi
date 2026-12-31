@@ -13,7 +13,10 @@ import { DEFAULT_EFFECT_AMOUNTS } from '../tracks/EffectsChain';
 import { ORIGINAL_PITCH } from '../tracks/pitch';
 import { type Track, type TrackId } from '../tracks/types';
 import { useClips } from '../tracks/useClips';
-import { useClipsPreview } from '../selection/useClipsPreview';
+import {
+  useClipsPreview,
+  useCurvesPreview,
+} from '../selection/useClipsPreview';
 import { useTrackService } from '../tracks/useTrackService';
 import { type FlowEngine } from './useFlowEngine';
 import { faderGain, trackHue } from './trackLook';
@@ -87,7 +90,10 @@ const StringTrack = ({
     () => transposeNotes(originalNotes, semitones),
     [originalNotes, semitones],
   );
-  const { startTime, duration, clips: ownClips, curves: ownCurves } = track;
+  const { startTime, duration, clips: ownClips } = track;
+  const curvesPreview = useCurvesPreview(trackId);
+  const ownCurves =
+    curvesPreview === undefined ? track.curves : (curvesPreview ?? undefined);
   const curves = useMemo(() => {
     const own = getTrackCurvePoints({
       startTime,
