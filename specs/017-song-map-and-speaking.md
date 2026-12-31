@@ -2,7 +2,7 @@
 
 **Status:** Issues filed
 **Date:** 2026-12-31
-**Issues:** tracking #746; milestones #747, #748, #749, #750, #751, #752, #753 and #659 (hold to talk)
+**Issues:** tracking #746; milestones #747, #748, #749, #750, #751, #752, #756, #753 and #659 (hold to talk)
 
 ## Summary
 
@@ -20,6 +20,8 @@ Phase 4 of the roadmap. Mawimbi works out a **map of the song**: its bars, key, 
 
 - The panel Lyrics becomes **Song**: sections, their chords, and the words below them.
 - Speech becomes text **on the phone**, with the model that finds the lyrics today. If it is too slow on the owner's phones, the question comes back with numbers.
+
+**Added the same day while planning,** seen by the owner and not confirmed: a tempo, key and bars without a recording (decision 8), spoken commands that are not edits (decision 9), listening without holding (part of the trial), and what the agent learns about the sound of each section (decision 6). Each can be left out alone.
 
 ## Grounding
 
@@ -96,6 +98,11 @@ Phase 4 of the roadmap. Mawimbi works out a **map of the song**: its bars, key, 
 
 16. **No action gets slower,** and String mode without the names is pixel by pixel what it was.
 
+**Added while planning**
+
+17. **An empty project can have a tempo, a key and bars,** by saying or tapping them, and a click to play the first take to. The click is never in the export.
+18. **The usual commands work by voice and without the agent:** play, stop, play from the chorus, loop this, record, undo.
+
 ## Non-goals
 
 - **Changing a note within a recorded chord,** or new parts: phase 6. "Change the second chord to A minor" gets the honest answer that Mawimbi now knows the chord, but cannot change it in a recording yet.
@@ -141,7 +148,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 ### 3. Corrections are commands, tied to the recording
 
-> **Decision:** `Project.songMarks` is a list of what the user said: `{ kind, trackId, time, … }`, where the time is that of a recording. The kinds are `chord`, `section` (its beginning, and its name), `bar` (a first beat, and how many beats a bar has) and `key`. One command, `SET_SONG_MARKS`, checked and undone like the others.
+> **Decision:** `Project.songMarks` is a list of what the user said: `{ kind, trackId, time, … }`, where the time is that of a recording. The kinds are `chord`, `section` (its beginning, and its name) and `bar` (a first beat, with how many beats a bar has). The key belongs to the whole song (decision 8). One command, `SET_SONG_MARKS`, checked and undone like the others.
 > **Rationale:** Tied to the song, a correction would be in the wrong place after the first cut. Tied to a recording, it moves, repeats and goes with its music, as notes and beats do.
 > **Dissent:** _Adversary_: which track, and what if it is deleted? It is the one that is heard most around that moment. Deleting a track moves its marks to another one that sounds then, in the same undo step. _Simplicity_: the whole map could be stored once somebody corrects it. Then it would no longer follow better analysis, or edits.
 
@@ -190,9 +197,11 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 - **It is told the map** instead of beats alone: key, beats in a bar, and per section its name, bars and chords, with question marks. For a song of 100 bars that is a few hundred tokens more with each request (estimate). The evaluation measures what it costs, because all of it comes out of $10 a month.
 - **It can name places as people do:** `bars` (from, to), `section` (name, number) and `chord` (number, within a section) join notes, phrases and beats in `what`.
-- **It can correct the map:** `set_chord`, `name_section`, `set_key`, `set_bar_start`, which become `SET_SONG_MARKS`.
+- **It can correct the map:** `set_chord`, `name_section`, `set_key`, `set_bar_start`, which become `SET_SONG_MARKS`, or for the key the command of `songGrid`.
 - **Its rules change:** a bar is as long as the map says. It uses a section with a name without asking. With several unnamed parts, it asks one question, and names the part from the answer. Before an edit that rests on an unsure chord, it says so.
 - **Edits land on bars** by the functions of `arrange/`, not by the model's arithmetic.
+
+- **It is told how each track sounds in each section,** in a few words that compare with the rest of the song: louder or softer, brighter or duller, noisier or clearer. They come from the features that the picture is made from (`PerceptualFeatures`), so nothing new is analysed. Only what stands out is told.
 
 ### 7. Speaking
 
@@ -206,8 +215,29 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 - **Then the request is sent at once,** without asking for confirmation. The answer appears over the timeline with Undo, and the music goes on if it was playing.
 - **A stream of its own,** with echo cancellation and noise suppression on, which `MicrophoneService` turns off for music. It is closed on letting go. While a recording is armed or running, the button is off.
 - **Musical words** are given to the model as a hint, if the library allows it (part of the trial): the names of tracks and sections, the chords, "echo", "chorus".
+- **With an instrument in the hands,** holding is hard. Whether one tap that listens until one stops speaking is good enough is a question for the trial. A wake word stays out.
 - **Failures in plain words:** no permission, no microphone, nothing heard, no network for the first download.
 - **The notice in the chat** stays true: "Your audio is never sent". The text of what was said is.
+
+### 8. A song that has no recording yet
+
+> **Decision (proposed):** `Project.songGrid` holds what was set by hand before there was music: tempo, beats in a bar, and key. It is in the time of the song, beginning at 0:00, and has a command of its own, checked and undone like the others.
+> **Rationale:** `songMarks` need a recording to be tied to, and here there is none.
+> **Dissent:** _Architect_: two places can say what the key is. So a key that is set later, with music there, is written to the same field, and `songMarks` has no key. Bars and tempo differ, because in a recording they are where somebody played them.
+
+- **Which counts, if a recording disagrees?** Takes that were recorded to the click follow the grid. A recording that was added and has a clear beat of its own takes over, because edits have to land on what one hears. The app says so, with Undo. Without a clear beat, the grid stays.
+- **The click** goes to the output beside `MixBus`, so it is in no track, no meter and no export. It uses the sound of the count-in.
+- **What the microphone hears of it** cannot be taken out afterwards. Without headphones the app says so once, and the beam can show the beat in silence, as it does today.
+
+### 9. Commands that are not edits
+
+> **Decision (proposed):** The recognised text is first compared with a short list, in English and Norwegian: play, stop, play from a section, loop this, record, undo. Only what does not match goes to the agent.
+> **Rationale:** They are the most frequent, cost nothing, need no sign-in, and are done at once.
+> **Dissent:** _Adversary_: a list can match too much, and "play the chorus twice" is an edit. So only a whole sentence matches, never a part of one.
+
+- **They call the same functions as the buttons.** "Record" closes the stream of the speech button first, and then goes through arming and count-in like the button for it.
+- **While a take is recorded,** the speech button stays off. It is stopped by touch.
+- **Without access to the agent,** any other sentence gets the answer that this needs it.
 
 ## Verification design
 
@@ -226,25 +256,29 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 | 14   | 40 spoken requests per language, by synthetic voices: how many give the intended edit                                                                                                                | evaluation       | `evals/speech/`                                                                             |
 | 15   | No request with sound leaves the page while speaking                                                                                                                                                 | e2e              | `e2e/speak.spec.ts`                                                                         |
 | 16   | No limit is raised at 450 bars, 900 chords, 64 sections and 1,000 marks. A new function that reads clips is in `growth.test.ts`. The reference pictures do not change                                | budget, pixels   | `e2e/edit-budget.spec.ts`, `e2e/string-mode-budget.spec.ts`, `e2e/string-mode-zoom.spec.ts` |
+| 17   | Set, undo, reload. A take recorded to the click lies on the grid. A recording with another beat takes over. The export of a project with the click on is, sample by sample, that without it          | unit, e2e        | `e2e/song-grid.spec.ts`                                                                     |
+| 18   | Each command in both languages, and 20 sentences that are close to one and must not match. No request leaves the page                                                                                | unit, e2e        | `parseCommand.test.ts`, `e2e/speak.spec.ts`                                                 |
 | Feel | Do the names help or disturb while playing? Is a wrong chord quickly put right? Does speaking work with an instrument in the hands, and does an iPhone sound the same after the microphone was open? | human QA         | an issue with a checklist                                                                   |
 
 **New verification infrastructure:** `evals/song` and `evals/speech`. For songs, recordings with annotations are needed that may be used here. The guitars of `evals/notes` come first. Full songs with written-down bars and sections still have to be found, and their licences checked, before anything is committed. If none can be passed on, they are downloaded, as the bass and drums are today.
 
 ## Milestones
 
-1. **Measure:** `evals/song`, with both candidates for bars and the simple methods for the rest. Its results set the limits above, and what the phase can promise. If bars are right in fewer than eight of ten songs, "a bar begins here" moves up and is asked for once per song.
+1. **Measure:** `evals/song`, on single tracks and on finished mixes, with limits of their own, and with both candidates for bars and the simple methods for the rest. Its results set the limits above, and what the phase can promise. If bars are right in fewer than eight of ten songs, "a bar begins here" moves up and is asked for once per song.
 2. **Speech trial:** a hidden page on the live site that shows how long recognition takes and what was heard. The owner tries it on their phones. It depends on nothing else and can run beside 1.
 3. **The map:** analysis, storage, marks, the command and the project file. Nothing to see yet.
 4. **Seeing it and putting it right:** the corner, the strip, the strings in Edit, the panel Song.
 5. **Snapping:** pitch in the key, sections on bars, the steps of the key while dragging.
 6. **The agent uses the map:** description, places, corrections, instructions, evaluation.
-7. **Hold to talk,** as the trial decided.
-8. **Phone test and close-out,** with `kb/` brought up to date.
+7. **Hold to talk,** as the trial decided, with the commands that need no agent.
+8. **A grid without a recording:** tempo, key and bars set by hand, and the click.
+9. **Phone test and close-out,** with `kb/` brought up to date.
 
-4, 5 and 6 need 3, but not each other. 7 needs 2.
+4, 5, 6 and 8 need 3, but not each other. 7 needs 2. The phone tests of what is built already (#675, #647) come before 3. Milestones 1 and 2 need not wait for them.
 
 ## Open questions
 
 1. **Tuning.** A song that was recorded a quarter tone off needs its own reference pitch, or key and chords are found wrong. Milestone 1 includes one that is detuned on purpose.
 2. **Two chords in a bar, or more.** Half bars are assumed. Resolved by the annotated songs.
 3. **Does a new version of the analysis move sections that somebody has named?** Marks keep their place, but an equal part may no longer count as equal. To be watched when the analysis first changes.
+4. **Do finished songs in one file count as material?** Open with the owner. On a mix, notes are hard to find: in one test with four tracks, the pitch line followed the bass 7 % of the time. Chords and bars may still work, which milestone 1 measures.
