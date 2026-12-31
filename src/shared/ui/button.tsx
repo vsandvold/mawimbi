@@ -31,7 +31,7 @@ const buttonVariants = cva(
         /** In a row of equal ones, which says how wide it is. */
         bar: 'h-12 min-w-0 px-0',
         /** An icon above a short label, in a grid. */
-        tile: 'h-14 min-w-0 flex-col gap-1 px-1 text-[11.5px] leading-[1.1] whitespace-normal [&_svg]:size-4',
+        tile: 'h-14 [@media(max-height:480px)]:h-11 min-w-0 flex-col gap-1 px-1 text-[11.5px] leading-[1.1] whitespace-normal [&_svg]:size-4',
       },
     },
     defaultVariants: {

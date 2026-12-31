@@ -13,9 +13,7 @@
   gap: var(--gap);
 }
 
-/*
- * The numbers in Edit have a column, so that all four sliders are equally long.
- */
+/* The numbers have a column, so that the sliders are equally long. */
 .part-drawer__sliders {
   display: grid;
   grid-auto-rows: var(--slider-row);
@@ -45,7 +43,8 @@
     padding-bottom: var(--gap);
   }
 
-  .part-drawer__sliders {
+  /* A single one, as in Edit, has the whole width. */
+  .part-drawer__sliders:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

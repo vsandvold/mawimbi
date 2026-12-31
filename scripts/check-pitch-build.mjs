@@ -40,6 +40,7 @@ try {
   await page.getByTitle('Track below').click();
   const zoomOut = page.getByTitle('Zoom out');
   while (await zoomOut.isEnabled()) await zoomOut.click();
+  await page.getByRole('button', { name: 'Pitch' }).click();
   const pitch = page.getByRole('slider', { name: 'Pitch' });
   await pitch.focus();
   for (let i = 0; i < OCTAVE_TAPS; i++) await page.keyboard.press('ArrowRight');

@@ -15,7 +15,7 @@ import {
   waitForBudgetLines,
 } from './helpers/budgetProject';
 import { readScale } from './helpers/drawerSlider';
-import { select, slider } from './helpers/editSheet';
+import { chooseMode, select, slider } from './helpers/editSheet';
 import { waitForQuiet, installFrameProbe } from './helpers/frameProbe';
 import { installGlCounters, skipDrawing } from './helpers/glCounters';
 import { startScriptProfile, stopScriptProfile } from './helpers/scriptProfile';
@@ -47,7 +47,9 @@ const LIMITS = {
   'open Effects': 1200,
   'open Edit': 600,
   'Volume, one step': 3500,
-  'Time, one step': 3000,
+  'Move, one step': 3000,
+  'Clone, one step': 3000,
+  'Fade out, one step': 3000,
   'let go': 500,
   'change tracks': 800,
 };
@@ -73,7 +75,8 @@ test('editing a song that was edited a lot stays within its budget', async ({
   await check('open Edit', () => page.getByTitle('Edit').click());
 
   await select(page, 'Section');
-  for (const name of ['Volume', 'Time'] as const) {
+  for (const name of ['Volume', 'Move', 'Clone', 'Fade out'] as const) {
+    await chooseMode(page, name);
     const found = slider(page, name);
     await found.focus();
     const before = (await readScale(found)).value;
