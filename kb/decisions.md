@@ -4,6 +4,19 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-31 — Musical editing by default, asked for by voice, comes before more of a DAW
+
+**Decision (the owner):** Edits snap to beat, tempo, scale and harmony by default, and one asks for musical results, above all by speaking to the agent. Complex interactions in the interface are postponed. The owner's examples: change the second chord from A major to A minor, add a jungle beat, repeat the last chorus, add vibrato to the last note of every vocal phrase.
+**Why:** It suits both the picture and the agent, and makes it easy to do the right thing musically. It follows from the comparison with Melodyne, where one asks for "in tune" and the app works out the rest.
+**Chosen while planning, not confirmed by the owner:**
+
+- **"AI voice interface" is read as speaking,** on top of today's chat, which stays.
+- **The song map comes first** (bars, key, chords, sections). Three of the four examples cannot be done without it, and the app has none of it today.
+- **Takes, files and punch-in move back,** from phase 4 to 7.
+- **Writing new notes is now in scope,** which spec 013 ruled out. New parts are notes that Mawimbi plays, not generated audio.
+- **One note inside a recorded chord still cannot be changed.** It is hard, and [US8022286](https://patents.google.com/patent/US8022286B2/en) is listed as active until 2029-06-15. Taking the chord from elsewhere, or playing the part again, come instead.
+  **Source:** the owner in the thread "Rebuild the plan around musical editing"; `ROADMAP.md`.
+
 ## 2026-12-30 — In Edit, a button chooses what a drag changes
 
 **Decision (the owner):** Press, hold and drag is the only gesture that edits. Buttons in the panel choose what it changes: volume, pitch, place, length, a fade in or out, or a copy. The pinch on a held part is gone. Up and right are the same, and so are down and left, for all of them. There is one slider, for the chosen button. Delete is a tap. Clone is a drag that leaves a copy in the same track; a copy to a new track would be another feature. Replaces decision 6 of spec 014.

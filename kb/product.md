@@ -5,6 +5,8 @@ Facts about what Mawimbi is for and the rules that shape feature decisions. Cite
 ## Vision and target user
 
 - Mawimbi is a music creation app for the **creative amateur**: "Create music, easy and intuitive." Ease and immediacy win over pro-audio feature depth. (`docs/index.md` — `README.md` itself is unmodified Create React App boilerplate and carries none of this copy.)
+- **Musical by default** (owner, 2026-12-31): "musicality, perception and psycho-acoustics comes first. In other words, Mawimbi should provide musical editing by default." Every edit snaps to what is relevant in the music: beat, tempo, scale, harmony. It should be easy to do the right thing musically, and one asks for a result rather than for settings. The rules that follow from it are in `ROADMAP.md`, "What 'musical by default' means".
+- **Speaking to the agent is the main way to ask for more** (owner, 2026-12-31). Work on complex interactions in the interface is postponed in its favour. What Edit and Effects can do stays. What the agent changes has to be seen, heard and undone as easily as an edit by hand, and everything but the agent must keep working without it.
 - The core promise is **visual**: "Visualize and manipulate sounds like you hear them." Tracks are drawn as they are heard, not as waveforms, and that picture is the product's identity, not decoration. Since spec 010 (#614) the picture is **String mode**: one ribbon per track, struck by the sound at a beam. Before that it was the spectrogram runway, which is gone.
 - **String mode is the timeline's only view** (owner, 2026-12-26; spec 010, decision 12). There is no toggle, setting or second view. The runway it replaced is removed. A browser without WebGL2 shows a notice in place of the picture; everything else keeps working.
 - **String mode shows the present, not a scrolling history.** Ribbons stay where they are and pulses run through them, because a strip sliding past is what the owner rejected. Right of the beam nothing is announced, and the beam is powered by sound. Melodic history leaves the screen in under a second, which is accepted. (Spec 010, decision 1 and Guardrails.)
@@ -33,5 +35,5 @@ Facts about what Mawimbi is for and the rules that shape feature decisions. Cite
 
 ## Prioritization signals
 
-- Direction and the order of phases live in `ROADMAP.md`: the agent first, then the DAW (owner, 2026-12-26). Ideas not yet placed are open issues labeled `future-plan`; many date from February 2026, so verify against code before planning from one.
+- Direction and the order of phases live in `ROADMAP.md`: musical editing, asked for by voice, before more of a DAW (owner, 2026-12-31; before that, the agent first and then the DAW, 2026-12-26). Ideas not yet placed are open issues labeled `future-plan`; many date from February 2026, so verify against code before planning from one.
 - Visual polish of the timeline is actively invested in (String mode, spec 010); regressions there are treated as serious.
