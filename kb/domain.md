@@ -35,6 +35,13 @@ Measured on 2026-12-31 with essentia.js in Node, on the guitar recordings in `ev
 - **Chords:** `HPCP` and a comparison with major and minor triads, for each second of the six accompaniments. The reference is the same comparison on the notes that people wrote down. Of 186 seconds, 70 % had the same chord and 78 % the same root. Where the written notes are clearly a plain triad (74 seconds), it was 86 %. By recording it went from 94 % (rock) to 36 % (funk). So plain chords can be suggested, but rich ones have to be shown as unsure and be easy to correct. It took about 0.3 s for 30 s of sound.
 - **A chord is a matter of all tracks.** Turning A major into A minor lowers C sharp to C, also where the bass or the voice has it.
 
+## Pitch that moves, and mixes in one track
+
+Tried on 2026-12-31 in Node. First looks, not evaluations.
+
+- **signalsmith-stretch can do vibrato.** Asked for 0.5 semitones up and down at 5.5 Hz on a test tone, it gave -0.46 to +0.50. `schedule` has to be called while rendering, about every 10 ms, with `outputTime` set to the current time plus `outputLatencySeconds`. Changes that are all scheduled ahead are dropped by the library. Real voices were not tried.
+- **A mix in one track has one pitch line, mostly that of the loudest melody.** Of four stems mixed at equal gain (one song of 33 s), the line of the mix (`percepts.ts`) was that of the solo in 83 % of the moments, of the chords in 24 % and of the bass in 7 %. So nothing that is about one voice works in a finished song before it is split.
+
 ## Timing and mixing
 
 - **`Tone.Transport` is the single timeline clock.** All track playback, the playhead, and recording alignment derive from it; never introduce a second clock.

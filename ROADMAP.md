@@ -25,9 +25,9 @@ These rules hold for every edit, by hand and by asking.
 | 1. Foundation (built) | One checked set of edit commands, undo, pitch shift, export (spec 011) | #646 and #647 are answered on a phone |
 | 2. Agent for the mix (built) | The chat, its server and test requests, the project file (spec 012) | #656 is answered on a phone |
 | 3. Editing by note, and arranging (built) | Notes, phrases and sections, by touch and by asking; fades (specs 013 to 016) | #675 and #705 are answered on a phone |
-| **4. Speak, and the app knows the song** (next) | Hold to talk (#659). A map of the song: bars, key, chords, and sections with names. It can be corrected by saying so. Edits snap to it, and the agent can use it | On a phone, by speaking: "repeat the last chorus" does it, a wrong chorus or key is put right with one sentence, and a dragged note lands in the key |
-| 5. Musical results from recordings | One request or one slider for a part or a track: Even out, On time, In tune, vibrato, connected notes, natural voices | "Add vibrato to the last note of every vocal phrase" works and sounds sung; On time at half strength still sounds played |
-| 6. New parts | Tracks that Mawimbi plays itself: beats, bass, chords. They follow the map, and each of their notes can be changed. A recorded part can be played again by such a track | "Add a jungle beat to this arrangement" fits the song and can be varied by asking; "change the second chord from A major to A minor" is right in all tracks that Mawimbi plays, and has an honest answer for those that were recorded |
+| **4. Speak, and the app knows the song** (next) | Hold to talk (#659). A map of the song: bars, key, chords, and sections with names. It can be corrected by saying so. Edits snap to it, and the agent can use it. A project without a recording has a tempo and a key too, and a click to play to. Playing, looping, recording and undoing by voice. The agent knows how the tracks sound | On a phone, by speaking: "repeat the last chorus" does it, a wrong chorus or key is put right with one sentence, and a dragged note lands in the key. "Play from the chorus" and "undo that" work, and a first take can be recorded to a click in an empty project |
+| 5. Musical results from recordings | One request or one slider for a part or a track: Even out, On time, In tune, vibrato, connected notes, natural voices. Making a track clearer in the mix | "Add vibrato to the last note of every vocal phrase" works and sounds sung; On time at half strength still sounds played |
+| 6. New parts | Tracks that Mawimbi plays itself: beats, bass, chords. They follow the map, and each of their notes can be changed. One can ask for another version and compare. A recorded part can be played again by such a track | "Add a jungle beat to this arrangement" fits the song and can be varied by asking; "change the second chord from A major to A minor" is right in all tracks that Mawimbi plays, and has an honest answer for those that were recorded |
 | 7. Takes, files and long songs | Several takes and punch-in on clips (#174, #175), an audio library, another tempo for a track or the song (#562), sound read from storage in pieces | A part is recorded again without losing the first take, and one recording is used in two projects at two tempos |
 | 8. Reach, chosen later | Installable web app (#184), MIDI keyboards and files (#182), accounts and cloud storage, panning (#168) | Set when the phase is chosen |
 
@@ -58,17 +58,26 @@ They become test requests for the agent, like the 83 it has. A request that belo
 - **One map per song,** worked out from all tracks, in time of the recordings, and laid out by the clips as beats are today. Corrections are stored in the project.
 - **Not all music fits:** three beats in a bar, free tempo, tunings beside 440 Hz, and scales other than major and minor. The app has to notice that and snap to less.
 - **How speech becomes text** (#659), on real phones, in English and Norwegian, with musical words.
+- **Starting from nothing.** Beats come from a recording today, so an empty project has none. The tempo, key and bars of a project can be set by saying or tapping them, and hold until a recording says otherwise. To settle: which of the two counts when they disagree, and how a click is heard without getting into the take.
+- **What one says that is not an edit.** "Play from the chorus", "loop this", "record" and "undo that" are commands of the app, not changes of the project. The usual ones should work without the agent, and so without an invitation. Recording still goes by arm, position, play (`kb/product.md`).
+- **Hands on an instrument.** Holding a button is hard while playing. A wake word stays out. Whether a tap that listens until one stops speaking is enough, is judged on a phone.
+- **The agent gets what the picture knows:** how loud, bright and noisy each track is, and in which section, in a few words per track. Today it gets the notes of the selection and of the track in focus, without their loudness.
 
 **5. Musical results**
 
 - **A wrong note becomes audible.** Today a drag is relative, so a wrongly found pitch spoils only the picture. "In tune" pulls towards a target, so voices need better notes first. Even out and On time do not, and come first.
 - **The agent cannot hear.** After an edit, the app should measure whether the result is what was asked for, before the agent says it is.
+- **Vibrato needs no new sound engine.** The pitch library follows a pitch that moves within a note (tried on a test tone, `kb/domain.md`). What is missing is a way to store it, to ask for it, and to find the notes it is for. Phrases have never been measured.
+- **"Make the vocal clearer".** Psychoacoustics has to reach the mix, not only the picture. First, measure where one track masks another, by the loudness model that is there. Then give it one control that makes room, instead of an equaliser and a compressor to set. Panning would help too, but waits for its place in the picture.
 
 **6. New parts**
 
 - **What a played track is.** Working assumption: its notes are the source, and it is rendered to sound, so that mixing, effects, picture and export treat it like any other track.
 - **Who writes the notes.** Working assumption: the agent, as notes that the app checks against the map, rather than a service that generates finished audio. Those could not be edited note by note, and would need a server, a budget and a look at rights. Whether the beats are good enough is judged by ear, in a trial, before the rest is built.
 - **Where the sounds come from.** Only samples that may be passed on. Jungle is known for sampled breaks, which are not free, so its beat is built from single hits.
+- **More than one right answer.** A beat can be right in many ways. "Another one" gives a new version, the versions can be compared in the mix, and choosing one is one step to undo.
+- **Does it sound good?** The test requests check that the right edit was made, not that it is musical. Before this phase is built, there is a small set of songs and requests whose results the owner judges by ear, and it is repeated when the way of writing parts changes.
+- **Loud enough, not too loud.** Every new part makes the mix louder. The export is turned down where it would clip, but what is heard live is not, so the two can differ.
 - **Chords in a recording.** Changing one note inside a recorded chord is Melodyne's best-known feature and its hardest, and a patent on it is listed as active until June 2029. So the app offers what it can do well: take the same chord from elsewhere in the recording, or play the part again on an instrument of its own.
 - **Your own voice as an instrument.** Humming a melody or beatboxing a rhythm gives notes, which is what a played track needs. It fits the vision and uses note finding that exists. To be tried once played tracks work.
 
@@ -78,7 +87,8 @@ They become test requests for the agent, like the 83 it has. A request that belo
 - **Postponed: punch-in, takes and the audio library,** from next to phase 7, and panning to phase 8.
 - **Replaced:** the Euclidean drum machine with its step sequencer (#188) and generating with Magenta.js (#177), by the played tracks of phase 6. The piano roll in #182 is dropped, since String mode is the only view.
 - **Not planned:** a detection mode, and sliders for vibrato, drift and formants, as Melodyne has them for professionals.
-- **Goes on beside the phases:** the phone tests of phases 1 to 3, and speed. Edits that the agent makes on "every phrase" are larger than those made by hand.
+- **Before phase 4 is built:** the phone tests of phases 1 to 3, first #675 (notes and arranging) and #647 (speed). All numbers on speed are from a computer, and phase 4 adds speech recognition on the phone. The specs and measurements of phase 4 do not wait.
+- **Goes on beside the phases:** speed. Edits that the agent makes on "every phrase" are larger than those made by hand.
 
 ## Open for the owner
 
@@ -86,6 +96,7 @@ Work goes on with the assumption until the owner says otherwise.
 
 | Question | Assumption |
 | --- | --- |
+| Should finished songs, uploaded as one file, be edited like separate tracks? The plan assumes one instrument per track, so in such a song there is no voice whose phrases could be found | Separate tracks first, and a trial of splitting a song on a phone. The best-known model is a download of 90 to 170 MB, and the licence of its weights is [disputed](https://huggingface.co/adefossez/HTDemucs/discussions/1) |
 | Who may use the agent? It is for invited people, within $10 a month, and now becomes the main way to work | It stays so. Snapping, the map and the sliders work without it, for everybody. To be decided before phase 6, when requests get larger |
 | May speech go to a service, such as the one of the browser? | Only if recognition on the phone is too slow or too poor, and then with a notice (#659) |
 | Is the licence of the analysis library acceptable in the long run? essentia.js is AGPL, and its instrument models may not be used commercially | Yes for an open project. New analysis prefers models that are free to use, such as [Beat This!](https://github.com/CPJKU/beat_this) (MIT) for bars |
