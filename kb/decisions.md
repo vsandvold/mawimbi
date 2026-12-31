@@ -4,6 +4,18 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-31 — A voice keeps its formants when its pitch changes, other tracks do not
+
+**Decision:** The pitch of a vocal track, and of its parts, is shifted with the formant compensation of signalsmith-stretch, with 150 Hz as the pitch it is told to expect, and then brought back to the level it had. All other tracks are shifted as before. Which one it is follows from the instrument of the track, so correcting the instrument renders it again.
+**Why:** Without it, a voice shifted up sounds like a smaller singer. Melodyne keeps the formants as well.
+**Measured** (eight singers of vocadito, 2 and 5 semitones both ways; how far the spectral envelope strays from the original): 4.5 to 12.9 dB before, 2.2 to 3.5 dB now, for about 10 % more time.
+
+- **Not for other instruments.** For a bass it was worse 3 semitones up, drums gained nearly nothing, and chords lost up to 6 dB in places.
+- **Not with the library's own pitch tracking** (`formantBaseHz: 0`): one of the eight singers dropped by more than 4 dB in up to 13 % of the time. With 100 Hz another did, with 150 Hz none in more than 1 %. Higher values keep less of the voice.
+
+**Not checked by ear by the owner yet.** A voice that was taken for another instrument (5 of 40 in the test recordings) is shifted as before until the user corrects its instrument.
+**Source:** the owner's answer to the comparison with Melodyne, thread "Keep voices natural when pitch-shifted".
+
 ## 2026-12-30 — In Edit, a button chooses what a drag changes
 
 **Decision (the owner):** Press, hold and drag is the only gesture that edits. Buttons in the panel choose what it changes: volume, pitch, place, length, a fade in or out, or a copy. The pinch on a held part is gone. Up and right are the same, and so are down and left, for all of them. There is one slider, for the chosen button. Delete is a tap. Clone is a drag that leaves a copy in the same track; a copy to a new track would be another feature. Replaces decision 6 of spec 014.

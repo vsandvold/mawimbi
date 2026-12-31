@@ -804,7 +804,11 @@ describe('TrackService', () => {
       await vi.runAllTimersAsync();
 
       expect(lastPlayed()).toBe(shifted);
-      expect(getSound(trackId)).toEqual({ audioBuffer: shifted, semitones: 1 });
+      expect(getSound(trackId)).toEqual({
+        audioBuffer: shifted,
+        semitones: 1,
+        isVoice: false,
+      });
       expect(service.retrieveChannel(trackId)).toBe(channel);
       expect(Tone.Channel).not.toHaveBeenCalled();
       expect(channel.getEffectAmount('echo')).toBe(40);
@@ -814,12 +818,16 @@ describe('TrackService', () => {
     it('plays nothing of a loaded track before its render is done', async () => {
       await service.restoreTrack('a', new ArrayBuffer(8), 2, {
         pitchSemitones: -2,
+        isVoice: true,
       });
       expect(setSound).not.toHaveBeenCalled();
 
       await vi.runAllTimersAsync();
 
-      expect(renderPitch).toHaveBeenCalledWith(expect.anything(), -2);
+      expect(renderPitch).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        semitones: -2,
+        isVoice: true,
+      });
       expect(lastPlayed()).toBe(shifted);
     });
 

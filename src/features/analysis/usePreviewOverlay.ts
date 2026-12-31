@@ -20,6 +20,7 @@ export type CommittedSound = {
   effects: EffectAmounts;
   echoSync: EchoSync | null;
   pitchSemitones: number | undefined;
+  isVoice: boolean | undefined;
 };
 
 /**
@@ -32,7 +33,7 @@ export function usePreviewOverlay(
   trackId: TrackId,
   audioBuffer: AudioBuffer | undefined,
   analysis: TrackAnalysis | undefined,
-  { effects, echoSync, pitchSemitones }: CommittedSound,
+  { effects, echoSync, pitchSemitones, isVoice }: CommittedSound,
 ) {
   const { analysisWorker } = useAudioService();
   const [previewOverlay, setPreviewOverlay] = useState<
@@ -80,7 +81,12 @@ export function usePreviewOverlay(
   }, [trackId, audioBuffer, analysisWorker]);
 
   const analysedHash = analysis?.effectsParamsHash;
-  const committedHash = hashEffectAmounts(effects, echoSync, pitchSemitones);
+  const committedHash = hashEffectAmounts(
+    effects,
+    echoSync,
+    pitchSemitones,
+    isVoice,
+  );
   // The notes in the picture are shifted with the analysis of the whole track.
   const isSamePitch = analysis?.pitchSemitones === pitchSemitones;
 

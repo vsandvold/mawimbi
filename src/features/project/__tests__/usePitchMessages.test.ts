@@ -21,7 +21,7 @@ vi.mock('../../tracks/useTrackService', () => ({
   }),
 }));
 
-const sound = { audioBuffer: {} as AudioBuffer, semitones: 0 };
+const sound = { audioBuffer: {} as AudioBuffer, semitones: 0, isVoice: false };
 const loading: PitchState = { sound: null, status: 'rendering' };
 const ready: PitchState = { sound, status: 'ready' };
 const changing: PitchState = { sound, status: 'rendering' };

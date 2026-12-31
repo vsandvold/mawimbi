@@ -6,7 +6,14 @@ import {
   uploadAudioFile,
   type WavSegment,
 } from './fixtures';
-import { openSheet, select, slider, status, chooseMode, tap } from './helpers/editSheet';
+import {
+  openSheet,
+  select,
+  slider,
+  status,
+  chooseMode,
+  tap,
+} from './helpers/editSheet';
 import {
   cut,
   getLevelAt,
@@ -25,6 +32,7 @@ import {
   recordOutput,
   type Recording,
 } from './helpers/soundOutput';
+import { seedProject } from './helpers/seedProject';
 import { expectTracks, median } from './helpers/stringMode';
 import { readWavFile, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
@@ -55,9 +63,10 @@ function shiftPitch(
   page: Page,
   { channels, sampleRate }: WavFile,
   semitones: number,
+  kind: 'voice' | 'other' = 'other',
 ): Promise<Float32Array[]> {
   return page.evaluate(
-    async ({ channels, sampleRate, semitones }) => {
+    async ({ channels, sampleRate, semitones, isVoice }) => {
       const modulePath = '/src/features/tracks/renderPitch.ts';
       const { default: renderPitch } = await import(modulePath);
       const buffer = new AudioBuffer({
@@ -68,12 +77,34 @@ function shiftPitch(
       channels.forEach((samples, channel) =>
         buffer.copyToChannel(Float32Array.from(samples), channel),
       );
-      const shifted: AudioBuffer = await renderPitch(buffer, semitones);
+      const shifted: AudioBuffer = await renderPitch(buffer, {
+        semitones,
+        isVoice,
+      });
       return channels.map((_, channel) => shifted.getChannelData(channel));
     },
-    { channels, sampleRate, semitones },
+    { channels, sampleRate, semitones, isVoice: kind === 'voice' },
   );
 }
+
+test('a voice is as loud as before, and the next render is no voice', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const sung = readWavFile(
+    makeWavFixture([
+      { kind: 'note', seconds: 2, midis: [57], partials: [1, 1, 0.5, 0.2] },
+    ]),
+  );
+  const before = await shiftPitch(page, sung, 12);
+  const [voice] = await shiftPitch(page, sung, 12, 'voice');
+  expect(getRms(voice) / getRms(sung.channels[0])).toBeCloseTo(1, 1);
+  const difference = voice.map((sample, i) => sample - before[0][i]);
+  expect(getRms(difference)).toBeGreaterThan(0.1 * getRms(voice));
+  // The library goes on with the settings of the last render.
+  const after = await shiftPitch(page, sung, 12);
+  expect(getRms(after[0].map((s, i) => s - before[0][i]))).toBeLessThan(0.001);
+});
 
 const shiftedHz = (frequencyHz: number, semitones: number) =>
   frequencyHz * 2 ** (semitones / 12);
@@ -419,4 +450,55 @@ test.describe('in a project', () => {
     }
     expect(await waitForMelody(page, trackId)).toEqual(melody);
   });
+
+  // Loudest at 700 Hz, as an "a" is, whoever sings it and however high.
+  const SUNG_HZ = 110;
+  const FORMANT_HZ = 700;
+  const FORMANT_WIDTH_HZ = 150;
+  const VOWEL: WavSegment = {
+    kind: 'note',
+    seconds: 20,
+    midis: [45],
+    partials: Array.from({ length: 20 }, (_, i) =>
+      Math.exp(
+        -(((SUNG_HZ * (i + 1) - FORMANT_HZ) / FORMANT_WIDTH_HZ) ** 2) / 2,
+      ),
+    ),
+  };
+
+  for (const { instrument, stays } of [
+    { instrument: 'vocals', stays: true },
+    { instrument: 'guitar', stays: false },
+  ] as const) {
+    test(`the vowel of ${instrument} ${stays ? 'stays' : 'moves along'} @webkit`, async ({
+      page,
+    }) => {
+      const SEMITONES_UP = 7;
+      await listenToOutput(page);
+      const file = makeWavFixture([VOWEL]);
+      const track = { file, duration: VOWEL.seconds, instrument };
+      await seedProject(page, {
+        id: 'sung',
+        title: 'Sung',
+        tracks: [{ ...track, pitchSemitones: SEMITONES_UP }],
+      });
+      await page.goto('/project/sung');
+      await expectTracks(page, 1);
+      await play(page);
+
+      const getPartial = (partial: number) =>
+        getOutputLevel(page, shiftedHz(partial * SUNG_HZ, SEMITONES_UP));
+      // 659 Hz and 989 Hz: near where the vowel was, and where it moves to.
+      await expect
+        .poll(async () => (await getPartial(4)) + (await getPartial(6)), {
+          timeout: TIMEOUT_MS,
+        })
+        .toBeGreaterThan(AUDIBLE);
+      const near = await getPartial(4);
+      const moved = await getPartial(6);
+      // The library finds the vowel only roughly.
+      if (stays) expect(near).toBeGreaterThan(moved);
+      else expect(moved).toBeGreaterThan(2 * near);
+    });
+  }
 });

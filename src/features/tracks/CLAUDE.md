@@ -24,6 +24,12 @@ Chromium never gives back the memory of an offline context with one, not even af
 
 `schedule` of that library drops every change that is not older than the current time, which is 0 there. `renderPiece` therefore begins its first change at -1. With 0, the second one replaces it without a word, and the sound comes out early.
 
+## The pitch library remembers the settings of the last render
+
+`schedule` starts from the change before it, also when that was for another sound. After one voice, everything was rendered as a voice. `toSchedule` in `pitch.worker.ts` therefore gives every setting each time, and a new one belongs there as well.
+
+Its formant compensation also makes a voice softer, by 3 dB an octave up, so the worker brings it back to the level that it had. What is done to a voice depends on `TrackSound.isVoice`, which can change long after the track was made: the instrument is found later, or the user corrects it.
+
 ## Never start all sources of a track at once
 
 Chromium goes through every source that is still to come for each 3 ms of sound. 2,000 of them let the sound fall to less than half speed, and an export of 1,000 took 20 times as long. `ClipPlayback.schedule` therefore starts only the next 4 seconds. Live, `TrackPlayer` calls it once a second on Tone's timer. In the export, the context is suspended once per second. That is why `renderMix` hands Tone a native `OfflineAudioContext`: Tone's own has no `suspend`.

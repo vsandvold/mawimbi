@@ -104,7 +104,8 @@ export function useTrackService() {
       trackId: string,
       pitchSemitones?: number,
       clips?: Clip[],
-    ) => service.recreateChannel(trackId, pitchSemitones, clips),
+      isVoice?: boolean,
+    ) => service.recreateChannel(trackId, pitchSemitones, clips, isVoice),
     setClips: (trackId: TrackId, clips: Clip[]) =>
       service.setClips(trackId, clips),
     setCurves: (trackId: TrackId, points: TrackCurvePoints) =>
@@ -112,6 +113,8 @@ export function useTrackService() {
     setMixCurve: (points: readonly CurvePoint[]) => service.setMixCurve(points),
     setPitch: (trackId: TrackId, semitones: number) =>
       service.setPitch(trackId, semitones),
+    setVoice: (trackId: TrackId, isVoice: boolean) =>
+      service.setVoice(trackId, isVoice),
 
     soundNote: (trackId: TrackId, note: NoteSound) =>
       service.soundNote(trackId, note),

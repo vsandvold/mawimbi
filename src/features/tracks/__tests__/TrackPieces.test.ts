@@ -30,7 +30,7 @@ beforeEach(() => {
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 const make = (clips: Clip[]) => {
   const pieces = new TrackPieces(original, clips, onSound);
-  pieces.setSound({ audioBuffer: original, semitones: 0 });
+  pieces.setSound({ audioBuffer: original, semitones: 0, isVoice: false });
   return pieces;
 };
 const lastKeys = () => [...onSound.mock.lastCall![0].pieces.keys()];
@@ -60,8 +60,22 @@ it('keeps what is there until all changed clips are rendered', async () => {
   expect(lastKeys()).toEqual([higher, longer].map(getPieceKey));
   expect(pieces.state.value).toMatchObject({ status: 'ready', clips });
   expect(renderPiece.mock.calls.map(([, piece]) => piece)).toEqual([
-    { offset: 1000, length: 1000, outputLength: 1000, semitones: 2, tail: 11 },
-    { offset: 2000, length: 1000, outputLength: 2000, semitones: 0, tail: 11 },
+    {
+      offset: 1000,
+      length: 1000,
+      outputLength: 1000,
+      semitones: 2,
+      isVoice: false,
+      tail: 11,
+    },
+    {
+      offset: 2000,
+      length: 1000,
+      outputLength: 2000,
+      semitones: 0,
+      isVoice: false,
+      tail: 11,
+    },
   ]);
 });
 
@@ -95,7 +109,7 @@ it('drops pieces that are no longer played', async () => {
 it('follows the pitch of the track, from the original', async () => {
   const pieces = make([higher]);
   await settle();
-  pieces.setSound({ audioBuffer: shiftedTrack, semitones: -5 });
+  pieces.setSound({ audioBuffer: shiftedTrack, semitones: -5, isVoice: false });
   await settle();
   expect(renderPiece).toHaveBeenLastCalledWith(
     original,
@@ -111,7 +125,7 @@ it('works effects into the track as it sounds, at its pitch', async () => {
   const part = { offset: 1000, length: 1011 };
   const amounts = { crush: 30, tone: 0 };
   expect(renderPartEffects.mock.calls).toEqual([[original, part, amounts]]);
-  pieces.setSound({ audioBuffer: shiftedTrack, semitones: -5 });
+  pieces.setSound({ audioBuffer: shiftedTrack, semitones: -5, isVoice: false });
   await settle();
   expect(renderPartEffects).toHaveBeenLastCalledWith(
     shiftedTrack,
@@ -188,7 +202,7 @@ it('takes the pieces of a loaded track that were kept, and keeps the others', as
     ),
     keep: vi.fn(),
   };
-  const sound = { audioBuffer: original, semitones: 0 };
+  const sound = { audioBuffer: original, semitones: 0, isVoice: false };
   const clips = [plain, higher, longer];
   const pieces = new TrackPieces(original, clips, onSound, renders as never);
   pieces.setSound(sound);
@@ -203,4 +217,23 @@ it('takes the pieces of a loaded track that were kept, and keeps the others', as
   pieces.setClips([plain, { ...higher, semitones: 5 }]);
   await settle();
   expect(renders.load).not.toHaveBeenCalled();
+});
+
+it('renders its notes again when it turns out to be a voice', async () => {
+  const pieces = make([plain, higher]);
+  await settle();
+  renderPiece.mockClear();
+  pieces.setSound({ audioBuffer: original, semitones: 0, isVoice: true });
+  await settle();
+  expect(renderPiece).toHaveBeenCalledExactlyOnceWith(
+    original,
+    expect.objectContaining({ semitones: 2, isVoice: true }),
+  );
+});
+
+it('plays on undisturbed when a voice has no changed notes', () => {
+  const pieces = make([plain]);
+  onSound.mockClear();
+  pieces.setSound({ audioBuffer: original, semitones: 0, isVoice: true });
+  expect(onSound).not.toHaveBeenCalled();
 });

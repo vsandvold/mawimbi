@@ -1,3 +1,4 @@
+import { type PitchShift } from './pitch';
 import { type StretchRequest, type StretchResponse } from './pitch.worker';
 
 /**
@@ -12,27 +13,26 @@ const LEAD_IN_SECONDS = 0.2;
  */
 const ATTACK_SECONDS = 0.06;
 
-/** All in samples, but for `semitones`. */
-export type PieceToRender = {
+/** All in samples, but for the shift. */
+export type PieceToRender = PitchShift & {
   offset: number;
   length: number;
-  semitones: number;
   /** How long it gets. */
   outputLength: number;
   /** Rendered on top, of what comes after it. */
   tail: number;
 };
 
-/** The same sound, as long as before, `semitones` higher or lower. */
+/** The same sound, as long as before, higher or lower. */
 export default function renderPitch(
   audioBuffer: AudioBuffer,
-  semitones: number,
+  shift: PitchShift,
 ): Promise<AudioBuffer> {
   const { length } = audioBuffer;
   return renderPiece(audioBuffer, {
     offset: 0,
+    ...shift,
     length,
-    semitones,
     outputLength: length,
     tail: 0,
   });
@@ -41,7 +41,7 @@ export default function renderPitch(
 /** A piece of a recording at another pitch or length. */
 export async function renderPiece(
   audioBuffer: AudioBuffer,
-  { offset, length, semitones, outputLength, tail }: PieceToRender,
+  { offset, length, semitones, isVoice, outputLength, tail }: PieceToRender,
 ): Promise<AudioBuffer> {
   const { numberOfChannels, sampleRate } = audioBuffer;
   const leadIn = Math.round(LEAD_IN_SECONDS * sampleRate);
@@ -51,7 +51,7 @@ export async function renderPiece(
     return padded;
   });
 
-  const change = { active: true, semitones } as const;
+  const change = { active: true, semitones, isVoice } as const;
   // Begun in the past, because a change removes those that are not older.
   const changes = [{ ...change, input: -1, output: -1, rate: 1 }];
   if (outputLength !== length) {

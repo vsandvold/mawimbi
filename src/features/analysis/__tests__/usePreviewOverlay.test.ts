@@ -111,7 +111,7 @@ function mount() {
           effectsParamsHash: hashEffectAmounts(analysed),
           pitchSemitones: 0,
         },
-        { effects: committed, echoSync: null, pitchSemitones },
+        { effects: committed, echoSync: null, pitchSemitones, isVoice: false },
       ),
     { initialProps: { analysed: DRY, committed: DRY } as Props },
   );

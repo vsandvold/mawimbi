@@ -79,6 +79,7 @@ export type TrackPersistedControls = {
   mute?: boolean;
   solo?: boolean;
   pitchSemitones?: number;
+  isVoice?: boolean;
   clips?: Clip[];
 };
 
@@ -276,6 +277,7 @@ class TrackService {
       },
       persisted?.pitchSemitones,
       persisted?.clips,
+      persisted?.isVoice,
     );
 
     this.createSignals(
@@ -395,10 +397,11 @@ class TrackService {
     trackId: string,
     pitchSemitones?: number,
     clips?: Clip[],
+    isVoice?: boolean,
   ): boolean {
     const source = this.audioSourceRepository.get(trackId);
     if (!source) return false;
-    this.createChannel(source, pitchSemitones, clips);
+    this.createChannel(source, pitchSemitones, clips, isVoice);
     this.resyncSignals(trackId);
     return true;
   }
@@ -407,8 +410,9 @@ class TrackService {
     source: AudioSource,
     pitchSemitones?: number,
     clips?: Clip[],
+    isVoice?: boolean,
   ): void {
-    this.createChannel(source, pitchSemitones, clips);
+    this.createChannel(source, pitchSemitones, clips, isVoice);
     this.audioSourceRepository.add(source);
   }
 
@@ -418,6 +422,7 @@ class TrackService {
     { id, audioBuffer, normalizationGainDb, startTime }: AudioSource,
     pitchSemitones = ORIGINAL_PITCH,
     clips = getClips({ startTime, duration: audioBuffer.duration }),
+    isVoice = false,
   ): void {
     this.mixer.createChannel(id, normalizationGainDb);
     const renders = new KeptRenders(id, audioBuffer);
@@ -434,7 +439,7 @@ class TrackService {
     };
     const pitch = new TrackPitch(
       audioBuffer,
-      pitchSemitones,
+      { semitones: pitchSemitones, isVoice },
       updateSound,
       renders,
     );
@@ -470,6 +475,11 @@ class TrackService {
 
   setPitch(trackId: TrackId, semitones: number): void {
     this.pitches.get(trackId)?.set(semitones);
+  }
+
+  /** A voice sounds like the same singer at every pitch. */
+  setVoice(trackId: TrackId, isVoice: boolean): void {
+    this.pitches.get(trackId)?.setVoice(isVoice);
   }
 
   /** What a track plays, at the pitch and length that were asked for. */
