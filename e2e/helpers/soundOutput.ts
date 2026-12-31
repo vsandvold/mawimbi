@@ -12,7 +12,7 @@ type Listener = Record<Tap, AnalyserNode>;
 declare global {
   interface Window {
     __listeners?: Listener[];
-    __takeRecording?: () => { samples: string; sampleRate: number };
+    __takeRecording?: () => Promise<{ samples: string; sampleRate: number }>;
   }
 }
 
@@ -130,7 +130,10 @@ export async function recordOutput(
     const context = mix.context as AudioContext;
     const module = `registerProcessor('e2e-recorder', class extends AudioWorkletProcessor {
       process([[samples]]) {
-        this.port.postMessage(samples ? samples.slice() : new Float32Array(128));
+        this.port.postMessage({
+          endFrame: currentFrame + 128,
+          samples: samples ? samples.slice() : new Float32Array(128),
+        });
         return true;
       }
     })`;
@@ -144,11 +147,29 @@ export async function recordOutput(
       channelCountMode: 'explicit',
     });
     const chunks: Float32Array[] = [];
-    recorder.port.onmessage = ({ data }) => chunks.push(data);
+    let recordedFrames = 0;
+    let onChunk = () => {};
+    recorder.port.onmessage = ({ data }) => {
+      chunks.push(data.samples);
+      recordedFrames = data.endFrame;
+      onChunk();
+    };
+    // On a busy machine the sound is complete, but reaches the page up to
+    // seconds later. Taken at once, the recording lacks its end.
+    const waitForAllUntilNow = () => {
+      const now = context.currentTime * context.sampleRate;
+      return new Promise<void>((resolve) => {
+        onChunk = () => {
+          if (recordedFrames >= now) resolve();
+        };
+        onChunk();
+      });
+    };
     mix.connect(recorder);
     // Silent, but without an output it would not be asked to work.
     recorder.connect(context.destination);
-    window.__takeRecording = () => {
+    window.__takeRecording = async () => {
+      await waitForAllUntilNow();
       if (chunks.length === 0) throw new Error('nothing was recorded');
       recorder.port.onmessage = null;
       mix.disconnect(recorder);
