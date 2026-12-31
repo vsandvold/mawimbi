@@ -1,32 +1,106 @@
 # Roadmap
 
-Mawimbi grows in two directions: an agent that edits the project when you ask ("add a bit of echo to the guitar"), and a DAW for recording, arranging, mixing and exporting a song. **The agent comes first** (owner, 2026-12-26), on a foundation that both need.
+Mawimbi is an intuitive tool for creating music. **You say or touch what you want to hear, and the result is musical by default** (owner, 2026-12-31): on the beat, in the key, within the harmony, and as it is perceived. You ask for a result ("in tune", "a jungle beat", "make this chord minor"), and the app works out the settings.
+
+Speaking to the agent is the main way to ask. String mode shows what happened. Touch is for pointing, listening and adjusting.
 
 This page holds the direction and the order of phases, nothing else. Plans are specs in `specs/`, work and its status are GitHub issues, reasons are in `kb/`. A phase gets its spec before any code. The roadmap is reviewed at the end of each phase.
 
-Phase 1 is built (2026-12-26, `specs/011-editing-foundation.md`). What only ears or a phone can judge is in #646 and #647. The review changed no phase; the results of both can still move memory work (#180) forward from phase 3.
+## What "musical by default" means
+
+These rules hold for every edit, by hand and by asking.
+
+1. **Edits land where the music is.** Time goes to the song's own beats and bars, pitch to its key and to the chord that sounds, and cuts to notes and phrases. Leaving the grid is possible, but has to be asked for.
+2. **Snapping never flattens a performance.** The grid is the beat as it was played, not a machine's. Slides, vibrato, swing and blue notes are left alone unless the edit is about them. What was changed by hand is not corrected afterwards.
+3. **When the app is unsure, it does not pretend.** Without a clear key or beat it snaps to less, and says so. The agent asks one question instead of guessing.
+4. **Harmony belongs to the song, not to a track.** If a chord changes, the bass and the melody that clash with it are part of the edit.
+5. **The intention is stored, not its result:** "80 % on time" is one setting that can be turned down later, not hundreds of changed clips. This is also what keeps edits fast (`kb/performance.md`).
+6. **Plain words are enough.** "Sadder" and "more drive" have to work as well as "A minor" and "160 BPM".
+7. **Every result can be heard, seen and undone in one step,** and has at most one slider: more or less of it.
 
 ## Phases
 
 | Phase | What it adds | Done when |
 | --- | --- | --- |
-| 1. Foundation | One checked set of edit commands for the screen and the agent; several edits as one undo step; pitch shift (#561); WAV export of the mix; a request to the browser to keep project data | A test adds echo, shifts pitch and undoes both in one step without the screen, and the exported file matches the mix |
-| 2. Agent for the mix | A chat sheet; tools for effects, volume, mute, solo, pitch, track order, project name and questions; a set of about 40 test requests, built first; a project file, so that a copy can be kept outside the browser | Echo on the guitar and vocals down two semitones work on a phone, each undone with one tap; at least 90 % of the test requests give the expected edit; a project moves from phone to computer as one file and sounds the same |
-| 3. Editing by note, and arranging | Notes, phrases and sections that can be picked, removed, moved and changed (`specs/013-clips-and-arranging.md`, #666); repeat, move and fade parts of the song, on notes and beats, at String mode's beam with the song strip on top; memory measured with long projects (#180) | The third note of a solo is removed, and a verse and chorus are built from one recording, by hand and by asking, and survive a reload |
-| 4. Takes, files and mixing | Punch-in and several takes on clips (#174, #175); an audio library; time stretch (#562), panning (#168), volume changes over time | A part is recorded again without losing the first take, and one recording is used in two projects |
-| 5. Reach, chosen later | MIDI instruments (#182), drum machine (#188), installable web app (#184), accounts and cloud storage | Set when the phase is chosen; the drum machine is the first candidate, as it was part of the owner's early plans |
+| 1. Foundation (built) | One checked set of edit commands, undo, pitch shift, export (spec 011) | #646 and #647 are answered on a phone |
+| 2. Agent for the mix (built) | The chat, its server and test requests, the project file (spec 012) | #656 is answered on a phone |
+| 3. Editing by note, and arranging (built) | Notes, phrases and sections, by touch and by asking; fades (specs 013 to 016) | #675 and #705 are answered on a phone |
+| **4. Speak, and the app knows the song** (next) | Hold to talk (#659). A map of the song: bars, key, chords, and sections with names. It can be corrected by saying so. Edits snap to it, and the agent can use it | On a phone, by speaking: "repeat the last chorus" does it, a wrong chorus or key is put right with one sentence, and a dragged note lands in the key |
+| 5. Musical results from recordings | One request or one slider for a part or a track: Even out, On time, In tune, vibrato, connected notes, natural voices | "Add vibrato to the last note of every vocal phrase" works and sounds sung; On time at half strength still sounds played |
+| 6. New parts | Tracks that Mawimbi plays itself: beats, bass, chords. They follow the map, and each of their notes can be changed. A recorded part can be played again by such a track | "Add a jungle beat to this arrangement" fits the song and can be varied by asking; "change the second chord from A major to A minor" is right in all tracks that Mawimbi plays, and has an honest answer for those that were recorded |
+| 7. Takes, files and long songs | Several takes and punch-in on clips (#174, #175), an audio library, another tempo for a track or the song (#562), sound read from storage in pieces | A part is recorded again without losing the first take, and one recording is used in two projects at two tempos |
+| 8. Reach, chosen later | Installable web app (#184), MIDI keyboards and files (#182), accounts and cloud storage, panning (#168) | Set when the phase is chosen |
+
+Specs, issues and `kb/` from before 2026-12-31 count differently: their phase 4 is now 7, and their phase 5 is 8. The drum machine moved from there to phase 6.
+
+**Why this order.** The tools for cutting, moving, shifting and fading exist. What is missing is knowledge of the song: today the app knows beats, notes and phrases, but no bars, keys, chords or choruses. All later phases depend on it, so it comes first, together with the voice that makes it useful. Phase 5 comes before 6 because it builds on sound that is already there. The two depend on the map but not on each other, so they can change places.
+
+**The natural voice does not wait.** Keeping the character of a voice when its pitch changes is a small fix, and is being built ahead of phase 4.
+
+## The owner's examples, and what each one needs
+
+| Request | There today | Missing | Phase |
+| --- | --- | --- | --- |
+| Repeat the last chorus | Repeating a part of the whole song, by touch and by asking | Knowing where the choruses are, and which bar they begin on | 4 |
+| Add vibrato to the last note of every vocal phrase | Phrases, and pitch per note in whole semitones | Pitch that moves within a note; addressing notes by a rule ("the last of every phrase") instead of by number; better notes in voices, where about a third are wrong | 5 |
+| Add a jungle beat to this arrangement | Beats of the song | Bars; a track made of notes instead of a recording; drum sounds that may be used freely; a way to write a pattern that fits | 6 |
+| Change the second chord from A major to A minor | A chord can be selected, shifted, removed and repeated | Knowing chords; changing one note of a chord, which is exact for parts that Mawimbi plays and not possible in a recording (see below) | 4 and 6 |
+
+They become test requests for the agent, like the 83 it has. A request that belongs to a later phase has to get an honest "not yet" until then.
+
+## What each phase has to settle first
+
+**4. The song map**
+
+- **Measure before building,** as with notes (`npm run eval:notes`): bars, key, chords and sections on recordings that people have annotated. Known so far: key and plain chords look usable, richer chords do not (`kb/domain.md`, "Harmony").
+- **Names from the user count more than guesses.** "This is the chorus" is the cheapest way to a map that is right. Repetition, harmony and lyrics then find the other choruses.
+- **What cannot be seen cannot be corrected, or asked for.** Nobody says "the second chord" without knowing which that is. The spec needs a prototype of how String mode shows the chord and section being heard, and nothing ahead of the beam.
+- **One map per song,** worked out from all tracks, in time of the recordings, and laid out by the clips as beats are today. Corrections are stored in the project.
+- **Not all music fits:** three beats in a bar, free tempo, tunings beside 440 Hz, and scales other than major and minor. The app has to notice that and snap to less.
+- **How speech becomes text** (#659), on real phones, in English and Norwegian, with musical words.
+
+**5. Musical results**
+
+- **A wrong note becomes audible.** Today a drag is relative, so a wrongly found pitch spoils only the picture. "In tune" pulls towards a target, so voices need better notes first. Even out and On time do not, and come first.
+- **The agent cannot hear.** After an edit, the app should measure whether the result is what was asked for, before the agent says it is.
+
+**6. New parts**
+
+- **What a played track is.** Working assumption: its notes are the source, and it is rendered to sound, so that mixing, effects, picture and export treat it like any other track.
+- **Who writes the notes.** Working assumption: the agent, as notes that the app checks against the map, rather than a service that generates finished audio. Those could not be edited note by note, and would need a server, a budget and a look at rights. Whether the beats are good enough is judged by ear, in a trial, before the rest is built.
+- **Where the sounds come from.** Only samples that may be passed on. Jungle is known for sampled breaks, which are not free, so its beat is built from single hits.
+- **Chords in a recording.** Changing one note inside a recorded chord is Melodyne's best-known feature and its hardest, and a patent on it is listed as active until June 2029. So the app offers what it can do well: take the same chord from elsewhere in the recording, or play the part again on an instrument of its own.
+- **Your own voice as an instrument.** Humming a melody or beatboxing a rhythm gives notes, which is what a played track needs. It fits the vision and uses note finding that exists. To be tried once played tracks work.
+
+## Postponed, and dropped
+
+- **Postponed: more gestures and controls.** What Edit and Effects have stays, and gets fixed where the phone tests show faults. New abilities come to the agent first, and get a button or slider only if they are used often.
+- **Postponed: punch-in, takes and the audio library,** from next to phase 7, and panning to phase 8.
+- **Replaced:** the Euclidean drum machine with its step sequencer (#188) and generating with Magenta.js (#177), by the played tracks of phase 6. The piano roll in #182 is dropped, since String mode is the only view.
+- **Not planned:** a detection mode, and sliders for vibrato, drift and formants, as Melodyne has them for professionals.
+- **Goes on beside the phases:** the phone tests of phases 1 to 3, and speed. Edits that the agent makes on "every phrase" are larger than those made by hand.
+
+## Open for the owner
+
+Work goes on with the assumption until the owner says otherwise.
+
+| Question | Assumption |
+| --- | --- |
+| Who may use the agent? It is for invited people, within $10 a month, and now becomes the main way to work | It stays so. Snapping, the map and the sliders work without it, for everybody. To be decided before phase 6, when requests get larger |
+| May speech go to a service, such as the one of the browser? | Only if recognition on the phone is too slow or too poor, and then with a notice (#659) |
+| Is the licence of the analysis library acceptable in the long run? essentia.js is AGPL, and its instrument models may not be used commercially | Yes for an open project. New analysis prefers models that are free to use, such as [Beat This!](https://github.com/CPJKU/beat_this) (MIT) for bars |
 
 ## Working assumptions
 
 These hold until the owner decides otherwise.
 
-- **Scope of the DAW:** everything needed to record, arrange, mix and export a song. Ease wins over professional depth (`kb/product.md`), so plug-ins and notation stay out. The note is the unit of editing inside a recording (owner, 2026-12-27; this replaces "tracks are handled as a whole"). Notes within a chord, and hits that sound together, are one unit until separation is good enough.
-- **Editing happens at the beam (phase 3).** The owner compared three prototypes on 2026-12-27 and chose String mode as it is, with the whole song as a strip on top, over the earlier idea of the focused track expanded below.
-- **Editing by touch comes before phase 4** (`specs/014-editing-by-touch.md`, proposed 2026-12-28): the owner chose a prototype in which zooming selects and holding changes, with gestures that belong to an open drawer. It replaces the buttons of phase 3 and adds effects on parts and on the mix.
-- **Panning needs a place in the picture.** String mode has none for stereo position, so the phase 4 spec settles that before the control is built.
+- **Scope of the DAW:** everything needed to record, arrange, mix and export a song. Ease wins over professional depth (`kb/product.md`), so plug-ins and notation stay out. The note is the unit of editing inside a recording (owner, 2026-12-27; this replaces "tracks are handled as a whole"). In a recording, notes within a chord, and hits that sound together, are one unit until separation is good enough. In a track that Mawimbi plays, each is a note of its own.
+- **Editing happens at the beam.** The owner compared three prototypes on 2026-12-27 and chose String mode as it is, with the whole song as a strip on top, over the earlier idea of the focused track expanded below.
+- **Zooming selects, holding and dragging changes** (specs 014 and 016), with gestures that belong to an open drawer. Where a request says "this" or "here", that selection is meant.
+- **Panning needs a place in the picture.** String mode has none for stereo position, so its spec settles that before the control is built.
 - **Punch-in waits for clips.** #525 and #526 record over the original audio. With clips, punch-in is a new clip on top and the old take stays.
 - **The agent has one small server.** Calling Claude from the live site needs a place to hold the key: a Netlify function behind a sign-in for invited people (OAuth), limited to $10 a month (owner, 2026-12-27; spec 012). Any further server part needs its own approval.
-- **Storage is local, plus project files.** The project file comes in phase 2 (owner, 2026-12-26), because Safari may delete projects that are not visited. Accounts and cloud storage are phase 5 at the earliest.
+- **Storage is local, plus project files.** The project file comes in phase 2 (owner, 2026-12-26), because Safari may delete projects that are not visited. Accounts and cloud storage are phase 8 at the earliest.
 
 ## Earlier plans
 
