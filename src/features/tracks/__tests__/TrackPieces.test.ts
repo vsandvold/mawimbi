@@ -179,3 +179,28 @@ it('plays a clip as it was recorded when its render fails, and tries again', asy
   expect(pieces.state.value.status).toBe('ready');
   vi.unstubAllGlobals();
 });
+
+it('takes the pieces of a loaded track that were kept, and keeps the others', async () => {
+  const kept = {} as AudioBuffer;
+  const renders = {
+    load: vi.fn(async (_: string, name: string) =>
+      name === `0|${getPieceKey(higher)}` ? kept : null,
+    ),
+    keep: vi.fn(),
+  };
+  const sound = { audioBuffer: original, semitones: 0 };
+  const clips = [plain, higher, longer];
+  const pieces = new TrackPieces(original, clips, onSound, renders as never);
+  pieces.setSound(sound);
+  await settle();
+  expect(renderPiece).toHaveBeenCalledOnce();
+  expect(onSound.mock.lastCall![0].pieces.get(getPieceKey(higher))).toBe(kept);
+  const names = [higher, longer].map((clip) => `0|${getPieceKey(clip)}`);
+  expect([...renders.keep.mock.lastCall![1].keys()]).toEqual(names);
+
+  // Nothing is looked up for an edit.
+  renders.load.mockClear();
+  pieces.setClips([plain, { ...higher, semitones: 5 }]);
+  await settle();
+  expect(renders.load).not.toHaveBeenCalled();
+});

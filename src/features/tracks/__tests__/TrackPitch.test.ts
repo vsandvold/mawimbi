@@ -154,3 +154,26 @@ function deferred() {
   const promise = new Promise((done) => (resolve = done));
   return { promise, resolve };
 }
+
+it('takes a sound that was kept instead of rendering it again', async () => {
+  const kept = shifted(3);
+  const renders = {
+    load: vi.fn(async (_: string, name: string) =>
+      name === '3' ? kept : null,
+    ),
+    keep: vi.fn(),
+  };
+  const pitch = new TrackPitch(original, 3, onSound, renders as never);
+  await settle();
+  expect(renderPitch).not.toHaveBeenCalled();
+  expect(pitch.state.value.sound?.audioBuffer).toBe(kept);
+  expect(renders.keep).toHaveBeenLastCalledWith(
+    'track',
+    new Map([['3', kept]]),
+  );
+  pitch.set(4);
+  await settle();
+  expect(renderPitch).toHaveBeenCalledExactlyOnceWith(original, 4);
+  pitch.set(0);
+  expect(renders.keep).toHaveBeenLastCalledWith('track', new Map());
+});

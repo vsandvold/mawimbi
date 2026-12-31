@@ -17,6 +17,15 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **More holds only what applies to the kind of part,** at most three buttons.
   **Source:** the owner in the project chat and the thread "Simplify edit gestures to drag"; `specs/016-one-gesture-to-edit.md`.
 
+## 2026-12-30 — What was worked out is stored with the project, also in its file
+
+**Decision:** A project file holds picture, notes, rhythm and lyrics of each track. The browser also keeps what was rendered at another pitch or length, in a cache that is deleted first when storage is full. Three tracks are decoded at a time on opening.
+**Why:** The owner wants projects to resume quickly. Before, a file held only the sound (spec 012, decision 7), so every opening analysed all tracks again, and lyrics were lost. With four tracks of 30 s, the picture was whole after 24 s, now after 7 s, one of them being rendered at another pitch. The notes took about 40 s more for each track, and are now there at once (desktop, software graphics). Eight tracks of four minutes, two of them shifted, took 9.5 s until all were heard when opened again, now about 4 s.
+**Rendered sound is not in the file:** 40 MB for four minutes of stereo, beside a recording of 4 to 10 MB. It is rendered once after opening and then kept.
+**Stored with 16 bits:** half the room, and what is lost is about 96 dB below the sound.
+**What it costs:** the file of eight long tracks grew from 22.4 to 25.8 MB.
+**Source:** Owner in the project chat, 2026-12-30. Tests: `e2e/quick-resume.spec.ts`.
+
 ## 2026-12-30 — The background scrolls from track to track, and the timeline follows the panel
 
 **Decision (the owner):** A swipe right of the beam scrolls the tinted background up or down, a page for each track. The order is that of the mixer, newest at the top, with the mix above all. The icon and its arrows are midway between the top of the screen and the top of a panel at its usual height. The timeline stretches along while a panel opens, closes or is dragged. Undo and Redo are in the panels only. Beside the rows of the mixer, 40 px at the right are free for scrolling.

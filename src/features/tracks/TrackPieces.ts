@@ -9,6 +9,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals-react';
 import { type Clip, getClipEnd, isRendered, isReshaped } from './clips';
 import { EDGE_FADE_SECONDS, getPieceKey, joinForPlaying } from './clipSegments';
+import type KeptRenders from './KeptRenders';
 import { type ClipSound } from './playClips';
 import renderPartEffects from './renderPartEffects';
 import { renderPiece } from './renderPitch';
@@ -37,6 +38,8 @@ class TrackPieces {
   private sound: TrackSound | null = null;
   /** Of `sound`, by key. */
   private pieces = new Map<string, AudioBuffer>();
+  /** What is stored is only of use to a track that was just loaded. */
+  private isLoaded = false;
   // Counts requests. A render that an older one began is void.
   private requestCount = 0;
 
@@ -44,6 +47,7 @@ class TrackPieces {
     private readonly original: AudioBuffer,
     private clips: Clip[],
     private readonly onSound: (sound: ClipSound, clips: Clip[]) => void,
+    private readonly renders?: KeptRenders,
   ) {
     this.state = this._state;
   }
@@ -77,6 +81,7 @@ class TrackPieces {
     );
     if (missing.length === 0) {
       this.finish('ready');
+      this.keepPieces();
       return;
     }
 
@@ -89,9 +94,14 @@ class TrackPieces {
       const key = getPieceKey(clip);
       if (pieces.has(key)) continue;
       try {
-        const piece = await renderQueue.run(async () =>
-          isVoid() ? null : this.render(clip, sound),
-        );
+        const kept = this.isLoaded
+          ? null
+          : await this.renders?.load('part', getKeptName(key, sound));
+        const piece =
+          kept ??
+          (await renderQueue.run(async () =>
+            isVoid() ? null : this.render(clip, sound),
+          ));
         // Kept also if it came too late: most of an edit is often the same.
         if (piece) pieces.set(key, piece);
         if (isVoid()) return;
@@ -105,6 +115,7 @@ class TrackPieces {
     this.finish(failed.size > 0 ? 'failed' : 'ready');
     // The next edit is another try.
     for (const key of failed) pieces.delete(key);
+    this.keepPieces();
   }
 
   private finish(status: 'ready' | 'failed'): void {
@@ -114,6 +125,15 @@ class TrackPieces {
     }
     this.play({ isIncomplete: false });
     this._state.value = { ...this._state.value, status };
+  }
+
+  private keepPieces(): void {
+    this.isLoaded = true;
+    const { sound, pieces } = this;
+    const kept = [...pieces].map(
+      ([key, piece]) => [getKeptName(key, sound!), piece] as const,
+    );
+    this.renders?.keep('part', new Map(kept));
   }
 
   private play({ isIncomplete }: { isIncomplete: boolean }): void {
@@ -178,6 +198,11 @@ class TrackPieces {
       tail: toSamples(EDGE_FADE_SECONDS) + 1,
     };
   }
+}
+
+/** How a part sounds also depends on the pitch of its track. */
+function getKeptName(pieceKey: string, { semitones }: TrackSound): string {
+  return `${semitones}|${pieceKey}`;
 }
 
 export default TrackPieces;

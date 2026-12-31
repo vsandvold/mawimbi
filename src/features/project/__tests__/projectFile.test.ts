@@ -9,9 +9,11 @@ import {
   ZipReader,
   ZipWriter,
 } from '@zip.js/zip.js';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Clip } from '../../tracks/clips';
 import { type EffectAmounts } from '../../tracks/EffectsChain';
+import { type PerceptualFeatures } from '../../analysis/perceptualFeatures';
+import { type Findings } from '../../storage/ProjectStorageService';
 import { type Track } from '../../tracks/types';
 import { openProjectFile, writeProjectFile } from '../projectFile';
 import { type ProjectState } from '../projectPageReducer';
@@ -82,8 +84,48 @@ const PROJECT: Required<ProjectState> = {
 const loadAudio = async (trackId: string) =>
   (trackId === 'guitar' ? UPLOADED : WAV).slice().buffer;
 
+// Thirds, because not every one of them is exact with 32 bits.
+const series = (length: number) =>
+  Float32Array.from({ length }, (_, i) => i / 3);
+const FEATURES: PerceptualFeatures = {
+  hop: 0.025,
+  count: 2,
+  loudness: series(2),
+  pitch: new Float32Array([NaN, 60.5]),
+  tonalness: series(2),
+  noisiness: series(2),
+  tristimulus: series(6),
+  sharpness: series(2),
+  regionMidi: series(2),
+  regionSpread: series(2),
+  attack: series(2),
+};
+const NOTE = { startTime: 0.1, endTime: 1 / 3, midiNote: 60, confidence: 0.9 };
+const FINDINGS: Required<Findings> = {
+  percepts: { features: FEATURES, effectsParamsHash: 'dry' },
+  melodies: {
+    notes: [{ ...NOTE, pitchBends: [0, 0.25] }, NOTE],
+    strictNotes: [NOTE],
+    timeResolution: 0.0116,
+  },
+  rhythms: { bpm: 121.5, confidence: 2.5, ticks: [0.5, 1], onsets: [0.02] },
+  transcriptions: {
+    language: 'no',
+    segments: [
+      {
+        text: 'Så kom',
+        start: 0,
+        end: 1.5,
+        words: [{ text: 'Så', start: 0, end: 0.5 }],
+      },
+    ],
+  },
+};
+const loadFindings = async (trackId: string): Promise<Findings> =>
+  trackId === 'guitar' ? FINDINGS : {};
+
 const save = async (project: ProjectState = PROJECT) =>
-  (await writeProjectFile(project, loadAudio)).file;
+  (await writeProjectFile(project, loadAudio, loadFindings)).file;
 
 const withoutIds = (tracks: Track[]) =>
   tracks.map((track) => ({ ...track, trackId: undefined }));
@@ -92,7 +134,8 @@ async function unzip(file: Blob): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>();
   for (const entry of await new ZipReader(new BlobReader(file)).getEntries()) {
     if (entry.directory) continue;
-    expect(entry.compressionMethod).toBe(0);
+    const isSound = entry.filename.startsWith('audio/');
+    if (isSound) expect(entry.compressionMethod).toBe(0);
     files.set(entry.filename, await entry.getData(new Uint8ArrayWriter()));
   }
   return files;
@@ -126,7 +169,7 @@ beforeEach(() => {
 });
 
 it('brings back every setting and the uploaded files, with new ids', async () => {
-  const { project, loadAudio: load } = await openProjectFile(await save());
+  const { project, loadTrack } = await openProjectFile(await save());
 
   expect(project).toMatchObject({
     title: PROJECT.title,
@@ -137,8 +180,82 @@ it('brings back every setting and the uploaded files, with new ids', async () =>
   expect(withoutIds(project.tracks)).toStrictEqual(withoutIds(PROJECT.tracks));
   const [guitar, take] = project.tracks.map(({ trackId }) => trackId);
   expect(new Set([project.id, guitar, take, 'project', 'guitar']).size).toBe(5);
-  expect(new Uint8Array(await load(guitar))).toEqual(UPLOADED);
-  expect(new Uint8Array(await load(take))).toEqual(WAV);
+  expect(new Uint8Array((await loadTrack(guitar)).audio)).toEqual(UPLOADED);
+  expect(new Uint8Array((await loadTrack(take)).audio)).toEqual(WAV);
+});
+
+it('brings back what was found out about each track', async () => {
+  const { project, loadTrack } = await openProjectFile(await save());
+  const [guitar, take] = project.tracks.map(({ trackId }) => trackId);
+  expect((await loadTrack(guitar)).findings).toStrictEqual(FINDINGS);
+  expect((await loadTrack(take)).findings).toEqual({});
+  expect(project.tracks[0]).not.toHaveProperty('analysis');
+});
+
+describe('What was found out and cannot be used is left out', () => {
+  const TEXT = 'analysis/1.json';
+  const PICTURE = 'analysis/1 picture.f32';
+  type Files = Map<string, Uint8Array>;
+
+  const openChanged = async (change: (files: Files) => void) => {
+    const files = await unzip(await save());
+    change(files);
+    const { project, loadTrack } = await openProjectFile(await zip(files));
+    const { audio, findings } = await loadTrack(project.tracks[0].trackId);
+    expect(new Uint8Array(audio)).toEqual(UPLOADED);
+    return findings;
+  };
+  const changeText =
+    (change: (content: Record<string, unknown>) => void) => (files: Files) => {
+      const content = JSON.parse(new TextDecoder().decode(files.get(TEXT)));
+      change(content);
+      files.set(TEXT, new TextEncoder().encode(JSON.stringify(content)));
+    };
+
+  it.each<[string, (files: Files) => void]>([
+    ['the text is missing', (files) => files.delete(TEXT)],
+    ['the text is no JSON', (files) => files.set(TEXT, WAV)],
+    ['another version found it', changeText((c) => (c.version = 2))],
+  ])('all of it when %s', async (_, change) => {
+    expect(await openChanged(change)).toEqual({});
+  });
+
+  it.each<[keyof Findings, string, (files: Files) => void]>([
+    ['percepts', 'without numbers', (files) => files.delete(PICTURE)],
+    ['percepts', 'too short', (files) => files.set(PICTURE, WAV)],
+    [
+      'percepts',
+      'not finite',
+      (files) =>
+        new DataView(files.get(PICTURE)!.buffer).setFloat32(0, NaN, true),
+    ],
+    [
+      'melodies',
+      'without a time',
+      changeText((c) =>
+        Object.assign(c, { melodies: { notes: [{}], timeResolution: 1 } }),
+      ),
+    ],
+    [
+      'rhythms',
+      'without a tempo',
+      changeText((c) => Object.assign(c.rhythms!, { bpm: null })),
+    ],
+    [
+      'transcriptions',
+      'without words',
+      changeText((c) =>
+        Object.assign(c.transcriptions!, {
+          segments: [{ text: 'a', start: 0, end: 1 }],
+        }),
+      ),
+    ],
+  ])('only the %s when they are %s', async (name, _, change) => {
+    const { [name]: damaged, ...rest } = FINDINGS;
+    void damaged;
+    expect(await openChanged(change)).toStrictEqual(rest);
+    expect(console.warn).toHaveBeenCalled();
+  });
 });
 
 it('needs a Mawimbi that is as new as what it uses, and not newer', async () => {
@@ -186,7 +303,10 @@ it('holds the sound as ordinary files that need no Mawimbi', async () => {
   const files = await unzip(await save());
   expect([...files.keys()]).toEqual([
     'audio/1 guitar.mp3',
+    'analysis/1.json',
+    'analysis/1 picture.f32',
     'audio/2 Recording.wav',
+    'analysis/2.json',
     'project.json',
   ]);
   expect(files.get('audio/1 guitar.mp3')).toEqual(UPLOADED);
@@ -202,8 +322,10 @@ it('takes file names that a folder could not', async () => {
 });
 
 it('leaves out a track without sound, and says which', async () => {
-  const { file, missing } = await writeProjectFile(PROJECT, async (id) =>
-    id === 'guitar' ? null : loadAudio(id),
+  const { file, missing } = await writeProjectFile(
+    PROJECT,
+    async (id) => (id === 'guitar' ? null : loadAudio(id)),
+    loadFindings,
   );
   expect(missing).toEqual(['guitar.mp3']);
   const { project } = await openProjectFile(file);
@@ -325,8 +447,8 @@ it('notices when the sound was changed', async () => {
   const bytes = new Uint8Array(await (await save()).arrayBuffer());
   const inTheSound = 1000;
   bytes[inTheSound] ^= 1;
-  const { project, loadAudio: load } = await openProjectFile(new Blob([bytes]));
-  await expect(load(project.tracks[0].trackId)).rejects.toThrow(DAMAGED);
+  const { project, loadTrack } = await openProjectFile(new Blob([bytes]));
+  await expect(loadTrack(project.tracks[0].trackId)).rejects.toThrow(DAMAGED);
 });
 
 it('opens a file that was unpacked and packed again with compression', async () => {
@@ -335,9 +457,7 @@ it('opens a file that was unpacked and packed again with compression', async () 
     await writer.add(name, new Uint8ArrayReader(data));
   }
   await writer.add('notes.txt', new TextReader('mine'));
-  const { project, loadAudio: load } = await openProjectFile(
-    await writer.close(),
-  );
+  const { project, loadTrack } = await openProjectFile(await writer.close());
   const [{ trackId }] = project.tracks;
-  expect(new Uint8Array(await load(trackId))).toEqual(UPLOADED);
+  expect(new Uint8Array((await loadTrack(trackId)).audio)).toEqual(UPLOADED);
 });
