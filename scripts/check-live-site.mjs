@@ -61,9 +61,9 @@ for (const path of modelPaths) {
 }
 
 // The names that transformers.js gives to files of the type "q8".
-const whisper = read(
-  '../src/features/transcription/transcription.worker.ts',
-).match(/DEFAULT_MODEL_ID = '([^']+)'/)?.[1];
+const whisper = read('../src/features/transcription/whisper.ts').match(
+  /\bMODEL_ID = '([^']+)'/,
+)?.[1];
 check('Lyrics model is named in the code', !whisper && 'none');
 for (const part of whisper ? ['encoder_model', 'decoder_model_merged'] : []) {
   const file = `${part}_quantized.onnx`;
