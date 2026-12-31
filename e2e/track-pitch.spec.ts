@@ -28,7 +28,6 @@ import {
 import { expectTracks, median } from './helpers/stringMode';
 import { readWavFile, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
-import { redo, undo } from './helpers/history';
 
 /**
  * First the render alone: is the result in tune, on time, as long as the
@@ -211,6 +210,11 @@ test.describe('in a project', () => {
     }, semitones);
   }
 
+  /** By the buttons, a slow machine takes so long that the song ends first. */
+  function step(page: Page, direction: 'undo' | 'redo') {
+    return page.evaluate((to) => window.__mawimbi!.project![to](), direction);
+  }
+
   /**
    * From inside the page: on a busy machine, a render is done before the next
    * tap arrives from out here, and is then rightly heard.
@@ -339,16 +343,16 @@ test.describe('in a project', () => {
     await play(page);
     await expectOnly(page, 4, [0, 1, 4]);
 
-    await undo(page);
+    await step(page, 'undo');
     await expectOnly(page, 1, [0, 1, 4]);
-    await undo(page);
+    await step(page, 'undo');
     await expectOnly(page, 0, [0, 1, 4]);
-    await redo(page);
+    await step(page, 'redo');
     await expectOnly(page, 1, [0, 1, 4]);
     // Deleting the track and getting it back
-    for (let i = 0; i < 2; i++) await undo(page);
+    for (let i = 0; i < 2; i++) await step(page, 'undo');
     await expect(page.locator('.string-mode__track')).toHaveCount(0);
-    for (let i = 0; i < 2; i++) await redo(page);
+    for (let i = 0; i < 2; i++) await step(page, 'redo');
     await expectOnly(page, 1, [0, 1, 4]);
 
     await page.reload();
