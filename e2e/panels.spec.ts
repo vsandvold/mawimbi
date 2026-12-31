@@ -50,6 +50,10 @@ for (const { size, height } of [
 test.describe('one panel', () => {
   const HEIGHT = 780;
   const USUAL = HEADER_PX + 280;
+  // CI draws about one frame a second, so a panel is followed until it rests,
+  // not for as long as it takes elsewhere.
+  const FRAMES_AT_REST = 5;
+  const MOVE_TIMEOUT_MS = 15_000;
 
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: HEIGHT });
@@ -77,18 +81,24 @@ test.describe('one panel', () => {
     page,
   }) => {
     await page.keyboard.press('Escape');
-    const tops = await page.evaluate(async () => {
-      document.querySelector<HTMLElement>('[title=Mixer]')!.click();
-      const found: number[] = [];
-      const start = performance.now();
-      while (performance.now() - start < 1_000) {
-        await new Promise(requestAnimationFrame);
-        const sheet = document.querySelector('.bottom-sheet');
-        if (sheet) found.push(sheet.getBoundingClientRect().top);
-      }
-      return found;
-    });
     const rest = HEIGHT - USUAL;
+    const tops = await page.evaluate(
+      async ({ rest, frames, timeout }) => {
+        document.querySelector<HTMLElement>('[title=Mixer]')!.click();
+        const found: number[] = [];
+        const start = performance.now();
+        const isAtRest = () =>
+          found.length >= frames &&
+          found.slice(-frames).every((top) => top === rest);
+        while (!isAtRest() && performance.now() - start < timeout) {
+          await new Promise(requestAnimationFrame);
+          const sheet = document.querySelector('.bottom-sheet');
+          if (sheet) found.push(sheet.getBoundingClientRect().top);
+        }
+        return found;
+      },
+      { rest, frames: FRAMES_AT_REST, timeout: MOVE_TIMEOUT_MS },
+    );
     expect(tops[0]).toBeGreaterThan(rest + 50);
     expect(tops.at(-1)).toBe(rest);
     expect(Math.min(...tops)).toBe(rest);

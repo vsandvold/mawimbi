@@ -346,7 +346,15 @@ async function dragLater(page: Page): Promise<number> {
     await lift();
   });
   await expect.poll(() => getEngineTime(page)).toBeGreaterThan(START_S + 0.5);
-  return (await getEngineTime(page)) - START_S;
+  // On a slow machine the picture is still on its way there.
+  let time = NaN;
+  await expect(async () => {
+    const before = await getEngineTime(page);
+    await passFrames(page, 3);
+    time = await getEngineTime(page);
+    expect(time).toBe(before);
+  }).toPass();
+  return time - START_S;
 }
 
 async function readZoom(page: Page): Promise<number> {
