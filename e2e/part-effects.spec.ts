@@ -664,7 +664,8 @@ test.describe('by the drawer', () => {
     await expect.poll(() => readEffect(page, 'Echo')).toBe(echo);
     await hearToTheEnd(page);
 
-    // One track of the two, and less of it.
+    // One track of the two, and less of it. The older one is the lower one.
+    await stepTrack(page, 'down');
     await stepTrack(page, 'down');
     await select(page, 'Section');
     await dragEffect(page, 'Space', 40);

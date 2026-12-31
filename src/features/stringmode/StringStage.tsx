@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useStretchWithPanel } from '../../shared/bottomSheet/panelMotion';
 import { usePlaybackService } from '../playback/usePlaybackService';
 import { getPartFinder } from '../selection/partFinder';
 import {
@@ -14,6 +15,7 @@ import {
   setWidestZoom,
 } from '../timeline/zoomSignals';
 import { useZoom } from '../timeline/useZoom';
+import { type FlowScene } from './FlowScene';
 import { FlowStage } from './FlowStage';
 import {
   type FlowParams,
@@ -42,11 +44,18 @@ type StringStageProps = {
   /** As far as the zoom alone decides. How far back it goes depends on the size. */
   params: FlowParams;
   isPlaying: () => boolean;
+  /** What the panel leaves of the screen. The canvas stretches along with it. */
+  drawerHeight: number;
   style?: CSSProperties;
 };
 
 /** The canvas. Everything it shows arrives through the engine and the props. */
-const StringStage = ({ style, params, ...props }: StringStageProps) => {
+const StringStage = ({
+  style,
+  params,
+  drawerHeight,
+  ...props
+}: StringStageProps) => {
   const [width, setWidth] = useState(0);
   const { pixelsPerSecond } = useZoom();
   // One object until one of them changes: the stage compares by reference.
@@ -71,6 +80,7 @@ const StringStage = ({ style, params, ...props }: StringStageProps) => {
   }, [totalTime, width]);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  useStretchWithPanel(stageRef, drawerHeight);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const latest = { ...props, params: shownParams };
   const latestRef = useRef(latest);
@@ -89,6 +99,7 @@ const StringStage = ({ style, params, ...props }: StringStageProps) => {
       getParams: () => latestRef.current.params,
       isPlaying: () => latestRef.current.isPlaying(),
       onDrawn: (time, params) => {
+        blendWithPage(box, scene);
         const shown = historyOf(params) + WINDOW_MARGIN_S;
         const start = time - Math.min(shown, LONGEST_WINDOW_S);
         const end = time + WINDOW_LEAD_S;
@@ -137,5 +148,15 @@ const StringStage = ({ style, params, ...props }: StringStageProps) => {
     </div>
   );
 };
+
+/**
+ * Over a tint, the page does with the background what the renderer does with
+ * tracks: light adds up, and ink lets through what is below. In the same frame
+ * as the picture without a background of its own.
+ */
+function blendWithPage(box: HTMLElement, scene: FlowScene): void {
+  const mode = scene.palette.isPaper ? 'multiply' : 'screen';
+  box.style.mixBlendMode = scene.isOverTint ? mode : '';
+}
 
 export default StringStage;

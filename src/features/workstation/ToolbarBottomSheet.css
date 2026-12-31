@@ -1,23 +1,22 @@
 /* Dock: fixed container at bottom holding both the toolbar sheet and
-   the floating toolbar. Shifts up via `bottom` when a content sheet opens. */
+   the floating toolbar. Anchored to the bottom, above a panel. `panelMotion` shows it on its way. */
 .toolbar-dock {
   position: fixed;
-  bottom: calc(var(--offset, 0px) + var(--screen-bottom));
+  bottom: calc(var(--lift-by, 0px) + var(--screen-bottom));
   left: 0;
   right: 0;
   z-index: 2;
-  transition: bottom 0.25s ease-out;
 }
 
-/* Its colour goes on below the system's swipe bar. It stays there when a panel
-   lifts the dock, or it would show in the round corners of the panel. */
+/* Its colour goes on below the system's swipe bar, and further, so that there is
+   no gap below it while it comes down from where a panel was. */
 .toolbar-dock::after {
   content: '';
-  position: fixed;
-  bottom: 0;
+  position: absolute;
+  top: 100%;
   left: 0;
   right: 0;
-  height: var(--screen-bottom);
+  height: 100vh;
   background-color: var(--surface);
 }
 
@@ -42,10 +41,14 @@
   background-color: var(--surface);
   border-radius: 24px 24px 0 0;
   overflow: hidden;
-  transition: height 0.25s ease-out;
+  transition:
+    height 0.25s ease-out,
+    box-shadow 0.25s ease-out;
 }
 
+/* The panel over it has the same corners, and its own shadow. */
 .toolbar-sheet--hidden {
+  box-shadow: none;
   pointer-events: none;
 }
 

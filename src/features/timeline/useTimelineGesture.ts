@@ -46,8 +46,8 @@ type TimelineGestureOptions = {
   /** The open drawer, which decides what a gesture can mean. */
   sheet: FocusSheet;
   isLocked: () => boolean;
-  /** From -1, the previous track, to 1, the next. */
-  onFollowTrack: (progress: number) => void;
+  /** From -1, the previous track, to 1, the next, and how far up the finger is. */
+  onFollowTrack: (progress: number, upPx: number) => void;
   /** With `null`, it stays as it was. */
   onReleaseTrack: (step: TrackStep | null) => void;
   hold: HoldHandlers;
@@ -153,7 +153,7 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
     const swipe = swipeRef.current;
     const up = origin.y - y;
     swipe.progress = Math.max(-1, Math.min(1, up / swipe.fullPx));
-    options.onFollowTrack(swipe.progress);
+    options.onFollowTrack(swipe.progress, up);
   };
 
   const handlePointerEnd = (event: React.PointerEvent) => {

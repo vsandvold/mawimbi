@@ -3,10 +3,8 @@ import {
   Ellipsis,
   MessageCircle,
   PenLine,
-  Redo,
   SlidersHorizontal,
   SlidersVertical,
-  Undo,
   Upload,
 } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -20,6 +18,7 @@ import {
 } from '../../shared/ui/dropdown-menu';
 import { type StatusSlot } from './EditStatus';
 import FloatingToolbar from './FloatingToolbar';
+import { useMoveWithPanel } from '../../shared/bottomSheet/panelMotion';
 import { useBottomSheetDrag } from '../../shared/bottomSheet/useBottomSheetDrag';
 import './ToolbarBottomSheet.css';
 
@@ -48,10 +47,6 @@ type ToolbarBottomSheetProps = {
   toggleFullscreen: (state?: boolean) => void;
   isLogOverlayOpen: boolean;
   toggleLogOverlay: () => void;
-  undo: () => void;
-  redo: () => void;
-  canUndo: boolean;
-  canRedo: boolean;
   exportMix: () => void;
   canExport: boolean;
   saveProjectFile: () => void;
@@ -81,10 +76,6 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     toggleFullscreen,
     isLogOverlayOpen,
     toggleLogOverlay,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
     exportMix,
     canExport,
     saveProjectFile,
@@ -112,17 +103,17 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
     });
 
   const isContentSheetOpen = sheetOffset > 0;
-  const totalHeight = isContentSheetOpen ? 0 : contentHeight + HEADER_HEIGHT;
+  const height = contentHeight + HEADER_HEIGHT;
+  // The top of the dock goes to the top of the panel, which covers the rest.
+  const lift = isContentSheetOpen ? sheetOffset - height : 0;
+  const dockRef = useRef<HTMLDivElement>(null);
+  useMoveWithPanel(dockRef, lift);
 
   return (
     <div
+      ref={dockRef}
       className="toolbar-dock"
-      style={
-        {
-          '--offset': `${sheetOffset}px`,
-          transition: isDraggingRef.current ? 'none' : undefined,
-        } as React.CSSProperties
-      }
+      style={{ '--lift-by': `${lift}px` } as React.CSSProperties}
     >
       <div className="toolbar-dock__floating">
         {(isEditOpen || isEffectsOpen) && (
@@ -143,7 +134,7 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
         })}
         inert={isContentSheetOpen}
         style={{
-          height: totalHeight,
+          height,
           transition: isDraggingRef.current ? 'none' : undefined,
         }}
       >
@@ -209,24 +200,6 @@ const ToolbarBottomSheet = (props: ToolbarBottomSheetProps) => {
           </div>
           <div className="toolbar-sheet__row">
             <UploadButton uploadFile={uploadFile} />
-            <Button
-              variant="secondary"
-              size="bar"
-              title="Undo"
-              disabled={!canUndo}
-              onClick={undo}
-            >
-              <Undo />
-            </Button>
-            <Button
-              variant="secondary"
-              size="bar"
-              title="Redo"
-              disabled={!canRedo}
-              onClick={redo}
-            >
-              <Redo />
-            </Button>
             <OverflowMenu
               exportMix={exportMix}
               canExport={canExport && !isRecordingLocked}

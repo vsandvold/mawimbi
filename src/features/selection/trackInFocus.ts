@@ -57,8 +57,7 @@ export function getStopInFocus(stops: readonly FocusStop[]): FocusStop | null {
 
 /**
  * The stop before or after the one in focus, or `null` at the ends. `stops` are
- * in the order of the track list, oldest first, so the next one is newer. The
- * mix comes before all of them.
+ * in the order in which one swipes through them, from the top to the bottom.
  */
 export function getNeighbourStop(
   stops: readonly FocusStop[],

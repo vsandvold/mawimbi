@@ -2,7 +2,7 @@
 export type Rgb = [number, number, number];
 
 /** OKLCH without the hue. The same for each hue, so that no track gets more. */
-type Tone = { lightness: number; chroma: number };
+export type Tone = { lightness: number; chroma: number };
 
 /**
  * All that the two themes have different in the picture. What is drawn, where

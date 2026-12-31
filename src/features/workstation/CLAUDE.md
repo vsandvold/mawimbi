@@ -24,6 +24,12 @@ A part rests with its end at the beam, but 0.04 s before it (`getRest`), because
 
 The panel becomes what `fixed` is measured from. The label above a slider's thumb was drawn 570 px too low, out of sight, once the panels moved to Base UI (#729). Whatever has to be placed on the screen from inside a panel goes to `document.body` by a portal. jsdom does not show it, so check the place in an e2e test.
 
+The dock with the toolbar has a transform while it moves, so the same holds there.
+
+## What moves with a panel hears of a drag through `panelMotion`
+
+`onHeightChange` tells only where a panel rests. While a finger drags it, `shared/bottomSheet/panelMotion.ts` tells the elements directly, once per frame and without a render. Something new that stands on the panel is anchored to the bottom and uses `useMoveWithPanel`, and what reaches down to it `useStretchWithPanel`. With `onHeightChange` alone it would stay behind until the finger lets go.
+
 ## CSS Grid items get z-index stacking contexts; absolutely-positioned pseudo-elements don't
 
 A grid item's `z-index` — even `0`, even with no `position` set — creates a stacking context per the CSS Grid spec; an absolutely-positioned `::before`/`::after` sibling with `z-index: auto` does **not**, and paints in plain DOM order instead of sharing the items' level. So any absolutely-positioned overlay inside a `z-index`-using grid/flex container needs an explicit `z-index` above the items'. An asymmetric bug of this kind shipped once (fixed in PR #456).

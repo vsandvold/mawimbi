@@ -41,7 +41,7 @@ describe('stepping', () => {
 describe('the whole mix', () => {
   const STOPS = [WHOLE_MIX, ...TRACK_IDS] as const;
 
-  it('is below the oldest track, which stays the one in focus', () => {
+  it('comes before the first track, which stays the one in focus', () => {
     setTrackInFocus('old');
     stepFocus(STOPS, 'previous');
     expect(getStopInFocus(STOPS)).toBe(WHOLE_MIX);

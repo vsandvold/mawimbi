@@ -28,6 +28,7 @@ import {
 import { expectTracks, median } from './helpers/stringMode';
 import { readWavFile, type WavFile } from './helpers/wavFile';
 import type { Page } from '@playwright/test';
+import { redo, undo } from './helpers/history';
 
 /**
  * First the render alone: is the result in tune, on time, as long as the
@@ -337,16 +338,16 @@ test.describe('in a project', () => {
     await play(page);
     await expectOnly(page, 4, [0, 1, 4]);
 
-    await page.getByTitle('Undo').click();
+    await undo(page);
     await expectOnly(page, 1, [0, 1, 4]);
-    await page.getByTitle('Undo').click();
+    await undo(page);
     await expectOnly(page, 0, [0, 1, 4]);
-    await page.getByTitle('Redo').click();
+    await redo(page);
     await expectOnly(page, 1, [0, 1, 4]);
     // Deleting the track and getting it back
-    for (let i = 0; i < 2; i++) await page.getByTitle('Undo').click();
+    for (let i = 0; i < 2; i++) await undo(page);
     await expect(page.locator('.string-mode__track')).toHaveCount(0);
-    for (let i = 0; i < 2; i++) await page.getByTitle('Redo').click();
+    for (let i = 0; i < 2; i++) await redo(page);
     await expectOnly(page, 1, [0, 1, 4]);
 
     await page.reload();
