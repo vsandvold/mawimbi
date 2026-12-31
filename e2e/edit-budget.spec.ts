@@ -1,8 +1,9 @@
 /**
  * How long the app's own code keeps the page busy when a song that was edited
  * a lot is edited again: eight tracks of four minutes, each with 1200 notes and
- * cut into 1000 clips. Each and the mix have 100 fades as well. PR #733 fixed panels that took seconds on such a song,
- * which no test with a few clips could show (kb/decisions.md, 2026-12-30).
+ * cut into 1000 clips. Each and the mix have 100 fades as well. PR #733 fixed
+ * panels that took seconds on such a song, which no test with a few clips could
+ * show (kb/decisions.md, 2026-12-30).
  *
  * Only the app's own functions for editing are counted. React's development
  * build and the drawing would say little about the live site.
@@ -15,7 +16,7 @@ import {
   waitForBudgetLines,
 } from './helpers/budgetProject';
 import { readScale } from './helpers/drawerSlider';
-import { chooseMode, select, slider } from './helpers/editSheet';
+import { chooseMode, select, slider, status } from './helpers/editSheet';
 import { waitForQuiet, installFrameProbe } from './helpers/frameProbe';
 import { installGlCounters, skipDrawing } from './helpers/glCounters';
 import { startScriptProfile, stopScriptProfile } from './helpers/scriptProfile';
@@ -79,10 +80,15 @@ test('editing a song that was edited a lot stays within its budget', async ({
     await chooseMode(page, name);
     const found = slider(page, name);
     await found.focus();
-    const before = (await readScale(found)).value;
+    // A copy is selected as soon as it is made, and its slider is at zero.
+    const read = async () => [
+      (await readScale(found)).value,
+      await status(page).innerText(),
+    ];
+    const before = await read();
     // Held, so that it is a drag until the key is let go.
     await check(`${name}, one step`, () => page.keyboard.down('ArrowRight'));
-    expect((await readScale(found)).value).toBeGreaterThan(before);
+    expect(await read()).not.toEqual(before);
     await check('let go', () => page.keyboard.up('ArrowRight'));
     // An edit is played, unless that is over already.
     await page.evaluate(() => window.__mawimbi!.playback.pause());
