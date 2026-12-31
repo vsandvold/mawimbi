@@ -26,6 +26,8 @@ The gestures belong to the open drawer and end with it. String mode, as it looks
 
 **Changed by the owner on 2026-12-29** (`kb/decisions.md`, "Edit and Effects are two panels, and the mix comes first"): the drawers have no path, no arrows and no switch between them. Where this spec speaks of tapping the path, only the zoom and swipes are left. The mix is what a project opens with.
 
+**Changed by the owner on 2026-12-30** (spec 016): decision 6 no longer holds. Buttons in Edit choose what a drag changes, up and right are the same, and a pinch on a held part does nothing. Where this spec speaks of dragging for pitch and time or pinching for length, spec 016 counts.
+
 ### Rules this changes
 
 | Until now | From this spec on |

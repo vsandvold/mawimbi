@@ -1,8 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPartEditor } from '../../selection/partEditor';
+import { type EditMode } from '../partChanges';
 import { usePartChanges } from '../usePartChanges';
 
+const PITCH_PX = 13;
 const store = vi.fn();
 const onHold = vi.fn();
 const NO_REASONS = {
@@ -10,13 +12,19 @@ const NO_REASONS = {
   length: null,
   volume: null,
   time: null,
+  fadeIn: null,
+  fadeOut: null,
+  clone: null,
   crush: null,
   tone: null,
   echo: null,
   space: null,
 };
 
-function setUp(reasons: Partial<Record<keyof typeof NO_REASONS, string>> = {}) {
+function setUp(
+  mode: EditMode = 'pitch',
+  reasons: Partial<Record<keyof typeof NO_REASONS, string>> = {},
+) {
   return renderHook(
     ({ basis }) =>
       usePartChanges({
@@ -26,13 +34,17 @@ function setUp(reasons: Partial<Record<keyof typeof NO_REASONS, string>> = {}) {
           length: 100,
           volume: 0,
           time: 0,
+          fadeIn: 0,
+          fadeOut: 0,
+          clone: 0,
           crush: 0,
           tone: 0,
           echo: 62,
           space: 0,
         },
         reasons: { ...NO_REASONS, ...reasons },
-        isOnBeat: true,
+        measure: { isOnBeat: true, beat: 0.5, seconds: 1, reach: 1 },
+        mode,
         plan: (kind) => (value) => ({
           value,
           clips: new Map(),
@@ -59,8 +71,8 @@ describe('usePartChanges', () => {
   it('shows what a finger does, and makes one edit of it', () => {
     const { result } = setUp();
     expect(getPartEditor()!.getHeldName()).toBe('Note 2');
-    expect(change('pitch', 1.2)).toBe('+4 semitones');
-    expect(change('pitch', 2.1)).toBe('+5 semitones');
+    expect(change(1.2 * PITCH_PX)).toBe('+4 semitones');
+    expect(change(2.1 * PITCH_PX)).toBe('+5 semitones');
     expect(result.current.values.pitch).toBe(5);
     expect(result.current.span).toEqual({ start: 1, end: 2 });
     expect(store).not.toHaveBeenCalled();
@@ -72,26 +84,26 @@ describe('usePartChanges', () => {
 
   it('makes no edit of a finger that comes back', () => {
     setUp();
-    change('pitch', 3);
-    change('pitch', 0.2);
+    change(3 * PITCH_PX);
+    change(0.2 * PITCH_PX);
     act(() => getPartEditor()!.commit());
     expect(store).not.toHaveBeenCalled();
   });
 
   it('stops at the ends', () => {
-    setUp();
-    expect(change('length', 5)).toBe('200 %');
-    expect(change('length', 0.01)).toBe('50 %');
+    setUp('length');
+    expect(change(999)).toBe('200 %');
+    expect(change(-999)).toBe('50 %');
   });
 
   it('forgets a change that is taken back, or whose song has changed', () => {
     const { result, rerender } = setUp();
-    change('pitch', 2);
+    change(2 * PITCH_PX);
     act(() => getPartEditor()!.revert());
     act(() => getPartEditor()!.commit());
     expect(result.current.values.pitch).toBe(3);
 
-    change('pitch', 2);
+    change(2 * PITCH_PX);
     rerender({ basis: 'two' });
     act(() => getPartEditor()!.commit());
     expect(result.current.values.pitch).toBe(3);
@@ -99,8 +111,8 @@ describe('usePartChanges', () => {
   });
 
   it('says why not', () => {
-    setUp({ pitch: 'Hits have no pitch' });
-    expect(change('pitch', 2)).toBe('Hits have no pitch');
+    setUp('pitch', { pitch: 'Hits have no pitch' });
+    expect(change(2 * PITCH_PX)).toBe('Hits have no pitch');
     act(() => getPartEditor()!.commit());
     expect(store).not.toHaveBeenCalled();
   });

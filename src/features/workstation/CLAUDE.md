@@ -18,7 +18,7 @@ A part rests with its end at the beam, but 0.04 s before it (`getRest`), because
 
 ## A change that is dragged is not an edit until the finger lifts
 
-`usePartChanges` works out each value from the clips as they were when the drag began (`plan`), and only the picture shows it, through `clipsPreview`. So whatever reads `track.clips` while a finger is down gets the old ones. Everything that ends a drag without a release has to end in `revert`, and so does any change of the song from elsewhere: that is what `basis` is for. What a tap does goes the same way without the preview. The slider always ends a drag with `onCommit` or `onCancel`, which Radix alone does not (below).
+`usePartChanges` works out each value from the clips as they were when the drag began (`plan`), and only the picture shows it, through `clipsPreview`. So whatever reads `track.clips` while a finger is down gets the old ones. Everything that ends a drag without a release has to end in `revert`, and so does any change of the song from elsewhere: that is what `basis` is for. Fades are previewed as curves (`useCurvesPreview`). What a tap does goes the same way without the preview. The timeline reports only how far the finger went; which change that is, `usePartChanges` knows from `mode`, so a new kind of drag needs nothing in `timeline/`. The slider always ends a drag with `onCommit` or `onCancel`, which Radix alone does not (below).
 
 ## A panel is moved by a transform, so `position: fixed` in it is not fixed to the screen
 

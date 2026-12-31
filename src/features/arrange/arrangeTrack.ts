@@ -120,6 +120,53 @@ export function placeSelection(
   return tidy([...others, ...withNewIds(placed, newId)], part.recording);
 }
 
+/** What was copied, and the track as it was then. */
+export type Copied = { part: Part; selection: Selection };
+
+type PastePlace = {
+  /** How much later than where it was copied, in seconds. */
+  shift: number;
+  /** Joins what is there. Otherwise, that gives way. */
+  isAdded: boolean;
+  /** To go on in time right after this selection, up to `end`. */
+  after?: { selection: Selection; start: number; end: number };
+};
+
+/** The track can have changed since, also where it was copied from. */
+export function pasteSelection(
+  part: Part,
+  copied: Copied,
+  { shift, isAdded, after }: PastePlace,
+  timing: Timing,
+  newId: NewId = createId,
+): Clip[] | null {
+  const taken = take(copied.part, copied.selection, newId);
+  if (taken.clips.length === 0) return tidy([...part.clips], part.recording);
+  const exact = { ...timing, snap: 0 };
+  if (!after) {
+    const { start, end } = getHeard(taken);
+    const target = { start: start + shift, end: end + shift };
+    const others = isAdded ? part.clips : clear(part, target, exact, newId);
+    const pasted = taken.clips.map((clip) => ({
+      ...clip,
+      start: clip.start + shift,
+    }));
+    return tidy([...others, ...withNewIds(pasted, newId)], part.recording);
+  }
+  // What is selected can end before the next beat, and something else begin.
+  const next = findNextNote(part, after.selection);
+  const target = { start: Math.min(after.start, next), end: after.end };
+  const all = {
+    start: 0,
+    end: after.end - shift,
+    at: shift,
+    ringBeats: WHOLE_NOTE_BEATS,
+  };
+  const pasted = withNewIds(layOut(taken, [all], exact, newId), newId);
+  const rest = clear(part, target, timing, newId);
+  return tidy([...rest, ...pasted], part.recording);
+}
+
 /**
  * Lets the track begin at `time`. If it begins later, what was cut off there
  * comes back, as far as there is a recording.

@@ -140,7 +140,8 @@ async function repeatTwice(page: Page): Promise<void> {
   const name = page.locator('.edit-status');
   for (let i = 0; i < 2; i++) {
     const before = await name.innerText();
-    await tap(page, 'Repeat');
+    await tap(page, 'Copy');
+    await tap(page, 'Paste');
     await expect(name).not.toHaveText(before);
   }
 }

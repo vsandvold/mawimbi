@@ -1,13 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Span } from '../arrange/arrangeParts';
-import { type ClipsPreview, previewClips } from '../selection/clipsPreview';
+import {
+  type ClipsPreview,
+  type CurvesPreview,
+  previewClips,
+  previewCurves,
+} from '../selection/clipsPreview';
 import { usePartEditor } from '../selection/usePartEditor';
 import {
   type ChangeKind,
-  getScale,
+  dragValue,
+  type EditMode,
+  type Measure,
   type PartValues,
   sayChange,
-  toStep,
 } from './partChanges';
 
 /** What a change makes of the song, before it is one. */
@@ -16,6 +22,8 @@ export type Outcome = {
   value: number;
   /** Of each track that it changes. */
   clips: ClipsPreview;
+  /** The fades that it changes. */
+  curves?: CurvesPreview;
   /** Where the part is then. */
   span: Span;
   /** Makes it an edit. */
@@ -28,7 +36,9 @@ type PartChangesOptions = {
   values: PartValues;
   /** Why something cannot be changed, in a few words, or null if it can. */
   reasons: Record<ChangeKind, string | null>;
-  isOnBeat: boolean;
+  measure: Measure;
+  /** What a finger changes. */
+  mode: EditMode;
   /** What each value makes of the part as it is now. */
   plan: (kind: ChangeKind) => (value: number) => Outcome;
   /** So that it stays the same part, while a finger changes it. */
@@ -53,7 +63,7 @@ type Change = {
  * comes in between leaves the project as it was (spec 014, goal 8).
  */
 export function usePartChanges(options: PartChangesOptions) {
-  const { name, values, reasons, isOnBeat, basis } = options;
+  const { name, values, reasons, measure, mode, basis } = options;
   const changeRef = useRef<Change | null>(null);
   const [shown, setShown] = useState<
     (Omit<Outcome, 'store'> & { kind: ChangeKind }) | null
@@ -96,19 +106,17 @@ export function usePartChanges(options: PartChangesOptions) {
 
   usePartEditor({
     getHeldName: () => name,
-    change: (kind, amount) => {
+    change: (distance) => {
       // Something came in between.
       if (name === null) return '';
-      const reason = reasons[kind];
+      const reason = reasons[mode];
       if (reason !== null) return reason;
-      const isGoingOn = changeRef.current?.kind === kind;
-      const from = isGoingOn ? changeRef.current!.from : values[kind];
-      const scale = getScale(kind, isOnBeat);
-      const goal = kind === 'length' ? from * amount : from + amount;
+      const isGoingOn = changeRef.current?.kind === mode;
+      const from = isGoingOn ? changeRef.current!.from : values[mode];
+      const goal = dragValue(mode, measure, from, distance);
       // Exactly as it was, if the finger goes back there.
-      const isMoved = toStep(scale, goal) !== toStep(scale, from);
-      const value = isMoved ? toStep(scale, goal) : from;
-      return sayChange(kind, drag(kind, value), isOnBeat);
+      const isMoved = goal !== dragValue(mode, measure, from, 0);
+      return sayChange(mode, drag(mode, isMoved ? goal : from), measure);
     },
     commit,
     revert,
@@ -119,12 +127,20 @@ export function usePartChanges(options: PartChangesOptions) {
   useEffect(() => () => revertRef.current(), [basis]);
 
   useLayoutEffect(() => previewClips(shown?.clips ?? null), [shown]);
-  useLayoutEffect(() => () => previewClips(null), []);
+  useLayoutEffect(() => previewCurves(shown?.curves ?? null), [shown]);
+  useLayoutEffect(
+    () => () => {
+      previewClips(null);
+      previewCurves(null);
+    },
+    [],
+  );
 
   return {
     values: shown ? { ...values, [shown.kind]: shown.value } : values,
     reasons,
-    isOnBeat,
+    measure,
+    mode,
     /** Where the part would be, while it is changed. */
     span: shown?.span ?? null,
     drag,

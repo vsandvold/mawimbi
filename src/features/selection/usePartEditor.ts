@@ -9,7 +9,7 @@ export function usePartEditor(editor: PartEditor): void {
     () =>
       registerPartEditor({
         getHeldName: () => latestRef.current.getHeldName(),
-        change: (kind, amount) => latestRef.current.change(kind, amount),
+        change: (distance) => latestRef.current.change(distance),
         commit: () => latestRef.current.commit(),
         revert: () => latestRef.current.revert(),
       }),

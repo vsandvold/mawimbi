@@ -79,11 +79,19 @@ describe.each(DRAWERS)('with %s open', (drawer) => {
 describe('what is lifted', () => {
   const lifted = [down({ drawer: 'edit' }), HELD];
 
-  it('changes pitch, time or length, and stays with the first', () => {
-    expect(intentAfter(...lifted, move(0, FAR))).toBe('pitch');
-    expect(intentAfter(...lifted, move(0, FAR), move(90, FAR))).toBe('pitch');
-    expect(intentAfter(...lifted, move(FAR, 0))).toBe('time');
-    expect(intentAfter(...lifted, down({ drawer: 'edit' }, 2))).toBe('length');
+  it('is changed by a drag, and the first direction stays', () => {
+    const second = down({ drawer: 'edit' }, 2);
+    expect(after(...lifted, move(5, FAR))).toMatchObject({
+      intent: 'change',
+      isAcross: true,
+    });
+    expect(after(...lifted, move(FAR, 5), move(FAR, 90))).toMatchObject({
+      intent: 'change',
+      isAcross: false,
+    });
+    // A second finger is no gesture of its own.
+    expect(intentAfter(...lifted, second, move(FAR, 0, 2))).toBe('lift');
+    expect(intentAfter(...lifted, second, move(FAR, 0), up(2))).toBe('change');
   });
 
   it('has its direction from where the finger is when it lifts', () => {
@@ -93,13 +101,12 @@ describe('what is lifted', () => {
       { type: 'held', x: 7, y: 0 } as const,
     ];
     expect(intentAfter(...trembled, move(9, 5))).toBe('lift');
-    expect(intentAfter(...trembled, move(9, FAR))).toBe('pitch');
+    expect(intentAfter(...trembled, move(9, FAR))).toBe('change');
   });
 
-  it('is over with either finger of two', () => {
+  it('is over with the finger that holds it', () => {
     const second = down({ drawer: 'edit' }, 2);
     expect(intentAfter(...lifted, second, up(1))).toBe('nothing');
-    expect(intentAfter(...lifted, second, up(2))).toBe('nothing');
   });
 
   it('is not let go by a tap', () => {
@@ -138,7 +145,7 @@ it('a pointer that was let go unseen does not count as a second finger', () => {
 it('holds nothing once all fingers are gone', () => {
   const SEQUENCES = 10_000;
   const LENGTH = 12;
-  const CHANGING: Intent[] = ['track', 'lift', 'pitch', 'time', 'length'];
+  const CHANGING: Intent[] = ['track', 'lift', 'change'];
   const random = pseudoRandom(14);
   const pick = <T>(values: readonly T[]): T =>
     values[Math.floor(random() * values.length)];
@@ -184,7 +191,7 @@ it('holds nothing once all fingers are gone', () => {
     expect(gesture.pointers).toEqual([]);
     expect(CHANGING).not.toContain(gesture.intent);
   }
-  expect(seen.size).toBe(9);
+  expect(seen.size).toBe(7);
 });
 
 function pseudoRandom(seed: number): () => number {

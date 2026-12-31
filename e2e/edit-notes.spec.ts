@@ -9,6 +9,7 @@ import {
   test,
 } from './fixtures';
 import {
+  chooseMode,
   expectReachable,
   expectSame,
   expectSelected,
@@ -88,7 +89,7 @@ test.describe('the note at the beam', () => {
     // Where a note is heard, a bit after it began.
     const landing = noteStart(2) + 0.25;
 
-    await tap(page, 'Remove');
+    await tap(page, 'Delete');
     // Two beats before it, in the mix.
     await expect.poll(() => isPlaying(page)).toBe(true);
     expect(await getEngineTime(page)).toBeLessThan(landing);
@@ -98,7 +99,7 @@ test.describe('the note at the beam', () => {
     await expect.poll(() => isPlaying(page)).toBe(false);
     await expect.poll(() => getEngineTime(page)).toBeCloseTo(landing, 2);
     await expectSelected(page, 'Note 3 of 12');
-    await expect(status(page)).toContainText('removed');
+    await expect(status(page)).toContainText('deleted');
     await expect(page.locator('.removed-note__outline')).toBeVisible();
     expect(await getHeardNotes(page)).toEqual([
       0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11,
@@ -166,7 +167,7 @@ test.describe('the note at the beam', () => {
     await expectFrame(page, 0, SECONDS);
 
     // The same buttons do the same to all of it.
-    await tap(page, 'Remove');
+    await tap(page, 'Delete');
     await expect.poll(() => getClips(page)).toEqual([]);
     await tap(page, 'Restore');
     await expect.poll(() => getClips(page)).toBeUndefined();
@@ -236,7 +237,7 @@ test.describe('what is heard', () => {
     await openMelody(page);
     const before = await exportMelody(page);
     await selectNote(page, 2);
-    await tap(page, 'Remove');
+    await tap(page, 'Delete');
     const after = await exportMelody(page);
 
     const middle = (index: number): [number, number] => [
@@ -465,6 +466,7 @@ test.describe('pitch and length', () => {
     // Played once, so that the levels are down.
     await tap(page, 'Lower');
     await expect.poll(() => isPlaying(page)).toBe(false);
+    await chooseMode(page, 'Pitch');
     const pitch = slider(page, 'Pitch');
     await holdThumb(page, pitch);
     await moveThumb(page, pitch, -3);

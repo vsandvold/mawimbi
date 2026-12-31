@@ -1,17 +1,15 @@
 // What the timeline tells the edit sheet when a finger holds the selection and
-// drags it (spec 014, decision 4). Without the sheet, nobody answers.
-
-/** What a drag or a second finger changes. */
-export type HeldChange = 'pitch' | 'time' | 'length';
+// drags it (spec 016). Without the sheet, nobody answers.
 
 export type PartEditor = {
   /** What there is to hold, as in "Phrase 5", or null for nothing. */
   getHeldName: () => string | null;
   /**
    * Shows what the change would be, and returns how to say it, or why it cannot
-   * be. `amount` is in steps from where it was, and for length a ratio.
+   * be. The sheet knows what it is about. `distance` is how far the finger went
+   * since, in pixels, more if positive.
    */
-  change: (kind: HeldChange, amount: number) => string;
+  change: (distance: number) => string;
   /** Makes it an edit. */
   commit: () => void;
   /** All is as it was. */

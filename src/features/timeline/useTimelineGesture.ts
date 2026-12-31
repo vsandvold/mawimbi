@@ -1,8 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react';
-import { type HeldChange } from '../selection/partEditor';
 import { type TrackStep } from '../selection/trackInFocus';
 import { markGestureUsed } from './gestureHints';
-import { getDragAmount, getSpread, type Point } from './heldPart';
+import { getDragDistance, type Point } from './heldPart';
 import {
   type GestureEvent,
   type Intent,
@@ -25,15 +24,15 @@ const HOLD_MS = 330;
 /** Later than this, the page was busy, and has not heard of a release yet. */
 const MAX_DELAY_MS = 50;
 
-const HOLDING: readonly Intent[] = ['lift', 'pitch', 'time', 'length'];
+const HOLDING: readonly Intent[] = ['lift', 'change'];
 
 type Swipe = { startedAt: number; fullPx: number; progress: number };
 
 /** What becomes of a selection that is held. */
 export type HoldHandlers = {
   onLift: (at: Point) => void;
-  /** `at` is where the finger is. `amount` is as in `PartEditor`. */
-  onDrag: (kind: HeldChange, amount: number, at: Point) => void;
+  /** `at` is where the finger is. `distance` is as in `PartEditor`. */
+  onDrag: (distance: number, at: Point) => void;
   /** Whether it was let go. Otherwise, something came in between. */
   onLetGo: (isReleased: boolean) => void;
 };
@@ -70,7 +69,6 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
   const isClaimedRef = useRef(false);
   const swipeRef = useRef<Swipe>({ startedAt: 0, fullPx: 1, progress: 0 });
   const pointsRef = useRef(new Map<number, Point>());
-  const spreadRef = useRef(1);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -124,10 +122,6 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
       isRightOfBeam: event.clientX > stage.left + stage.width * beam,
       isLocked: isLocked(),
     });
-    // Only two fingers can have made it that.
-    if (gestureRef.current.pointers.length === 2) {
-      spreadRef.current = getSpread([...pointsRef.current.values()]);
-    }
   };
 
   const handlePointerMove = (event: React.PointerEvent) => {
@@ -136,20 +130,14 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
       pointsRef.current.set(pointerId, { x, y });
     }
     dispatch({ type: 'move', pointerId, x, y });
-    const { intent, origin } = gestureRef.current;
-    if (intent === 'length') {
-      const spread = getSpread([...pointsRef.current.values()]);
-      const at = pointsRef.current.get(origin.pointerId)!;
-      options.hold.onDrag(intent, spread / spreadRef.current, at);
+    const { intent, origin, isAcross } = gestureRef.current;
+    if (pointerId !== origin.pointerId) return;
+    if (intent === 'change') {
+      const distance = getDragDistance(origin, { x, y }, isAcross);
+      options.hold.onDrag(distance, { x, y });
       return;
     }
-    if (intent === 'pitch' || intent === 'time') {
-      if (pointerId !== origin.pointerId) return;
-      const amount = getDragAmount(intent, origin, { x, y });
-      options.hold.onDrag(intent, amount, { x, y });
-      return;
-    }
-    if (intent !== 'track' || pointerId !== origin.pointerId) return;
+    if (intent !== 'track') return;
     const swipe = swipeRef.current;
     const up = origin.y - y;
     swipe.progress = Math.max(-1, Math.min(1, up / swipe.fullPx));
@@ -175,7 +163,7 @@ export function useTimelineGesture(options: TimelineGestureOptions) {
       if (step) markGestureUsed('track');
       options.onReleaseTrack(step);
     } else if (HOLDING.includes(intent)) {
-      if (isReleased && intent !== 'lift') markGestureUsed('hold');
+      if (isReleased && intent === 'change') markGestureUsed('hold');
       options.hold.onLetGo(isReleased);
     }
   };

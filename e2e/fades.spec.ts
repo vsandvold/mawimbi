@@ -11,15 +11,17 @@ import {
   test,
 } from './fixtures';
 import {
+  chooseMode,
   exportSound,
   expectSame,
+  fade,
   getLargestStep,
   goToMix,
   levelIn,
   openSheet,
   select,
+  slider,
   type Sound,
-  tap,
 } from './helpers/editSheet';
 import { getRms, cut, traceLevel } from './helpers/measureSound';
 import {
@@ -218,7 +220,7 @@ test('a fade sounds the same live, from the middle, and in a loop', async ({
   ).toBeGreaterThan(1);
 });
 
-test('a fade is set by the buttons, kept, and taken away exactly', async ({
+test('a fade has any length, is kept, and taken away exactly', async ({
   page,
   browser,
 }) => {
@@ -232,17 +234,29 @@ test('a fade is set by the buttons, kept, and taken away exactly', async ({
   await openSheet(page);
   await goToMix(page);
   await select(page, 'Mix');
-  await tap(page, 'Fade out');
-  await tap(page, 'Fade in');
+  await fade(page, 'Fade out');
+  await fade(page, 'Fade in');
   const [out, into] = (await project()).mixCurves!.volume!;
   expect(out).toMatchObject({ from: 1, to: 0 });
   expect(into).toMatchObject({ from: 0, to: 1 });
   expect((await project()).tracks).toEqual(untouched.tracks);
-  await tap(page, 'Fade in');
-  await tap(page, 'Fade out');
+  await fade(page, 'Fade in', false);
+  await fade(page, 'Fade out', false);
   expect((await project()).mixCurves ?? null).toBeNull();
 
-  await tap(page, 'Fade out');
+  // Shorter than all of it, by the slider.
+  await chooseMode(page, 'Fade out');
+  const length = slider(page, 'Fade out');
+  await length.press('PageUp');
+  await expect(length).not.toHaveAttribute('aria-valuenow', '0');
+  const seconds = Number(await length.getAttribute('aria-valuenow'));
+  const [short] = (await project()).mixCurves!.volume!;
+  expect(short.end).toBeCloseTo(SECONDS, 1);
+  expect(short.end - short.start).toBeCloseTo(seconds, 1);
+  expect(seconds).toBeLessThan(SECONDS / 2);
+  await fade(page, 'Fade out', false);
+
+  await fade(page, 'Fade out');
   const faded = await exportSound(page);
   await page.evaluate(() => window.__mawimbi!.project!.undo());
   expect((await project()).mixCurves ?? null).toBeNull();

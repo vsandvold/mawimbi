@@ -10,10 +10,12 @@ import {
   getSongEffect,
   getSongGain,
   moveTime,
+  pasteTime,
   removeTime,
   repeatTime,
 } from '../arrangeSong';
 import {
+  pasteSelection,
   placeSelection,
   repeatNotes,
   type Selection,
@@ -205,6 +207,52 @@ describe('repeating, copying and moving time', () => {
     ]);
   });
 
+  it('pastes what was copied, also when it is gone meanwhile', () => {
+    const part = makePart(ON_EACH());
+    const span = { start: 4, end: 8 };
+    const sounds = (clips: Clip[] | null) =>
+      place(ON_EACH(), clips!).map((note) => [
+        getNoteStart(note).toFixed(3),
+        note.event.start,
+      ]);
+    for (const to of [0, 8, 12]) {
+      const [copied] = copyTime([part], span, to, ON_BEAT);
+      const [pasted] = pasteTime(
+        [part],
+        [part],
+        span,
+        { to, isAfter: false },
+        ON_BEAT,
+      );
+      expect(sounds(pasted)).toEqual(sounds(copied));
+    }
+    const [rest] = removeTime([part], span, ON_BEAT);
+    const after = {
+      ...part,
+      clips: rest!,
+      notes: place(ON_EACH(), rest!),
+    };
+    const [moved] = pasteTime(
+      [after],
+      [part],
+      span,
+      { to: 0, isAfter: false },
+      ON_BEAT,
+    );
+    expect(sounds(moved)).toEqual(
+      sounds(moveTime([part], span, 0, ON_BEAT)[0]),
+    );
+    // A track that was not there gets silence.
+    const [added] = pasteTime(
+      [part],
+      [null],
+      span,
+      { to: 0, isAfter: false },
+      ON_BEAT,
+    );
+    expect(getNoteStart(place(ON_EACH(), added!)[0])).toBeCloseTo(4);
+  });
+
   it('keeps the pulse', () => {
     const part = makePart(ON_EACH());
     const [clips] = repeatTime([part], { start: 4, end: 8 }, 3, ON_BEAT);
@@ -286,6 +334,37 @@ describe('one track', () => {
     )!;
     // The next phrase gave way, and the last note is where it was.
     expect(starts(clips)).toEqual([2, 2.5, 3, 4, 4.5, 5, 6, 6.5, 7, 10]);
+  });
+
+  it('pasted after itself, it is the same as repeated', () => {
+    const selection = select(0, 1, 2);
+    const period = { start: 2, length: 2 };
+    const after = { selection, start: 4, end: 6 };
+    const pasted = pasteSelection(
+      part,
+      { part, selection },
+      { shift: 2, isAdded: false, after },
+      ON_BEAT,
+    )!;
+    const repeated = repeatNotes(part, selection, period, 1, ON_BEAT)!;
+    const bare = (clips: Clip[]) => clips.map((clip) => ({ ...clip, id: '' }));
+    expect(bare(pasted)).toEqual(bare(repeated));
+  });
+
+  it('pastes a phrase that is gone, elsewhere', () => {
+    const selection = select(3, 4);
+    const rest: Part = {
+      ...part,
+      clips: part.clips.map((clip) => ({ ...clip, length: 5 })),
+      notes: part.notes.filter(({ index }) => index < 3),
+    };
+    const pasted = pasteSelection(
+      rest,
+      { part, selection },
+      { shift: 4, isAdded: false },
+      ON_BEAT,
+    )!;
+    expect(starts(pasted)).toEqual([2, 2.5, 3, 10, 10.5]);
   });
 
   it('copies a phrase over another, and leaves the rest', () => {

@@ -6,7 +6,7 @@ import {
   uploadAudioFile,
   type WavSegment,
 } from './fixtures';
-import { openSheet, select, slider, status, tap } from './helpers/editSheet';
+import { openSheet, select, slider, status, chooseMode, tap } from './helpers/editSheet';
 import {
   cut,
   getLevelAt,
@@ -272,6 +272,7 @@ test.describe('in a project', () => {
     await play(page);
     await expectOnly(page, 0, [0, 1, 2, 3]);
 
+    await chooseMode(page, 'Pitch');
     const stop = await recordOutput(page);
     await stepUpQuickly(page, 3);
     await expectOnly(page, 3, [0, 1, 2, 3]);

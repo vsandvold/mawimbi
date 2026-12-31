@@ -1,5 +1,5 @@
 /**
- * What a touch on the timeline means (spec 014, decision 4). Every gesture has
+ * What a touch on the timeline means (specs 014, decision 4, and 016). Every gesture has
  * one intent at a time, and which ones there are depends on the open drawer.
  *
  * A pure state machine. `useTimelineGesture` feeds it, and acts on what it
@@ -18,9 +18,8 @@ export type Intent =
   | 'track'
   /** Holds the selection, and changes nothing yet. */
   | 'lift'
-  | 'pitch'
-  | 'time'
-  | 'length'
+  /** Changes what it holds. The panel says how. */
+  | 'change'
   /** Means nothing until all fingers are gone, not even a tap. */
   | 'nothing';
 
@@ -32,6 +31,11 @@ export type Gesture = {
   /** The finger that decides, and where it landed, or was when it lifted. */
   origin: { pointerId: number; x: number; y: number };
   pointers: readonly number[];
+  /**
+   * Whether a change goes along time or across. The direction that it begins
+   * in counts until it is let go.
+   */
+  isAcross: boolean;
 };
 
 export type GestureEvent =
@@ -53,13 +57,7 @@ export type GestureEvent =
   | { type: 'drawerClosed' };
 
 /** Intents that change something once let go, and nothing if interrupted. */
-const CHANGING: readonly Intent[] = [
-  'track',
-  'lift',
-  'pitch',
-  'time',
-  'length',
-];
+const CHANGING: readonly Intent[] = ['track', 'lift', 'change'];
 
 export const NO_GESTURE: Gesture = {
   intent: 'undecided',
@@ -68,6 +66,7 @@ export const NO_GESTURE: Gesture = {
   isLocked: false,
   origin: { pointerId: -1, x: 0, y: 0 },
   pointers: [],
+  isAcross: false,
 };
 
 export function nextGesture(gesture: Gesture, event: GestureEvent): Gesture {
@@ -107,6 +106,7 @@ function putDown(
       isLocked,
       origin: { pointerId, x, y },
       pointers: [pointerId],
+      isAcross: false,
     };
   }
   const pointers = [...gesture.pointers, pointerId];
@@ -115,7 +115,6 @@ function putDown(
 
 /** A palm that brushes the screen must not end a change that is under way. */
 function withSecondFinger(intent: Intent): Intent {
-  if (intent === 'lift') return 'length';
   return CHANGING.includes(intent) ? intent : 'zoom';
 }
 
@@ -135,7 +134,7 @@ function move(
   }
   const isAcross = acrossTime >= alongTime;
   if (intent === 'lift') {
-    return { ...gesture, intent: isAcross ? 'pitch' : 'time' };
+    return { ...gesture, intent: 'change', isAcross };
   }
   // While recording, a tap that slipped still has to stop the take.
   if (gesture.isLocked) return gesture;
@@ -162,8 +161,7 @@ function hold(
 function lift(gesture: Gesture, pointerId: number): Gesture {
   if (!gesture.pointers.includes(pointerId)) return gesture;
   const pointers = gesture.pointers.filter((id) => id !== pointerId);
-  const isOver =
-    gesture.intent === 'length' || pointerId === gesture.origin.pointerId;
+  const isOver = pointerId === gesture.origin.pointerId;
   return { ...(isOver ? endChange(gesture) : gesture), pointers };
 }
 

@@ -11,18 +11,19 @@ import {
 } from './fixtures';
 import {
   button,
+  chooseMode,
   expectReachable,
   expectSame,
   expectSelected,
   expectUsable,
   exportSound,
+  fade,
   getLargestStep,
   getTracks,
   isPlaying,
   levelIn,
   goToMix,
   openSheet,
-  reach,
   select,
   slider,
   status,
@@ -76,8 +77,6 @@ for (const screen of [PHONE, { width: 568, height: 320 }]) {
       await select(page, width);
       await expectReachable(page);
     }
-    await tap(page, 'Copy to');
-    await expectReachable(page);
   });
 }
 
@@ -95,10 +94,8 @@ test.describe('a part of the whole song', () => {
     await expectSelected(page, 'Whole mix');
     await expect(status(page)).toContainText('0:00.0 – 0:16.0');
     await expectFrame(page, 0, SECONDS);
-    // It can neither be taken out of itself nor put elsewhere.
-    for (const name of ['Remove', 'Copy to', 'Move to']) {
-      await expectUsable(page, name, false);
-    }
+    // It cannot be taken out of itself.
+    await expectUsable(page, 'Delete', false);
   });
 
   test('begins a beat later or earlier, and nothing else changes', async ({
@@ -124,7 +121,7 @@ test.describe('a part of the whole song', () => {
     await expectFrame(page, 0.3, PART_S + 0.3);
 
     await select(page, 'Mix');
-    await expectUsable(page, 'Section later', false);
+    await expect(button(page, 'Section later')).toHaveCount(0);
   });
 
   test('is removed from all tracks, and the song is shorter', async ({
@@ -133,7 +130,7 @@ test.describe('a part of the whole song', () => {
     await openSong(page);
     await mute(page, 'track-1', true);
     await selectPart(page, 1);
-    await tap(page, 'Remove');
+    await tap(page, 'Delete');
     // Played from two beats before the cut, and then back at the end of what
     // is there now.
     await expect.poll(() => isPlaying(page)).toBe(true);
@@ -150,12 +147,16 @@ test.describe('a part of the whole song', () => {
     expect(await getAllClips(page)).toEqual([undefined, undefined]);
   });
 
-  test('is repeated, and once more by the next tap', async ({ page }) => {
+  test('is pasted after itself, and once more by the next tap', async ({
+    page,
+  }) => {
     await openSong(page);
     await selectPart(page, 0);
-    await tap(page, 'Repeat');
+    await expectUsable(page, 'Paste', false);
+    await tap(page, 'Copy');
+    await tap(page, 'Paste');
     await expect(status(page)).toContainText('0:04.0 – 0:08.0');
-    await tap(page, 'Repeat');
+    await tap(page, 'Paste');
     await expect(status(page)).toContainText('0:08.0 – 0:12.0');
     await expectOrder(page, [0, 0, 0, 1, 2, 3]);
 
@@ -167,51 +168,66 @@ test.describe('a part of the whole song', () => {
     expectSame(sound, await exportSound(page), 0, 6 * PART_S);
   });
 
-  test('is moved and copied to where one goes', async ({ page }) => {
+  test('is copied, deleted and pasted elsewhere', async ({ page }) => {
     await openSong(page);
     await selectPart(page, 0);
-    await tap(page, 'Move to');
-    await scrubTo(page, 3 * PART_S + 0.1);
-    await expectSelected(page, 'To 0:12.0');
-    await page.getByTitle('Next beat').click();
-    await expectSelected(page, 'To 0:12.3');
-    await page.getByTitle('Previous beat').click();
-    await expectSelected(page, 'To 0:12.0');
-    await tap(page, 'Move here');
+    await tap(page, 'Copy');
+    await tap(page, 'Delete');
+    await expect.poll(() => getTotalTime(page)).toBeCloseTo(12, 1);
+    await stopListening(page);
+    // After the part that one goes to.
+    await selectPart(page, 1);
+    await tap(page, 'Paste');
     await expectOrder(page, [1, 2, 0, 3]);
     await expect.poll(() => getTotalTime(page)).toBeCloseTo(SECONDS, 1);
 
-    await openSheet(page);
+    // With all of it selected, it goes to where the beam is.
     await selectPart(page, 3);
-    await tap(page, 'Copy to');
+    await tap(page, 'Copy');
+    await select(page, 'Mix');
     await scrubTo(page, 0);
-    await tap(page, 'Copy here');
+    await tap(page, 'Paste');
     await expectOrder(page, [3, 1, 2, 0, 3]);
 
+    // It is not one of a track.
     await openSheet(page);
-    await goToMix(page);
-    await select(page, 'Section');
-    await tap(page, 'Move to');
-    await tap(page, 'Cancel');
-    await expect(button(page, 'Remove')).toBeVisible();
-    await expectOrder(page, [3, 1, 2, 0, 3]);
+    const clips = await getAllClips(page);
+    await tap(page, 'Paste');
+    await expect(page.locator('[data-sonner-toast]')).toContainText(
+      'the whole mix',
+    );
+    expect(await getAllClips(page)).toEqual(clips);
   });
 
-  test('fades out with the song, and does not after another tap', async ({
+  test('is cloned to right after or before it, and farther away', async ({
+    page,
+  }) => {
+    await openSong(page);
+    await selectPart(page, 1);
+    await chooseMode(page, 'Clone');
+    // Within itself there is no place for it.
+    await slider(page, 'Clone').press('ArrowRight');
+    await expect(status(page)).toContainText('0:08.0 – 0:12.0');
+    await expectOrder(page, [0, 1, 1, 2, 3]);
+    await undo(page);
+    await expect.poll(() => getTotalTime(page)).toBeCloseTo(SECONDS, 2);
+
+    await selectPart(page, 1);
+    await slider(page, 'Clone').press('Home');
+    await expect(status(page)).toContainText('0:00.0 – 0:04.0');
+    await expectOrder(page, [1, 0, 1, 2, 3]);
+  });
+
+  test('fades out with the song, and does not without the fade', async ({
     page,
   }) => {
     await openSong(page);
     const before = await exportSound(page);
     await selectPart(page, 3);
-    await reach(page, 'Fade out');
-    await expect(button(page, 'Fade out')).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    await tap(page, 'Fade out');
-    await expect(button(page, 'Fade out')).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    await fade(page, 'Fade out');
+    await expect(slider(page, 'Fade out')).toHaveAttribute(
+      'aria-valuetext',
+      '4.0 s',
     );
     const faded = await exportSound(page);
     for (const midi of [LEAD[3], BASS[3]]) {
@@ -227,8 +243,9 @@ test.describe('a part of the whole song', () => {
       }
     }
     expectSame(before, faded, 0, 11.9);
-    await tap(page, 'Fade out');
-    await expect.poll(() => getAllClips(page)).toEqual([undefined, undefined]);
+    await fade(page, 'Fade out', false);
+    expect(await getAllClips(page)).toEqual([undefined, undefined]);
+    expectSame(before, await exportSound(page), 0, SECONDS);
   });
 
   test('says how much it changes, right above the finger', async ({ page }) => {
@@ -268,7 +285,7 @@ test.describe('a part of the whole song', () => {
 
     await tap(page, 'Later');
     await expect(status(page)).toContainText('0:04.3 – 0:08.3');
-    await expect(slider(page, 'Time')).toHaveAttribute(
+    await expect(slider(page, 'Move')).toHaveAttribute(
       'aria-valuetext',
       '+1 beat',
     );
@@ -302,14 +319,15 @@ test.describe('a part of the whole song', () => {
 });
 
 test.describe('a part of one track', () => {
-  test('is repeated in place of what is there, and all else stays', async ({
+  test('is pasted after itself in place of what is there, and all else stays', async ({
     page,
   }) => {
     await openSong(page);
     const before = await exportSound(page);
     await openSheet(page);
     await expectSelected(page, 'Note 1 of 4');
-    await tap(page, 'Repeat');
+    await tap(page, 'Copy');
+    await tap(page, 'Paste');
     await expectSelected(page, 'Note 2 of 4');
     const after = await exportSound(page);
     expect(getLoudest(after, 1, LEAD)).toBe(0);
@@ -319,13 +337,16 @@ test.describe('a part of one track', () => {
     expect(getLargestStep(after)).toBeLessThan(1.5 * getLargestStep(before));
   });
 
-  test('is copied and moved to where one goes', async ({ page }) => {
+  test('is pasted at the beam, also when it is gone itself', async ({
+    page,
+  }) => {
     await openSong(page);
     await openSheet(page);
-    await tap(page, 'Move to');
+    await tap(page, 'Copy');
+    await tap(page, 'Delete');
+    await stopListening(page);
     await scrubTo(page, 2 * PART_S + 0.1);
-    await expectSelected(page, 'To 0:08.0');
-    await tap(page, 'Move here');
+    await tap(page, 'Paste');
     await expect(status(page)).toContainText('C');
     const after = await exportSound(page);
     // A single note joins what is there.

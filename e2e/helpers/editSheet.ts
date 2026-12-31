@@ -52,23 +52,20 @@ const SLIDER_STEPS: Record<string, [string, (value: number) => number]> = {
   Lower: ['Pitch', (semitones) => semitones - 1],
   Higher: ['Pitch', (semitones) => semitones + 1],
   // Four of them halve or double it.
-  Shorter: ['Length', (percent) => toNext5(percent / 2 ** (1 / 4))],
-  Longer: ['Length', (percent) => toNext5(percent * 2 ** (1 / 4))],
+  Shorter: ['Stretch', (percent) => toNext5(percent / 2 ** (1 / 4))],
+  Longer: ['Stretch', (percent) => toNext5(percent * 2 ** (1 / 4))],
   Softer: ['Volume', (db) => db - 3],
   Louder: ['Volume', (db) => db + 3],
-  Earlier: ['Time', (steps) => steps - 1],
-  Later: ['Time', (steps) => steps + 1],
+  Earlier: ['Move', (steps) => steps - 1],
+  Later: ['Move', (steps) => steps + 1],
 };
 const toNext5 = (percent: number) => 5 * Math.round(percent / 5);
 
-/** Under "More", where the sliders are otherwise. */
+/** Under "More", where the slider is otherwise. */
 const MORE = [
+  'On beat',
   'Split',
   'Join',
-  'Fade in',
-  'Fade out',
-  'Copy to',
-  'Move to',
   'Begin here',
   'End here',
   'Section earlier',
@@ -84,10 +81,10 @@ export async function tap(page: Page, name: string): Promise<void> {
   }
   const [label, change] = SLIDER_STEPS[name];
   const found = slider(page, label);
-  await holdThumb(page, found, label === 'Length');
+  await holdThumb(page, found, label === 'Stretch');
   const { value } = await readScale(found);
   const goal = change(value);
-  await moveThumb(page, found, goal, label === 'Length');
+  await moveThumb(page, found, goal, label === 'Stretch');
   await page.mouse.up();
 }
 
@@ -95,15 +92,32 @@ export function slider(page: Page, name: string) {
   return page.locator('.edit-sheet').getByRole('slider', { name });
 }
 
-/** Shows the page of the drawer that has it. */
+/** Shows what is under "More", or the slider. */
 export async function reach(page: Page, name: string): Promise<void> {
+  if (SLIDER_STEPS[name]) {
+    await chooseMode(page, SLIDER_STEPS[name][0]);
+    return;
+  }
   const more = button(page, 'More');
-  // Not there while something is to be placed.
-  if (!(await more.isVisible())) return;
-  const isInMore = MORE.includes(name) || name === 'On beat';
-  if (!isInMore && !SLIDER_STEPS[name]) return;
+  const isInMore = MORE.includes(name);
   const isOpen = (await more.getAttribute('aria-expanded')) === 'true';
-  if (isOpen !== isInMore) await more.click();
+  if (isInMore && !isOpen) await more.click();
+}
+
+/** What a drag then changes, and the slider. */
+export async function chooseMode(page: Page, name: string): Promise<void> {
+  await button(page, name).click();
+  await expect(slider(page, name)).toBeVisible();
+}
+
+/** All of the part, or none of it. Between them, a slider or a finger goes. */
+export async function fade(
+  page: Page,
+  name: 'Fade in' | 'Fade out',
+  isFaded = true,
+): Promise<void> {
+  await chooseMode(page, name);
+  await slider(page, name).press(isFaded ? 'End' : 'Home');
 }
 
 /** Whether a tap there would do something. */
@@ -218,7 +232,6 @@ export async function expectSelected(
 export async function expectReachable(page: Page): Promise<void> {
   await expectReachableNow(page);
   const more = button(page, 'More');
-  if (!(await more.isVisible())) return;
   await more.click();
   await expectReachableNow(page);
   await more.click();

@@ -4,6 +4,19 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 
 **Hygiene note:** this file is past the KB's ~150-line guideline (`kb/INDEX.md`) — due a split (e.g. by year, or into `decisions.md` + `decisions-archive.md`) in a future `/harness-audit` or dedicated session, not blocking here.
 
+## 2026-12-30 — In Edit, a button chooses what a drag changes
+
+**Decision (the owner):** Press, hold and drag is the only gesture that edits. Buttons in the panel choose what it changes: volume, pitch, place, length, a fade in or out, or a copy. The pinch on a held part is gone. Up and right are the same, and so are down and left, for all of them. There is one slider, for the chosen button. Delete is a tap. Clone is a drag that leaves a copy in the same track; a copy to a new track would be another feature. Replaces decision 6 of spec 014.
+**Why:** The drag mimics a slider on the part itself. What it does is no longer decided by the first pixels of a movement, at the price of a tap in the panel.
+**Chosen while building, not confirmed by the owner:**
+
+- **Copy and Paste replace Copy to, Move to and Repeat.** Paste goes right after the selected phrase or section, so tapping it again repeats. A part of a track can be pasted only there, because a clip plays its own recording.
+- **Volume has a button** although the owner did not list it, or it could no longer be changed.
+- **The direction in which a drag begins, along or across, counts until the finger lifts,** so that a slanted drag does not work against itself.
+- **A fade-out gets longer to the right,** like everything else that grows, although its beginning then moves to the left.
+- **More holds only what applies to the kind of part,** at most three buttons.
+  **Source:** the owner in the project chat and the thread "Simplify edit gestures to drag"; `specs/016-one-gesture-to-edit.md`.
+
 ## 2026-12-30 — What was worked out is stored with the project, also in its file
 
 **Decision:** A project file holds picture, notes, rhythm and lyrics of each track. The browser also keeps what was rendered at another pitch or length, in a cache that is deleted first when storage is full. Three tracks are decoded at a time on opening.
