@@ -690,7 +690,9 @@ test.describe('in a project', () => {
   });
 
   test('2,000 pieces play without a gap', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
+    // It takes 12 s on a free machine, and up to 27 s in CI.
+    const MAX_EXPORT_MS = 45_000;
     const PIECE_S = 0.05;
     // Slightly different levels, or they would be played as one.
     const clips = Array.from({ length: 2000 }, (_, i) =>
@@ -718,7 +720,7 @@ test.describe('in a project', () => {
     // It took minutes when all of them were started at once.
     const exportStart = Date.now();
     const { channels, sampleRate: rate } = await exportMix(page);
-    expect(Date.now() - exportStart).toBeLessThan(20_000);
+    expect(Date.now() - exportStart).toBeLessThan(MAX_EXPORT_MS);
     const exported = getWindowLevels(channels[0], rate);
     expect(db(Math.max(...exported) / Math.min(...exported))).toBeLessThan(0.5);
   });

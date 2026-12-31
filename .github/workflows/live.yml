@@ -11,6 +11,9 @@ on:
       - .github/workflows/live.yml
       - scripts/check-live-site.mjs
       - scripts/check-agent-live.mjs
+      # The check of the site reads the names of the models here.
+      - src/features/classification/InstrumentClassificationService.ts
+      - src/features/transcription/whisper.ts
 
 permissions:
   contents: read

@@ -27,6 +27,14 @@ All inference runs in Web Workers (melody: Spotify Basic Pitch; lyrics: Whisper;
 - **The recognised instrument is wrong too often to decide by** (9 of 17 bass lines, 5 of 12 drum loops, 35 of 40 voices right). How the track sounds told notes, chords and hits apart in all 105 (`getEvents.ts`).
 - **Notes in a melody touch, and beats fall inside them.** Most notes are still loud when the next begins, and about 40 % of beats lie within a note. An edit therefore ends a note where the next begins, and does not cut on the beat alone.
 
+## Harmony
+
+Measured on 2026-12-31 with essentia.js in Node, on the guitar recordings in `evals/notes`. First looks at clean recordings of one instrument, not an evaluation. Voices, full songs and bars have not been tried.
+
+- **Key:** `KeyExtractor` found the right root in 11 of 12, in about 0.1 s each. Major against minor was not checked.
+- **Chords:** `HPCP` and a comparison with major and minor triads, for each second of the six accompaniments. The reference is the same comparison on the notes that people wrote down. Of 186 seconds, 70 % had the same chord and 78 % the same root. Where the written notes are clearly a plain triad (74 seconds), it was 86 %. By recording it went from 94 % (rock) to 36 % (funk). So plain chords can be suggested, but rich ones have to be shown as unsure and be easy to correct. It took about 0.3 s for 30 s of sound.
+- **A chord is a matter of all tracks.** Turning A major into A minor lowers C sharp to C, also where the bass or the voice has it.
+
 ## Timing and mixing
 
 - **`Tone.Transport` is the single timeline clock.** All track playback, the playhead, and recording alignment derive from it; never introduce a second clock.
