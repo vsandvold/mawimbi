@@ -1,8 +1,8 @@
 # 017: Speak to Mawimbi, and it knows the song
 
-**Status:** Draft
+**Status:** Issues filed
 **Date:** 2026-12-31
-**Issues:** (filled by /spec-to-issues). Takes over #659 (hold to talk)
+**Issues:** tracking #746; milestones #747, #748, #749, #750, #751, #752, #753 and #659 (hold to talk)
 
 ## Summary
 
@@ -10,17 +10,16 @@ Phase 4 of the roadmap. Mawimbi works out a **map of the song**: its bars, key, 
 
 **The phase is done when,** on a phone and by speaking, "repeat the last chorus" does it, a wrong chorus or key is put right with one sentence, and a dragged note lands in the key.
 
-**Prototype:** [Chords and sections](https://claude.ai/artifact/9eTfHK5upNEbzqbtrE148u), with sound. Three ways to show the chord, the panel Song, and speaking (played, since such a page gets no microphone). The ribbons are drawn by the app's own code.
+**Prototype:** [Chords and sections](https://claude.ai/artifact/9eTfHK5upNEbzqbtrE148u), with sound: the chord in the corner, the strings in Edit, the panel Song, and speaking (played, since such a page gets no microphone). The ribbons are drawn by the app's own code.
 
-## Questions for the owner
+## Decided, and assumed
 
-Work goes on with the proposal until the owner says otherwise.
+**Decided by the owner on 2026-12-31,** after trying three ways to show the chords (with the sound, in the corner, as strings): "I prefer in the corner, perhaps combined with as string for detailed editing, eg. when the edit panel is open".
 
-| Question                              | Proposal                                                                                                                                                                                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. How does the timeline show chords? | **With the sound:** a chord is struck at the beam and leaves with its sound. Zoomed out, chords and sections lie below the ribbons. The strings (the tones of the chord as lines) appear only while a note is dragged, and show where it can land |
-| 2. Where is the whole map?            | In the panel Lyrics, which is then called **Song**: sections, their chords, and the words below them                                                                                                                                              |
-| 3. Where does speech become text?     | On the phone, with the model that finds the lyrics today. If it is too slow on the owner's phones, the question comes back with numbers                                                                                                           |
+**Proposed to the owner the same day, without an answer yet.** Work goes on with them until the owner says otherwise.
+
+- The panel Lyrics becomes **Song**: sections, their chords, and the words below them.
+- Speech becomes text **on the phone**, with the model that finds the lyrics today. If it is too slow on the owner's phones, the question comes back with numbers.
 
 ## Grounding
 
@@ -73,7 +72,7 @@ Work goes on with the proposal until the owner says otherwise.
 **Seeing it**
 
 5. **The chord and section of this moment are on the timeline,** and nothing is ahead of the beam.
-6. **Zoomed out, one sees which part is which.** The song strip has the sections too.
+6. **The song strip shows which part is which,** whenever it is there: while one scrolls, and while Edit, Effects or Song is open.
 7. **The panel Song shows all of it,** and a tap on a chord goes there.
 
 **Putting it right**
@@ -153,15 +152,16 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 
 ### 4. How it looks
 
-> **Decision (proposed):** With the sound. Close up, the chord stands at the beam, below the ribbons, and leaves to the left with its sound when the next one is struck. Zoomed out, each heard chord lies where it was heard, and above it the section as a line with its name. Further out, only the sections are left.
-> **Rationale:** It is String mode's own way: what sounds is at the beam, and what was heard runs out to the left. It needs no second place to look at, and works at every zoom.
-> **Dissent:** _Product_: in the corner, the chord stands still and is easier to read while playing along. It is the runner-up, and a small change. The strings show harmony best, but a picture with twelve lines is no longer String mode. While a note is dragged they answer the question one has at that moment: where can it go?
+> **Decision (the owner):** The chord stands in the corner at the bottom left, at every zoom, with the section and bar below it: "Am", "Chorus 2 · bar 3 of 8". While Edit is open, the tones of that chord are also there as strings: thin lines at their height, left of the beam, with their names.
+> **Rationale:** The corner is easy to read while playing along, and leaves String mode's picture alone. In Edit one asks which notes fit, and the strings answer that.
+> **Dissent:** _Product_: names that leave with their sound would show the last chords as well. That is given up here, and the panel Song has them.
 
-- **Drawn as text above the canvas,** so the renderer does not change. Its reference pictures prove goal 16.
-- **Colours** are the `--picture` variables, in both themes. The names have a soft ground, because the bass is often as low as they are.
-- **Beside the transport buttons,** where Edit says what is selected, stands the section and bar when nothing is selected: "Chorus 2 · bar 3 of 8".
+- **With something selected in Edit,** the chord stays, and what is selected takes the line below it: "Phrase 10 of 24, 3 notes". It is the place where Edit says that today, so the two never compete.
+- **The strings reach back only as far as the chord does.** Zoomed out, they are short, and never lie under another chord. The root is stronger than the other tones. For an unsure chord all are fainter.
+- **The strings are "perhaps" for the owner.** They are a part of milestone 4 that can be left out alone. In Effects there are none.
+- **Drawn as text and lines above the canvas,** so the renderer does not change. Its reference pictures prove goal 16.
+- **Colours** are the `--picture` variables, in both themes.
 - **While recording,** no chords are shown: the take is not analysed yet.
-- **Reduced motion:** the name changes in place.
 
 > **Decision (proposed):** The panel Lyrics becomes Song. On top is the chord and the section at the beam, each with its likeliest alternatives as buttons. Below it are all sections with their chords, and the words that are sung in them. A tap goes there.
 > **Rationale:** Musicians know songs as words with chords. One panel means no sixth button, and corrections happen at the beam, like all editing.
@@ -182,7 +182,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 | Place, copy and paste of a section           | half beats     | bars                                                                                  |
 | Where a section begins and ends              | every 16 beats | where the map's sections do, or every 4, 8 or 16 bars if none were found              |
 
-> **Decision:** Each note moves by the steps of the key, and keeps how far it was from its step. A blue note stays blue, vibrato and slides stay as sung, and a note that is not touched is never corrected. Tones of the chord that sounds there are bright strings, the others faint.
+> **Decision:** Each note moves by the steps of the key, and keeps how far it was from its step. A blue note stays blue, vibrato and slides stay as sung, and a note that is not touched is never corrected. While a note is dragged, the strings show the steps of the key too, fainter than the tones of the chord.
 > **Rationale:** Rules 1 and 2 of the roadmap. Snapping to tones of the chord alone would make melodies impossible, so the chord is shown and not forced.
 > **Dissent:** _Adversary_: a wrong key makes the right note unreachable. So "In key" is a switch under More, beside "On beat", and without a clear key it is off. A chord whose tones are outside of the key wins over the key while it sounds. _Performance_: a phrase in steps of the key needs notes shifted by one semitone and others by two, so more pieces are rendered than today. That is why whole tracks stay as they are. As a setting ("a third above"), they are for phase 5.
 
@@ -216,7 +216,7 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 | 1    | Bars, key, chords and sections against what people wrote down, with a limit per material. A version that is made worse on purpose has to fail                                                        | evaluation       | `npm run eval:song`, `evals/song/`                                                          |
 | 2    | Of the chords without a question mark, 90 % are right, on recordings that the limit was not set on. Noise, a drum loop and a free solo give no key or no bars                                        | evaluation, unit | same, `songmap/__tests__/findKey.test.ts`                                                   |
 | 3, 4 | After repeat, move, remove and a deleted track, each mark is at its music. Then undo, redo and reload                                                                                                | unit, e2e        | `songmap/__tests__/marks.test.ts`, `e2e/song-map.spec.ts`                                   |
-| 5, 6 | No name is right of the beam, at three zooms and while scrubbing. A chord is at the beam within 50 ms of its beat                                                                                    | e2e invariant    | `e2e/song-map.spec.ts`                                                                      |
+| 5, 6 | The chord changes within 50 ms of its beat, while playing and while scrubbing. Strings only in Edit, at the height of the notes they name, and none right of the beam or under an earlier chord      | e2e invariant    | `e2e/song-map.spec.ts`                                                                      |
 | 7, 8 | Each correction with taps and with the keyboard alone. At 360 x 640, held sideways, and in both themes                                                                                               | e2e              | same, `e2e/themes.spec.ts`                                                                  |
 | 9    | One naming names all equal parts, one undo takes all back                                                                                                                                            | unit             | `marks.test.ts`                                                                             |
 | 10   | Every step of a drag, measured in the exported sound, is in the key. A note 30 cents flat stays 30 cents flat. Without a key: semitones                                                              | unit, e2e        | `arrange/__tests__/keySteps.test.ts`, `e2e/lift-to-edit.spec.ts`                            |
@@ -235,8 +235,8 @@ The council was held inline, with the lenses architect, adversary, simplicity, p
 1. **Measure:** `evals/song`, with both candidates for bars and the simple methods for the rest. Its results set the limits above, and what the phase can promise. If bars are right in fewer than eight of ten songs, "a bar begins here" moves up and is asked for once per song.
 2. **Speech trial:** a hidden page on the live site that shows how long recognition takes and what was heard. The owner tries it on their phones. It depends on nothing else and can run beside 1.
 3. **The map:** analysis, storage, marks, the command and the project file. Nothing to see yet.
-4. **Seeing it and putting it right:** the picture, the strip, the panel Song.
-5. **Snapping:** pitch in the key, sections on bars, the strings while dragging.
+4. **Seeing it and putting it right:** the corner, the strip, the strings in Edit, the panel Song.
+5. **Snapping:** pitch in the key, sections on bars, the steps of the key while dragging.
 6. **The agent uses the map:** description, places, corrections, instructions, evaluation.
 7. **Hold to talk,** as the trial decided.
 8. **Phone test and close-out,** with `kb/` brought up to date.
