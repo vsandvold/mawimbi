@@ -116,7 +116,7 @@ test('the loop goes on through edits, and to another track', async ({
   expect(await isPlaying(page)).toBe(true);
   await expectLooping(page, 5 * PHRASE_S, 6 * PHRASE_S);
 
-  await stepTrack(page, 'up');
+  await stepTrack(page, 'down');
   await expectSelected(page, 'Phrase 6 of 16');
   await expectLooping(page, 5 * PHRASE_S, 6 * PHRASE_S);
 

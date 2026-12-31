@@ -96,7 +96,7 @@ test('without a drawer, a swipe across time and a hold change nothing', async ({
   await page.getByTitle(DRAWERS.edit).click();
   await expectTrackInFocus(page, 'mix');
   await swipeTimeline(page, SWIPE_PX / 2);
-  await expectTrackInFocus(page, 'track-0');
+  await expectTrackInFocus(page, 'track-2');
 });
 
 test('the zoom and the position stay when drawers and playback change', async ({
@@ -132,17 +132,19 @@ test('the zoom and the position stay when drawers and playback change', async ({
 for (const drawer of ['effects', 'edit'] as const) {
   // Several short tests, because each gesture takes seconds where the picture is
   // drawn without a graphics card, and all of them together took more than 30.
-  test(`with ${drawer} open, swipes go down to the mix and back up`, async ({
+  test(`with ${drawer} open, swipes go through the tracks as in the mixer, up to the mix`, async ({
     page,
   }) => {
     await OPEN[drawer](page);
     await expectTrackInFocus(page, 'track-2');
-    for (const track of ['track-1', 'track-0', 'mix', 'mix']) {
+    for (const track of ['track-1', 'track-0', 'track-0']) {
+      await swipeTimeline(page, SWIPE_PX / 2);
+      await expectTrackInFocus(page, track);
+    }
+    for (const track of ['track-1', 'track-2', 'mix']) {
       await swipeTimeline(page, -SWIPE_PX / 2);
       await expectTrackInFocus(page, track);
     }
-    await swipeTimeline(page, SWIPE_PX / 2);
-    await expectTrackInFocus(page, 'track-0');
     expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
   });
 
@@ -150,16 +152,16 @@ for (const drawer of ['effects', 'edit'] as const) {
     page,
   }) => {
     await OPEN[drawer](page);
-    await swipeTimeline(page, -SWIPE_PX / 2);
+    await swipeTimeline(page, SWIPE_PX / 2);
     await expectTrackInFocus(page, 'track-1');
     // Slow, and not far enough.
-    await swipeTimeline(page, SWIPE_PX / 8, {
+    await swipeTimeline(page, -SWIPE_PX / 8, {
       beforeRelease: () => page.waitForTimeout(400),
     });
     await expectTrackInFocus(page, 'track-1');
-    await swipeTimeline(page, SWIPE_PX / 2, { side: 'left' });
+    await swipeTimeline(page, -SWIPE_PX / 2, { side: 'left' });
     await expectTrackInFocus(page, 'track-1');
-    await swipeTimeline(page, SWIPE_PX / 2);
+    await swipeTimeline(page, -SWIPE_PX / 2);
     await expectTrackInFocus(page, 'track-2');
     expect(await getEngineTime(page)).toBeCloseTo(START_S, 2);
   });
@@ -228,7 +230,7 @@ test('a swipe that the system takes away leaves the track', async ({
     await cancel();
   });
   await expectTrackInFocus(page, 'track-2');
-  await swipeTimeline(page, -SWIPE_PX / 2); // and the next one works
+  await swipeTimeline(page, SWIPE_PX / 2); // and the next one works
   await expectTrackInFocus(page, 'track-1');
 });
 
@@ -247,14 +249,22 @@ test('an open drawer tints the background in the colour of the track', async ({
   expect(sum(newest.right)).toBeGreaterThan(sum(newest.left));
   expect(spread(newest.right)).toBeGreaterThan(spread(newest.left));
 
-  await swipeTimeline(page, -SWIPE_PX / 2, {
-    // The tint goes along with the finger.
+  await swipeTimeline(page, SWIPE_PX / 2, {
+    // The next one comes in from below, as far as the finger has gone.
     beforeRelease: async () => {
       await passFrames(page, 3);
-      expect((await readBackground(page)).right).not.toEqual(newest.right);
+      expect(await readBackground(page)).toEqual(newest);
+      const next = await readBackground(page, 'bottom');
+      expect(next.right).not.toEqual(newest.right);
+      const pages = page.locator('.track-tint__page');
+      const { y, height } = (await pages.nth(2).boundingBox())!;
+      expect(y).toBeCloseTo(height - SWIPE_PX / 2, 0);
     },
   });
   await expectTrackInFocus(page, 'track-1');
+  await expect
+    .poll(async () => (await readBackground(page)).right)
+    .not.toEqual(newest.right);
   await swipeTimeline(page, -SWIPE_PX / 2);
   await swipeTimeline(page, -SWIPE_PX / 2);
   await expectTrackInFocus(page, 'mix');
@@ -270,7 +280,7 @@ test('an open drawer tints the background in the colour of the track', async ({
   await expect.poll(() => readBackground(page)).toEqual(dark);
 });
 
-test('the icon of the track is in the middle right of the beam', async ({
+test('the icon of the track is between the top of the screen and the panel', async ({
   page,
 }) => {
   await openEffects(page);
@@ -283,28 +293,34 @@ test('the icon of the track is in the middle right of the beam', async ({
       .first()
       .boundingBox())!;
     const { now } = (await readStage(page)).params;
-    const { height } = (await page
-      .locator('.string-mode__canvas')
-      .boundingBox())!;
+    const panel = (await page.locator('.bottom-sheet').boundingBox())!;
     const right = stage.x + (width * (1 + now)) / 2;
     expect(Math.abs(icon.x + icon.width / 2 - right)).toBeLessThan(2);
-    const middle = stage.y + height / 2;
+    const middle = panel.y / 2;
     expect(Math.abs(icon.y + icon.height / 2 - middle)).toBeLessThan(2);
   }).toPass();
 });
 
-/** Of a pixel at the top, far from the ribbons, on either side of the beam. */
-async function readBackground(page: Page) {
-  return page.locator('.string-mode__canvas').evaluate((element) => {
-    const canvas = element as HTMLCanvasElement;
-    const copy = new OffscreenCanvas(canvas.width, canvas.height);
-    const context = copy.getContext('2d')!;
-    context.drawImage(canvas, 0, 0);
-    const at = (x: number) => [
-      ...context.getImageData(x * canvas.width, 0, 1, 1).data.slice(0, 3),
-    ];
-    return { left: at(0.02), right: at(0.98) };
-  });
+/**
+ * As the screen shows it, far from the ribbons, on either side of the beam: at
+ * the top, or right above the panel.
+ */
+async function readBackground(page: Page, at: 'top' | 'bottom' = 'top') {
+  const { width } = page.viewportSize()!;
+  const panel = page.locator('.bottom-sheet');
+  const y = at === 'top' ? 2 : (await panel.boundingBox())!.y - 4;
+  const read = async (x: number) => {
+    const clip = { x: Math.round(x * width), y, width: 1, height: 1 };
+    const png = (await page.screenshot({ clip })).toString('base64');
+    return page.evaluate(async (png) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    }, png);
+  };
+  return { left: await read(0.02), right: await read(0.98) };
 }
 
 const sum = (rgb: number[]) => rgb.reduce((total, value) => total + value, 0);

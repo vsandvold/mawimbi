@@ -13,6 +13,18 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 **What it costs:** the file of eight long tracks grew from 22.4 to 25.8 MB.
 **Source:** Owner in the project chat, 2026-12-30. Tests: `e2e/quick-resume.spec.ts`.
 
+## 2026-12-30 — The background scrolls from track to track, and the timeline follows the panel
+
+**Decision (the owner):** A swipe right of the beam scrolls the tinted background up or down, a page for each track. The order is that of the mixer, newest at the top, with the mix above all. The icon and its arrows are midway between the top of the screen and the top of a panel at its usual height. The timeline stretches along while a panel opens, closes or is dragged. Undo and Redo are in the panels only. Beside the rows of the mixer, 40 px at the right are free for scrolling.
+**How the background moves:** The pages are plain elements (`TrackTint`) moved by a transform, and the canvas over them blends with them (`mix-blend-mode`: `screen` in the dark theme, `multiply` on paper), which is the same sum that the renderer does. Only while there is a tint, so playing without a drawer costs what it did.
+**How the timeline follows:** It gets its new height at once and is stretched from the old one by a transform (`shared/bottomSheet/panelMotion.ts`), so the canvas has one new size and not one for each frame. The transport buttons stay anchored to the bottom, which the owner found more reliable than a transform, and have a transform only on their way. For these 0.25 s, ribbons are thicker or thinner than they will be.
+**Chosen while building, not confirmed by the owner:**
+
+- **The background follows the finger pixel by pixel** and goes the rest of the way when it is let go. A swipe still changes the track after a quarter of the picture's height, or with a flick.
+- **On a screen up to 620 px high,** the icon stays above the transport buttons, which it would touch in the middle.
+- **A project without tracks** has only the panel Recording, so a removed upload is redone there.
+  **Source:** the owner in the project thread "Refine track swiping and panel motion".
+
 ## 2026-12-30 — Lyrics are found without a tap, and several voices take turns
 
 **Decision (the owner):** The lyrics of a track are transcribed as soon as it is known to be vocal. Those of several vocal tracks are one text, line for line, in the order in which the lines begin. With more than one voice, each line has the colour of its track in front.
@@ -179,7 +191,7 @@ Architectural decisions with rationale and provenance, newest first. Entry forma
 - **The tint is there as long as the drawer is open,** whatever part of the track is selected, because a swipe can change the track all that time.
 - **Every track is tinted equally strongly:** only the hue is the track's, not how light its colour is (`TrackTint`).
 - **The whole mix is grey,** with the icon of a sound wave. It has no colour.
-- **The tint goes along with the finger,** and fades in and out in 0.24 s. The icon changes when the finger lets go.
+- **The tint goes along with the finger** (it scrolls since 2026-12-30), and fades in and out in 0.24 s. The icon changes when the finger lets go.
 - **A swipe can begin on a button** and is then no tap on it.
 - **On a phone held sideways,** the buttons are beside the icon, because there is no height for them above and below it.
   **Source:** the owner in the project thread "Tint timeline in selected track's color".

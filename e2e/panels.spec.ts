@@ -94,6 +94,121 @@ test.describe('one panel', () => {
     expect(Math.min(...tops)).toBe(rest);
   });
 
+  test('the timeline and the transport buttons move with it', async ({
+    page,
+  }) => {
+    // What stands on the panel, and what reaches down to it.
+    const TRANSPORT_PX = 72;
+    const TOOLBAR_PX = 88;
+    const measure = () =>
+      page.evaluate(() => {
+        const find = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect();
+        return {
+          stage: find('.string-mode__stage')!.bottom,
+          dock: find('.toolbar-dock')!.top,
+          panel: find('.bottom-sheet')?.top ?? null,
+        };
+      });
+    const traceClick = (title: string) =>
+      page.evaluate(async (title) => {
+        document.querySelector<HTMLElement>(`[title=${title}]`)!.click();
+        const found: { stage: number; dock: number }[] = [];
+        const start = performance.now();
+        while (performance.now() - start < 1_000) {
+          await new Promise(requestAnimationFrame);
+          const find = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          found.push({
+            stage: find('.string-mode__stage').bottom,
+            dock: find('.toolbar-dock').top,
+          });
+        }
+        return found;
+      }, title);
+    const rest = HEIGHT - USUAL;
+    const closed = HEIGHT - TOOLBAR_PX;
+    const expectTogether = (frames: { stage: number; dock: number }[]) => {
+      for (const { stage, dock } of frames) {
+        const share = (dock - rest) / (closed - rest);
+        const expected =
+          rest - TRANSPORT_PX + share * (closed - rest + TRANSPORT_PX);
+        expect(Math.abs(stage - expected)).toBeLessThan(3);
+      }
+    };
+    const closing = await traceClick('Close');
+    expect(closing.at(-1)).toEqual({ stage: closed, dock: closed });
+    expectTogether(closing);
+    const opening = await traceClick('Mixer');
+    expect(opening.at(-1)).toEqual({ stage: rest - TRANSPORT_PX, dock: rest });
+    expectTogether(opening);
+
+    // Under a finger as well, and it stays where the panel is let go.
+    const { x, y } = await getGrip(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (const distance of [40, 120, 200]) {
+      await page.mouse.move(x, y + distance, { steps: 4 });
+      await expect(async () => {
+        const { stage, dock, panel } = await measure();
+        expect(panel).toBeGreaterThan(rest + distance / 2);
+        expect(Math.abs(dock - panel!)).toBeLessThan(1);
+        expect(Math.abs(stage - (panel! - TRANSPORT_PX))).toBeLessThan(1);
+      }).toPass({ timeout: 5_000 });
+    }
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    const low = HEIGHT - HEADER_PX;
+    await expect.poll(measure).toEqual({
+      stage: low - TRANSPORT_PX,
+      dock: low,
+      panel: low,
+    });
+  });
+
+  test('beside the tracks of the mixer, a finger can scroll', async ({
+    page,
+  }) => {
+    const row = (await page.locator('.mixer__channel').boundingBox())!;
+    const free = 390 - row.x - row.width;
+    expect(free).toBeGreaterThanOrEqual(40);
+    const isFree = await page.evaluate(
+      ([x, y]) => !document.elementFromPoint(x, y)!.closest('.mixer__channel'),
+      [390 - free / 2, row.y + row.height / 2],
+    );
+    expect(isFree).toBe(true);
+  });
+
+  test('all panels undo and redo the same edits', async ({ page }) => {
+    const panel = page.locator('.bottom-sheet');
+    const getTrack = () =>
+      page.evaluate(
+        () => window.__mawimbi!.project!.getState().tracks[0] ?? null,
+      );
+    const { volume, trackId } = (await getTrack())!;
+    const edited = volume === 40 ? 50 : 40;
+    await page.evaluate(
+      ([trackId, volume]) =>
+        window.__mawimbi!.project!.edit([
+          ['SET_TRACK_VOLUME', { trackId, volume }],
+        ]),
+      [trackId, edited] as const,
+    );
+    const titles = PANELS.map(([title]) => title);
+    let isUndone = false;
+    for (const title of titles) {
+      if (await panel.isVisible()) await panel.getByTitle('Close').click();
+      await expect(panel).toHaveCount(0);
+      // Nowhere else.
+      await expect(page.getByTitle(/^(Undo|Redo)$/)).toHaveCount(0);
+      await page.getByTitle(title).click();
+      await panel.getByTitle(isUndone ? 'Redo' : 'Undo').click();
+      isUndone = !isUndone;
+      const expected = isUndone ? volume : edited;
+      await expect.poll(async () => (await getTrack())!.volume).toBe(expected);
+    }
+  });
+
   test('a quick swipe down closes it', async ({ page }) => {
     // Again if the machine was too slow for it to be quick.
     await expect(async () => {

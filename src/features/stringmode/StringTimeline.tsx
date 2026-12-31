@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
+import { useUsualPanelHeight } from '../../shared/bottomSheet/BottomSheet';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useIsDark } from '../../shared/hooks/useTheme';
 import { useDragScroll } from '../timeline/useDragScroll';
@@ -17,10 +18,7 @@ import { usePlaybackService } from '../playback/usePlaybackService';
 import { useRecordingService } from '../recording/useRecordingService';
 import { type Track, type TrackColor } from '../tracks/types';
 import { useTrackService } from '../tracks/useTrackService';
-import {
-  getDrawerBottomStyle,
-  getZoomControlsStyle,
-} from '../timeline/drawerStyles';
+import { getDrawerBottomStyle } from '../timeline/drawerStyles';
 import PhantomScroller from '../timeline/PhantomScroller';
 import { usePhantomHandlers } from '../timeline/usePhantomHandlers';
 import { useTimelineScroll } from '../timeline/useTimelineScroll';
@@ -48,6 +46,7 @@ import { getCurvePoints } from '../tracks/curves';
 import { getSongEnd } from '../arrange/getSongGrid';
 import StringTrack from './StringTrack';
 import TrackSwitcher from './TrackSwitcher';
+import TrackTint from './TrackTint';
 import { useFlowEngine } from './useFlowEngine';
 import { useSelectionLight } from './useSelectionLight';
 import { useTrackSwitch } from './useTrackSwitch';
@@ -66,7 +65,10 @@ export type StringTimelineHandle = {
 type StringTimelineProps = {
   /** Of the whole project, in seconds. The same array until they change. */
   beats: readonly number[];
+  /** What is covered at the bottom, with the transport buttons. */
   drawerHeight: number;
+  /** The open panel alone, or 0. */
+  panelHeight: number;
   onStopRecording: () => void;
   pixelsPerSecond: number;
   recordingColor: TrackColor;
@@ -81,6 +83,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
       beats,
       drawerHeight,
       onStopRecording,
+      panelHeight,
       pixelsPerSecond,
       recordingColor,
       sheet,
@@ -96,27 +99,26 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const engine = useFlowEngine();
     useLayoutEffect(() => engine.scene.setBeats(beats), [engine, beats]);
     const isDark = useIsDark();
-    useLayoutEffect(
-      () => engine.scene.setPalette(isDark ? DARK_STAGE : PAPER_STAGE),
-      [engine, isDark],
-    );
+    const palette = isDark ? DARK_STAGE : PAPER_STAGE;
+    useLayoutEffect(() => engine.scene.setPalette(palette), [engine, palette]);
     // One object until one of them changes: the stage compares by reference.
     const params = useMemo(
       () => getZoomedParams(pixelsPerSecond, isReduced),
       [pixelsPerSecond, isReduced],
     );
 
-    const rootRef = useRef<HTMLDivElement>(null);
+    const tintRef = useRef<HTMLDivElement>(null);
     const phantomRef = useRef<HTMLDivElement>(null);
     const scroller = useMemo(() => createHorizontalScroller(phantomRef), []);
     // An open drawer brings its gestures, and they go with it (spec 014).
     const isDrawerOpen = sheet !== null;
     const stops = getStops(tracks);
+    const usualPanelHeight = useUsualPanelHeight();
     const isMixSelected = isDrawerOpen && isMixInFocus;
     const stopInFocus = isMixSelected ? WHOLE_MIX : trackInFocus;
     const liftedPartRef = useRef<LiftedPartHandle>(null);
     const { isClaimedRef, getIntent, stepTrack, ...gestureHandlers } =
-      useTrackSwitch(stops, engine, phantomRef, rootRef, sheet, isReduced, {
+      useTrackSwitch(stops, engine, phantomRef, tintRef, sheet, isReduced, {
         onLift: (at) => liftedPartRef.current?.lift(at),
         onDrag: (kind, amount, at) =>
           liftedPartRef.current?.drag(kind, amount, at),
@@ -200,7 +202,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
     const laneCount = tracks.length + (isRecording ? 1 : 0);
 
     return (
-      <div ref={rootRef} className="string-mode">
+      <div className="string-mode">
         {tracks.map((track, lane) => {
           const tier = getTimelineTrackTier(track, {
             mutedTracks,
@@ -230,8 +232,19 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
             engine={engine}
           />
         )}
+        <TrackTint
+          ref={tintRef}
+          engine={engine}
+          tracks={tracks}
+          stops={stops}
+          stopInFocus={stopInFocus}
+          isShown={isDrawerOpen && !recording.isTransportLocked}
+          palette={palette}
+          panelHeight={panelHeight}
+        />
         <StringStage
           engine={engine}
+          drawerHeight={drawerHeight}
           getTime={getShownTime}
           params={params}
           isPlaying={() => playback.isPlaying}
@@ -254,6 +267,7 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
         />
         <RemovedNote
           engine={engine}
+          drawerHeight={drawerHeight}
           getSilentNote={() => getSelectedNotes()?.silent ?? null}
           style={getDrawerBottomStyle(drawerHeight)}
         />
@@ -272,10 +286,10 @@ const StringTimeline = forwardRef<StringTimelineHandle, StringTimelineProps>(
             onPointerDown={gestureHandlers.handlePointerDown}
             onPointerMove={gestureHandlers.handlePointerMove}
             onPointerEnd={gestureHandlers.handlePointerEnd}
-            style={getDrawerBottomStyle(drawerHeight)}
+            style={getDrawerBottomStyle(usualPanelHeight)}
           />
         )}
-        <ZoomControls style={getZoomControlsStyle(drawerHeight)} />
+        <ZoomControls drawerHeight={drawerHeight} />
       </div>
     );
   },
@@ -285,9 +299,9 @@ StringTimeline.displayName = 'StringTimeline';
 
 export default StringTimeline;
 
-/** What a swipe goes through, from the top to the bottom. */
+/** What a swipe goes through, from the top to the bottom. As in the mixer. */
 function getStops(tracks: Track[]): FocusStop[] {
-  return [WHOLE_MIX, ...tracks.map(({ trackId }) => trackId)];
+  return [WHOLE_MIX, ...tracks.map(({ trackId }) => trackId).reverse()];
 }
 
 /** Wide enough to scroll from the first moment to the last. */

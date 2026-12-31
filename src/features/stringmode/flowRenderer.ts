@@ -585,17 +585,15 @@ export type FlowRenderer = {
     view: FlowView,
     beats: readonly number[],
     selection: FlowSelection | null,
-    backdrop: Backdrop | null,
+    isOverTint: boolean,
     palette: StagePalette,
   ): void;
   dispose(): void;
 };
 
-export type Backdrop = {
-  /** Left of the beam, and right of it. */
-  left: Rgb;
-  right: Rgb;
-};
+/** The ground that changes nothing below it, once the page blends the two. */
+const NO_LIGHT: Rgb = [0, 0, 0];
+const NO_INK: Rgb = [1, 1, 1];
 
 export function createFlowRenderer(
   canvas: HTMLCanvasElement,
@@ -792,7 +790,7 @@ export function createFlowRenderer(
     refresh(layer) {
       loaded.fill(-1, firstRows[layer], firstRows[layer + 1]);
     },
-    render(T, p, view, beats, selection, backdrop, palette) {
+    render(T, p, view, beats, selection, isOverTint, palette) {
       const width = Math.round(view.width * view.scale);
       const height = Math.round(view.height * view.scale);
       if (canvas.width !== width || canvas.height !== height) {
@@ -800,14 +798,8 @@ export function createFlowRenderer(
         canvas.height = height;
       }
       gl.viewport(0, 0, width, height);
-      clearTo(backdrop?.left ?? palette.ground);
-      if (backdrop) {
-        const beam = Math.round(p.now * width);
-        gl.enable(gl.SCISSOR_TEST);
-        gl.scissor(beam, 0, width - beam, height);
-        clearTo(backdrop.right);
-        gl.disable(gl.SCISSOR_TEST);
-      }
+      const untinted = palette.isPaper ? NO_INK : NO_LIGHT;
+      clearTo(isOverTint ? untinted : palette.ground);
       gl.enable(gl.BLEND);
       // Screen: 1 - (1 - a)(1 - b). Light adds and cannot overflow. Ink is the
       // same without the light: each lets through what the others have left.

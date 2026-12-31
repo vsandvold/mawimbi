@@ -6,6 +6,54 @@
   width: 100vw;
   min-height: 0;
   background: var(--picture);
+  /* What the canvas blends with over a tint is in here. */
+  isolation: isolate;
+}
+
+/* The background while Edit or Effects is open: a page for each track, in its
+   colour, and a swipe scrolls from one to the next. As in `TrackTint.tsx`. */
+.track-tint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.24s ease-out;
+}
+
+.track-tint--shown {
+  opacity: 1;
+}
+
+.track-tint__strip {
+  height: 100%;
+  /* A finger that goes further than a page still shows the next one. */
+  transform: translateY(
+    calc(-100% * var(--page) - clamp(-100%, var(--swiped, 0px), 100%))
+  );
+}
+
+.track-tint--shown .track-tint__strip:not([data-swiped]) {
+  transition: transform 0.25s ease-out;
+}
+
+.track-tint__page {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Right of the beam. */
+.track-tint__ahead {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-tint,
+  .track-tint--shown .track-tint__strip:not([data-swiped]) {
+    transition: none;
+  }
 }
 
 .string-mode__stage {
@@ -50,7 +98,7 @@
 /* On a low screen, the buttons for the tracks need the space right of the beam
    (`STRING_MODE.now`). The strip leaves it to them also without a drawer, so
    that it does not jump when one opens. */
-@media (max-height: 600px) {
+@media (max-height: 620px) {
   .overview-strip {
     right: calc(25% + 8px);
   }
@@ -90,7 +138,8 @@
   background: var(--picture-shade);
 }
 
-/* The space right of the beam, down to the drawer. Over the scroller, which
+/* The space right of the beam, from the top of the screen to where a panel opens,
+   also while the panel is dragged elsewhere. Over the scroller, which
    would take the taps on the buttons. */
 .track-switcher {
   --accent: var(--picture-shade);
@@ -124,6 +173,14 @@
 .track-switcher__icon > svg {
   width: 1em;
   height: 1em;
+}
+
+/* On a low screen, in the middle of that they would touch the transport buttons,
+   so they stay above these (`TRANSPORT_HEIGHT` in `Workstation.tsx`). */
+@media (max-height: 620px) {
+  .track-switcher {
+    padding-bottom: 72px;
+  }
 }
 
 /* A phone held sideways has no height for all three below each other. They are

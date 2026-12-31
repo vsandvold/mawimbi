@@ -1,6 +1,5 @@
 import { type FlowParams } from './flowParams';
 import {
-  type Backdrop,
   createFlowRenderer,
   type FlowLayer,
   type FlowSelection,
@@ -32,7 +31,7 @@ export type StageState = {
   layers: readonly FlowLayer[];
   beats: readonly number[];
   selection: FlowSelection | null;
-  backdrop: Backdrop | null;
+  isOverTint: boolean;
   scale: number;
 };
 
@@ -76,7 +75,7 @@ export class FlowStage {
       layers: this.drawn ?? [],
       beats: this.options.scene.beats,
       selection: this.options.scene.selection,
-      backdrop: this.options.scene.backdrop,
+      isOverTint: this.options.scene.isOverTint,
       scale: this.view.scale,
     };
   }
@@ -109,14 +108,14 @@ export class FlowStage {
     const time = this.options.getTime();
     const params = this.options.getParams();
     this.syncLayers(this.renderer);
-    const { beats, selection, backdrop, palette } = this.options.scene;
+    const { beats, selection, isOverTint, palette } = this.options.scene;
     this.renderer.render(
       time,
       params,
       this.view,
       beats,
       selection,
-      backdrop,
+      isOverTint,
       palette,
     );
     this.last.time = time;

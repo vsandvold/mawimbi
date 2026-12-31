@@ -1,5 +1,6 @@
 .mixer {
   display: grid;
   gap: var(--gap);
-  padding: 4px var(--margin) var(--margin);
+  /* At the right, a finger can scroll without touching a track. */
+  padding: 4px calc(var(--margin) + 24px) var(--margin) var(--margin);
 }

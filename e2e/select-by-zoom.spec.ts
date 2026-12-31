@@ -287,7 +287,7 @@ for (const kind of ['Phrase', 'Section'] as const) {
     await setZoom(page, kind === 'Section' ? 35 : 100);
     const ends = [];
     for (const [from, to] of [
-      [0.8, 0.2],
+      [0.78, 0.2],
       [0.5, 0.3],
       [0.2, 0.8],
       [0.3, 0.35],
@@ -374,7 +374,7 @@ test('a section can begin on another beat, and stays there', async ({
   await expectAtEnd(page);
   // The next one begins where it ends.
   await touchTimeline(page, async ({ put, slideTo, lift }) => {
-    await put({ x: 0.8, y: 0.5 });
+    await put({ x: 0.78, y: 0.5 });
     await slideTo({ x: 0.2, y: 0.5 });
     await page.waitForTimeout(200);
     await lift();

@@ -2,6 +2,7 @@ import { expect, makeWavFixture, test, uploadAudioFile } from './fixtures';
 import { getOutputLevel, listenToOutput } from './helpers/soundOutput';
 import { expectTracks } from './helpers/stringMode';
 import type { Page } from '@playwright/test';
+import { redo, undo } from './helpers/history';
 
 /**
  * Edits and undo, heard and seen (spec 011, goals 1 to 3). What the commands
@@ -103,7 +104,7 @@ test('undoing the first fader move brings back the starting level', async ({
     .toBeGreaterThan(startLevel * 1.2);
 
   await page.getByTitle('Close').click();
-  await page.getByTitle('Undo').click();
+  await undo(page);
 
   await expectLevelNear(page, startLevel);
   await openMixer(page);
@@ -125,12 +126,12 @@ test('undoing and redoing an upload keeps its colour and instrument', async ({
   await page.getByTitle('Close').click();
 
   // The instrument first, then the upload.
-  await page.getByTitle('Undo').click();
-  await page.getByTitle('Undo').click();
+  await undo(page);
+  await undo(page);
   await expect(page.locator('.string-mode__track')).toHaveCount(0);
-  await page.getByTitle('Redo').click();
+  await redo(page);
   await expectTracks(page, 1);
-  await page.getByTitle('Redo').click();
+  await redo(page);
 
   await openMixer(page);
   await expect(channel.getByTitle('Drums')).toBeVisible();
@@ -169,7 +170,7 @@ test('several edits at once are heard at once, and one undo takes them back', as
     .poll(() => getOutputLevel(page, TONE_HZ))
     .toBeLessThan(startLevel * 0.7);
 
-  await page.getByTitle('Undo').click();
+  await undo(page);
 
   await expectLevelNear(page, startLevel);
   expect(

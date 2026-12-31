@@ -9,6 +9,7 @@ import {
 import { Drawer } from '@base-ui/react/drawer';
 import { Redo, Undo, X } from 'lucide-react';
 import { Button } from '../ui/button';
+import { reportPanelDrag } from './panelMotion';
 import './BottomSheet.css';
 
 // Handle and title row
@@ -190,7 +191,10 @@ function findKeyboardOpener(): HTMLElement | null {
   return isByKey ? (focused as HTMLElement) : null;
 }
 
-/** Reports how much of the screen it takes, also while it is dragged. */
+/**
+ * Reports how much of the screen it takes at rest. While it is dragged, whoever
+ * moves along hears of it through `panelMotion`, without a render per frame.
+ */
 function useVisibleHeight(
   usualHeight: number,
   onHeightChange: (height: number) => void,
@@ -198,20 +202,40 @@ function useVisibleHeight(
   useLayoutEffect(() => {
     onHeightChange(usualHeight);
   }, [usualHeight, onHeightChange]);
-  useEffect(() => () => onHeightChange(0), [onHeightChange]);
+  useLayoutEffect(
+    () => () => {
+      reportPanelDrag(null);
+      onHeightChange(0);
+    },
+    [onHeightChange],
+  );
 
   return useCallback(
     (element: HTMLDivElement | null) => {
       if (!element) return;
+      const popup = element.closest('.bottom-sheet-popup')!;
+      let atRest = usualHeight;
       const observer = new ResizeObserver(() => {
         // Beyond its usual height, the sheet overlays the timeline.
-        onHeightChange(Math.min(element.offsetHeight, usualHeight));
+        const height = Math.min(element.offsetHeight, usualHeight);
+        if (popup.hasAttribute('data-swiping')) {
+          reportPanelDrag(height - atRest);
+          return;
+        }
+        atRest = height;
+        reportPanelDrag(null);
+        onHeightChange(height);
       });
       observer.observe(element);
       return () => observer.disconnect();
     },
     [usualHeight, onHeightChange],
   );
+}
+
+/** What a panel covers when it opens, without the edge below it. */
+export function useUsualPanelHeight(): number {
+  return useSnapPoints()[DEFAULT_SNAP];
 }
 
 function useSnapPoints(): SnapPoints {
