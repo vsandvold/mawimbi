@@ -79,7 +79,15 @@ export type TranscriptionStoreData = {
   trackId: string;
   language: string;
   segments: TranscriptionSegment[];
+  /** `TRANSCRIPTION_VERSION` when it was stored. */
+  version?: number;
 };
+
+/**
+ * Lyrics of any other version are found again. The first had only what is sung
+ * in the first 30 s, taken for English.
+ */
+const TRANSCRIPTION_VERSION = 2;
 
 interface MawimbiDB extends DBSchema {
   projects: {
@@ -397,7 +405,7 @@ export async function saveTranscription(
   data: TranscriptionStoreData,
 ): Promise<void> {
   const db = await getDB();
-  await db.put('transcriptions', data);
+  await db.put('transcriptions', { ...data, version: TRANSCRIPTION_VERSION });
 }
 
 export async function loadTranscription(
@@ -405,12 +413,7 @@ export async function loadTranscription(
 ): Promise<TranscriptionStoreData | null> {
   const db = await getDB();
   const entry = await db.get('transcriptions', trackId);
-  return entry ?? null;
-}
-
-export async function deleteTranscription(trackId: string): Promise<void> {
-  const db = await getDB();
-  await db.delete('transcriptions', trackId);
+  return entry?.version === TRANSCRIPTION_VERSION ? entry : null;
 }
 
 export async function getStorageEstimate(): Promise<StorageEstimate> {

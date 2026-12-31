@@ -44,6 +44,7 @@ const mockResetTracks = vi.fn();
 const mockDiscardRecording = vi.fn();
 const mockHydrate = vi.fn();
 const mockRemoveTranscription = vi.fn();
+const mockResetTranscriptions = vi.fn();
 
 vi.mock('../../audio/useAudioService', () => ({
   useAudioService: () => ({
@@ -59,6 +60,7 @@ vi.mock('../../audio/useAudioService', () => ({
     },
     transcriptionService: {
       removeTranscription: mockRemoveTranscription,
+      reset: mockResetTranscriptions,
     },
   }),
 }));
@@ -107,6 +109,7 @@ beforeEach(() => {
   resetDB();
   mockInvalidate.mockClear();
   mockInvalidateAll.mockClear();
+  mockResetTranscriptions.mockClear();
   mockRewind.mockClear();
   mockResetTracks.mockClear();
   mockDiscardRecording.mockClear();
@@ -832,6 +835,7 @@ describe('useProjectTeardown', () => {
     unmount();
 
     expect(mockInvalidateAll).toHaveBeenCalledOnce();
+    expect(mockResetTranscriptions).toHaveBeenCalledOnce();
   });
 
   it('ends a take, stops playback and unloads every track on unmount', () => {

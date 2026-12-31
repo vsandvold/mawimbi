@@ -1,833 +1,251 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { signal } from '@preact/signals-react';
+import { type ReactNode } from 'react';
 import { vi } from 'vitest';
 import { mockTrack } from '../../../testUtils';
+import { AudioServiceContext } from '../../audio/useAudioService';
+import type AudioService from '../../audio/AudioService';
+import { type Track } from '../../tracks/types';
 import type { TranscriptionState } from '../../transcription/TranscriptionService';
-import type { ClassificationResult } from '../../classification/InstrumentClassificationService';
-import type { Transcription } from '../../transcription/types';
-import type { TrackId } from '../../tracks/types';
+import type { TranscriptionSegment } from '../../transcription/types';
 import LyricsBottomSheet from '../LyricsBottomSheet';
 
 vi.mock('../../../shared/bottomSheet/BottomSheet', () => ({
-  default: ({
-    title,
-    children,
-  }: {
-    title: string;
-    children: React.ReactNode;
-  }) => (
-    <div data-testid="bottom-sheet" data-title={title}>
-      {children}
-    </div>
+  default: ({ title, children }: { title: string; children: ReactNode }) => (
+    <section aria-label={title}>{children}</section>
   ),
 }));
 
-const mockRetrieveAudioBuffer = vi.fn();
-
-let mockTransportTime = 0;
-const mockSeekTo = vi.fn();
-
-vi.mock('../../playback/usePlaybackService', () => ({
-  usePlaybackService: () => ({
-    get transportTime() {
-      return mockTransportTime;
-    },
-    seekTo: mockSeekTo,
-  }),
-}));
-
-vi.mock('../../tracks/useTrackService', () => ({
-  useTrackService: () => ({
-    retrieveAudioBuffer: mockRetrieveAudioBuffer,
-  }),
-}));
-
-const mockGetClassification =
-  vi.fn<(id: TrackId) => ClassificationResult | undefined>();
-
-vi.mock('../../classification/useClassificationService', () => ({
-  useClassificationService: () => ({
-    getClassification: mockGetClassification,
-  }),
-}));
-
-const mockTranscribe = vi.fn();
-const mockLoadCachedTranscription = vi.fn().mockResolvedValue(null);
-const mockGetTranscriptionState = vi.fn<(id: TrackId) => TranscriptionState>(
-  () => 'idle',
-);
-const mockGetTranscription =
-  vi.fn<(id: TrackId) => Transcription | undefined>();
-let mockDownloadProgress: number | null = null;
-
-vi.mock('../../transcription/useTranscriptionService', () => ({
-  useTranscriptionService: () => ({
-    getTranscriptionState: mockGetTranscriptionState,
-    getTranscription: mockGetTranscription,
-    get downloadProgress() {
-      return mockDownloadProgress;
-    },
-    transcribe: mockTranscribe,
-    loadCachedTranscription: mockLoadCachedTranscription,
-  }),
-}));
-
-const defaultProps = {
-  history: { undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false },
-  isOpen: true,
-  onOpenChange: vi.fn(),
-  onHeightChange: vi.fn(),
-  onSeekTo: mockSeekTo,
-  tracks: [] as ReturnType<typeof mockTrack>[],
+type Entry = {
+  state: TranscriptionState;
+  result?: { segments: TranscriptionSegment[] };
 };
 
+const transportTime = signal(0);
+const transcriptions = signal(new Map<string, Entry>());
+const downloadProgress = signal<number | null>(null);
+const classifications = signal(new Map());
+const transcribe = vi.fn();
+const retrieveAudioBuffer = vi.fn();
+const audioService = {
+  playbackService: {
+    signals: { transportTime },
+    get transportTime() {
+      return transportTime.value;
+    },
+  },
+  trackService: { retrieveAudioBuffer, signals: {} },
+  classificationService: { signals: { classifications } },
+  transcriptionService: {
+    signals: { transcriptions, downloadProgress },
+    transcribe,
+  },
+} as unknown as AudioService;
+
+const onSeekTo = vi.fn();
+
 beforeEach(() => {
-  mockDownloadProgress = null;
-  mockTransportTime = 0;
-  mockGetClassification.mockReturnValue(undefined);
-  mockGetTranscriptionState.mockReturnValue('idle');
-  mockGetTranscription.mockReturnValue(undefined);
+  transportTime.value = 0;
+  transcriptions.value = new Map();
+  downloadProgress.value = null;
+  classifications.value = new Map();
 });
 
-it('shows empty state when no vocal tracks exist', () => {
-  const { getByText } = render(<LyricsBottomSheet {...defaultProps} />);
-
-  expect(getByText('No vocal tracks detected')).toBeInTheDocument();
+const LEAD = mockTrack({
+  trackId: 'lead',
+  fileName: 'lead.wav',
+  instrument: 'vocals',
+  color: { r: 77, g: 238, b: 234 },
+});
+const CHOIR = mockTrack({
+  trackId: 'choir',
+  fileName: 'choir.wav',
+  instrument: 'vocals',
+  color: { r: 240, g: 0, b: 255 },
 });
 
-it('shows empty state when tracks exist but none are vocals', () => {
-  mockGetClassification.mockImplementation((id: TrackId) => {
-    const map: Record<string, ClassificationResult> = {
-      'track-1': { label: 'drums', score: 0.9 },
-      'track-2': { label: 'guitar', score: 0.8 },
-    };
-    return map[id];
+/** One word a second. */
+const line = (text: string, start: number): TranscriptionSegment => {
+  const words = text
+    .split(' ')
+    .map((text, i) => ({ text, start: start + i, end: start + i + 0.8 }));
+  return { text, start, end: words.at(-1)!.end, words };
+};
+
+const found = (...segments: TranscriptionSegment[]): Entry => ({
+  state: 'done',
+  result: { segments },
+});
+
+function open(tracks: Track[], entries: Record<string, Entry> = {}) {
+  transcriptions.value = new Map(Object.entries(entries));
+  return render(
+    <AudioServiceContext.Provider value={audioService}>
+      <LyricsBottomSheet
+        isOpen
+        onOpenChange={vi.fn()}
+        onHeightChange={vi.fn()}
+        history={{
+          undo: vi.fn(),
+          redo: vi.fn(),
+          canUndo: false,
+          canRedo: false,
+        }}
+        onSeekTo={onSeekTo}
+        tracks={tracks}
+      />
+    </AudioServiceContext.Provider>,
+  );
+}
+
+const getLines = () =>
+  [...document.querySelectorAll('.lyrics-bottom-sheet__line')].map((line) => {
+    const voice = line
+      .querySelector('[role="img"]')
+      ?.getAttribute('aria-label');
+    return `${voice ? `${voice}: ` : ''}${line.textContent}`;
   });
-
-  const tracks = [
-    mockTrack({ trackId: 'track-1' }),
-    mockTrack({ trackId: 'track-2' }),
-  ];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
+const getWords = (state: string) =>
+  [...document.querySelectorAll(`.lyrics-bottom-sheet__word--${state}`)].map(
+    ({ textContent }) => textContent,
   );
 
-  expect(getByText('No vocal tracks detected')).toBeInTheDocument();
+it('says that there are no vocal tracks', () => {
+  open([mockTrack({ trackId: 'a', instrument: 'drums' })]);
+  expect(screen.getByText('No vocal tracks detected')).toBeInTheDocument();
 });
 
-it('displays vocal tracks with filename and transcribe button', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-
-  const tracks = [
+it('takes the instrument that was just found, but not over the chosen one', () => {
+  const vocals = { state: 'done', result: { label: 'vocals', score: 1 } };
+  classifications.value = new Map([
+    ['new', vocals],
+    ['guitar', vocals],
+  ]);
+  open([
+    mockTrack({ trackId: 'new', fileName: 'new.wav', instrument: undefined }),
     mockTrack({
-      trackId: 'track-1',
-      fileName: 'vocals.wav',
+      trackId: 'guitar',
+      fileName: 'guitar.wav',
+      instrument: 'guitar',
     }),
-  ];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByText('vocals.wav')).toBeInTheDocument();
-  expect(getByText('Transcribe')).toBeInTheDocument();
+  ]);
+  expect(screen.getByText('new.wav')).toBeInTheDocument();
+  expect(screen.queryByText('guitar.wav')).toBeNull();
 });
 
-it('renders color indicator for vocal tracks', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-
-  const tracks = [
-    mockTrack({
-      trackId: 'track-1',
-      color: { r: 100, g: 200, b: 50 },
-    }),
-  ];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const colorDot = container.querySelector('.lyrics-bottom-sheet__color');
-
-  expect(colorDot).toHaveStyle({ backgroundColor: 'rgb(100,200,50)' });
+it('shows the lines of one track without naming it each time', () => {
+  open([LEAD], { lead: found(line('Hello world', 0), line('Bye', 5)) });
+  expect(getLines()).toEqual(['Hello world', 'Bye']);
+  expect(screen.queryByText(/Transcrib/)).toBeNull();
 });
 
-it('filters out non-vocal tracks', () => {
-  mockGetClassification.mockImplementation((id: TrackId) => {
-    const map: Record<string, ClassificationResult> = {
-      'track-1': { label: 'vocals', score: 0.93 },
-      'track-2': { label: 'drums', score: 0.9 },
-      'track-3': { label: 'vocals', score: 0.87 },
-    };
-    return map[id];
+it('interleaves the lines of several tracks', () => {
+  open([LEAD, CHOIR], {
+    lead: found(line('one', 1), line('three', 5)),
+    choir: found(line('two', 3)),
   });
-
-  const tracks = [
-    mockTrack({
-      trackId: 'track-1',
-      fileName: 'vocals.wav',
-    }),
-    mockTrack({
-      trackId: 'track-2',
-      fileName: 'drums.wav',
-    }),
-    mockTrack({
-      trackId: 'track-3',
-      fileName: 'backup.wav',
-    }),
-  ];
-
-  const { getByText, queryByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByText('vocals.wav')).toBeInTheDocument();
-  expect(getByText('backup.wav')).toBeInTheDocument();
-  expect(queryByText('drums.wav')).not.toBeInTheDocument();
+  expect(getLines()).toEqual([
+    'lead.wav: one',
+    'choir.wav: two',
+    'lead.wav: three',
+  ]);
 });
 
-it('passes title "Lyrics" to BottomSheet', () => {
-  const { getByTestId } = render(<LyricsBottomSheet {...defaultProps} />);
-
-  expect(getByTestId('bottom-sheet')).toHaveAttribute('data-title', 'Lyrics');
-});
-
-// --- Transcribe button click ---
-
-it('calls transcribe with audioBuffer on Transcribe click', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  const fakeBuffer = {} as AudioBuffer;
-  mockRetrieveAudioBuffer.mockReturnValue(fakeBuffer);
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  fireEvent.click(getByText('Transcribe'));
-
-  expect(mockRetrieveAudioBuffer).toHaveBeenCalledWith('track-1');
-  expect(mockTranscribe).toHaveBeenCalledWith('track-1', fakeBuffer);
-});
-
-it('does not call transcribe when audioBuffer is unavailable', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockRetrieveAudioBuffer.mockReturnValue(undefined);
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  fireEvent.click(getByText('Transcribe'));
-
-  expect(mockTranscribe).not.toHaveBeenCalled();
-});
-
-// --- Transcribing state ---
-
-it('shows spinner when track is transcribing', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('transcribing');
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByLabelText, getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByLabelText('Transcribing')).toBeInTheDocument();
-  expect(getByText('Transcribing…')).toBeInTheDocument();
-});
-
-it('shows download progress bar during model download', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('transcribing');
-  mockDownloadProgress = 42;
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText, getByRole } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByText('Downloading model… 42%')).toBeInTheDocument();
-  expect(getByRole('progressbar')).toBeInTheDocument();
-});
-
-// --- Done state ---
-
-it('displays transcription segments when done', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world, this is a test',
-        start: 0,
-        end: 3,
-        words: [],
-      },
-      {
-        text: 'The second line of the song',
-        start: 4,
-        end: 7,
-        words: [],
-      },
-    ],
+it('begins a verse after a pause of all voices', () => {
+  open([LEAD, CHOIR], {
+    lead: found(line('one two three', 0), line('four', 5)),
+    choir: found(line('oh', 1), line('ah', 3)),
   });
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText, queryByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByText('Hello world, this is a test')).toBeInTheDocument();
-  expect(getByText('The second line of the song')).toBeInTheDocument();
-  // Transcribe button should be hidden when done
-  expect(queryByText('Transcribe')).not.toBeInTheDocument();
+  const starts = [...document.querySelectorAll('[data-verse-start]')];
+  expect(starts.map(({ textContent }) => textContent)).toEqual(['four']);
 });
 
-it('splits segment into phrases based on word timing gaps', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world goodbye world',
-        start: 0,
-        end: 5,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-          // 0.5s gap — triggers phrase break (>= 0.3s)
-          { text: 'goodbye', start: 1.2, end: 1.6 },
-          { text: 'world', start: 1.65, end: 2.0 },
-        ],
-      },
-    ],
+it('shows a line without word times as a whole', () => {
+  open([LEAD], {
+    lead: found({ text: 'Hello world', start: 0, end: 3, words: [] }),
   });
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const phrases = container.querySelectorAll('.lyrics-bottom-sheet__phrase');
-
-  expect(phrases).toHaveLength(2);
-  expect(phrases[0].textContent).toBe('Hello world');
-  expect(phrases[1].textContent).toBe('goodbye world');
+  expect(getLines()).toEqual(['Hello world']);
 });
 
-it('shows no-speech message when transcription has zero segments', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [],
+it('shows what is found before the rest is there', () => {
+  open([LEAD, CHOIR], {
+    lead: { ...found(line('one', 1)), state: 'transcribing' },
+    choir: { state: 'transcribing' },
   });
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByText('No speech detected')).toBeInTheDocument();
+  expect(getLines()).toEqual(['lead.wav: one']);
+  expect(screen.getAllByLabelText('Transcribing')).toHaveLength(2);
+  expect(screen.getByText('Transcribing…')).toBeInTheDocument();
 });
 
-// --- Error state ---
+it('shows how far the download of the model is, once', () => {
+  downloadProgress.value = 42;
+  open([LEAD, CHOIR], {
+    lead: { state: 'transcribing' },
+    choir: { state: 'transcribing' },
+  });
+  expect(screen.getByText('Downloading model… 42%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+});
 
-it('shows error message and retry button on failure', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('error');
+it('lets the user try again after a failure', () => {
+  const audioBuffer = {};
+  retrieveAudioBuffer.mockReturnValue(audioBuffer);
+  open([LEAD], { lead: { state: 'error' } });
+  expect(screen.getByText('Transcription failed')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Retry'));
+  expect(transcribe).toHaveBeenCalledWith('lead', audioBuffer);
+});
 
-  const tracks = [mockTrack({ trackId: 'track-1' })];
+it('says why a track has no lines', () => {
+  open([LEAD, { ...CHOIR, duration: 2, clips: [] }], {
+    lead: found(),
+    choir: found(line('one', 0)),
+  });
+  expect(screen.getByText('No words found')).toBeInTheDocument();
+  expect(screen.getByText('All words are cut out')).toBeInTheDocument();
+});
 
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
+it('follows the position in the song', () => {
+  open([{ ...LEAD, startTime: 5 }], { lead: found(line('one two three', 0)) });
+  expect(getWords('ahead')).toEqual(['one', 'two', 'three']);
 
+  act(() => void (transportTime.value = 6.5));
+  expect(getWords('played')).toEqual(['one']);
+  expect(getWords('active')).toEqual(['two']);
+  expect(getWords('ahead')).toEqual(['three']);
   expect(
-    getByText('Transcription failed. Click Retry to try again.'),
-  ).toBeInTheDocument();
-  expect(getByText('Retry')).toBeInTheDocument();
+    document.querySelector('.lyrics-bottom-sheet__word--active'),
+  ).toHaveStyle({ color: 'rgb(77,238,234)' });
+
+  act(() => void (transportTime.value = 6.9));
+  expect(getWords('active')).toEqual([]);
+  expect(getWords('played')).toEqual(['one', 'two']);
 });
 
-// --- Playback position following ---
-
-it('marks words before transport time as played and active word as active', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world goodbye',
-        start: 0,
-        end: 2,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-          { text: 'goodbye', start: 1.2, end: 1.6 },
-        ],
-      },
-    ],
-  });
-  // Transport is at 0.5s — past "Hello" (end 0.3), inside "world" [0.35, 0.7)
-  mockTransportTime = 0.5;
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const words = container.querySelectorAll('.lyrics-bottom-sheet__word');
-
-  expect(words).toHaveLength(3);
-  // "Hello" — transport (0.5) > end (0.3), so played
-  expect(words[0]).toHaveClass('lyrics-bottom-sheet__word--played');
-  // "world" — transport (0.5) is within [0.35, 0.7), so active
-  expect(words[1]).toHaveClass('lyrics-bottom-sheet__word--active');
-  // "goodbye" — transport (0.5) <= start (1.2), so upcoming
-  expect(words[2]).not.toHaveClass('lyrics-bottom-sheet__word--played');
-  expect(words[2]).not.toHaveClass('lyrics-bottom-sheet__word--active');
+it('scrolls to a line once, when it begins', () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  open([LEAD], { lead: found(line('one two', 1), line('three', 5)) });
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  for (const time of [1, 1.5, 2]) act(() => void (transportTime.value = time));
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  act(() => void (transportTime.value = 5));
+  expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
-it('marks no words as played when transport time is zero', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world',
-        start: 0,
-        end: 1,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-        ],
-      },
-    ],
-  });
-  mockTransportTime = 0;
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const playedWords = container.querySelectorAll(
-    '.lyrics-bottom-sheet__word--played',
-  );
-
-  expect(playedWords).toHaveLength(0);
-});
-
-it('retries transcription on Retry click', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('error');
-  const fakeBuffer = {} as AudioBuffer;
-  mockRetrieveAudioBuffer.mockReturnValue(fakeBuffer);
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  fireEvent.click(getByText('Retry'));
-
-  expect(mockTranscribe).toHaveBeenCalledWith('track-1', fakeBuffer);
-});
-
-// --- Click-to-seek ---
-
-it('seeks to word start time on word click', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world',
-        start: 0,
-        end: 1,
-        words: [
-          { text: 'Hello', start: 0.1, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-        ],
-      },
-    ],
-  });
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  fireEvent.click(getByText('world'));
-
-  expect(mockSeekTo).toHaveBeenCalledWith(0.35);
-});
-
-it('seeks with track startTime offset on word click', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello',
-        start: 0,
-        end: 0.5,
-        words: [{ text: 'Hello', start: 0.1, end: 0.3 }],
-      },
-    ],
-  });
-
-  const tracks = [mockTrack({ trackId: 'track-1', startTime: 5 })];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  fireEvent.click(getByText('Hello'));
-
-  expect(mockSeekTo).toHaveBeenCalledWith(5.1);
-});
-
-it('follows the clips: what is cut is gone, a tap goes to where it is heard', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world',
-        start: 0,
-        end: 2,
-        words: [
-          { text: 'Hello', start: 0, end: 1 },
-          { text: 'world', start: 1, end: 2 },
-        ],
-      },
-    ],
-  });
+it('goes to where a word is heard, and leaves out what is cut', () => {
   const clips = [{ id: 'a', start: 5, offset: 1, length: 1 }];
-  const { getByText, queryByText, rerender } = render(
-    <LyricsBottomSheet
-      {...defaultProps}
-      tracks={[mockTrack({ trackId: 'track-1', duration: 2, clips })]}
-    />,
-  );
-  expect(queryByText('Hello')).toBeNull();
-  fireEvent.click(getByText('world'));
-  expect(mockSeekTo).toHaveBeenCalledWith(5);
-
-  rerender(
-    <LyricsBottomSheet
-      {...defaultProps}
-      tracks={[mockTrack({ trackId: 'track-1', duration: 2, clips: [] })]}
-    />,
-  );
-  expect(getByText('All words are cut out')).toBeInTheDocument();
-});
-
-// --- Active word highlighting ---
-
-it('highlights the active word during playback', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world goodbye',
-        start: 0,
-        end: 2,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-          { text: 'goodbye', start: 1.2, end: 1.6 },
-        ],
-      },
-    ],
+  open([{ ...LEAD, duration: 2, clips }], {
+    lead: found(line('Hello world', 0)),
   });
-  // Transport at 0.5s — inside "world" [0.35, 0.7)
-  mockTransportTime = 0.5;
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const activeWords = container.querySelectorAll(
-    '.lyrics-bottom-sheet__word--active',
-  );
-
-  expect(activeWords).toHaveLength(1);
-  expect(activeWords[0].textContent).toContain('world');
+  expect(getLines()).toEqual(['world']);
+  fireEvent.click(screen.getByText('world'));
+  expect(onSeekTo).toHaveBeenCalledWith(5);
 });
 
-it('accounts for track startTime when highlighting active word', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world',
-        start: 0,
-        end: 1,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-        ],
-      },
-    ],
-  });
-  // Track starts at 5s, transport at 5.4s → relative time 0.4s → inside "world" [0.35, 0.7)
-  mockTransportTime = 5.4;
-
-  const tracks = [mockTrack({ trackId: 'track-1', startTime: 5 })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const activeWords = container.querySelectorAll(
-    '.lyrics-bottom-sheet__word--active',
-  );
-
-  expect(activeWords).toHaveLength(1);
-  expect(activeWords[0].textContent).toContain('world');
-});
-
-it('uses track-relative time for played and active word styling', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world goodbye',
-        start: 0,
-        end: 2,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-          { text: 'goodbye', start: 1.2, end: 1.6 },
-        ],
-      },
-    ],
-  });
-  // Track starts at 10s, transport at 10.5s → relative time 0.5
-  // "Hello" [0, 0.3) → played, "world" [0.35, 0.7) → active, "goodbye" → upcoming
-  mockTransportTime = 10.5;
-
-  const tracks = [mockTrack({ trackId: 'track-1', startTime: 10 })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const words = container.querySelectorAll('.lyrics-bottom-sheet__word');
-
-  expect(words[0]).toHaveClass('lyrics-bottom-sheet__word--played');
-  expect(words[1]).toHaveClass('lyrics-bottom-sheet__word--active');
-  expect(words[2]).not.toHaveClass('lyrics-bottom-sheet__word--played');
-  expect(words[2]).not.toHaveClass('lyrics-bottom-sheet__word--active');
-});
-
-it('words are buttons, with one stop for Tab', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello',
-        start: 0,
-        end: 0.5,
-        words: [{ text: 'Hello', start: 0, end: 0.3 }],
-      },
-    ],
-  });
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const word = container.querySelector('.lyrics-bottom-sheet__word');
-
-  expect(word?.tagName).toBe('BUTTON');
-  expect(container.querySelector('[role="toolbar"]')).toHaveAttribute(
-    'tabindex',
-    '0',
-  );
-});
-
-// --- Track color on active word ---
-
-it('uses track color as active word text color', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-  mockGetTranscription.mockReturnValue({
-    trackId: 'track-1',
-    language: 'en',
-    segments: [
-      {
-        text: 'Hello world',
-        start: 0,
-        end: 1,
-        words: [
-          { text: 'Hello', start: 0, end: 0.3 },
-          { text: 'world', start: 0.35, end: 0.7 },
-        ],
-      },
-    ],
-  });
-  mockTransportTime = 0.5;
-
-  const tracks = [
-    mockTrack({ trackId: 'track-1', color: { r: 77, g: 238, b: 234 } }),
-  ];
-
-  const { container } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  const activeWord = container.querySelector(
-    '.lyrics-bottom-sheet__word--active',
-  );
-
-  expect(activeWord).toHaveStyle({
-    color: 'rgb(77,238,234)',
-  });
-});
-
-// --- Load cached transcriptions on open ---
-
-it('loads cached transcriptions from IndexedDB when sheet opens', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('idle');
-
-  const tracks = [
-    mockTrack({ trackId: 'track-1' }),
-    mockTrack({ trackId: 'track-2' }),
-  ];
-
-  render(<LyricsBottomSheet {...defaultProps} isOpen={true} tracks={tracks} />);
-
-  expect(mockLoadCachedTranscription).toHaveBeenCalledWith('track-1');
-  expect(mockLoadCachedTranscription).toHaveBeenCalledWith('track-2');
-});
-
-it('does not load cached transcriptions when sheet is closed', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  render(
-    <LyricsBottomSheet {...defaultProps} isOpen={false} tracks={tracks} />,
-  );
-
-  expect(mockLoadCachedTranscription).not.toHaveBeenCalled();
-});
-
-it('does not load cached transcriptions for tracks already transcribed', () => {
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  mockGetTranscriptionState.mockReturnValue('done');
-
-  const tracks = [mockTrack({ trackId: 'track-1' })];
-
-  render(<LyricsBottomSheet {...defaultProps} isOpen={true} tracks={tracks} />);
-
-  expect(mockLoadCachedTranscription).not.toHaveBeenCalled();
-});
-
-// Classification is a session-only signal, so a reloaded project has an empty
-// service until re-classification finishes — and it may never finish (a
-// hosted-model outage, kb/product.md). The persisted label is what makes a
-// restored vocal track reachable at all.
-it('lists a restored vocal track from the persisted instrument field', () => {
-  mockGetClassification.mockReturnValue(undefined);
-
-  const tracks = [
-    mockTrack({
-      trackId: 'track-1',
-      fileName: 'vocals.wav',
-      instrument: 'vocals',
-    }),
-  ];
-
-  const { queryByText, getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(queryByText('No vocal tracks detected')).not.toBeInTheDocument();
-  expect(getByText('vocals.wav')).toBeInTheDocument();
-});
-
-it('prefers the persisted instrument over a stale service classification', () => {
-  mockGetClassification.mockReturnValue({ label: 'guitar', score: 0.6 });
-
-  const tracks = [
-    mockTrack({
-      trackId: 'track-1',
-      fileName: 'vocals.wav',
-      instrument: 'vocals',
-    }),
-  ];
-
-  const { getByText } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(getByText('vocals.wav')).toBeInTheDocument();
-});
-
-// The sheet is routinely opened while classification is still running, so
-// "load once on open" never fires for a track that becomes vocal afterwards —
-// its persisted transcription then shows as an un-transcribed track.
-it('loads the cached transcription for a track that becomes vocal after open', () => {
-  const tracks = [mockTrack({ trackId: 'track-1', fileName: 'vocals.wav' })];
-
-  const { rerender } = render(
-    <LyricsBottomSheet {...defaultProps} tracks={tracks} />,
-  );
-
-  expect(mockLoadCachedTranscription).not.toHaveBeenCalled();
-
-  mockGetClassification.mockReturnValue({ label: 'vocals', score: 0.93 });
-  rerender(<LyricsBottomSheet {...defaultProps} tracks={tracks} />);
-
-  expect(mockLoadCachedTranscription).toHaveBeenCalledWith('track-1');
+it('has one stop for Tab', () => {
+  open([LEAD], { lead: found(line('Hello', 0)) });
+  expect(screen.getByText('Hello').tagName).toBe('BUTTON');
+  expect(screen.getByRole('toolbar')).toHaveAttribute('tabindex', '0');
 });

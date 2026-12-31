@@ -639,6 +639,7 @@ export const useProjectTeardown = () => {
       audioService.playbackService.rewind();
       audioService.trackService.reset();
       audioService.trackAnalysis.invalidateAll();
+      audioService.transcriptionService.reset();
     };
     // Hook callbacks reference stable service singletons
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

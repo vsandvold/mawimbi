@@ -70,6 +70,7 @@ class AudioService {
       for (const analyser of [
         this.analysisWorker,
         this.classificationService,
+        this.transcriptionService,
       ]) {
         if (isRecording) analyser.hold();
         else analyser.release();

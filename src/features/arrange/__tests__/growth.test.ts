@@ -22,6 +22,8 @@ import {
   removeTime,
   repeatTime,
 } from '../arrangeSong';
+import { mockTrack } from '../../../testUtils';
+import { interleaveLyrics } from '../interleaveLyrics';
 import { arrangeLyrics, arrangeNotes, arrangeTimes } from '../arrangeTimes';
 import {
   joinAt,
@@ -144,6 +146,14 @@ const OPERATIONS: Record<string, (song: Song) => unknown> = {
   arrangeNotes: ({ events, clips }) =>
     arrangeNotes(events.map(toMelodyNote), clips),
   arrangeLyrics: ({ events, clips }) => arrangeLyrics(toLyrics(events), clips),
+  interleaveLyrics: ({ events, clips }) => {
+    const track = mockTrack({ clips: [...clips] });
+    const segments = toLyrics(events);
+    return interleaveLyrics([
+      { track, segments },
+      { track, segments },
+    ]);
+  },
   getSongBeats: ({ beats, clips, seconds }) =>
     getSongBeats(beats, clips, 0, seconds),
   arrangePercepts: ({ features, clips }) => arrangePercepts(features, clips),
