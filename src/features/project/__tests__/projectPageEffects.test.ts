@@ -412,6 +412,7 @@ describe('useRestoreAudio', () => {
       // A track with no subdivision committed (or no confident tempo)
       // resolves to no sync — the fixed delay (spec 007 M4, #560).
       echoSync: null,
+      isVoice: false,
       volume: undefined,
       mute: undefined,
       solo: undefined,

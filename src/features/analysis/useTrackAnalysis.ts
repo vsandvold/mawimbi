@@ -40,7 +40,12 @@ export function useTrackAnalysis(
   const { trackAnalysis, analysisWorker } = useAudioService();
   const audioBuffer = sound?.audioBuffer;
   const pitchSemitones = sound?.semitones;
-  const effectsHash = hashEffectAmounts(effects, echoSync, pitchSemitones);
+  const effectsHash = hashEffectAmounts(
+    effects,
+    echoSync,
+    pitchSemitones,
+    sound?.isVoice,
+  );
 
   useEffect(() => {
     if (!original || !audioBuffer) return;

@@ -6,7 +6,7 @@
 
 import { batch, signal, type ReadonlySignal } from '@preact/signals-react';
 import type KeptRenders from './KeptRenders';
-import { ORIGINAL_PITCH } from './pitch';
+import { getShiftName, ORIGINAL_PITCH, type PitchShift } from './pitch';
 import renderPitch from './renderPitch';
 import { renderQueue } from './renderQueue';
 
@@ -17,6 +17,8 @@ export type TrackSound = {
   audioBuffer: AudioBuffer;
   /** How far `audioBuffer` is shifted. It can trail what was asked for. */
   semitones: number;
+  /** Parts of it with a pitch of their own are shifted as a voice. */
+  isVoice: boolean;
 };
 
 export type PitchState = {
@@ -29,9 +31,10 @@ class TrackPitch {
   readonly state: ReadonlySignal<PitchState>;
 
   private readonly _state;
-  private readonly original: TrackSound;
+  private original: TrackSound;
   private readonly onSound: (audioBuffer: AudioBuffer) => void;
   private semitones: number;
+  private isVoice: boolean;
   private timer: ReturnType<typeof setTimeout> | undefined;
   // Counts requests. A render that an older one began is void.
   private requestCount = 0;
@@ -39,12 +42,13 @@ class TrackPitch {
   /** `onSound` is called with every sound but the one it starts with. */
   constructor(
     audioBuffer: AudioBuffer,
-    semitones: number,
+    { semitones, isVoice }: PitchShift,
     onSound: (audioBuffer: AudioBuffer) => void,
     private readonly renders?: KeptRenders,
   ) {
-    this.original = { audioBuffer, semitones: ORIGINAL_PITCH };
+    this.original = { audioBuffer, semitones: ORIGINAL_PITCH, isVoice };
     this.semitones = semitones;
+    this.isVoice = isVoice;
     this.onSound = onSound;
     const isOriginal = semitones === ORIGINAL_PITCH;
     this._state = signal<PitchState>(
@@ -59,12 +63,30 @@ class TrackPitch {
   set(semitones: number): void {
     if (semitones === this.semitones) return;
     this.semitones = semitones;
-    this.cancel();
+    this.update();
+  }
 
+  /** The instrument is found some time after the track is there. */
+  setVoice(isVoice: boolean): void {
+    if (isVoice === this.isVoice) return;
+    this.isVoice = isVoice;
+    this.original = { ...this.original, isVoice };
+    this.update();
+  }
+
+  /** What is still being rendered is dropped, also when the track is gone. */
+  cancel(): void {
+    clearTimeout(this.timer);
+    this.requestCount++;
+  }
+
+  private update(): void {
+    this.cancel();
+    const { semitones, isVoice } = this;
     const { sound } = this._state.value;
     if (semitones === ORIGINAL_PITCH) {
       this.finish(this.original, 'ready');
-    } else if (sound?.semitones === semitones) {
+    } else if (sound?.semitones === semitones && sound.isVoice === isVoice) {
       this.finish(sound, 'ready');
     } else {
       this._state.value = { sound, status: 'rendering' };
@@ -76,24 +98,19 @@ class TrackPitch {
     }
   }
 
-  /** What is still being rendered is dropped, also when the track is gone. */
-  cancel(): void {
-    clearTimeout(this.timer);
-    this.requestCount++;
-  }
-
   private async render(request: number): Promise<void> {
-    const { semitones, original } = this;
+    const { semitones, isVoice, original } = this;
+    const shift = { semitones, isVoice };
     const isVoid = () => request !== this.requestCount;
     try {
-      const kept = await this.renders?.load('track', String(semitones));
+      const kept = await this.renders?.load('track', getShiftName(shift));
       const audioBuffer =
         kept ??
         (await renderQueue.run(async () =>
-          isVoid() ? null : renderPitch(original.audioBuffer, semitones),
+          isVoid() ? null : renderPitch(original.audioBuffer, shift),
         ));
       if (!audioBuffer || isVoid()) return;
-      this.finish({ audioBuffer, semitones }, 'ready');
+      this.finish({ audioBuffer, ...shift }, 'ready');
     } catch (error) {
       if (isVoid()) return;
       console.warn('[pitch] Could not shift a track', error);
@@ -112,7 +129,7 @@ class TrackPitch {
     const isRendered = sound !== this.original;
     this.renders?.keep(
       'track',
-      new Map(isRendered ? [[String(sound.semitones), sound.audioBuffer]] : []),
+      new Map(isRendered ? [[getShiftName(sound), sound.audioBuffer]] : []),
     );
   }
 }

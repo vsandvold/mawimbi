@@ -22,6 +22,8 @@ export type StretchChange = {
   output: number;
   rate: number;
   semitones: number;
+  /** Whether it goes on sounding like the same singer. */
+  isVoice: boolean;
 };
 
 export type StretchResponse =
@@ -39,6 +41,13 @@ type ProcessorClass = new (options: {
   numberOfOutputs: number;
   outputChannelCount: number[];
 }) => Processor;
+
+/**
+ * Roughly how high a voice sings, for finding its formants. The library can
+ * also follow the pitch by itself, but then one of eight singers dropped by
+ * more than 4 dB in up to 13 % of the time. With 100 Hz, others did.
+ */
+const VOICE_HZ = 150;
 
 /** What a worklet always computes at a time. */
 const BLOCK_SAMPLES = 128;
@@ -86,7 +95,7 @@ async function render({
   call('dropBuffers');
   call('configure', { preset: 'default' });
   call('addBuffers', channels);
-  for (const change of changes) call('schedule', change);
+  for (const change of changes) call('schedule', toSchedule(change));
 
   const blocks = Math.ceil(outputLength / BLOCK_SAMPLES);
   const output = channels.map(() => new Float32Array(blocks * BLOCK_SAMPLES));
@@ -99,7 +108,50 @@ async function render({
     );
   }
   call('dropBuffers');
+  if (changes.some(keepsFormants)) matchLevel(output, channels);
   return output;
+}
+
+function keepsFormants({ isVoice, semitones }: StretchChange): boolean {
+  return isVoice && semitones !== 0;
+}
+
+/**
+ * Everything is given each time, because the library goes on with what the
+ * last render had.
+ */
+function toSchedule(change: StretchChange) {
+  const { active, input, output, rate, semitones } = change;
+  return {
+    active,
+    input,
+    output,
+    rate,
+    semitones,
+    formantSemitones: 0,
+    formantCompensation: keepsFormants(change),
+    formantBaseHz: VOICE_HZ,
+  };
+}
+
+/** A voice that keeps its formants gets softer the higher it is shifted. */
+function matchLevel(
+  output: Float32Array<ArrayBuffer>[],
+  input: Float32Array<ArrayBuffer>[],
+): void {
+  const power = getPower(output);
+  if (power === 0) return;
+  const gain = Math.sqrt(getPower(input) / power);
+  for (const side of output) {
+    for (let i = 0; i < side.length; i++) side[i] *= gain;
+  }
+}
+
+/** The mean of all samples, squared. */
+function getPower(sides: Float32Array<ArrayBuffer>[]): number {
+  let sum = 0;
+  for (const side of sides) for (const sample of side) sum += sample * sample;
+  return sum / (sides.length * sides[0].length);
 }
 
 async function createProcessor(

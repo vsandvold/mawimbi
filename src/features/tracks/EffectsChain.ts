@@ -11,7 +11,7 @@
 // is instant.
 
 import * as Tone from 'tone';
-import { ORIGINAL_PITCH } from './pitch';
+import { getShiftName, ORIGINAL_PITCH } from './pitch';
 import {
   ECHO_MAX_DELAY_SECONDS,
   selectEchoDelaySeconds,
@@ -83,12 +83,13 @@ const ECHO_DELAY_HASH_DIGITS = 3;
 // `EFFECT_ORDER` invalidates the renders it changes and only those, without
 // touching anything here. The amount fields follow `HASH_FIELD_ORDER`,
 // which a reorder deliberately does not move. A shifted track has one more
-// field at the end, `pitch3`. Others have none, so that their stored analyses
+// field at the end, `pitch3`, or `pitch3voice` for a voice. Others have none, so that their stored analyses
 // stay valid.
 export function hashEffectAmounts(
   amounts: EffectAmounts,
   echoSync: EchoSync | null = null,
   pitchSemitones = ORIGINAL_PITCH,
+  isVoice = false,
 ): string {
   return [
     hashChainField(amounts),
@@ -96,7 +97,9 @@ export function hashEffectAmounts(
     hashEchoDelayField(amounts, echoSync),
     ...(pitchSemitones === ORIGINAL_PITCH
       ? []
-      : [`${PITCH_FIELD_PREFIX}${pitchSemitones}`]),
+      : [
+          `${PITCH_FIELD_PREFIX}${getShiftName({ semitones: pitchSemitones, isVoice })}`,
+        ]),
   ].join(HASH_SEPARATOR);
 }
 

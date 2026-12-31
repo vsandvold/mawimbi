@@ -40,6 +40,19 @@ describe('useTrackControlsSync', () => {
     expect(setPitch).toHaveBeenLastCalledWith('track-1', 0);
   });
 
+  it('tells when a track turns out to be a voice, or not to be one', () => {
+    const setVoice = vi.spyOn(trackService, 'setVoice');
+    trackService.createSignals('track-1');
+    const { rerender } = renderHook(
+      ({ tracks }) => useTrackControlsSync(tracks),
+      { initialProps: { tracks: [createTrack()] } },
+    );
+    rerender({ tracks: [createTrack({ instrument: 'vocals' })] });
+    expect(setVoice).toHaveBeenLastCalledWith('track-1', true);
+    rerender({ tracks: [createTrack({ instrument: 'guitar' })] });
+    expect(setVoice).toHaveBeenLastCalledWith('track-1', false);
+  });
+
   it('passes changed clips on, also when undo takes them away', () => {
     const setClips = vi.spyOn(trackService, 'setClips');
     trackService.createSignals('track-1');

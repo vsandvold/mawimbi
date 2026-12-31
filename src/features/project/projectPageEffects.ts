@@ -26,7 +26,7 @@ import {
   type EffectAmounts,
 } from '../tracks/EffectsChain';
 import { resolveEchoSync, type EchoSubdivision } from '../tracks/echoSync';
-import { ORIGINAL_PITCH } from '../tracks/pitch';
+import { isVoice, ORIGINAL_PITCH } from '../tracks/pitch';
 import { type TrackTempo } from '../rhythm/tempo';
 import { type Track, type TrackId } from '../tracks/types';
 import {
@@ -137,6 +137,7 @@ export const useTrackSideEffects = (tracks: Track[]) => {
             track.trackId,
             track.pitchSemitones,
             getClips(track),
+            isVoice(track),
           );
         }
       }
@@ -160,6 +161,7 @@ type SyncedControls = {
   echoSync: EchoSubdivision | undefined;
   tempo: TrackTempo | undefined;
   pitchSemitones: number | undefined;
+  isVoice: boolean;
   clips: Clip[] | undefined;
   volume: number | undefined;
   mute: boolean | undefined;
@@ -193,6 +195,7 @@ export const useTrackControlsSync = (tracks: Track[]) => {
         echoSync: track.echoSync,
         tempo: track.tempo,
         pitchSemitones: track.pitchSemitones,
+        isVoice: isVoice(track),
         clips: track.clips,
         volume: track.volume,
         mute: track.mute,
@@ -222,6 +225,9 @@ export const useTrackControlsSync = (tracks: Track[]) => {
           current.echoSync,
           current.tempo,
         );
+      }
+      if (current.isVoice !== last?.isVoice) {
+        trackHook.setVoice(track.trackId, current.isVoice);
       }
       if (current.pitchSemitones !== last?.pitchSemitones) {
         trackHook.setPitch(
@@ -522,6 +528,7 @@ export const useRestoreAudio = (
               mute: track.mute,
               solo: track.solo,
               pitchSemitones: track.pitchSemitones,
+              isVoice: isVoice(track),
               clips: getClips(track),
             },
           );

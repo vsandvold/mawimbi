@@ -18,10 +18,11 @@ const WETTER: EffectAmounts = { ...DEFAULT_EFFECT_AMOUNTS, space: 80 };
 const DRY_HASH = hashEffectAmounts(DEFAULT_EFFECT_AMOUNTS);
 
 const audioBuffer = { name: 'dry' } as unknown as AudioBuffer;
-const ORIGINAL: TrackSound = { audioBuffer, semitones: 0 };
+const ORIGINAL: TrackSound = { audioBuffer, semitones: 0, isVoice: false };
 const SHIFTED: TrackSound = {
   audioBuffer: { name: 'shifted' } as unknown as AudioBuffer,
   semitones: 3,
+  isVoice: false,
 };
 const melody = { notes: [] };
 const rhythm = { bpm: 120 };

@@ -10,6 +10,7 @@ import { signal, type ReadonlySignal } from '@preact/signals-react';
 import { type Clip, getClipEnd, isRendered, isReshaped } from './clips';
 import { EDGE_FADE_SECONDS, getPieceKey, joinForPlaying } from './clipSegments';
 import type KeptRenders from './KeptRenders';
+import { getShiftName } from './pitch';
 import { type ClipSound } from './playClips';
 import renderPartEffects from './renderPartEffects';
 import { renderPiece } from './renderPitch';
@@ -54,9 +55,14 @@ class TrackPieces {
 
   /** The whole recording, at the pitch of the track. */
   setSound(sound: TrackSound): void {
-    const isSamePitch = sound.semitones === this.sound?.semitones;
-    if (!isSamePitch) this.pieces = new Map();
+    const before = this.sound;
     this.sound = sound;
+    const isSameRecording = before?.audioBuffer === sound.audioBuffer;
+    // It turned out to be a voice, which only changes parts of it.
+    if (isSameRecording && this.getRenderedClips().length === 0) return;
+    if (!before || getShiftName(before) !== getShiftName(sound)) {
+      this.pieces = new Map();
+    }
     void this.update();
   }
 
@@ -163,6 +169,7 @@ class TrackPieces {
     const piece = await renderPiece(this.original, {
       ...measured,
       semitones: (clip.semitones ?? 0) + sound.semitones,
+      isVoice: sound.isVoice,
     });
     return crush > 0 || tone > 0
       ? renderPartEffects(piece, { offset: 0, length }, { crush, tone })
@@ -201,8 +208,8 @@ class TrackPieces {
 }
 
 /** How a part sounds also depends on the pitch of its track. */
-function getKeptName(pieceKey: string, { semitones }: TrackSound): string {
-  return `${semitones}|${pieceKey}`;
+function getKeptName(pieceKey: string, sound: TrackSound): string {
+  return `${getShiftName(sound)}|${pieceKey}`;
 }
 
 export default TrackPieces;

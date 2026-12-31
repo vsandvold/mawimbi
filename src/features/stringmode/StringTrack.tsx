@@ -75,6 +75,7 @@ const StringTrack = ({
       effects: effects ?? DEFAULT_EFFECT_AMOUNTS,
       echoSync,
       pitchSemitones: sound?.semitones,
+      isVoice: sound?.isVoice,
     },
   );
 
