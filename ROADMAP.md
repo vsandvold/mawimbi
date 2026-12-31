@@ -96,7 +96,6 @@ Work goes on with the assumption until the owner says otherwise.
 
 | Question | Assumption |
 | --- | --- |
-| Should finished songs, uploaded as one file, be edited like separate tracks? The plan assumes one instrument per track, so in such a song there is no voice whose phrases could be found | Separate tracks first, and a trial of splitting a song on a phone. The best-known model is a download of 90 to 170 MB, and the licence of its weights is [disputed](https://huggingface.co/adefossez/HTDemucs/discussions/1) |
 | Who may use the agent? It is for invited people, within $10 a month, and now becomes the main way to work | It stays so. Snapping, the map and the sliders work without it, for everybody. To be decided before phase 6, when requests get larger |
 | May speech go to a service, such as the one of the browser? | Only if recognition on the phone is too slow or too poor, and then with a notice (#659) |
 | Is the licence of the analysis library acceptable in the long run? essentia.js is AGPL, and its instrument models may not be used commercially | Yes for an open project. New analysis prefers models that are free to use, such as [Beat This!](https://github.com/CPJKU/beat_this) (MIT) for bars |
@@ -106,6 +105,7 @@ Work goes on with the assumption until the owner says otherwise.
 These hold until the owner decides otherwise.
 
 - **Scope of the DAW:** everything needed to record, arrange, mix and export a song. Ease wins over professional depth (`kb/product.md`), so plug-ins and notation stay out. The note is the unit of editing inside a recording (owner, 2026-12-27; this replaces "tracks are handled as a whole"). In a recording, notes within a chord, and hits that sound together, are one unit until separation is good enough. In a track that Mawimbi plays, each is a note of its own.
+- **One instrument per track.** Separate tracks come first (owner, 2026-12-31). A finished song in one file can be cut, repeated and given effects as a whole, but it has no voice or bass of its own to edit. A trial shows whether a phone can split it (#757). It runs beside phase 4, and its result decides whether splitting gets a place in the phases.
 - **Editing happens at the beam.** The owner compared three prototypes on 2026-12-27 and chose String mode as it is, with the whole song as a strip on top, over the earlier idea of the focused track expanded below.
 - **Zooming selects, holding and dragging changes** (specs 014 and 016), with gestures that belong to an open drawer. Where a request says "this" or "here", that selection is meant.
 - **Panning needs a place in the picture.** String mode has none for stereo position, so its spec settles that before the control is built.
