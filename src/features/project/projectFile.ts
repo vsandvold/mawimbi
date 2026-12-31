@@ -1,6 +1,7 @@
-// The project file: a ZIP file without compression, with `project.json` and the
-// sound of each track as it was uploaded (spec 012, decision 7). Any ZIP
-// program can get the sound out of it.
+// The project file: a ZIP file with `project.json` and the sound of each track
+// as it was uploaded (spec 012, decision 7). Any ZIP program can get the sound
+// out of it. What was found out about the sound is in there as well, so that
+// it need not be found again.
 
 import type { FileEntry } from '@zip.js/zip.js';
 import { cleanFileName } from '../../shared/saveFile';
@@ -12,16 +13,27 @@ import {
   type FileTrack,
 } from './projectFileContent';
 import { type ProjectState } from './projectPageReducer';
-import { type StoredProject } from '../storage/ProjectStorageService';
+import {
+  type Findings,
+  type StoredProject,
+  type TrackToAdd,
+} from '../storage/ProjectStorageService';
+import { formatFindings, parseFindings } from './findingsFile';
 
 export const PROJECT_FILE_EXTENSION = 'mawimbi';
 /** Not that of a ZIP file, which some browsers would rename or unpack. */
 const FILE_TYPE = 'application/octet-stream';
 const CONTENT_NAME = 'project.json';
 const AUDIO_FOLDER = 'audio';
+const ANALYSIS_FOLDER = 'analysis';
+/** Sound hardly gets smaller. */
 const NO_COMPRESSION = 0;
+/** What was found out does, to about half. */
+const SOME_COMPRESSION = 5;
 /** A thousand times what a project needs. */
 const MAX_CONTENT_BYTES = 10_000_000;
+/** Hours of sound. */
+const MAX_FINDINGS_BYTES = 100_000_000;
 /** What a ZIP file begins with. */
 const ZIP_MAGIC = 'PK\u0003\u0004';
 
@@ -34,12 +46,13 @@ export type WrittenProjectFile = {
 export type OpenedProjectFile = {
   /** With new ids, so that it is never one that is there already. */
   project: StoredProject;
-  loadAudio: (trackId: TrackId) => Promise<ArrayBuffer>;
+  loadTrack: (trackId: TrackId) => Promise<TrackToAdd>;
 };
 
 export async function writeProjectFile(
   { title, nextColorId, nextIndex, tracks, ...mix }: ProjectState,
   loadAudio: (trackId: TrackId) => Promise<ArrayBuffer | null>,
+  loadFindings: (trackId: TrackId) => Promise<Findings>,
 ): Promise<WrittenProjectFile> {
   const zip = await loadZip();
   const output = new zip.BlobWriter(FILE_TYPE);
@@ -56,7 +69,15 @@ export async function writeProjectFile(
     const position = fileTracks.length + 1;
     const audio = `${AUDIO_FOLDER}/${position} ${nameAudio(settings.fileName, data)}`;
     await writer.add(audio, new zip.Uint8ArrayReader(new Uint8Array(data)));
-    fileTracks.push({ ...settings, audio });
+    const analysis = `${ANALYSIS_FOLDER}/${position}`;
+    const { text, picture } = formatFindings(await loadFindings(trackId));
+    const options = { level: SOME_COMPRESSION };
+    await writer.add(toTextName(analysis), new zip.TextReader(text), options);
+    if (picture) {
+      const reader = new zip.Uint8ArrayReader(picture);
+      await writer.add(toPictureName(analysis), reader, options);
+    }
+    fileTracks.push({ ...settings, audio, analysis });
   }
 
   const content = formatContent({
@@ -87,7 +108,8 @@ export async function openProjectFile(file: Blob): Promise<OpenedProjectFile> {
   );
 
   const audioEntries = new Map<TrackId, FileEntry>();
-  const tracks = fileTracks.map(({ audio, ...track }) => {
+  const analyses = new Map<TrackId, string>();
+  const tracks = fileTracks.map(({ audio, analysis, ...track }) => {
     const entry = entries.get(audio);
     if (!entry) {
       throw new ProjectFileError(
@@ -96,6 +118,7 @@ export async function openProjectFile(file: Blob): Promise<OpenedProjectFile> {
     }
     const trackId = crypto.randomUUID();
     audioEntries.set(trackId, entry);
+    if (analysis) analyses.set(trackId, analysis);
     return { ...track, trackId };
   });
 
@@ -108,8 +131,46 @@ export async function openProjectFile(file: Blob): Promise<OpenedProjectFile> {
       createdAt: now,
       updatedAt: now,
     },
-    loadAudio: (trackId) => readEntry(zip, audioEntries.get(trackId)!),
+    loadTrack: async (trackId) => ({
+      audio: await readEntry(zip, audioEntries.get(trackId)!),
+      findings: await readFindings(zip, entries, analyses.get(trackId)),
+    }),
   };
+}
+
+/** Whatever is wrong with them, the project opens. It only takes longer. */
+async function readFindings(
+  zip: Zip,
+  entries: Map<string, FileEntry>,
+  analysis: string | undefined,
+): Promise<Findings> {
+  // Files from before 2026-12-31 have none.
+  if (!analysis) return {};
+  const read = async (name: string) => {
+    const entry = entries.get(name);
+    if (!entry) return null;
+    if (entry.uncompressedSize > MAX_FINDINGS_BYTES) throw damaged();
+    return readEntry(zip, entry);
+  };
+  try {
+    const text = await read(toTextName(analysis));
+    if (!text) throw damaged();
+    return parseFindings(
+      new TextDecoder().decode(text),
+      await read(toPictureName(analysis)),
+    );
+  } catch (error) {
+    console.warn('[project file] Could not read an analysis', error);
+    return {};
+  }
+}
+
+function toTextName(analysis: string): string {
+  return `${analysis}.json`;
+}
+
+function toPictureName(analysis: string): string {
+  return `${analysis} picture.f32`;
 }
 
 type Zip = typeof import('@zip.js/zip.js');

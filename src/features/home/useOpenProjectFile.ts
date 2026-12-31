@@ -25,8 +25,8 @@ export const useOpenProjectFile = () => {
       setIsOpening(true);
       message(`Opening ${file.name}`, { type: 'loading', key });
       try {
-        const { project, loadAudio } = await openProjectFile(file);
-        await addProject(project, loadAudio);
+        const { project, loadTrack } = await openProjectFile(file);
+        await addProject(project, loadTrack);
         // Not awaited: Firefox asks the user, who may take their time.
         askToKeepStorage();
         message(`Opened ${project.title}`, { type: 'success', key });

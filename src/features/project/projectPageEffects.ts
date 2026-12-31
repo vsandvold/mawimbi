@@ -18,6 +18,7 @@ import {
   useFullScreenHandle,
 } from '../../shared/fullscreen/Fullscreen';
 import useMessage, { dismissMessage } from '../../shared/message';
+import runInLanes from '../../shared/runInLanes';
 import { getClips, type Clip } from '../tracks/clips';
 import {
   DEFAULT_EFFECT_AMOUNTS,
@@ -463,6 +464,12 @@ export const useAutoSave = (state: ProjectState) => {
   }, [state, message]);
 };
 
+/**
+ * The browser decodes on another thread. Each track that it is working on needs
+ * more memory, for as long as that takes, so not all of them go at once.
+ */
+const RESTORED_AT_ONCE = 3;
+
 export const useRestoreAudio = (
   tracks: Track[],
   dispatch: React.Dispatch<ReportedAction>,
@@ -478,7 +485,7 @@ export const useRestoreAudio = (
     const restore = async () => {
       const load = async (track: Track) => {
         try {
-          return { track, audioData: await loadAudioData(track.trackId) };
+          return await loadAudioData(track.trackId);
         } catch (error) {
           console.warn('[storage] Could not read the audio of a track', error);
           if (!cancelled) {
@@ -487,16 +494,13 @@ export const useRestoreAudio = (
               key: `restore-${track.trackId}`,
             });
           }
-          return { track, audioData: null };
+          return null;
         }
       };
-      const results = await Promise.all(tracks.map(load));
-
-      if (cancelled) return;
-
-      for (const { track, audioData } of results) {
-        if (cancelled) break;
-        if (!audioData) continue;
+      const restoreTrack = async (track: Track) => {
+        if (cancelled) return;
+        const audioData = await load(track);
+        if (cancelled || !audioData) return;
         // Before restoreTrack: restoring fires AudioService's onTrackCreated
         // hook, and only an already-hydrated entry makes classify() skip a
         // full re-run of a label this project already knows.
@@ -535,7 +539,7 @@ export const useRestoreAudio = (
           }
         } catch (error) {
           // Leaving the project fails it as well, which is no news.
-          if (cancelled) break;
+          if (cancelled) return;
           // Its sound stays stored: another browser may know the format.
           console.warn('[project] Could not decode a track', error);
           message(`This browser cannot play ${track.fileName}`, {
@@ -543,7 +547,8 @@ export const useRestoreAudio = (
             key: `restore-${track.trackId}`,
           });
         }
-      }
+      };
+      await runInLanes(tracks, RESTORED_AT_ONCE, restoreTrack);
 
       if (!cancelled) {
         setIsRestoring(false);

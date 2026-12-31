@@ -7,13 +7,19 @@ import type TrackService from '../tracks/TrackService';
 import { type TrackId } from '../tracks/types';
 import { PROJECT_FILE_EXTENSION, writeProjectFile } from './projectFile';
 import { type ProjectState } from './projectPageReducer';
-import { loadAudioData } from '../storage/ProjectStorageService';
+import {
+  type Findings,
+  loadAudioData,
+  loadFindings,
+} from '../storage/ProjectStorageService';
+import type AudioService from '../audio/AudioService';
 
 const MESSAGE_KEY = 'save-project-file';
 
 /** Saves the open project as one file, also when it could not be stored. */
 export const useSaveProjectFile = (getState: () => ProjectState) => {
-  const { trackService, recordingService } = useAudioService();
+  const audioService = useAudioService();
+  const { trackService, recordingService } = audioService;
   const message = useMessage();
   const [isSavingFile, setIsSavingFile] = useState(false);
   // The state is only visible after the next render, too late for two calls
@@ -38,8 +44,10 @@ export const useSaveProjectFile = (getState: () => ProjectState) => {
     message('Saving the project file', { type: 'loading', key: MESSAGE_KEY });
     try {
       const state = getState();
-      const { file, missing } = await writeProjectFile(state, (trackId) =>
-        loadAudio(trackId, trackService),
+      const { file, missing } = await writeProjectFile(
+        state,
+        (trackId) => loadAudio(trackId, trackService),
+        (trackId) => collectFindings(trackId, audioService),
       );
       if (isClosedRef.current) return;
 
@@ -69,7 +77,7 @@ export const useSaveProjectFile = (getState: () => ProjectState) => {
       isBusyRef.current = false;
       setIsSavingFile(false);
     }
-  }, [getState, message, recordingService, trackService]);
+  }, [getState, message, audioService, recordingService, trackService]);
 
   return { saveProjectFile, isSavingFile };
 };
@@ -92,4 +100,23 @@ async function loadAudio(
     (_, channel) => audioBuffer.getChannelData(channel),
   );
   return encodeWav(channels, audioBuffer.sampleRate);
+}
+
+/** What is known now. Lyrics are in storage as soon as they are there. */
+async function collectFindings(
+  trackId: TrackId,
+  { trackAnalysis }: AudioService,
+): Promise<Findings> {
+  const findings: Findings = await loadFindings(trackId).catch((error) => {
+    console.warn('[project file] Could not read a stored analysis', error);
+    return {};
+  });
+  const analysis = trackAnalysis.get(trackId);
+  if (analysis) {
+    const { percepts, effectsParamsHash, melody, rhythm } = analysis;
+    findings.percepts = { features: percepts, effectsParamsHash };
+    findings.melodies = melody ?? findings.melodies;
+    findings.rhythms = rhythm ?? findings.rhythms;
+  }
+  return findings;
 }

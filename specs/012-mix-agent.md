@@ -199,6 +199,8 @@ A button in the first toolbar row opens a `BottomSheet` with the conversation, a
 > **Rationale:** The sound can be rescued from such a file without Mawimbi, which is what one wants from a copy. Audio hardly compresses. zip.js, loaded when it is needed, reads track by track, so a phone never holds the whole file in memory.
 > **Dissent:** _Product_: lyrics take long to transcribe again. They can be added to the format later without breaking old files. _Adversary_: a browser may not be able to decode a format that another one could. Then the message names the track.
 
+> **Changed (owner, 2026-12-30):** What Mawimbi worked out goes into the file after all, so that a project resumes quickly. Each track has `analysis/<n>.json` (notes, rhythm, lyrics) and `analysis/<n> picture.f32`. The sound is as before. Nothing depends on these: if they are missing, damaged or from another version of the analysis, they are worked out again. So the format version stays, and an older Mawimbi opens such a file. Rendered sound at another pitch stays out, because it takes many times the room of the recording.
+
 - **The ending is not `.zip`,** because Safari on a Mac unpacks those after downloading. The file field accepts any file and checks the content, since iOS greys out endings it does not know.
 - **Saving:** "Save project file" in the "More" menu. A track whose audio could not be stored, for example because storage is full, is written as WAV from memory. That is the moment when a copy matters most, so the storage warnings name this way out.
 - **Opening:** a button on the home page. The project and all tracks get new ids, and are written in one transaction, so a full storage leaves nothing behind.
