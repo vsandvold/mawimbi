@@ -45,10 +45,17 @@ jobs:
     # Chromium on. Now on 1.63 — unpin once 26.04 support is verified (kb/environment.md).
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
-    # Half an hour a run: after several merges in a row, master's tests run for
-    # the first and the latest. Pull requests do not wait for each other.
+    # An hour on one machine, so four share the tests. More would gain little:
+    # each spends two minutes on getting ready.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # After several merges in a row, master's tests run for the first and the
+    # latest. Pull requests do not wait for each other. Without its number, the
+    # parts of one run would cancel each other.
     concurrency:
-      group: e2e-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      group: e2e-${{ github.event_name == 'push' && github.ref || github.run_id }}-${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v7
 
@@ -64,16 +71,17 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run e2e tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Pitch shift in the production build
+        if: matrix.shard == 1
         run: npm run build && node scripts/check-pitch-build.mjs
 
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 30
 
